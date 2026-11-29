@@ -376,6 +376,17 @@ Test CastValue {
     }
 }
 
+Test ControlValue {
+    Case "loops and pointer" {
+        Input:;
+        Assert: Result.IndexOf("storefield i64 0") >= 0 && Result.IndexOf("field i64 0") >= 0 && Result.IndexOf("branch") >= 0 && Result.IndexOf("call i64 @rx_task_wait") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test LowerIf { Output: True; }
+Test LowerLoop { Output: True; }
+Test LowerGuard { Output: True; }
+
 Test HasModifier { Output: True; }
 Test PrepareClasses { Output: True; }
 Test ClassText { Output: True; }

@@ -8,7 +8,7 @@ The book is complete only when every box in this file and in the index files is 
 
 - **Syntax.** Every token in `TokenKind`, and every form the parser builds. The boxes are `10Syntax/Tokens.md` and `10Syntax/Forms.md`.
 - **Packages.** Every `Function`, `Constructor`, `Destructor`, and `Operator` under `Packages`, public and private. The boxes are `11Packages/Index.md`. There are 3,368. 2,845 of them are public.
-- **The rest of the source.** Every function outside `Packages` is in `13Compiler/Index.md`. There are 1,359. Test files are not in either function index. A `Test` is a form in `10Syntax/Forms.md`.
+- **The rest of the source.** Every function outside `Packages` is in `13Compiler/Index.md`. There are 1,363. Test files are not in either function index. A `Test` is a form in `10Syntax/Forms.md`.
 - **Messages.** Every `RX###` code in the sources is in `12Messages/Index.md`. There are 60. No `RXU###` code is in this folder.
 - **Files.** Every file kind, project word, 3D word, and UI word that this folder actually contains is in `14Files/Index.md`.
 - **Tools.** Every `Robix` command, every `Robixc` command, every flag, every target, every exit code, and every build file name is in `15Tools/Index.md`.
@@ -332,7 +332,7 @@ The master list is `11Packages/Index.md`. Write `Robix.Core` first. Then the oth
 
 ### 13 Compiler and other source
 
-- [ ] `13Compiler/Index.md` — 1,359 declarations in `.rx` files outside `Packages`. A file with no declaration still has one box that names the file.
+- [ ] `13Compiler/Index.md` — 1,363 declarations in `.rx` files outside `Packages`. A file with no declaration still has one box that names the file.
 
 ### 14 Files
 
