@@ -1,0 +1,3 @@
+Test IsEven { Output: True; }
+Test IsOdd { Output: True; }
+Test Main { Output: True; }

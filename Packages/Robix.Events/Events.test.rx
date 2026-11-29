@@ -12,6 +12,12 @@ Test Subscribe {
     Output: -1;
 }
 
+Test Register {
+    Constraint: EventDesk().Register(0, "ui", 1) == -1;
+    Processing: EventDesk().Register(0, "ui", 1);
+    Output: -1;
+}
+
 Test Once {
     Constraint: EventDesk().Once(0, "ui") == -1;
     Processing: EventDesk().Once(0, "ui");
@@ -27,6 +33,12 @@ Test Remove {
 Test Emit {
     Constraint: EventDesk().Emit(0, 4) == 0;
     Processing: EventDesk().Emit(0, 4);
+    Output: 0;
+}
+
+Test Fire {
+    Constraint: EventDesk().Fire(0, 4) == 0;
+    Processing: EventDesk().Fire(0, 4);
     Output: 0;
 }
 

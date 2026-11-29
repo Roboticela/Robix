@@ -1,4 +1,4 @@
-// Robix.Memory: blocks, copies, pools, and explicit release. There is no garbage collector.
+// Robix.Memory: manual blocks. Automatic values use a count and are not freed here.
 Package Robix.Memory
 Explain {
     Description: "Blocks, copies, pools, and explicit release.";
@@ -341,7 +341,7 @@ Class MemoryManager {
     Explain {
         Description: "Return the collection generation of a block.";
         Input: slot = "Block slot";
-        Processing: "Robix has no garbage-collected generations, so every block is generation zero.";
+        Processing: "Manual blocks are generation zero. Automatic values are counted outside this desk.";
         Output: "Zero for a known block, otherwise -1.";
     } {
         If (This.StateOf(slot) == 0) { Return -1; }
@@ -410,7 +410,7 @@ Class MemoryManager {
     Explain {
         Description: "Count live blocks that are not rooted.";
         Input: "No parameters";
-        Processing: "A live block is a leak because Robix has no garbage collector.";
+        Processing: "A live manual block is a leak until Memory.Free. Automatic values are not in this list.";
         Output: "The number of leaked blocks.";
     } {
         Int count = 0;

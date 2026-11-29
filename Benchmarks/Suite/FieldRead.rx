@@ -1,0 +1,39 @@
+// Hot field reads, the struct-field microbenchmark.
+Package Bench.FieldRead
+Explain {
+    Description: "Hot field reads, the struct-field microbenchmark.";
+};
+
+Import Robix.Core;
+
+Public Class Sample {
+    Public Int hot;
+    Public Int also;
+    Public Function Read() -> Int
+    Explain {
+        Description: "Add the two fields.";
+        Input: none = "No input";
+        Processing: "Add hot and also.";
+        Output: "The field sum.";
+    } {
+        Return This.hot + This.also;
+    }
+}
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Hot field reads, the struct-field microbenchmark.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For i In 1..=100000 {
+        Var row = Sample();
+        row.hot = 1;
+        row.also = 2;
+        result = result + row.Read();
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

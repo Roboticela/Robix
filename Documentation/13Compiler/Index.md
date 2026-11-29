@@ -1,0 +1,1433 @@
+# Functions Outside Packages
+
+Every `Function`, `Constructor`, `Destructor`, and `Operator` in a `.rx` file outside `Packages`, `Documentation`, and `Build`. Test files named `.test.rx` or `.tests.rx` are not listed here. Those files use the `Test` form.
+
+A box is checked only when the section exists: one-sentence meaning, the signature, any Explain text in easy words, and a working example or a one-line note that the body is part of the compiler and the sample is the smallest call that type-checks.
+
+## AstNode.rx
+
+- [ ] `AstNode.Constructor` — `Public Constructor()`
+
+## Benchmarks/ArraySum.rx
+
+- [ ] `ArraySum.Main` — `Public Function Main() -> ExitCode`
+
+## Benchmarks/CompileSelf.rx
+
+- [ ] `CompileSelf.Main` — `Public Function Main() -> ExitCode`
+
+## Benchmarks/ConstWork.rx
+
+- [ ] `ConstWork.Work` — `Public Function Work(Int left, Int right) -> Int`
+- [ ] `ConstWork.Main` — `Public Function Main() -> ExitCode`
+
+## Benchmarks/FieldLoop.rx
+
+- [ ] `Row.Read` — `Public Function Read() -> Int`
+- [ ] `Row.Main` — `Public Function Main() -> ExitCode`
+
+## Benchmarks/FloatSum.rx
+
+- [ ] `FloatSum.Main` — `Public Function Main() -> ExitCode`
+
+## Benchmarks/ListSum.rx
+
+- [ ] `ListSum.Main` — `Public Function Main() -> ExitCode`
+
+## Benchmarks/OneInterface.rx
+
+- [ ] `Work.Step` — `Public Function Step(Int value) -> Int`
+- [ ] `OnlyWork.Step` — `Public Function Step(Int value) -> Int`
+- [ ] `OnlyWork.Main` — `Public Function Main() -> ExitCode`
+
+## Benchmarks/ScalarAdd.rx
+
+- [ ] `ScalarAdd.Main` — `Public Function Main() -> ExitCode`
+
+## Benchmarks/ScopeAlloc.rx
+
+- [ ] `ScopeAlloc.Main` — `Public Function Main() -> ExitCode`
+
+## Benchmarks/StringBuild.rx
+
+- [ ] `StringBuild.Main` — `Public Function Main() -> ExitCode`
+
+## Compiler/Elf.rx
+
+- [ ] `ElfImage.Wrap` — `Public Function Wrap(List<Int> code) -> List<Int>`
+- [ ] `ElfImage.Magic` — `Public Function Magic(List<Int> image) -> String`
+- [ ] `ElfImage.Sample` — `Public Function Sample() -> String`
+- [ ] `ElfImage.SampleEntry` — `Public Function SampleEntry() -> Int`
+- [ ] `ElfImage.SampleCode` — `Public Function SampleCode() -> Int`
+- [ ] `ElfImage.SampleMachine` — `Public Function SampleMachine() -> Int`
+- [ ] `ElfImage.AppendByte` — `Private Function AppendByte(List<Int> bytes, Int value) -> Void`
+- [ ] `ElfImage.AppendZeros` — `Private Function AppendZeros(List<Int> bytes, Int count) -> Void`
+- [ ] `ElfImage.AppendU16` — `Private Function AppendU16(List<Int> bytes, Int value) -> Void`
+- [ ] `ElfImage.AppendU32` — `Private Function AppendU32(List<Int> bytes, Int value) -> Void`
+- [ ] `ElfImage.AppendU64` — `Private Function AppendU64(List<Int> bytes, Int value) -> Void`
+
+## Compiler/Passes.rx
+
+- [ ] `RxPass.Optimize` — `Public Function Optimize(String ir) -> String`
+- [ ] `RxPass.Inline` — `Public Function Inline(String ir) -> String`
+- [ ] `RxPass.Escape` — `Public Function Escape(String ir) -> String`
+- [ ] `RxPass.Clobber` — `Public Function Clobber(String ir) -> String`
+- [ ] `RxPass.Devirt` — `Public Function Devirt(String ir) -> String`
+- [ ] `RxPass.Bounds` — `Public Function Bounds(String ir) -> String`
+- [ ] `RxPass.Vector` — `Public Function Vector(String ir) -> String`
+- [ ] `RxPass.SampleInline` — `Public Function SampleInline() -> Int`
+- [ ] `RxPass.SampleEscape` — `Public Function SampleEscape() -> Int`
+- [ ] `RxPass.SampleClobber` — `Public Function SampleClobber() -> Int`
+- [ ] `RxPass.SampleDevirt` — `Public Function SampleDevirt() -> Int`
+- [ ] `RxPass.SampleBounds` — `Public Function SampleBounds() -> Int`
+- [ ] `RxPass.SampleVector` — `Public Function SampleVector() -> Int`
+- [ ] `RxPass.SampleFold` — `Public Function SampleFold() -> Int`
+- [ ] `RxPass.Fold` — `Private Function Fold(String ir) -> String`
+- [ ] `RxPass.FoldOnce` — `Private Function FoldOnce(String ir) -> String`
+- [ ] `RxPass.Mark` — `Private Function Mark(String ir, String kind) -> String`
+- [ ] `RxPass.BodyFrom` — `Private Function BodyFrom(List<String> lines, Int start) -> String`
+- [ ] `RxPass.RewriteCall` — `Private Function RewriteCall(String line) -> String`
+- [ ] `RxPass.UsesOne` — `Private Function UsesOne(String line, List<String> ones) -> Int`
+- [ ] `RxPass.LeftOp` — `Private Function LeftOp(String line, String phrase) -> String`
+- [ ] `RxPass.RightOp` — `Private Function RightOp(String line, String phrase) -> String`
+- [ ] `RxPass.DestOf` — `Private Function DestOf(String line) -> String`
+- [ ] `RxPass.TailNumber` — `Private Function TailNumber(String line) -> Int`
+- [ ] `RxPass.EndsWithDigit` — `Private Function EndsWithDigit(String line) -> Bool`
+- [ ] `RxPass.EndsWith` — `Private Function EndsWith(String text, String suffix) -> Bool`
+- [ ] `RxPass.HasKnown` — `Private Function HasKnown(List<String> names, String name) -> Bool`
+- [ ] `RxPass.KnownAt` — `Private Function KnownAt(List<String> names, List<Int> values, String name) -> Int`
+- [ ] `RxPass.HasName` — `Private Function HasName(List<String> names, String name) -> Bool`
+- [ ] `RxPass.Trim` — `Private Function Trim(String text) -> String`
+- [ ] `RxPass.NameAt` — `Private Function NameAt(String line) -> String`
+- [ ] `RxPass.Lines` — `Private Function Lines(String text) -> List<String>`
+- [ ] `RxPass.Join` — `Private Function Join(List<String> lines) -> String`
+
+## Compiler/Pe.rx
+
+- [ ] `PeImage.ImportRva` — `Public Function ImportRva(Int codeSize) -> Int`
+- [ ] `PeImage.Wrap` — `Public Function Wrap(List<Int> code) -> List<Int>`
+- [ ] `PeImage.CopyImage` — `Private Function CopyImage(List<Int> source) -> List<Int>`
+- [ ] `PeImage.WriteHeaders` — `Private Function WriteHeaders(List<Int> image, Int codeSize, Int textRaw, Int importRaw, Int importAt, Int imageSize, Int importCount) -> Void`
+- [ ] `PeImage.WriteBody` — `Private Function WriteBody(List<Int> image, List<Int> text, List<Int> imports, Int textRaw, Int importRaw) -> Void`
+- [ ] `PeImage.Magic` — `Public Function Magic(List<Int> image) -> String`
+- [ ] `PeImage.Sample` — `Public Function Sample() -> String`
+- [ ] `PeImage.SampleMachine` — `Public Function SampleMachine() -> Int`
+- [ ] `PeImage.SampleEntry` — `Public Function SampleEntry() -> Int`
+- [ ] `PeImage.SampleSubsystem` — `Public Function SampleSubsystem() -> Int`
+- [ ] `PeImage.SampleImport` — `Public Function SampleImport() -> Int`
+- [ ] `PeImage.SampleCode` — `Public Function SampleCode() -> Int`
+- [ ] `PeImage.Imports` — `Private Function Imports(Int importAt) -> List<Int>`
+- [ ] `PeImage.Low32` — `Private Function Low32(Int value) -> Int`
+- [ ] `PeImage.Align` — `Private Function Align(Int value, Int boundary) -> Int`
+- [ ] `PeImage.FindText` — `Private Function FindText(List<Int> image, String text) -> Int`
+- [ ] `PeImage.AppendHint` — `Private Function AppendHint(List<Int> bytes, String name) -> Void`
+- [ ] `PeImage.AppendText` — `Private Function AppendText(List<Int> bytes, String text) -> Void`
+- [ ] `PeImage.AppendName` — `Private Function AppendName(List<Int> bytes, String name) -> Void`
+- [ ] `PeImage.PokeU32` — `Private Function PokeU32(List<Int> bytes, Int at, Int value) -> Void`
+- [ ] `PeImage.PokeU64` — `Private Function PokeU64(List<Int> bytes, Int at, Int value) -> Void`
+- [ ] `PeImage.AppendByte` — `Private Function AppendByte(List<Int> bytes, Int value) -> Void`
+- [ ] `PeImage.AppendZeros` — `Private Function AppendZeros(List<Int> bytes, Int count) -> Void`
+- [ ] `PeImage.AppendU16` — `Private Function AppendU16(List<Int> bytes, Int value) -> Void`
+- [ ] `PeImage.AppendU32` — `Private Function AppendU32(List<Int> bytes, Int value) -> Void`
+
+## Compiler/Rxasm.rx
+
+- [ ] `X64.MovImm` — `Public Function MovImm(String dest, Int value) -> List<Int>`
+- [ ] `X64.MovReg` — `Public Function MovReg(String dest, String source) -> List<Int>`
+- [ ] `X64.AddReg` — `Public Function AddReg(String dest, String source) -> List<Int>`
+- [ ] `X64.SubReg` — `Public Function SubReg(String dest, String source) -> List<Int>`
+- [ ] `X64.AndReg` — `Public Function AndReg(String dest, String source) -> List<Int>`
+- [ ] `X64.OrReg` — `Public Function OrReg(String dest, String source) -> List<Int>`
+- [ ] `X64.XorReg` — `Public Function XorReg(String dest, String source) -> List<Int>`
+- [ ] `X64.ImulReg` — `Public Function ImulReg(String dest, String source) -> List<Int>`
+- [ ] `X64.CmpReg` — `Public Function CmpReg(String dest, String source) -> List<Int>`
+- [ ] `X64.CmpImm` — `Public Function CmpImm(String dest, Int value) -> List<Int>`
+- [ ] `X64.RetBytes` — `Public Function RetBytes() -> List<Int>`
+- [ ] `X64.SyscallBytes` — `Public Function SyscallBytes() -> List<Int>`
+- [ ] `X64.CallRel` — `Public Function CallRel(Int displacement) -> List<Int>`
+- [ ] `X64.JmpRel` — `Public Function JmpRel(Int displacement) -> List<Int>`
+- [ ] `X64.JccRel` — `Public Function JccRel(String condition, Int displacement) -> List<Int>`
+- [ ] `X64.AddImm` — `Public Function AddImm(String dest, Int value) -> List<Int>`
+- [ ] `X64.SubImm` — `Public Function SubImm(String dest, Int value) -> List<Int>`
+- [ ] `X64.LeaRip` — `Public Function LeaRip(String dest, Int displacement) -> List<Int>`
+- [ ] `X64.NegReg` — `Public Function NegReg(String dest) -> List<Int>`
+- [ ] `X64.ShiftRax` — `Public Function ShiftRax(Int extension) -> List<Int>`
+- [ ] `X64.CqoBytes` — `Public Function CqoBytes() -> List<Int>`
+- [ ] `X64.IdivReg` — `Public Function IdivReg(String dest) -> List<Int>`
+- [ ] `X64.DecReg` — `Public Function DecReg(String dest) -> List<Int>`
+- [ ] `X64.MovAl` — `Public Function MovAl(Int value) -> List<Int>`
+- [ ] `X64.MovMem8` — `Public Function MovMem8(String base, String byteReg) -> List<Int>`
+- [ ] `X64.MovStoreRsp` — `Public Function MovStoreRsp(Int displacement, String source) -> List<Int>`
+- [ ] `X64.MovLoadRsp` — `Public Function MovLoadRsp(String dest, Int displacement) -> List<Int>`
+- [ ] `X64.MovZxByte` — `Public Function MovZxByte(String dest, String base, String index) -> List<Int>`
+- [ ] `X64.MovLoadBase` — `Public Function MovLoadBase(String dest, String base, Int displacement) -> List<Int>`
+- [ ] `X64.MovStoreBase` — `Public Function MovStoreBase(String base, Int displacement, String source) -> List<Int>`
+- [ ] `X64.MovLoadRip` — `Public Function MovLoadRip(String dest, Int displacement) -> List<Int>`
+- [ ] `X64.CallReg` — `Public Function CallReg(String target) -> List<Int>`
+- [ ] `X64.Paddd` — `Public Function Paddd(String dest, String source) -> List<Int>`
+- [ ] `X64.Alu` — `Private Function Alu(Int opcode, String dest, String source) -> List<Int>`
+- [ ] `X64.RexB` — `Private Function RexB(String dest) -> Int`
+- [ ] `X64.RexPair` — `Private Function RexPair(String rm, String reg) -> Int`
+- [ ] `X64.RegLow` — `Public Function RegLow(String name) -> Int`
+- [ ] `X64.RegHigh` — `Public Function RegHigh(String name) -> Int`
+- [ ] `X64.JccOpcode` — `Private Function JccOpcode(String condition) -> Int`
+- [ ] `X64.Low8` — `Private Function Low8(Int value) -> Int`
+- [ ] `X64.Push` — `Private Function Push(List<Int> bytes, Int value) -> Void`
+- [ ] `X64.AppendI32` — `Private Function AppendI32(List<Int> bytes, Int value) -> Void`
+- [ ] `X64.AppendI64` — `Private Function AppendI64(List<Int> bytes, Int value) -> Void`
+- [ ] `X64.AluImm` — `Private Function AluImm(Int extension, String dest, Int value) -> List<Int>`
+- [ ] `X64.MovRsp` — `Private Function MovRsp(Int opcode, String reg, Int displacement) -> List<Int>`
+- [ ] `X64.MovBase` — `Private Function MovBase(Int opcode, String reg, String base, Int displacement) -> List<Int>`
+- [ ] `RxAssembler.Constructor` — `Public Constructor()`
+- [ ] `RxAssembler.Select` — `Public Function Select(String rxir) -> String`
+- [ ] `RxAssembler.EnsureCallLabels` — `Public Function EnsureCallLabels(String rxasm) -> String`
+- [ ] `RxAssembler.WithStart` — `Public Function WithStart(String rxasm) -> String`
+- [ ] `RxAssembler.WithWindows` — `Public Function WithWindows(String rxasm) -> String`
+- [ ] `RxAssembler.ImportRva` — `Public Function ImportRva(Int codeSize) -> Int`
+- [ ] `RxAssembler.WindowsZero` — `Public Function WindowsZero() -> Int`
+- [ ] `RxAssembler.WindowsHello` — `Public Function WindowsHello() -> Int`
+- [ ] `RxAssembler.VectorBytes` — `Public Function VectorBytes() -> Int`
+- [ ] `RxAssembler.Assemble` — `Public Function Assemble(String rxasm) -> List<Int>`
+- [ ] `RxAssembler.ProgramZero` — `Public Function ProgramZero() -> Int`
+- [ ] `RxAssembler.ProgramArgs` — `Public Function ProgramArgs() -> Int`
+- [ ] `RxAssembler.HelloProgram` — `Public Function HelloProgram() -> Int`
+- [ ] `RxAssembler.RuntimeProgram` — `Public Function RuntimeProgram() -> Int`
+- [ ] `RxAssembler.ProgramSyscall` — `Public Function ProgramSyscall() -> Int`
+- [ ] `RxAssembler.RetCode` — `Public Function RetCode() -> Int`
+- [ ] `RxAssembler.ClearAsm` — `Private Function ClearAsm() -> Void`
+- [ ] `RxAssembler.ClearCode` — `Private Function ClearCode() -> Void`
+- [ ] `RxAssembler.SelectLine` — `Private Function SelectLine(List<String> tokens) -> Void`
+- [ ] `RxAssembler.EmitBranch` — `Private Function EmitBranch(String condName, String yes, String no) -> Void`
+- [ ] `RxAssembler.EmitPrint` — `Private Function EmitPrint(List<String> tokens) -> Void`
+- [ ] `RxAssembler.EmitVoidCall` — `Private Function EmitVoidCall(List<String> tokens) -> Void`
+- [ ] `RxAssembler.EmitValueCall` — `Private Function EmitValueCall(String dest, List<String> tokens) -> Void`
+- [ ] `RxAssembler.Symbol` — `Private Function Symbol(String token) -> String`
+- [ ] `RxAssembler.EmitCode` — `Private Function EmitCode() -> List<Int>`
+- [ ] `RxAssembler.Place` — `Private Function Place() -> Void`
+- [ ] `RxAssembler.Ingest` — `Private Function Ingest(List<String> tokens) -> Void`
+- [ ] `RxAssembler.IsJcc` — `Private Function IsJcc(String name) -> Bool`
+- [ ] `RxAssembler.IsReg` — `Private Function IsReg(String name) -> Bool`
+- [ ] `RxAssembler.IsImm` — `Private Function IsImm(String token) -> Bool`
+- [ ] `RxAssembler.AddOp` — `Private Function AddOp(String kind, String left, String right, Int size) -> Void`
+- [ ] `RxAssembler.AddAsm` — `Private Function AddAsm(String text) -> String`
+- [ ] `RxAssembler.JoinLines` — `Private Function JoinLines(List<String> lines) -> String`
+- [ ] `RxAssembler.Join` — `Private Function Join(List<String> lines) -> String`
+- [ ] `RxAssembler.Tokens` — `Private Function Tokens(String line) -> List<String>`
+- [ ] `RxAssembler.Bind` — `Private Function Bind(String name) -> String`
+- [ ] `RxAssembler.BindFixed` — `Private Function BindFixed(String name, String phys) -> String`
+- [ ] `RxAssembler.Lookup` — `Private Function Lookup(String name) -> String`
+- [ ] `RxAssembler.RememberCond` — `Private Function RememberCond(String name, String condition) -> Void`
+- [ ] `RxAssembler.LookupCond` — `Private Function LookupCond(String name) -> String`
+- [ ] `RxAssembler.ArgReg` — `Private Function ArgReg(Int index) -> String`
+- [ ] `RxAssembler.LabelAt` — `Private Function LabelAt(String name) -> Int`
+- [ ] `RxAssembler.Append` — `Private Function Append(List<Int> part) -> Void`
+- [ ] `RxAssembler.RegLow` — `Private Function RegLow(String name) -> Int`
+- [ ] `RxAssembler.RegHigh` — `Private Function RegHigh(String name) -> Int`
+- [ ] `RxAssembler.AddBody` — `Private Function AddBody(String text) -> String`
+- [ ] `RxAssembler.FlushFunction` — `Private Function FlushFunction() -> Void`
+- [ ] `RxAssembler.EmitTail` — `Private Function EmitTail() -> Void`
+- [ ] `RxAssembler.DataLength` — `Private Function DataLength(String label) -> Int`
+- [ ] `RxAssembler.EscapeAsm` — `Private Function EscapeAsm(String text) -> String`
+- [ ] `RxAssembler.ImmSize` — `Private Function ImmSize(String token) -> Int`
+- [ ] `RxAssembler.IsMem` — `Private Function IsMem(String token) -> Bool`
+- [ ] `RxAssembler.MemDisp` — `Private Function MemDisp(String token) -> String`
+- [ ] `RxAssembler.IsBracket` — `Private Function IsBracket(String token) -> Bool`
+- [ ] `RxAssembler.MemBase` — `Private Function MemBase(String token) -> String`
+- [ ] `RxAssembler.IsData` — `Private Function IsData(String token) -> Bool`
+- [ ] `RxAssembler.Operand` — `Private Function Operand(String token) -> String`
+- [ ] `RxAssembler.EmitTasks` — `Private Function EmitTasks() -> Void`
+- [ ] `RxAssembler.EmitHeap` — `Private Function EmitHeap() -> Void`
+- [ ] `RxAssembler.EmitRuntime` — `Private Function EmitRuntime() -> Void`
+- [ ] `RxAssembler.EmitKernel` — `Private Function EmitKernel() -> Void`
+- [ ] `RxAssembler.CodeSize` — `Private Function CodeSize() -> Int`
+- [ ] `RxAssembler.KernelDisp` — `Private Function KernelDisp(Int codeSize, Int offset, Int slot) -> Int`
+- [ ] `RxAssembler.IsBase` — `Private Function IsBase(String token) -> Bool`
+- [ ] `RxAssembler.BaseReg` — `Private Function BaseReg(String token) -> String`
+- [ ] `RxAssembler.BaseDisp` — `Private Function BaseDisp(String token) -> Int`
+- [ ] `RxAssembler.BaseSize` — `Private Function BaseSize(String token) -> Int`
+
+## Compiler/Rxir.rx
+
+- [ ] `RxValue.Constructor` — `Public Constructor()`
+- [ ] `RxProgram.Constructor` — `Public Constructor()`
+- [ ] `RxProgram.MachineType` — `Public Function MachineType(String robixType) -> String`
+- [ ] `RxProgram.LowerModule` — `Public Function LowerModule(AstNode module) -> String`
+- [ ] `RxProgram.ReturnZero` — `Public Function ReturnZero() -> String`
+- [ ] `RxProgram.AddTwo` — `Public Function AddTwo() -> String`
+- [ ] `RxProgram.FloatOne` — `Public Function FloatOne() -> String`
+- [ ] `RxProgram.BoolTrue` — `Public Function BoolTrue() -> String`
+- [ ] `RxProgram.HelloLines` — `Public Function HelloLines() -> String`
+- [ ] `RxProgram.FoldTwo` — `Public Function FoldTwo() -> String`
+- [ ] `RxProgram.ClosureAdd` — `Public Function ClosureAdd() -> String`
+- [ ] `RxProgram.ClosureCapture` — `Public Function ClosureCapture() -> String`
+- [ ] `RxProgram.ObjectFields` — `Public Function ObjectFields() -> String`
+- [ ] `RxProgram.AwaitValue` — `Public Function AwaitValue() -> String`
+- [ ] `RxProgram.DynamicBlock` — `Public Function DynamicBlock() -> String`
+- [ ] `RxProgram.YieldValue` — `Public Function YieldValue() -> String`
+- [ ] `RxProgram.AsyncValue` — `Public Function AsyncValue() -> String`
+- [ ] `RxProgram.LowerBody` — `Private Function LowerBody(String name, String returnType, AstNode statement) -> String`
+- [ ] `RxProgram.Reset` — `Private Function Reset() -> Void`
+- [ ] `RxProgram.AddLine` — `Private Function AddLine(String text) -> String`
+- [ ] `RxProgram.AddOp` — `Private Function AddOp(String text) -> String`
+- [ ] `RxProgram.Fresh` — `Private Function Fresh() -> String`
+- [ ] `RxProgram.MakeValue` — `Private Function MakeValue(String name, String machine) -> RxValue`
+- [ ] `RxProgram.TypeLabel` — `Private Function TypeLabel(AstNode? node) -> String`
+- [ ] `RxProgram.Remember` — `Private Function Remember(String name, String machine) -> String`
+- [ ] `RxProgram.SlotOf` — `Private Function SlotOf(String name) -> String`
+- [ ] `RxProgram.MachineOfSlot` — `Private Function MachineOfSlot(String name) -> String`
+- [ ] `RxProgram.JoinText` — `Private Function JoinText(List<String> lines) -> String`
+- [ ] `RxProgram.JoinLines` — `Private Function JoinLines() -> String`
+- [ ] `RxProgram.Imported` — `Private Function Imported(AstNode node) -> Bool`
+- [ ] `RxProgram.LowerFunction` — `Private Function LowerFunction(AstNode node, String className) -> Void`
+- [ ] `RxProgram.NoteAuto` — `Private Function NoteAuto(String name) -> Void`
+- [ ] `RxProgram.ReleaseAutos` — `Private Function ReleaseAutos(String keep) -> Void`
+- [ ] `RxProgram.FinishValue` — `Private Function FinishValue(RxValue value) -> Void`
+- [ ] `RxProgram.AppendPending` — `Private Function AppendPending() -> Void`
+- [ ] `RxProgram.DefaultReturn` — `Private Function DefaultReturn(String machine) -> Void`
+- [ ] `RxProgram.LowerBlock` — `Private Function LowerBlock(AstNode node) -> Void`
+- [ ] `RxProgram.StartBlock` — `Private Function StartBlock(String name) -> String`
+- [ ] `RxProgram.NextBlock` — `Private Function NextBlock() -> String`
+- [ ] `RxProgram.PushLoop` — `Private Function PushLoop(String head, String done) -> Void`
+- [ ] `RxProgram.PopLoop` — `Private Function PopLoop() -> Void`
+- [ ] `RxProgram.LoopLabel` — `Private Function LoopLabel(String kind) -> String`
+- [ ] `RxProgram.Branch` — `Private Function Branch(RxValue cond, String yes, String no) -> Void`
+- [ ] `RxProgram.LowerStatement` — `Private Function LowerStatement(AstNode node) -> Void`
+- [ ] `RxProgram.KindName` — `Private Function KindName(AstKind kind) -> String`
+- [ ] `RxProgram.NoteLabel` — `Private Function NoteLabel(AstNode node) -> String`
+- [ ] `RxProgram.LowerAssignment` — `Private Function LowerAssignment(AstNode node) -> Void`
+- [ ] `RxProgram.LowerMember` — `Private Function LowerMember(AstNode node) -> RxValue`
+- [ ] `RxProgram.LowerIndex` — `Private Function LowerIndex(AstNode node) -> RxValue`
+- [ ] `RxProgram.IndexAddress` — `Private Function IndexAddress(AstNode node) -> RxValue`
+- [ ] `RxProgram.RecordClass` — `Private Function RecordClass(AstNode child) -> Void`
+- [ ] `RxProgram.ClassBytes` — `Private Function ClassBytes(String name) -> Int`
+- [ ] `RxProgram.ReceiverType` — `Private Function ReceiverType(AstNode node) -> String`
+- [ ] `RxProgram.BodyAllocates` — `Private Function BodyAllocates(AstNode node) -> Bool`
+- [ ] `RxProgram.StoresOuterPointer` — `Private Function StoresOuterPointer(AstNode node) -> Bool`
+- [ ] `RxProgram.FieldOffset` — `Private Function FieldOffset(String typeName, String name) -> Int`
+- [ ] `RxProgram.EnumOrdinal` — `Private Function EnumOrdinal(String typeName, String member) -> Int`
+- [ ] `RxProgram.CharCode` — `Private Function CharCode(String text) -> Int`
+- [ ] `RxProgram.ConstName` — `Private Function ConstName(String spelling, String machine) -> String`
+- [ ] `RxProgram.LoadName` — `Private Function LoadName(String name) -> RxValue`
+- [ ] `RxProgram.Known` — `Private Function Known(List<String> names, String name) -> Bool`
+- [ ] `RxProgram.CollectFree` — `Private Function CollectFree(AstNode node, List<String> bound, List<String> free, List<String> machines) -> Void`
+- [ ] `RxProgram.LowerClosure` — `Private Function LowerClosure(AstNode node) -> RxValue`
+- [ ] `RxProgram.LowerObject` — `Private Function LowerObject(AstNode node) -> RxValue`
+- [ ] `RxProgram.LowerAwait` — `Private Function LowerAwait(AstNode node) -> RxValue`
+- [ ] `RxProgram.LowerIndirect` — `Private Function LowerIndirect(RxValue closure, AstNode node) -> RxValue`
+- [ ] `RxProgram.LowerExpr` — `Private Function LowerExpr(AstNode? node) -> RxValue`
+- [ ] `RxProgram.LowerUnary` — `Private Function LowerUnary(AstNode node) -> RxValue`
+- [ ] `RxProgram.LowerBinary` — `Private Function LowerBinary(AstNode node) -> RxValue`
+- [ ] `RxProgram.DirectCall` — `Private Function DirectCall(String machine, String symbol, RxValue left, RxValue right) -> RxValue`
+- [ ] `RxProgram.ClosedSum` — `Private Function ClosedSum(AstNode node) -> Bool`
+- [ ] `RxProgram.IndexSum` — `Private Function IndexSum(Int start, Int end) -> String`
+- [ ] `RxProgram.ScaledCount` — `Private Function ScaledCount(Int start, Int end, Int numerator, Int denominator) -> String`
+- [ ] `RxProgram.IsClass` — `Private Function IsClass(String name) -> Bool`
+- [ ] `RxProgram.TypeOf` — `Private Function TypeOf(String name) -> String`
+- [ ] `RxProgram.LowerAdd` — `Private Function LowerAdd(AstNode node) -> RxValue`
+- [ ] `RxProgram.LowerCall` — `Private Function LowerCall(AstNode node) -> RxValue`
+- [ ] `RxProgram.RememberFunctions` — `Private Function RememberFunctions(AstNode module) -> Void`
+- [ ] `RxProgram.TryFold` — `Private Function TryFold(String symbol, AstNode call) -> Bool`
+- [ ] `RxProgram.EvalFold` — `Private Function EvalFold(AstNode node) -> Int`
+- [ ] `RxProgram.Escape` — `Private Function Escape(String text) -> String`
+
+## Compiler/Target.rx
+
+- [ ] `TargetRecord.Linux` — `Public Function Linux() -> String`
+- [ ] `TargetRecord.Windows` — `Public Function Windows() -> String`
+- [ ] `TargetRecord.Container` — `Public Function Container(String name) -> String`
+- [ ] `TargetRecord.Exit` — `Public Function Exit(String name) -> String`
+- [ ] `TargetRecord.Sample` — `Public Function Sample() -> Int`
+
+## Diagnostic.rx
+
+- [ ] `DiagnosticBag.Constructor` — `Public Constructor()`
+- [ ] `DiagnosticBag.Add` — `Public Function Add( DiagnosticSeverity severity, String code, String message, Int line, Int column, String expected, String actual, String correction ) -> Void`
+- [ ] `DiagnosticBag.Error` — `Public Function Error(String code, String message, Int line, Int column) -> Void`
+- [ ] `DiagnosticBag.Warning` — `Public Function Warning(String code, String message, Int line, Int column) -> Void`
+- [ ] `DiagnosticBag.TypeError` — `Public Function TypeError( String code, String message, Int line, Int column, String expected, String actual, String correction ) -> Void`
+- [ ] `DiagnosticBag.Count` — `Public Function Count() -> Int`
+- [ ] `DiagnosticBag.ErrorCount` — `Public Function ErrorCount() -> Int`
+- [ ] `DiagnosticBag.SyntaxErrorCount` — `Public Function SyntaxErrorCount() -> Int`
+- [ ] `DiagnosticBag.Truncate` — `Public Function Truncate(Int count) -> Void`
+- [ ] `DiagnosticBag.All` — `Public Function All() -> List<Diagnostic>`
+- [ ] `DiagnosticBag.FormatDiagnostic` — `Public Function FormatDiagnostic(Diagnostic item) -> String`
+- [ ] `DiagnosticBag.PaintLine` — `Public Function PaintLine(String line) -> String`
+
+## Emitter.rx
+
+- [ ] `Emitter.Constructor` — `Public Constructor()`
+- [ ] `Emitter.Emit` — `Public Function Emit(AstNode module) -> List<Byte>`
+- [ ] `Emitter.WriteNode` — `Private Function WriteNode(AstNode node) -> Void`
+- [ ] `Emitter.WriteOptional` — `Private Function WriteOptional(AstNode? node) -> Void`
+- [ ] `Emitter.WriteList` — `Private Function WriteList(List<AstNode> nodes) -> Void`
+- [ ] `Emitter.WriteString` — `Private Function WriteString(String text) -> Void`
+- [ ] `Emitter.WriteInt` — `Private Function WriteInt(Int value) -> Void`
+- [ ] `Emitter.WriteByte` — `Private Function WriteByte(Int value) -> Void`
+- [ ] `Emitter.Flag` — `Private Function Flag(Bool value) -> Int`
+
+## Interpreter.rx
+
+- [ ] `Value.Constructor` — `Public Constructor()`
+- [ ] `Interpreter.Constructor` — `Public Constructor()`
+- [ ] `Interpreter.SetConsole` — `Public Function SetConsole(Bool enabled, Int port) -> Void`
+- [ ] `Interpreter.SetCoverage` — `Public Function SetCoverage(Bool enabled) -> Void`
+- [ ] `Interpreter.SetRunGate` — `Public Function SetRunGate(Int startLine, Int endLine, Int breakLine, Bool trace) -> Void`
+- [ ] `Interpreter.SetDebugView` — `Public Function SetDebugView(Bool variables, Bool stack) -> Void`
+- [ ] `Interpreter.StatementCount` — `Public Function StatementCount() -> Int`
+- [ ] `Interpreter.CoverageText` — `Public Function CoverageText() -> String`
+- [ ] `Interpreter.ScopeText` — `Public Function ScopeText() -> String`
+- [ ] `Interpreter.FormatTrace` — `Public Function FormatTrace(Int line) -> String`
+- [ ] `Interpreter.StackText` — `Public Function StackText() -> String`
+- [ ] `Interpreter.Execute` — `Public Function Execute(AstNode module, List<String> arguments) -> Int`
+- [ ] `Interpreter.Lines` — `Public Function Lines() -> List<String>`
+- [ ] `Interpreter.RequireTests` — `Public Function RequireTests(String sourcePath, AstNode module) -> List<String>`
+- [ ] `Interpreter.RunScopedTests` — `Public Function RunScopedTests(String sourcePath, AstNode module, String scope, String name, Bool reportMissing) -> List<String>`
+- [ ] `Interpreter.MatchedTests` — `Public Function MatchedTests() -> Int`
+- [ ] `Interpreter.TargetKind` — `Public Function TargetKind(AstNode module, String name) -> String`
+- [ ] `Interpreter.RuntimeErrors` — `Public Function RuntimeErrors() -> List<String>`
+- [ ] `Interpreter.CollectTestNames` — `Private Function CollectTestNames(AstNode node, AstKind kind, List<String> names) -> Void`
+- [ ] `Interpreter.IsImported` — `Private Function IsImported(AstNode node) -> Bool`
+- [ ] `Interpreter.HasTestName` — `Private Function HasTestName(List<String> names, String name) -> Bool`
+- [ ] `Interpreter.RunParsedTests` — `Private Function RunParsedTests(AstNode node, List<String> errors) -> Void`
+- [ ] `Interpreter.SelectedTest` — `Private Function SelectedTest(AstNode test, String scope, String name) -> Bool`
+- [ ] `Interpreter.ClassOwnsFunction` — `Private Function ClassOwnsFunction(String className, String functionName) -> Bool`
+- [ ] `Interpreter.DeclaresType` — `Private Function DeclaresType(AstNode node, String name) -> Bool`
+- [ ] `Interpreter.RunOneTest` — `Private Function RunOneTest(AstNode test) -> String`
+- [ ] `Interpreter.TestTitle` — `Private Function TestTitle(AstNode test) -> String`
+- [ ] `Interpreter.ExpectsFailure` — `Private Function ExpectsFailure(AstNode test) -> Bool`
+- [ ] `Interpreter.RunChecks` — `Private Function RunChecks(AstNode test, Value actual, Bool called) -> String`
+- [ ] `Interpreter.RunCheck` — `Private Function RunCheck(AstNode test, AstNode check, Value actual, Bool called) -> String`
+- [ ] `Interpreter.Describe` — `Private Function Describe(Value value) -> String`
+- [ ] `Interpreter.FindTestFunction` — `Private Function FindTestFunction(String owner, String name) -> AstNode?`
+- [ ] `Interpreter.PrepareThis` — `Private Function PrepareThis(String owner) -> Void`
+- [ ] `Interpreter.BlankArgument` — `Private Function BlankArgument(AstNode parameter) -> Value`
+- [ ] `Interpreter.BlankValue` — `Private Function BlankValue(String typeName) -> Value`
+- [ ] `Interpreter.BlankObject` — `Private Function BlankObject(String typeName) -> Value`
+- [ ] `Interpreter.FieldDefault` — `Private Function FieldDefault(AstNode field) -> Value`
+- [ ] `Interpreter.RunConstructor` — `Private Function RunConstructor(String typeName, List<Value> arguments, Value existing) -> Value`
+- [ ] `Interpreter.RunDestructor` — `Private Function RunDestructor(String typeName, Value obj) -> Void`
+- [ ] `Interpreter.IsEmptyValue` — `Private Function IsEmptyValue(Value value) -> Bool`
+- [ ] `Interpreter.CompareValues` — `Private Function CompareValues(Value left, Value right) -> Int`
+- [ ] `Interpreter.CollectFunctions` — `Private Function CollectFunctions(AstNode node) -> Void`
+- [ ] `Interpreter.SkipEffect` — `Private Function SkipEffect(AstNode node) -> Bool`
+- [ ] `Interpreter.StopHere` — `Private Function StopHere(AstNode node) -> Bool`
+- [ ] `Interpreter.DebugStop` — `Private Function DebugStop(AstNode node) -> Void`
+- [ ] `Interpreter.ExecuteNode` — `Private Function ExecuteNode(AstNode node) -> Value`
+- [ ] `Interpreter.ExecuteBlock` — `Private Function ExecuteBlock(AstNode node) -> Value`
+- [ ] `Interpreter.ExecuteVariable` — `Private Function ExecuteVariable(AstNode node) -> Value`
+- [ ] `Interpreter.ExecuteFor` — `Private Function ExecuteFor(AstNode node) -> Value`
+- [ ] `Interpreter.ExecuteMatch` — `Private Function ExecuteMatch(AstNode node) -> Value`
+- [ ] `Interpreter.Evaluate` — `Private Function Evaluate(AstNode? node) -> Value`
+- [ ] `Interpreter.EvaluateBinary` — `Private Function EvaluateBinary(AstNode node) -> Value`
+- [ ] `Interpreter.CollectImportAliases` — `Private Function CollectImportAliases(AstNode node) -> Void`
+- [ ] `Interpreter.WalkPackage` — `Private Function WalkPackage(AstNode node) -> Void`
+- [ ] `Interpreter.PackageFunction` — `Private Function PackageFunction(String packageName, String member) -> Bool`
+- [ ] `Interpreter.PackageLeaf` — `Private Function PackageLeaf(String name) -> String`
+- [ ] `Interpreter.ImportPackage` — `Private Function ImportPackage(String name) -> String`
+- [ ] `Interpreter.CoreMember` — `Private Function CoreMember(String packageName, String member) -> Bool`
+- [ ] `Interpreter.CallPackage` — `Private Function CallPackage(String packageName, String member, List<Value> arguments) -> Value`
+- [ ] `Interpreter.EvaluateCall` — `Private Function EvaluateCall(AstNode node) -> Value`
+- [ ] `Interpreter.StringStatic` — `Private Function StringStatic(String name, List<Value> arguments) -> Value`
+- [ ] `Interpreter.TextCall` — `Private Function TextCall(String name, Value target, List<Value> arguments) -> Value`
+- [ ] `Interpreter.FindOperator` — `Private Function FindOperator(String key) -> Int`
+- [ ] `Interpreter.OperatorLibrary` — `Private Function OperatorLibrary(String name, List<Value> arguments) -> Value`
+- [ ] `Interpreter.CallFunction` — `Private Function CallFunction(AstNode function, List<Value> arguments) -> Value`
+- [ ] `Interpreter.PatternMatches` — `Private Function PatternMatches(AstNode pattern, Value scrutinee) -> Bool`
+- [ ] `Interpreter.BindPattern` — `Private Function BindPattern(AstNode pattern, Value scrutinee) -> Void`
+- [ ] `Interpreter.FindFunction` — `Private Function FindFunction(String name) -> AstNode?`
+- [ ] `Interpreter.FindCallable` — `Private Function FindCallable(String name, Int arity) -> AstNode?`
+- [ ] `Interpreter.Define` — `Private Function Define(String name, Value value) -> Void`
+- [ ] `Interpreter.Assign` — `Private Function Assign(String name, Value value) -> Void`
+- [ ] `Interpreter.TypeIndex` — `Private Function TypeIndex(String name) -> Int`
+- [ ] `Interpreter.FormatPlaces` — `Private Function FormatPlaces(String format) -> Int`
+- [ ] `Interpreter.IntegerText` — `Private Function IntegerText(String text) -> Bool`
+- [ ] `Interpreter.TryIntegerTag` — `Private Function TryIntegerTag(String text) -> String`
+- [ ] `Interpreter.TryInteger` — `Private Function TryInteger(Value target) -> Value`
+- [ ] `Interpreter.ConvertFloat` — `Private Function ConvertFloat(Int bits, List<Value> arguments) -> Value`
+- [ ] `Interpreter.MakeReference` — `Private Function MakeReference(AstNode node) -> Value`
+- [ ] `Interpreter.IsMutableReference` — `Private Function IsMutableReference(String text) -> Bool`
+- [ ] `Interpreter.ReferenceTarget` — `Private Function ReferenceTarget(String text) -> String`
+- [ ] `Interpreter.EnumOrdinal` — `Private Function EnumOrdinal(AstNode typeNode, String name) -> Int`
+- [ ] `Interpreter.LookupBuiltinEnum` — `Private Function LookupBuiltinEnum(String typeName, String memberName) -> Int`
+- [ ] `Interpreter.LookupAstKind` — `Private Function LookupAstKind(String name) -> Int`
+- [ ] `Interpreter.LookupTokenKind` — `Private Function LookupTokenKind(String name) -> Int`
+- [ ] `Interpreter.MakeEnumValue` — `Private Function MakeEnumValue(AstNode typeNode, String name, List<Value> arguments) -> Value`
+- [ ] `Interpreter.TakeFront` — `Private Function TakeFront(Value collection) -> Value`
+- [ ] `Interpreter.TakeBack` — `Private Function TakeBack(Value collection) -> Value`
+- [ ] `Interpreter.TypeMatches` — `Private Function TypeMatches(Value value, String expected) -> Bool`
+- [ ] `Interpreter.MakeRecord` — `Private Function MakeRecord(AstNode node) -> Value`
+- [ ] `Interpreter.MakeMap` — `Private Function MakeMap(AstNode node) -> Value`
+- [ ] `Interpreter.MakeSet` — `Private Function MakeSet(AstNode node) -> Value`
+- [ ] `Interpreter.MakeObject` — `Private Function MakeObject(AstNode node) -> Value`
+- [ ] `Interpreter.MakeObjectValue` — `Private Function MakeObjectValue(String typeName) -> Value`
+- [ ] `Interpreter.FieldIndex` — `Private Function FieldIndex(Value value, String name) -> Int`
+- [ ] `Interpreter.HasName` — `Private Function HasName(String name) -> Bool`
+- [ ] `Interpreter.Lookup` — `Private Function Lookup(String name) -> Value`
+- [ ] `Interpreter.FindMacro` — `Private Function FindMacro(String name) -> AstNode?`
+- [ ] `Interpreter.ExpandMacro` — `Private Function ExpandMacro(AstNode macro, AstNode call) -> Value`
+- [ ] `Interpreter.ExpandMacroNode` — `Private Function ExpandMacroNode(AstNode macro, AstNode call, AstNode node) -> Value`
+- [ ] `Interpreter.FindValue` — `Private Function FindValue(String name) -> Value`
+- [ ] `Interpreter.MakePromise` — `Private Function MakePromise() -> Value`
+- [ ] `Interpreter.IsPromiseCallback` — `Private Function IsPromiseCallback(String text) -> Bool`
+- [ ] `Interpreter.MakePromiseCall` — `Private Function MakePromiseCall(AstNode node) -> Value`
+- [ ] `Interpreter.SettlePromise` — `Private Function SettlePromise(Value callee, List<Value> supplied) -> Value`
+- [ ] `Interpreter.ReadLegacyText` — `Private Function ReadLegacyText(AstNode node) -> String`
+- [ ] `Interpreter.IsTaskLibrary` — `Private Function IsTaskLibrary(String owner, String name) -> Bool`
+- [ ] `Interpreter.TaskLibraryValue` — `Private Function TaskLibraryValue(String owner, String name, List<Value> supplied) -> Value`
+- [ ] `Interpreter.MakeAlias` — `Private Function MakeAlias(String name) -> Value`
+- [ ] `Interpreter.AliasTarget` — `Private Function AliasTarget(String text) -> String`
+- [ ] `Interpreter.PushScope` — `Private Function PushScope() -> Void`
+- [ ] `Interpreter.PopScope` — `Private Function PopScope() -> Void`
+- [ ] `Interpreter.MakeInt` — `Private Function MakeInt(Int number) -> Value`
+- [ ] `Interpreter.MakeFloatBits` — `Private Function MakeFloatBits(Int bits) -> Value`
+- [ ] `Interpreter.ParseFloat` — `Private Function ParseFloat(String text) -> Value`
+- [ ] `Interpreter.AdaptNumeric` — `Private Function AdaptNumeric(String typeName, Value value, AstNode? initializer) -> Value`
+- [ ] `Interpreter.NumericFrom` — `Private Function NumericFrom(String typeName, AstNode node, List<Value> arguments) -> Value`
+- [ ] `Interpreter.NumericText` — `Private Function NumericText(Value source) -> String`
+- [ ] `Interpreter.NumericMax` — `Private Function NumericMax(String name) -> Int`
+- [ ] `Interpreter.SaturatingAdd` — `Private Function SaturatingAdd(String name, Int left, Int right) -> Int`
+- [ ] `Interpreter.WrapAdd` — `Private Function WrapAdd(Int left, Int right) -> Int`
+- [ ] `Interpreter.IsNumericOwner` — `Private Function IsNumericOwner(String typeName) -> Bool`
+- [ ] `Interpreter.BitWidth` — `Private Function BitWidth(String typeName) -> Int`
+- [ ] `Interpreter.IsWideUnsigned` — `Private Function IsWideUnsigned(String typeName) -> Bool`
+- [ ] `Interpreter.MakeWidth` — `Private Function MakeWidth(String typeName, Int number) -> Value`
+- [ ] `Interpreter.Mask` — `Private Function Mask(Int number, Int mask) -> Int`
+- [ ] `Interpreter.SignExtend` — `Private Function SignExtend(Int number, Int bits) -> Int`
+- [ ] `Interpreter.FixedText` — `Private Function FixedText(String text, Int places) -> String`
+- [ ] `Interpreter.AddNumeric` — `Private Function AddNumeric(String digits) -> String`
+- [ ] `Interpreter.FloatBits` — `Private Function FloatBits(Value value) -> Int`
+- [ ] `Interpreter.EvaluateFloat` — `Private Function EvaluateFloat(String operator, Value left, Value right) -> Value`
+- [ ] `Interpreter.MakeBool` — `Private Function MakeBool(Bool number) -> Value`
+- [ ] `Interpreter.MakeText` — `Private Function MakeText(String text) -> Value`
+- [ ] `Interpreter.MakeNull` — `Private Function MakeNull() -> Value`
+- [ ] `Interpreter.MakeVoid` — `Private Function MakeVoid() -> Value`
+- [ ] `Interpreter.MakeArray` — `Private Function MakeArray() -> Value`
+- [ ] `Interpreter.MakeFunction` — `Private Function MakeFunction(AstNode node) -> Value`
+- [ ] `Interpreter.IsTruthy` — `Private Function IsTruthy(Value value) -> Bool`
+- [ ] `Interpreter.Same` — `Private Function Same(Value left, Value right) -> Bool`
+- [ ] `Interpreter.StandardLibrary` — `Private Function StandardLibrary(AstNode node, List<Value> arguments) -> Value`
+- [ ] `Interpreter.Display` — `Private Function Display(Value value) -> String`
+- [ ] `Interpreter.ParseF64` — `Private Extern Function ParseF64(String text) -> Int;`
+- [ ] `Interpreter.F32Parse` — `Private Extern Function F32Parse(String text) -> Int;`
+- [ ] `Interpreter.TextF64` — `Private Extern Function TextF64(Int bits) -> String;`
+- [ ] `Interpreter.FloatFromInt` — `Private Extern Function FloatFromInt(Int value) -> Int;`
+- [ ] `Interpreter.F64Add` — `Private Extern Function F64Add(Int left, Int right) -> Int;`
+- [ ] `Interpreter.F64Sub` — `Private Extern Function F64Sub(Int left, Int right) -> Int;`
+- [ ] `Interpreter.F64Mul` — `Private Extern Function F64Mul(Int left, Int right) -> Int;`
+- [ ] `Interpreter.F64Div` — `Private Extern Function F64Div(Int left, Int right) -> Int;`
+- [ ] `Interpreter.F64Neg` — `Private Extern Function F64Neg(Int bits) -> Int;`
+- [ ] `Interpreter.F64Cmp` — `Private Extern Function F64Cmp(Int left, Int right) -> Int;`
+- [ ] `Interpreter.FloatToInt` — `Private Extern Function FloatToInt(Int bits) -> Int;`
+- [ ] `Interpreter.F64ToIntMode` — `Private Extern Function F64ToIntMode(Int bits, Int mode) -> Int;`
+- [ ] `Interpreter.F64ToIntChecked` — `Private Extern Function F64ToIntChecked(Int bits) -> Int;`
+- [ ] `Interpreter.F64Format` — `Private Extern Function F64Format(Int bits, String format) -> String;`
+- [ ] `Interpreter.U64Parse` — `Private Extern Function U64Parse(String text) -> Int;`
+- [ ] `Interpreter.F16Parse` — `Private Extern Function F16Parse(String text) -> Int;`
+- [ ] `Interpreter.ReadLine` — `Private Extern Function ReadLine() -> String;`
+- [ ] `Interpreter.ClockMillis` — `Private Extern Function ClockMillis() -> Int;`
+- [ ] `Interpreter.HostSystem` — `Private Extern Function HostSystem() -> String;`
+- [ ] `Interpreter.HostArchitecture` — `Private Extern Function HostArchitecture() -> String;`
+- [ ] `Interpreter.ReadConsoleLine` — `Private Extern Function ReadConsoleLine() -> String;`
+- [ ] `Interpreter.BitAnd` — `Private Extern Function BitAnd(Int left, Int right) -> Int;`
+- [ ] `Interpreter.BitOr` — `Private Extern Function BitOr(Int left, Int right) -> Int;`
+- [ ] `Interpreter.BitXor` — `Private Extern Function BitXor(Int left, Int right) -> Int;`
+- [ ] `Interpreter.Shl` — `Private Extern Function Shl(Int left, Int right) -> Int;`
+- [ ] `Interpreter.Shr` — `Private Extern Function Shr(Int left, Int right) -> Int;`
+
+## Interpreter/Bytecode.rx
+
+- [ ] `RbcProgram.Constructor` — `Public Constructor()`
+- [ ] `RbcProgram.Compile` — `Public Function Compile(AstNode module) -> List<Int>`
+- [ ] `RbcProgram.Covered` — `Public Function Covered() -> Bool`
+- [ ] `RbcProgram.Run` — `Public Function Run(List<Int> image) -> Int`
+- [ ] `RbcProgram.Lines` — `Public Function Lines() -> List<String>`
+- [ ] `RbcProgram.ReturnResult` — `Public Function ReturnResult() -> Int`
+- [ ] `RbcProgram.AddResult` — `Public Function AddResult() -> Int`
+- [ ] `RbcProgram.HelloResult` — `Public Function HelloResult() -> Int`
+- [ ] `RbcProgram.Reset` — `Private Function Reset() -> Void`
+- [ ] `RbcProgram.ClearVm` — `Private Function ClearVm() -> Void`
+- [ ] `RbcProgram.CompileFunction` — `Private Function CompileFunction(AstNode node) -> Void`
+- [ ] `RbcProgram.Block` — `Private Function Block(AstNode node) -> Void`
+- [ ] `RbcProgram.Statement` — `Private Function Statement(AstNode node) -> Void`
+- [ ] `RbcProgram.Eval` — `Private Function Eval(AstNode node) -> Int`
+- [ ] `RbcProgram.EvalCall` — `Private Function EvalCall(AstNode node) -> Int`
+- [ ] `RbcProgram.Finish` — `Private Function Finish() -> List<Int>`
+- [ ] `RbcProgram.AddString` — `Private Function AddString(String text) -> Int`
+- [ ] `RbcProgram.Emit` — `Private Function Emit(Int op, Int a, Int b, Int c, Int imm) -> Int`
+- [ ] `RbcProgram.Patch` — `Private Function Patch(Int at, Int imm) -> Void`
+- [ ] `RbcProgram.Here` — `Private Function Here() -> Int`
+- [ ] `RbcProgram.Reg` — `Private Function Reg(String name) -> Int`
+- [ ] `RbcProgram.Fresh` — `Private Function Fresh() -> Int`
+- [ ] `RbcProgram.SetKind` — `Private Function SetKind(Int reg, Int kind) -> Void`
+- [ ] `RbcProgram.KindOf` — `Private Function KindOf(Int reg) -> Int`
+- [ ] `RbcProgram.FindName` — `Private Function FindName(String name) -> Int`
+- [ ] `RbcProgram.HelloModule` — `Private Function HelloModule() -> AstNode`
+- [ ] `RbcProgram.Decode` — `Private Function Decode() -> Bool`
+- [ ] `RbcProgram.Execute` — `Private Function Execute() -> Int`
+- [ ] `RbcProgram.Enter` — `Private Function Enter(Int count) -> Int`
+- [ ] `RbcProgram.FindVm` — `Private Function FindVm(String name) -> Int`
+- [ ] `RbcProgram.ReadByte` — `Private Function ReadByte() -> Int`
+- [ ] `RbcProgram.ReadU16` — `Private Function ReadU16() -> Int`
+- [ ] `RbcProgram.ReadU32` — `Private Function ReadU32() -> Int`
+- [ ] `RbcProgram.ReadI32` — `Private Function ReadI32() -> Int`
+- [ ] `RbcProgram.ReadText` — `Private Function ReadText(Int length) -> String`
+- [ ] `RbcProgram.PushU16` — `Private Function PushU16(List<Int> target, Int value) -> Void`
+- [ ] `RbcProgram.PushU32` — `Private Function PushU32(List<Int> target, Int value) -> Void`
+
+## Interpreter/Machine.rx
+
+- [ ] `RbcMachine.Constructor` — `Public Constructor()`
+- [ ] `RbcMachine.Run` — `Public Function Run(List<Int> image) -> Int`
+- [ ] `RbcMachine.Lines` — `Public Function Lines() -> List<String>`
+- [ ] `RbcMachine.SampleReturn` — `Public Function SampleReturn() -> Int`
+- [ ] `RbcMachine.SampleAdd` — `Public Function SampleAdd() -> Int`
+- [ ] `RbcMachine.SamplePrint` — `Public Function SamplePrint() -> Int`
+- [ ] `RbcMachine.SampleLoop` — `Public Function SampleLoop() -> Int`
+- [ ] `RbcMachine.Reset` — `Private Function Reset() -> Void`
+- [ ] `RbcMachine.Decode` — `Private Function Decode() -> Bool`
+- [ ] `RbcMachine.Execute` — `Private Function Execute() -> Int`
+- [ ] `RbcMachine.Enter` — `Private Function Enter(Int count) -> Int`
+- [ ] `RbcMachine.Find` — `Private Function Find(String name) -> Int`
+- [ ] `RbcMachine.ReadByte` — `Private Function ReadByte() -> Int`
+- [ ] `RbcMachine.ReadU16` — `Private Function ReadU16() -> Int`
+- [ ] `RbcMachine.ReadU32` — `Private Function ReadU32() -> Int`
+- [ ] `RbcMachine.ReadI32` — `Private Function ReadI32() -> Int`
+- [ ] `RbcMachine.ReadText` — `Private Function ReadText(Int length) -> String`
+- [ ] `RbcMachine.Wrap` — `Private Function Wrap(String name, Int regs, List<Int> code, List<String> texts) -> List<Int>`
+- [ ] `RbcMachine.PushByte` — `Private Function PushByte(List<Int> target, Int value) -> Void`
+- [ ] `RbcMachine.OpInto` — `Private Function OpInto(List<Int> code, Int op, Int a, Int b, Int c, Int imm) -> Void`
+- [ ] `RbcMachine.PushU16` — `Private Function PushU16(List<Int> target, Int value) -> Void`
+- [ ] `RbcMachine.PushU32` — `Private Function PushU32(List<Int> target, Int value) -> Void`
+
+## Lexer.rx
+
+- [ ] `Lexer.Constructor` — `Public Constructor(String source, DiagnosticBag diagnostics)`
+- [ ] `Lexer.Tokenize` — `Public Function Tokenize() -> List<Token>`
+- [ ] `Lexer.Register` — `Private Function Register(String canonical, TokenKind kind) -> Void`
+- [ ] `Lexer.RegisterKeywords` — `Private Function RegisterKeywords() -> Void`
+- [ ] `Lexer.SkipTrivia` — `Private Function SkipTrivia() -> Void`
+- [ ] `Lexer.ReadToken` — `Private Function ReadToken() -> Void`
+- [ ] `Lexer.ReadIdentifierOrKeyword` — `Private Function ReadIdentifierOrKeyword() -> Void`
+- [ ] `Lexer.ReadNumber` — `Private Function ReadNumber() -> Void`
+- [ ] `Lexer.ReadString` — `Private Function ReadString(Bool interpolated, Bool raw) -> Void`
+- [ ] `Lexer.ReadCharLiteral` — `Private Function ReadCharLiteral() -> Void`
+- [ ] `Lexer.ReadOperatorOrDelimiter` — `Private Function ReadOperatorOrDelimiter() -> Void`
+- [ ] `Lexer.TakeFixed` — `Private Function TakeFixed(TokenKind kind, Int length) -> Void`
+- [ ] `Lexer.Add` — `Private Function Add(TokenKind kind, String text, Bool interpolated, Bool raw, Bool multiline) -> Void`
+- [ ] `Lexer.AdvanceChar` — `Private Function AdvanceChar() -> Void`
+- [ ] `Lexer.PeekChar` — `Private Function PeekChar(Int offset) -> Char`
+- [ ] `Lexer.StartsWith` — `Private Function StartsWith(String text) -> Bool`
+- [ ] `Lexer.IsDigit` — `Private Function IsDigit(Char character) -> Bool`
+- [ ] `Lexer.IsIdentifierStart` — `Private Function IsIdentifierStart(Char character) -> Bool`
+- [ ] `Lexer.IsIdentifierPart` — `Private Function IsIdentifierPart(Char character) -> Bool`
+- [ ] `Lexer.IsSuffixChar` — `Private Function IsSuffixChar(Char character) -> Bool`
+- [ ] `Lexer.IsCustomOperatorChar` — `Private Function IsCustomOperatorChar(Char character) -> Bool`
+
+## NameChecker.rx
+
+- [ ] `NameChecker.Constructor` — `Public Constructor(DiagnosticBag diagnostics, Bool enabled)`
+- [ ] `NameChecker.Check` — `Public Function Check(AstNode module, String fileName) -> Void`
+- [ ] `NameChecker.CheckFileName` — `Private Function CheckFileName(String fileName) -> Void`
+- [ ] `NameChecker.Walk` — `Private Function Walk(AstNode node) -> Void`
+- [ ] `NameChecker.RequireCamel` — `Private Function RequireCamel(String name, Int line, Int column, String label) -> Void`
+- [ ] `NameChecker.RequirePascal` — `Private Function RequirePascal(String name, Int line, Int column, String label) -> Void`
+- [ ] `NameChecker.RequireConstant` — `Private Function RequireConstant(String name, Int line, Int column) -> Void`
+- [ ] `NameChecker.IsCamelCase` — `Private Function IsCamelCase(String name) -> Bool`
+- [ ] `NameChecker.IsPascalCase` — `Private Function IsPascalCase(String name) -> Bool`
+- [ ] `NameChecker.IsConstantCase` — `Private Function IsConstantCase(String name) -> Bool`
+- [ ] `NameChecker.CheckAcronyms` — `Private Function CheckAcronyms(String name, Int line, Int column) -> Void`
+- [ ] `NameChecker.MatchAcronym` — `Private Function MatchAcronym(String name, Int index) -> String`
+- [ ] `NameChecker.HasModifier` — `Private Function HasModifier(AstNode node, String name) -> Bool`
+
+## Parser.rx
+
+- [ ] `Parser.Constructor` — `Public Constructor(List<Token> tokens, DiagnosticBag diagnostics)`
+- [ ] `Parser.Parse` — `Public Function Parse() -> AstNode`
+- [ ] `Parser.ParseItem` — `Private Function ParseItem() -> AstNode`
+- [ ] `Parser.ParseItemAfterModifiers` — `Private Function ParseItemAfterModifiers(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseTest` — `Private Function ParseTest(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseTestSections` — `Private Function ParseTestSections(AstNode node) -> Void`
+- [ ] `Parser.ParseTestCase` — `Private Function ParseTestCase(AstNode parent) -> AstNode`
+- [ ] `Parser.ParseTestCheck` — `Private Function ParseTestCheck(String label) -> AstNode`
+- [ ] `Parser.IsTestLabel` — `Private Function IsTestLabel(String name) -> Bool`
+- [ ] `Parser.IsTestCheck` — `Private Function IsTestCheck(String name) -> Bool`
+- [ ] `Parser.ParsePackage` — `Private Function ParsePackage(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseImport` — `Private Function ParseImport(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParsePermissions` — `Private Function ParsePermissions(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseLetVar` — `Private Function ParseLetVar(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseConst` — `Private Function ParseConst(List<String> modifiers) -> AstNode`
+- [ ] `Parser.LooksLikeTypedTupleBinding` — `Private Function LooksLikeTypedTupleBinding() -> Bool`
+- [ ] `Parser.ParseTypedTupleBinding` — `Private Function ParseTypedTupleBinding(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseTypedVariable` — `Private Function ParseTypedVariable(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseExtraDeclarators` — `Private Function ParseExtraDeclarators(AstNode node) -> Void`
+- [ ] `Parser.ParseFunction` — `Private Function ParseFunction(List<String> modifiers, Bool requireName) -> AstNode`
+- [ ] `Parser.ParseGenericParameters` — `Private Function ParseGenericParameters(AstNode node) -> Void`
+- [ ] `Parser.ParseGenericParameterList` — `Private Function ParseGenericParameterList(List<AstNode> target) -> Void`
+- [ ] `Parser.ParseParameterList` — `Private Function ParseParameterList() -> List<AstNode>`
+- [ ] `Parser.ParseParameter` — `Private Function ParseParameter() -> AstNode`
+- [ ] `Parser.ParseWhere` — `Private Function ParseWhere(AstNode node) -> Void`
+- [ ] `Parser.ParseExplain` — `Private Function ParseExplain() -> AstNode`
+- [ ] `Parser.ParseTypeDeclaration` — `Private Function ParseTypeDeclaration(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseBaseReference` — `Private Function ParseBaseReference() -> AstNode`
+- [ ] `Parser.ParseTypeBody` — `Private Function ParseTypeBody(AstNode typeNode) -> Void`
+- [ ] `Parser.ParseMember` — `Private Function ParseMember(AstNode owner, List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseField` — `Private Function ParseField(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseConstructor` — `Private Function ParseConstructor(List<String> modifiers) -> AstNode`
+- [ ] `Parser.IsNamedConstructor` — `Private Function IsNamedConstructor(String typeName) -> Bool`
+- [ ] `Parser.ParseNamedConstructor` — `Private Function ParseNamedConstructor(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseDestructor` — `Private Function ParseDestructor(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseEnumBody` — `Private Function ParseEnumBody(AstNode enumNode) -> Void`
+- [ ] `Parser.ParseImplement` — `Private Function ParseImplement(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseConnect` — `Private Function ParseConnect(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseTypeAlias` — `Private Function ParseTypeAlias(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseOperator` — `Private Function ParseOperator(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseMacro` — `Private Function ParseMacro(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseExtern` — `Private Function ParseExtern(List<String> modifiers) -> AstNode`
+- [ ] `Parser.ParseAttributeList` — `Private Function ParseAttributeList() -> List<AstNode>`
+- [ ] `Parser.ParseAttribute` — `Private Function ParseAttribute() -> AstNode`
+- [ ] `Parser.ParseModifierList` — `Private Function ParseModifierList() -> List<String>`
+- [ ] `Parser.ParseQualifiedName` — `Private Function ParseQualifiedName() -> String`
+- [ ] `Parser.ParseIdentifierText` — `Private Function ParseIdentifierText(String message) -> String`
+- [ ] `Parser.ParseAnyName` — `Private Function ParseAnyName() -> String`
+- [ ] `Parser.IsWord` — `Private Function IsWord(String text) -> Bool`
+- [ ] `Parser.ParseOperatorTokenText` — `Private Function ParseOperatorTokenText() -> String`
+- [ ] `Parser.RememberOperator` — `Private Function RememberOperator(String symbol, Int precedence, Bool rightAssociative) -> Void`
+- [ ] `Parser.IsFunctionStart` — `Private Function IsFunctionStart(List<String> modifiers) -> Bool`
+- [ ] `Parser.IsUntypedName` — `Private Function IsUntypedName() -> Bool`
+- [ ] `Parser.IsTypeDeclarationKeyword` — `Private Function IsTypeDeclarationKeyword(TokenKind kind) -> Bool`
+- [ ] `Parser.IsModifier` — `Private Function IsModifier(TokenKind kind) -> Bool`
+- [ ] `Parser.ModifierHas` — `Private Function ModifierHas(List<String> modifiers, String name) -> Bool`
+- [ ] `Parser.CopyModifiers` — `Private Function CopyModifiers(AstNode node, List<String> modifiers) -> Void`
+- [ ] `Parser.AcceptSemicolon` — `Private Function AcceptSemicolon() -> Void`
+- [ ] `Parser.Peek` — `Private Function Peek() -> Token`
+- [ ] `Parser.Look` — `Private Function Look(Int offset) -> Token`
+- [ ] `Parser.Previous` — `Private Function Previous() -> Token`
+- [ ] `Parser.IsAtEnd` — `Private Function IsAtEnd() -> Bool`
+- [ ] `Parser.Check` — `Private Function Check(TokenKind kind) -> Bool`
+- [ ] `Parser.Match` — `Private Function Match(TokenKind kind) -> Bool`
+- [ ] `Parser.Advance` — `Private Function Advance() -> Token`
+- [ ] `Parser.Expect` — `Private Function Expect(TokenKind kind, String message) -> Token`
+- [ ] `Parser.ConsumeGreater` — `Private Function ConsumeGreater(String message) -> Bool`
+- [ ] `Parser.Error` — `Private Function Error(String code, String message) -> Void`
+- [ ] `Parser.Make` — `Private Function Make(AstKind kind, Token start) -> AstNode`
+- [ ] `Parser.Finish` — `Private Function Finish(AstNode node, Token start) -> AstNode`
+
+## ParserExpressions.rx
+
+- [ ] `Parser.ParseExpressionOnly` — `Public Function ParseExpressionOnly() -> AstNode`
+- [ ] `Parser.ParseExpression` — `Private Function ParseExpression() -> AstNode`
+- [ ] `Parser.ParsePrecedence` — `Private Function ParsePrecedence(Int minimum) -> AstNode`
+- [ ] `Parser.ParseUnary` — `Private Function ParseUnary() -> AstNode`
+- [ ] `Parser.ParsePrimary` — `Private Function ParsePrimary() -> AstNode`
+- [ ] `Parser.ParsePostfix` — `Private Function ParsePostfix(AstNode left) -> AstNode`
+- [ ] `Parser.ParseStringLiteral` — `Private Function ParseStringLiteral() -> AstNode`
+- [ ] `Parser.SplitInterpolation` — `Private Function SplitInterpolation(AstNode node, String text) -> Void`
+- [ ] `Parser.ParseArrayLiteral` — `Private Function ParseArrayLiteral() -> AstNode`
+- [ ] `Parser.ParseBraceLiteral` — `Private Function ParseBraceLiteral() -> AstNode`
+- [ ] `Parser.ParseObjectLiteral` — `Private Function ParseObjectLiteral(AstNode typeName) -> AstNode`
+- [ ] `Parser.ParseLambda` — `Private Function ParseLambda(Bool isAsync) -> AstNode`
+- [ ] `Parser.ParseParenLambda` — `Private Function ParseParenLambda(Bool isAsync) -> AstNode`
+- [ ] `Parser.ParseArgumentList` — `Private Function ParseArgumentList() -> List<AstNode>`
+- [ ] `Parser.ParseArgument` — `Private Function ParseArgument() -> AstNode`
+- [ ] `Parser.ParseType` — `Private Function ParseType() -> AstNode`
+- [ ] `Parser.ParseTypeSuffix` — `Private Function ParseTypeSuffix(AstNode type) -> AstNode`
+- [ ] `Parser.ParseTypeAtom` — `Private Function ParseTypeAtom() -> AstNode`
+- [ ] `Parser.ParseTypeArgument` — `Private Function ParseTypeArgument() -> AstNode`
+- [ ] `Parser.TryAttachGeneric` — `Private Function TryAttachGeneric(AstNode node) -> Void`
+- [ ] `Parser.GenericFollows` — `Private Function GenericFollows() -> Bool`
+- [ ] `Parser.LooksLikeTypedVariable` — `Private Function LooksLikeTypedVariable() -> Bool`
+- [ ] `Parser.StartsTypeAtCursor` — `Private Function StartsTypeAtCursor() -> Bool`
+- [ ] `Parser.SkipTypeLook` — `Private Function SkipTypeLook() -> Bool`
+- [ ] `Parser.SkipTypeSuffixLook` — `Private Function SkipTypeSuffixLook() -> Void`
+- [ ] `Parser.SkipTypeAtom` — `Private Function SkipTypeAtom() -> Bool`
+- [ ] `Parser.SkipAngles` — `Private Function SkipAngles() -> Bool`
+- [ ] `Parser.SkipNest` — `Private Function SkipNest(TokenKind openKind, TokenKind closeKind) -> Bool`
+- [ ] `Parser.LookKind` — `Private Function LookKind() -> TokenKind`
+- [ ] `Parser.BinaryPrecedence` — `Private Function BinaryPrecedence(Token token) -> Int`
+- [ ] `Parser.CustomPrecedence` — `Private Function CustomPrecedence(String text) -> Int`
+- [ ] `Parser.IsRightAssociative` — `Private Function IsRightAssociative(Token token) -> Bool`
+- [ ] `Parser.IsAssignment` — `Private Function IsAssignment(TokenKind kind) -> Bool`
+- [ ] `Parser.IsPrefixOperator` — `Private Function IsPrefixOperator(TokenKind kind) -> Bool`
+- [ ] `Parser.IsExpressionStop` — `Private Function IsExpressionStop(TokenKind kind) -> Bool`
+- [ ] `Parser.StartsExpression` — `Private Function StartsExpression(TokenKind kind) -> Bool`
+- [ ] `Parser.IsLambdaAhead` — `Private Function IsLambdaAhead() -> Bool`
+- [ ] `Parser.BraceIsObjectLiteral` — `Private Function BraceIsObjectLiteral() -> Bool`
+- [ ] `Parser.IsOperatorToken` — `Private Function IsOperatorToken(TokenKind kind) -> Bool`
+- [ ] `Parser.IsPrimaryName` — `Private Function IsPrimaryName(TokenKind kind) -> Bool`
+- [ ] `Parser.IsTypeKeyword` — `Private Function IsTypeKeyword(TokenKind kind) -> Bool`
+- [ ] `Parser.IsNameKeyword` — `Private Function IsNameKeyword(TokenKind kind) -> Bool`
+
+## ParserStatements.rx
+
+- [ ] `Parser.ParseBlock` — `Private Function ParseBlock() -> AstNode`
+- [ ] `Parser.ParseStatement` — `Private Function ParseStatement() -> AstNode`
+- [ ] `Parser.ParseIf` — `Private Function ParseIf() -> AstNode`
+- [ ] `Parser.ParseCondition` — `Private Function ParseCondition() -> AstNode`
+- [ ] `Parser.ParseBody` — `Private Function ParseBody() -> AstNode`
+- [ ] `Parser.ParseMatch` — `Private Function ParseMatch() -> AstNode`
+- [ ] `Parser.ParseMatchArm` — `Private Function ParseMatchArm() -> AstNode`
+- [ ] `Parser.ParsePattern` — `Private Function ParsePattern() -> AstNode`
+- [ ] `Parser.ParseFor` — `Private Function ParseFor() -> AstNode`
+- [ ] `Parser.ParseForClause` — `Private Function ParseForClause() -> AstNode`
+- [ ] `Parser.ForHeaderIsCStyle` — `Private Function ForHeaderIsCStyle() -> Bool`
+- [ ] `Parser.ParseWhile` — `Private Function ParseWhile() -> AstNode`
+- [ ] `Parser.ParseDoWhile` — `Private Function ParseDoWhile() -> AstNode`
+- [ ] `Parser.ParseRepeat` — `Private Function ParseRepeat() -> AstNode`
+- [ ] `Parser.ParseLoop` — `Private Function ParseLoop() -> AstNode`
+- [ ] `Parser.ParseSimple` — `Private Function ParseSimple(AstKind kind) -> AstNode`
+- [ ] `Parser.ParseReturn` — `Private Function ParseReturn() -> AstNode`
+- [ ] `Parser.ParseYield` — `Private Function ParseYield() -> AstNode`
+- [ ] `Parser.ParseThrow` — `Private Function ParseThrow() -> AstNode`
+- [ ] `Parser.ParseTry` — `Private Function ParseTry() -> AstNode`
+- [ ] `Parser.ParseDefer` — `Private Function ParseDefer() -> AstNode`
+- [ ] `Parser.ParseUsing` — `Private Function ParseUsing() -> AstNode`
+- [ ] `Parser.ParseUnsafe` — `Private Function ParseUnsafe() -> AstNode`
+- [ ] `Parser.ParseLock` — `Private Function ParseLock() -> AstNode`
+- [ ] `Parser.ParseGoto` — `Private Function ParseGoto() -> AstNode`
+- [ ] `Parser.ParseAsm` — `Private Function ParseAsm() -> AstNode`
+- [ ] `Parser.IsLiteralToken` — `Private Function IsLiteralToken(TokenKind kind) -> Bool`
+
+## ProjectSystem.rx
+
+- [ ] `ProjectSystem.ClockMillis` — `Private Extern Function ClockMillis() -> Int;`
+- [ ] `ProjectSystem.ParallelRun` — `Private Extern Function ParallelRun(String script) -> String;`
+- [ ] `ProjectSystem.ToolPath` — `Private Extern Function ToolPath(String name) -> String;`
+- [ ] `ProjectSystem.ParallelTool` — `Private Extern Function ParallelTool(String tool, String script) -> String;`
+- [ ] `ProjectSystem.UnicodeTerminal` — `Private Extern Function UnicodeTerminal() -> Bool;`
+- [ ] `ProjectNode.Constructor` — `Public Constructor()`
+- [ ] `ProjectEngine.Constructor` — `Public Constructor()`
+- [ ] `ProjectEngine.Run` — `Public Function Run(List<String> args) -> ExecutionResult`
+- [ ] `ProjectEngine.ReadOptions` — `Private Function ReadOptions(List<String> args) -> Void`
+- [ ] `ProjectEngine.CommandOf` — `Private Function CommandOf(List<String> args) -> String`
+- [ ] `ProjectEngine.CanonicalTask` — `Private Function CanonicalTask(String command) -> String`
+- [ ] `ProjectEngine.FindProject` — `Private Function FindProject() -> String`
+- [ ] `ProjectEngine.ParentDirectory` — `Private Function ParentDirectory(String path) -> String`
+- [ ] `ProjectEngine.DefineVariable` — `Private Function DefineVariable(String name, String value) -> Void`
+- [ ] `ProjectEngine.LookupVariable` — `Private Function LookupVariable(String name) -> String`
+- [ ] `ProjectEngine.HasVariable` — `Private Function HasVariable(String name) -> Bool`
+- [ ] `ProjectEngine.CollectVariables` — `Private Function CollectVariables(ProjectNode root) -> Void`
+- [ ] `ProjectEngine.CollectFrom` — `Private Function CollectFrom(ProjectNode node) -> Void`
+- [ ] `ProjectEngine.Resolve` — `Private Function Resolve(ProjectNode node) -> Void`
+- [ ] `ProjectEngine.ResolveText` — `Private Function ResolveText(String text) -> String`
+- [ ] `ProjectEngine.FindFunction` — `Private Function FindFunction(String name) -> ProjectNode`
+- [ ] `ProjectEngine.Validate` — `Private Function Validate(ProjectNode root) -> String`
+- [ ] `ProjectEngine.KnownType` — `Private Function KnownType(String projectType) -> Bool`
+- [ ] `ProjectEngine.PrintHelp` — `Private Function PrintHelp() -> Void`
+- [ ] `ProjectEngine.PrintInfo` — `Private Function PrintInfo(ProjectNode root) -> Void`
+- [ ] `ProjectEngine.PrintTasks` — `Private Function PrintTasks(ProjectNode root) -> Void`
+- [ ] `ProjectEngine.ProjectOf` — `Private Function ProjectOf(ProjectNode root) -> ProjectNode`
+- [ ] `ProjectEngine.ExecuteTask` — `Private Function ExecuteTask(ProjectNode root, String taskName) -> Bool`
+- [ ] `ProjectEngine.FindTask` — `Private Function FindTask(ProjectNode tasks, String taskName) -> ProjectNode`
+- [ ] `ProjectEngine.RunTask` — `Private Function RunTask(ProjectNode project, ProjectNode task, List<String> stack) -> Bool`
+- [ ] `ProjectEngine.TaskAllows` — `Private Function TaskAllows(ProjectNode node) -> Bool`
+- [ ] `ProjectEngine.ConditionMatches` — `Private Function ConditionMatches(String expression) -> Bool`
+- [ ] `ProjectEngine.CompileSources` — `Private Function CompileSources(ProjectNode project) -> Bool`
+- [ ] `ProjectEngine.SelfCompile` — `Private Function SelfCompile(ProjectNode project) -> Bool`
+- [ ] `ProjectEngine.IsCompilerSource` — `Private Function IsCompilerSource(String relative) -> Bool`
+- [ ] `ProjectEngine.SelfImage` — `Private Function SelfImage(ProjectNode project, List<String> files, String skip, String output) -> Bool`
+- [ ] `ProjectEngine.CompileParallel` — `Private Function CompileParallel(ProjectNode project, List<String> names, String entry) -> Bool`
+- [ ] `ProjectEngine.CompileOne` — `Private Function CompileOne(ProjectNode project, String relative, Bool entry) -> Bool`
+- [ ] `ProjectEngine.SourceFiles` — `Private Function SourceFiles(ProjectNode project) -> List<String>`
+- [ ] `ProjectEngine.MatchesAny` — `Private Function MatchesAny(String path, List<String> patterns) -> Bool`
+- [ ] `ProjectEngine.MatchPattern` — `Private Function MatchPattern(String path, String pattern) -> Bool`
+- [ ] `ProjectEngine.MatchParts` — `Private Function MatchParts(List<String> pathParts, Int pathIndex, List<String> patternParts, Int patternIndex) -> Bool`
+- [ ] `ProjectEngine.MatchSegment` — `Private Function MatchSegment(String text, String pattern) -> Bool`
+- [ ] `ProjectEngine.Split` — `Private Function Split(String path) -> List<String>`
+- [ ] `ProjectEngine.EntryFile` — `Private Function EntryFile(ProjectNode project, List<String> files) -> String`
+- [ ] `ProjectEngine.OutputDirectory` — `Private Function OutputDirectory(ProjectNode project) -> String`
+- [ ] `ProjectEngine.OutputName` — `Private Function OutputName(ProjectNode project) -> String`
+- [ ] `ProjectEngine.OutputPath` — `Private Function OutputPath(ProjectNode project, String relative, Bool entry) -> String`
+- [ ] `ProjectEngine.IsApplication` — `Private Function IsApplication(ProjectNode project) -> Bool`
+- [ ] `ProjectEngine.CleanOutputs` — `Private Function CleanOutputs(ProjectNode project) -> Bool`
+- [ ] `ProjectEngine.IntermediateDirectory` — `Private Function IntermediateDirectory(ProjectNode project) -> String`
+- [ ] `ProjectEngine.FileStem` — `Private Function FileStem(String relative) -> String`
+- [ ] `ProjectEngine.OptimizeFlag` — `Private Function OptimizeFlag() -> String`
+- [ ] `ProjectEngine.DebugFlag` — `Private Function DebugFlag() -> String`
+- [ ] `ProjectEngine.DeletePath` — `Private Function DeletePath(String path) -> Bool`
+- [ ] `ProjectEngine.Restore` — `Private Function Restore(ProjectNode project) -> Bool`
+- [ ] `ProjectEngine.RunCompanionTests` — `Private Function RunCompanionTests(ProjectNode project) -> Bool`
+- [ ] `ProjectEngine.BenchFile` — `Private Function BenchFile(String full, String relative) -> Bool`
+- [ ] `ProjectEngine.ProgramEncodes` — `Private Function ProgramEncodes(AstNode module) -> Bool`
+- [ ] `ProjectEngine.CompanionScope` — `Private Function CompanionScope(AstNode module) -> String`
+- [ ] `ProjectEngine.RunDiscoveredTests` — `Private Function RunDiscoveredTests(ProjectNode project) -> Bool`
+- [ ] `ProjectEngine.RunTests` — `Private Function RunTests(ProjectNode project, String pattern) -> Bool`
+- [ ] `ProjectEngine.CheckTest` — `Private Function CheckTest(String relative) -> Bool`
+- [ ] `ProjectEngine.ShowFile` — `Private Function ShowFile(Bool passed, String relative) -> Void`
+- [ ] `ProjectEngine.ResultMark` — `Private Function ResultMark(Bool passed) -> String`
+- [ ] `ProjectEngine.RunEntry` — `Private Function RunEntry(ProjectNode project) -> Bool`
+- [ ] `ProjectEngine.PackageOutput` — `Private Function PackageOutput(ProjectNode project) -> Bool`
+- [ ] `ProjectEngine.Fingerprint` — `Private Function Fingerprint(String text) -> String`
+- [ ] `ProjectEngine.CachePath` — `Private Function CachePath() -> String`
+- [ ] `ProjectEngine.Cached` — `Private Function Cached(String relative) -> String`
+- [ ] `ProjectEngine.Remember` — `Private Function Remember(String relative, String hash) -> Void`
+- [ ] `ProjectEngine.SplitLines` — `Private Function SplitLines(String text) -> List<String>`
+- [ ] `ProjectEngine.Join` — `Private Function Join(String directory, String relative) -> String`
+- [ ] `ProjectEngine.Property` — `Private Function Property(ProjectNode node, String name) -> String`
+- [ ] `ProjectEngine.FindChild` — `Private Function FindChild(ProjectNode node, String name) -> ProjectNode`
+- [ ] `ProjectEngine.OrDefault` — `Private Function OrDefault(String value, String fallback) -> String`
+- [ ] `ProjectEngine.Trim` — `Private Function Trim(String text) -> String`
+- [ ] `ProjectEngine.Report` — `Private Function Report(Int code, String reason) -> ExecutionResult`
+- [ ] `ProjectEngine.PrintDiagnostics` — `Private Function PrintDiagnostics() -> Void`
+- [ ] `ProjectEngine.ParseFile` — `Private Function ParseFile(String source) -> ProjectNode`
+- [ ] `ProjectEngine.ParseItem` — `Private Function ParseItem() -> ProjectNode`
+- [ ] `ProjectEngine.ParseIf` — `Private Function ParseIf() -> ProjectNode`
+- [ ] `ProjectEngine.ParseFunction` — `Private Function ParseFunction() -> ProjectNode`
+- [ ] `ProjectEngine.ParseBlock` — `Private Function ParseBlock() -> List<ProjectNode>`
+- [ ] `ProjectEngine.ParseExpression` — `Private Function ParseExpression() -> String`
+- [ ] `ProjectEngine.ParsePrimary` — `Private Function ParsePrimary() -> String`
+- [ ] `ProjectEngine.ParseString` — `Private Function ParseString() -> String`
+- [ ] `ProjectEngine.ParseIdentifier` — `Private Function ParseIdentifier() -> String`
+- [ ] `ProjectEngine.WordChar` — `Private Function WordChar(Char character) -> Bool`
+- [ ] `ProjectEngine.EqualsBeforeStop` — `Private Function EqualsBeforeStop() -> Bool`
+- [ ] `ProjectEngine.WordAhead` — `Private Function WordAhead() -> Bool`
+- [ ] `ProjectEngine.IdentifierLength` — `Private Function IdentifierLength() -> Int`
+- [ ] `ProjectEngine.OptionalSemicolon` — `Private Function OptionalSemicolon() -> Void`
+- [ ] `ProjectEngine.Consume` — `Private Function Consume(String text) -> Void`
+- [ ] `ProjectEngine.Skip` — `Private Function Skip() -> Void`
+- [ ] `ProjectEngine.StartsWith` — `Private Function StartsWith(String text) -> Bool`
+- [ ] `ProjectEngine.PeekChar` — `Private Function PeekChar() -> Char`
+- [ ] `ProjectEngine.LookChar` — `Private Function LookChar(Int offset) -> Char`
+- [ ] `ProjectEngine.AdvanceChar` — `Private Function AdvanceChar() -> Char`
+- [ ] `ProjectEngine.Ended` — `Private Function Ended() -> Bool`
+- [ ] `ProjectEngine.ExecuteProject` — `Public Function ExecuteProject(List<String> args) -> ExecutionResult`
+
+## Robix.rx
+
+- [ ] `Robix.ClockMillis` — `Private Extern Function ClockMillis() -> Int;`
+- [ ] `Robix.Input` — `Private Extern Function Input() -> String;`
+- [ ] `Robix.SleepMillis` — `Private Extern Function SleepMillis(Int millis) -> Void;`
+- [ ] `Robix.ClearScreen` — `Private Extern Function ClearScreen() -> Void;`
+- [ ] `Robix.HostSystem` — `Private Extern Function HostSystem() -> String;`
+- [ ] `Robix.HostArchitecture` — `Private Extern Function HostArchitecture() -> String;`
+- [ ] `Robix.ToolchainPath` — `Private Extern Function ToolchainPath() -> String;`
+- [ ] `Robix.UserConfigPath` — `Private Extern Function UserConfigPath() -> String;`
+- [ ] `Robix.ParallelRun` — `Private Extern Function ParallelRun(String script) -> String;`
+- [ ] `Robix.LiveObjects` — `Private Extern Function LiveObjects() -> Int;`
+- [ ] `Robix.Main` — `Public Function Main(Args<String> args) -> ExecutionResult`
+- [ ] `Robix.ClassifyRobix` — `Public Function ClassifyRobix(List<String> args) -> String`
+- [ ] `Robix.CommandScore` — `Private Function CommandScore(String guess, String command) -> Int`
+- [ ] `Robix.ClosestCommand` — `Public Function ClosestCommand(String word) -> String`
+- [ ] `Robix.TopicOf` — `Public Function TopicOf(List<String> args) -> String`
+- [ ] `Robix.HelpText` — `Public Function HelpText(String topic) -> String`
+- [ ] `Robix.VersionText` — `Public Function VersionText(String kind) -> String`
+- [ ] `Robix.PascalName` — `Public Function PascalName(String text) -> String`
+- [ ] `Robix.SpanOf` — `Public Function SpanOf(String text) -> String`
+- [ ] `Robix.SpanKind` — `Public Function SpanKind(String token) -> String`
+- [ ] `Robix.LabelName` — `Public Function LabelName(String line) -> String`
+- [ ] `Robix.FunctionName` — `Public Function FunctionName(String line) -> String`
+- [ ] `Robix.SourceMapOf` — `Public Function SourceMapOf(String source) -> String`
+- [ ] `Robix.RenderMap` — `Private Function RenderMap(String events, String ends) -> String`
+- [ ] `Robix.MappedEnd` — `Private Function MappedEnd(String ends, Int line) -> Int`
+- [ ] `Robix.LastPiece` — `Private Function LastPiece(String text) -> String`
+- [ ] `Robix.DropPiece` — `Private Function DropPiece(String text) -> String`
+- [ ] `Robix.LineDepth` — `Private Function LineDepth(String line) -> Int`
+- [ ] `Robix.TrimLine` — `Private Function TrimLine(String line) -> String`
+- [ ] `Robix.IdentifierText` — `Private Function IdentifierText(String text) -> Bool`
+- [ ] `Robix.IdentifierStart` — `Private Function IdentifierStart(String piece) -> Bool`
+- [ ] `Robix.IdentifierPart` — `Private Function IdentifierPart(String piece) -> Bool`
+- [ ] `Robix.MapEntry` — `Public Function MapEntry(String map, String name) -> String`
+- [ ] `Robix.LabelEnd` — `Public Function LabelEnd(String map, Int line, Int ceiling, Int fileLines) -> Int`
+- [ ] `Robix.SpanLines` — `Public Function SpanLines(String map, String start, String end, Int fileLines) -> String`
+- [ ] `Robix.LineCount` — `Public Function LineCount(String text) -> Int`
+- [ ] `Robix.StorePath` — `Public Function StorePath(String name, String version) -> String`
+- [ ] `Robix.PackageSpec` — `Public Function PackageSpec(String text) -> String`
+- [ ] `Robix.DefaultConfig` — `Public Function DefaultConfig() -> String`
+- [ ] `Robix.CanonicalKey` — `Public Function CanonicalKey(String key) -> String`
+- [ ] `Robix.CanonicalSwitch` — `Public Function CanonicalSwitch(String value) -> String`
+- [ ] `Robix.NextConfig` — `Public Function NextConfig(String text, String key, String value) -> String`
+- [ ] `Robix.ConfigFlag` — `Public Function ConfigFlag(String text, String key) -> String`
+- [ ] `Robix.StoredFlag` — `Public Function StoredFlag(String text, String key) -> String`
+- [ ] `Robix.ActiveScope` — `Public Function ActiveScope(String key, String projectText, String userText) -> String`
+- [ ] `Robix.ActiveValue` — `Public Function ActiveValue(String key, String projectText, String userText) -> String`
+- [ ] `Robix.ConfigReport` — `Public Function ConfigReport(String projectText, String userText) -> String`
+- [ ] `Robix.Ignored` — `Public Function Ignored(String path, String rules) -> Bool`
+- [ ] `Robix.ImportVersion` — `Public Function ImportVersion(String line, String versions) -> String`
+- [ ] `Robix.PackageFile` — `Public Function PackageFile(String packageName) -> String`
+- [ ] `Robix.ImportBundle` — `Public Function ImportBundle(String source) -> String`
+- [ ] `Robix.CompileCommand` — `Public Function CompileCommand(String file, String output, Bool check) -> String`
+- [ ] `Robix.FindFrom` — `Public Function FindFrom(String text, Int start, String needle) -> Int`
+- [ ] `Robix.FindBefore` — `Public Function FindBefore(String text, Int start, String needle) -> Int`
+- [ ] `Robix.StripColor` — `Public Function StripColor(String text) -> String`
+- [ ] `Robix.WithDependency` — `Public Function WithDependency(String project, String name, String version) -> String`
+- [ ] `Robix.WithoutDependency` — `Public Function WithoutDependency(String project, String name) -> String`
+- [ ] `Robix.DependencyText` — `Public Function DependencyText(String project) -> String`
+- [ ] `Robix.TemplateStatus` — `Public Function TemplateStatus(String kind, String variant) -> String`
+- [ ] `Robix.ConsoleProject` — `Public Function ConsoleProject(String name) -> String`
+- [ ] `Robix.EmptyProject` — `Public Function EmptyProject(String name) -> String`
+- [ ] `Robix.SourceText` — `Public Function SourceText(String name) -> String`
+- [ ] `Robix.TestText` — `Public Function TestText(String name) -> String`
+- [ ] `Robix.RoleProject` — `Public Function RoleProject(String name, String typeName, String template) -> String`
+- [ ] `Robix.RoleSource` — `Public Function RoleSource(String name, String role) -> String`
+- [ ] `Robix.FormatSource` — `Public Function FormatSource(String text) -> String`
+- [ ] `Robix.LintText` — `Public Function LintText(String text) -> String`
+- [ ] `Robix.ExplainCode` — `Public Function`
+- [ ] `Robix.DiagnoseStep` — `Public Function DiagnoseStep(String message) -> String`
+- [ ] `Robix.ImportGraph` — `Public Function ImportGraph(String source) -> String`
+- [ ] `Robix.ContentMark` — `Public Function ContentMark(String text) -> String`
+- [ ] `Robix.EntryOf` — `Public Function EntryOf(String project) -> String`
+- [ ] `Robix.ProjectTitle` — `Public Function ProjectTitle(String project) -> String`
+- [ ] `Robix.BraceDepth` — `Public Function BraceDepth(String text) -> Int`
+- [ ] `Robix.SessionProgram` — `Public Function SessionProgram(String body, String name) -> String`
+- [ ] `Robix.DoctorReport` — `Public Function DoctorReport(Bool hasInterpreter, Bool hasCompiler, Bool hasPackages) -> String`
+- [ ] `Robix.EnvironmentReport` — `Public Function EnvironmentReport(Bool hasPackages, Bool hasLibrary, Bool hasShared) -> String`
+- [ ] `Robix.CompletionScript` — `Public Function CompletionScript() -> String`
+- [ ] `Robix.LaterReason` — `Public Function LaterReason(String flag) -> String`
+- [ ] `Robix.FirstProblem` — `Public Function FirstProblem(List<String> args) -> String`
+- [ ] `Robix.ProgramArgText` — `Public Function ProgramArgText(List<String> args) -> String`
+- [ ] `Robix.SourcePath` — `Public Function SourcePath(List<String> args) -> String`
+- [ ] `Robix.OptionText` — `Public Function OptionText(List<String> args, String flag) -> String`
+- [ ] `Robix.ApplyRobix` — `Public Function ApplyRobix(List<String> args) -> ExecutionResult`
+- [ ] `Robix.WriteConfig` — `Public Function WriteConfig(List<String> args, String config, Bool useColor) -> ExecutionResult`
+- [ ] `Robix.KindChoices` — `Public Function KindChoices() -> String`
+- [ ] `Robix.VariantChoices` — `Public Function VariantChoices(String kind) -> String`
+- [ ] `Robix.MenuText` — `Public Function MenuText(String title, String choices) -> String`
+- [ ] `Robix.ChooseOption` — `Public Function ChooseOption(String answer, String choices) -> String`
+- [ ] `Robix.AskProject` — `Public Function AskProject(List<String> args, String kindName, Bool useColor, Bool force) -> ExecutionResult`
+- [ ] `Robix.WriteProject` — `Public Function WriteProject(String name, String kind, String variant, String directory, Bool force, Bool useColor) -> ExecutionResult`
+- [ ] `Robix.InspectCommand` — `Public Function InspectCommand(String kind, List<String> args, Bool useColor) -> ExecutionResult`
+- [ ] `Robix.PackageCommand` — `Public Function PackageCommand(String kind, List<String> args, Bool useColor, Bool force) -> ExecutionResult`
+- [ ] `Robix.MaterializeDependencies` — `Public Function MaterializeDependencies(String project, Bool useColor) -> ExecutionResult`
+- [ ] `Robix.PlacePackage` — `Public Function PlacePackage(String name, String version, Bool force) -> Int`
+- [ ] `Robix.StopResult` — `Public Function StopResult(String message) -> Bool`
+- [ ] `Robix.FindProjectFile` — `Public Function FindProjectFile() -> String`
+- [ ] `Robix.FormatFiles` — `Public Function FormatFiles(List<String> args, Bool force, Bool useColor) -> ExecutionResult`
+- [ ] `Robix.LintFiles` — `Public Function LintFiles(List<String> args, Bool useColor) -> ExecutionResult`
+- [ ] `Robix.ExplainLatest` — `Public Function`
+- [ ] `Robix.DiagnoseLatest` — `Public Function DiagnoseLatest(Bool useColor) -> ExecutionResult`
+- [ ] `Robix.GraphFiles` — `Public Function GraphFiles(List<String> args, Bool useColor) -> ExecutionResult`
+- [ ] `Robix.ModuleFiles` — `Public Function ModuleFiles(Bool useColor) -> ExecutionResult`
+- [ ] `Robix.WatchFiles` — `Public Function WatchFiles(List<String> args, Bool useColor, Bool quiet, Bool showTime) -> ExecutionResult`
+- [ ] `Robix.RunSource` — `Public Function RunSource(String path, String programArgText, Bool checkOnly, Bool useColor, Bool quiet, Bool showTime, Int spanStart, Int spanEnd, Int breakLine, Bool profile, Bool coverage, Bool trace, Bool dryRun, Bool consoleOn, Int port, Bool showVariables, Bool showStack) -> ExecutionResult`
+- [ ] `Robix.RunSession` — `Public Function RunSession(Bool useColor, Bool showTime) -> ExecutionResult`
+- [ ] `Robix.SessionInventory` — `Public Function SessionInventory(String source, String command, String scope, String versions) -> String`
+- [ ] `Robix.Say` — `Private Function Say(String text, Bool useColor) -> Void`
+- [ ] `Robix.FinishRun` — `Private Function FinishRun(Int code, String reason) -> ExecutionResult`
+- [ ] `Robix.FinishShown` — `Private Function FinishShown(Int code, String reason, Bool useColor) -> ExecutionResult`
+- [ ] `Robix.IsProjectCommand` — `Private Function IsProjectCommand(String command, List<String> args) -> Bool`
+
+## Robixc.rx
+
+- [ ] `Robixc.ClockMillis` — `Private Extern Function ClockMillis() -> Int;`
+- [ ] `Robixc.ToolchainPath` — `Private Extern Function ToolchainPath() -> String;`
+- [ ] `Robixc.ParallelRun` — `Private Extern Function ParallelRun(String script) -> String;`
+- [ ] `Robixc.HostSystem` — `Private Extern Function HostSystem() -> String;`
+- [ ] `Robixc.HostArchitecture` — `Private Extern Function HostArchitecture() -> String;`
+- [ ] `Robixc.Main` — `Public Function Main(Args<String> args) -> ExecutionResult`
+- [ ] `Robixc.ClassifyRobixc` — `Public Function ClassifyRobixc(List<String> args) -> String`
+- [ ] `Robixc.CompilerHelp` — `Public Function CompilerHelp() -> String`
+- [ ] `Robixc.CompilerVersion` — `Public Function CompilerVersion(String kind) -> String`
+- [ ] `Robixc.TargetName` — `Public Function TargetName(String name) -> String`
+- [ ] `Robixc.AssemblerTarget` — `Public Function AssemblerTarget(String target) -> String`
+- [ ] `Robixc.HostTarget` — `Public Function HostTarget() -> String`
+- [ ] `Robixc.IsTestPath` — `Public Function IsTestPath(String path) -> Bool`
+- [ ] `Robixc.ObjectExtension` — `Public Function ObjectExtension(String target) -> String`
+- [ ] `Robixc.CacheToken` — `Public Function CacheToken(String path) -> String`
+- [ ] `Robixc.ObjectPath` — `Public Function ObjectPath(String outputPath, String sourcePath, String target) -> String`
+- [ ] `Robixc.ImportList` — `Public Function ImportList(String source) -> String`
+- [ ] `Robixc.PlannedOutput` — `Public Function PlannedOutput(String stem, String target, String requested, String mode) -> String`
+- [ ] `Robixc.CacheStatus` — `Public Function CacheStatus(String saved, String current, Bool present) -> String`
+- [ ] `Robixc.OutputHash` — `Public Function OutputHash(String text) -> String`
+- [ ] `Robixc.OutputStem` — `Public Function OutputStem(String path) -> String`
+- [ ] `Robixc.ProjectEntry` — `Public Function ProjectEntry(String project) -> String`
+- [ ] `Robixc.ProjectHeading` — `Public Function ProjectHeading(String project) -> String`
+- [ ] `Robixc.CompilerSource` — `Public Function CompilerSource(List<String> args) -> String`
+- [ ] `Robixc.CompilerOutput` — `Public Function CompilerOutput(List<String> args) -> String`
+- [ ] `Robixc.CountLines` — `Public Function CountLines(String text) -> Int`
+- [ ] `Robixc.ListedSources` — `Public Function ListedSources(List<String> args) -> String`
+- [ ] `Robixc.UnitMatch` — `Public Function UnitMatch(String path, String pattern) -> Bool`
+- [ ] `Robixc.ProjectUnits` — `Public Function ProjectUnits(String project) -> String`
+- [ ] `Robixc.PackageFile` — `Public Function PackageFile(String packageName) -> String`
+- [ ] `Robixc.ImportBundle` — `Public Function ImportBundle(String source) -> String`
+- [ ] `Robixc.CompileCommand` — `Public Function CompileCommand(String file, String output, Bool check) -> String`
+- [ ] `Robixc.ParallelScript` — `Public Function ParallelScript(String files, String target, String flags) -> String`
+- [ ] `Robixc.CompileTogether` — `Public Function CompileTogether(String files, String target, String flags) -> ExecutionResult`
+- [ ] `Robixc.CompilerOption` — `Public Function CompilerOption(List<String> args) -> String`
+- [ ] `Robixc.OptionText` — `Public Function OptionText(List<String> args, String flag) -> String`
+- [ ] `Robixc.CompileUnit` — `Public Function CompileUnit(String sourcePath, String outputPath, String assembler, String mode, Bool skipTests, Bool noCache, Bool optimize, Bool showStats, Bool profileBuild, Bool analyze, Bool parallel, Bool writeSymbols) -> ExecutionResult`
+- [ ] `Robixc.CompanionText` — `Private Function CompanionText(String sourcePath) -> String`
+- [ ] `Robixc.TrackTests` — `Private Function TrackTests(String sourcePath, Bool skipTests, Bool noCache) -> Bool`
+- [ ] `Robixc.TrackImportTests` — `Private Function TrackImportTests(String source, Bool skipTests, Bool noCache) -> Bool`
+- [ ] `Robixc.CompileObjects` — `Private Function CompileObjects(String source, String outputPath, String target, Bool noCache) -> Bool`
+- [ ] `Robixc.CacheFile` — `Public Function CacheFile(String outputPath) -> String`
+- [ ] `Robixc.InfoFile` — `Public Function InfoFile(String outputPath) -> String`
+- [ ] `Robixc.CompilerProject` — `Public Function CompilerProject() -> String`
+- [ ] `Robixc.RuntimeObject` — `Public Function RuntimeObject(String target) -> String`
+- [ ] `Robixc.CheckSource` — `Private Function CheckSource(String sourcePath) -> ExecutionResult`
+- [ ] `Robixc.EnsureFolder` — `Private Function EnsureFolder(String outputPath) -> Void`
+- [ ] `Robixc.FinishRun` — `Private Function FinishRun(Int code, String reason) -> ExecutionResult`
+- [ ] `Robixc.BuildLeaf` — `Public Function BuildLeaf(String outputPath, String folderName) -> String`
+- [ ] `Robixc.DeclarationLines` — `Public Function DeclarationLines(String source, String needle) -> String`
+- [ ] `Robixc.SourceIgnored` — `Public Function SourceIgnored(String path, String rules) -> Bool`
+- [ ] `Robixc.PlaceBuildTree` — `Public Function PlaceBuildTree(String outputPath, String listing, String imports, String symbols, Bool writeSymbols) -> Int`
+- [ ] `Robixc.NoteCache` — `Private Function NoteCache(String word) -> Void`
+- [ ] `Robixc.CacheSummary` — `Public Function CacheSummary() -> String`
+- [ ] `Robixc.ShowToolchain` — `Public Function ShowToolchain() -> ExecutionResult`
+- [ ] `Robixc.ShowLink` — `Public Function ShowLink(String outputPath) -> ExecutionResult`
+- [ ] `Robixc.ShowListing` — `Public Function ShowListing(String outputPath) -> ExecutionResult`
+- [ ] `Robixc.ShowSymbols` — `Public Function ShowSymbols(String outputPath) -> ExecutionResult`
+- [ ] `Robixc.ShowDependencies` — `Public Function ShowDependencies(String outputPath) -> ExecutionResult`
+- [ ] `Robixc.ShowExplain` — `Public Function ShowExplain() -> ExecutionResult`
+- [ ] `Robixc.ShowReport` — `Public Function ShowReport(String outputPath) -> ExecutionResult`
+
+## Runtime/List.rx
+
+- [ ] `ListHeap.Constructor` — `Public Constructor()`
+- [ ] `ListHeap.Create` — `Public Function Create() -> Int`
+- [ ] `ListHeap.Count` — `Public Function Count(Int list) -> Int`
+- [ ] `ListHeap.Get` — `Public Function Get(Int list, Int index) -> Int`
+- [ ] `ListHeap.Add` — `Public Function Add(Int list, Int item) -> Int`
+- [ ] `ListHeap.Set` — `Public Function Set(Int list, Int index, Int item) -> Int`
+- [ ] `ListHeap.TakeBack` — `Public Function TakeBack(Int list) -> Int`
+- [ ] `ListHeap.TakeFront` — `Public Function TakeFront(Int list) -> Int`
+- [ ] `ListHeap.SampleList` — `Public Function SampleList() -> Int`
+- [ ] `ListHeap.Reset` — `Private Function Reset() -> Void`
+- [ ] `ListHeap.Ensure` — `Private Function Ensure() -> Void`
+- [ ] `ListHeap.Allocate` — `Private Function Allocate(Int words) -> Int`
+
+## Runtime/Map.rx
+
+- [ ] `MapHeap.Constructor` — `Public Constructor()`
+- [ ] `MapHeap.Create` — `Public Function Create(Int kind) -> Int`
+- [ ] `MapHeap.Put` — `Public Function Put(Int map, Int key, Int item) -> Int`
+- [ ] `MapHeap.Get` — `Public Function Get(Int map, Int key) -> Int`
+- [ ] `MapHeap.AddToSet` — `Public Function AddToSet(Int list, Int item, Int kind) -> Int`
+- [ ] `MapHeap.SetHas` — `Public Function SetHas(Int list, Int item, Int kind) -> Int`
+- [ ] `MapHeap.SampleMap` — `Public Function SampleMap() -> Int`
+- [ ] `MapHeap.Find` — `Private Function Find(Int map, Int key) -> Int`
+- [ ] `MapHeap.Reset` — `Private Function Reset() -> Void`
+- [ ] `MapHeap.Ensure` — `Private Function Ensure() -> Void`
+- [ ] `MapHeap.Allocate` — `Private Function Allocate(Int words) -> Int`
+
+## Runtime/Ownership.rx
+
+- [ ] `Ownership.Constructor` — `Public Constructor()`
+- [ ] `Ownership.Allocate` — `Public Function Allocate(Int bytes) -> Int`
+- [ ] `Ownership.AllocateAligned` — `Public Function AllocateAligned(Int bytes, Int alignment) -> Int`
+- [ ] `Ownership.PushScope` — `Public Function PushScope() -> Int`
+- [ ] `Ownership.PopScope` — `Public Function PopScope() -> Int`
+- [ ] `Ownership.Give` — `Public Function Give(Int pointer, Int size) -> Int`
+- [ ] `Ownership.Keep` — `Public Function Keep(Int pointer, Int size) -> Int`
+- [ ] `Ownership.Copy` — `Public Function Copy(Int destination, Int source, Int count) -> Int`
+- [ ] `Ownership.AllocateAuto` — `Public Function AllocateAuto(Int bytes) -> Int`
+- [ ] `Ownership.AllocateManual` — `Public Function AllocateManual(Int bytes) -> Int`
+- [ ] `Ownership.Tag` — `Public Function Tag(Int pointer) -> Int`
+- [ ] `Ownership.RefCount` — `Public Function RefCount(Int pointer) -> Int`
+- [ ] `Ownership.Free` — `Public Function Free(Int pointer) -> Int`
+- [ ] `Ownership.Read` — `Public Function Read(Int pointer) -> Int`
+- [ ] `Ownership.Write` — `Public Function Write(Int pointer, Int value) -> Int`
+- [ ] `Ownership.Chunks` — `Public Function Chunks() -> Int`
+- [ ] `Ownership.PageBytes` — `Public Function PageBytes() -> Int`
+- [ ] `Ownership.MmapNumber` — `Public Function MmapNumber() -> Int`
+- [ ] `Ownership.MarkDepth` — `Public Function MarkDepth() -> Int`
+- [ ] `Ownership.Unwind` — `Public Function Unwind(Int depth) -> Int`
+- [ ] `Ownership.Release` — `Public Function Release(Int pointer) -> Int`
+- [ ] `Ownership.Retain` — `Public Function Retain(Int pointer) -> Int`
+- [ ] `Ownership.SampleReuse` — `Public Function SampleReuse() -> Int`
+- [ ] `Ownership.SampleKeep` — `Public Function SampleKeep() -> Int`
+- [ ] `Ownership.SampleDual` — `Public Function SampleDual() -> Int`
+- [ ] `Ownership.SampleMap` — `Public Function SampleMap() -> Int`
+- [ ] `Ownership.Reset` — `Private Function Reset() -> Void`
+- [ ] `Ownership.Ensure` — `Private Function Ensure() -> Void`
+- [ ] `Ownership.FindBlock` — `Private Function FindBlock(Int pointer) -> Int`
+- [ ] `Ownership.Place` — `Private Function Place(Int tag, Int bytes) -> Int`
+- [ ] `Ownership.Grow` — `Private Function Grow(Int bytes) -> Void`
+- [ ] `Ownership.GrowTo` — `Private Function GrowTo(Int need) -> Void`
+
+## Runtime/System/Linux.rx
+
+- [ ] `LinuxEdge.Mmap` — `Public Function Mmap() -> Int`
+- [ ] `LinuxEdge.Page` — `Public Function Page() -> Int`
+- [ ] `LinuxEdge.Prot` — `Public Function Prot() -> Int`
+- [ ] `LinuxEdge.Flags` — `Public Function Flags() -> Int`
+- [ ] `LinuxEdge.Round` — `Public Function Round(Int bytes) -> Int`
+- [ ] `LinuxEdge.Sample` — `Public Function Sample() -> Int`
+
+## Runtime/System/Windows.rx
+
+- [ ] `Kernel32.ExitProcess` — `Public Function ExitProcess() -> String`
+- [ ] `Kernel32.GetStdHandle` — `Public Function GetStdHandle() -> String`
+- [ ] `Kernel32.WriteFile` — `Public Function WriteFile() -> String`
+- [ ] `Kernel32.VirtualAlloc` — `Public Function VirtualAlloc() -> String`
+- [ ] `Kernel32.Library` — `Public Function Library() -> String`
+- [ ] `Kernel32.StdOutput` — `Public Function StdOutput() -> Int`
+- [ ] `Kernel32.Sample` — `Public Function Sample() -> Int`
+
+## Runtime/Text.rx
+
+- [ ] `Text.Constructor` — `Public Constructor()`
+- [ ] `Text.From` — `Public Function From(String text) -> Int`
+- [ ] `Text.StoredCount` — `Public Function StoredCount(Int text) -> Int`
+- [ ] `Text.SameChars` — `Public Function SameChars(Int left, Int right) -> Int`
+- [ ] `Text.Concat` — `Public Function Concat(Int left, Int right) -> Int`
+- [ ] `Text.Slice` — `Public Function Slice(Int text, Int start, Int count) -> Int`
+- [ ] `Text.Character` — `Public Function Character(Int text, Int index) -> Int`
+- [ ] `Text.HasPrefix` — `Public Function HasPrefix(Int text, Int prefix) -> Int`
+- [ ] `Text.HasSuffix` — `Public Function HasSuffix(Int text, Int suffix) -> Int`
+- [ ] `Text.HasNeedle` — `Public Function HasNeedle(Int text, Int needle) -> Int`
+- [ ] `Text.FindAt` — `Public Function FindAt(Int text, Int needle, Int start) -> Int`
+- [ ] `Text.FromInt` — `Public Function FromInt(Int value) -> Int`
+- [ ] `Text.ToInt` — `Public Function ToInt(Int text) -> Int`
+- [ ] `Text.SampleText` — `Public Function SampleText() -> Int`
+- [ ] `Text.CodeAt` — `Private Function CodeAt(String text, Int index) -> Int`
+- [ ] `Text.Found` — `Private Function Found(Int text, Int needle, Int start) -> Int`
+- [ ] `Text.Reset` — `Private Function Reset() -> Void`
+- [ ] `Text.Ensure` — `Private Function Ensure() -> Void`
+- [ ] `Text.Allocate` — `Private Function Allocate(Int bytes) -> Int`
+- [ ] `Text.WriteU32` — `Private Function WriteU32(Int pointer, Int value) -> Void`
+- [ ] `Text.ReadU32` — `Private Function ReadU32(Int pointer) -> Int`
+
+## SyntaxCompiler.rx
+
+- [ ] `CompileResult.Constructor` — `Public Constructor()`
+- [ ] `SyntaxCompiler.Constructor` — `Public Constructor()`
+- [ ] `SyntaxCompiler.CompileSource` — `Public Function CompileSource(String source, String fileName, Bool compile) -> CompileResult`
+- [ ] `SyntaxCompiler.CompileProgram` — `Public Function CompileProgram(List<String> sources, List<String> names, Bool compile) -> CompileResult`
+- [ ] `SyntaxCompiler.RequireFunctionTests` — `Public Function RequireFunctionTests(String fileName, AstNode module, DiagnosticBag diagnostics) -> Int`
+- [ ] `SyntaxCompiler.CollectTestCoverage` — `Private Function CollectTestCoverage(AstNode node, List<String> covered) -> Void`
+- [ ] `SyntaxCompiler.CoverageListed` — `Private Function CoverageListed(List<String> covered, String name) -> Bool`
+- [ ] `SyntaxCompiler.ReportUntestedFunctions` — `Private Function ReportUntestedFunctions(AstNode node, List<String> covered, String companion, DiagnosticBag diagnostics) -> Int`
+- [ ] `SyntaxCompiler.ImportedDeclaration` — `Private Function ImportedDeclaration(AstNode node) -> Bool`
+- [ ] `SyntaxCompiler.DiagnosticsOf` — `Public Function DiagnosticsOf(CompileResult result) -> List<String>`
+- [ ] `SyntaxCompiler.MergePartial` — `Private Function MergePartial(AstNode module) -> Void`
+- [ ] `SyntaxCompiler.LoadImports` — `Private Function LoadImports(AstNode module, List<String> loaded, DiagnosticBag diagnostics) -> Void`
+- [ ] `SyntaxCompiler.LoadPackage` — `Private Function LoadPackage(AstNode module, String packageName, List<String> loaded, DiagnosticBag diagnostics) -> Void`
+- [ ] `SyntaxCompiler.ImportLine` — `Private Function ImportLine(AstNode module, String packageName) -> Int`
+- [ ] `SyntaxCompiler.ImportColumn` — `Private Function ImportColumn(AstNode module, String packageName) -> Int`
+- [ ] `SyntaxCompiler.RequireUses` — `Private Function RequireUses(String source, DiagnosticBag diagnostics) -> Void`
+- [ ] `SyntaxCompiler.IsBinder` — `Private Function IsBinder(String token) -> Bool`
+- [ ] `SyntaxCompiler.IsNameStart` — `Private Function IsNameStart(String piece) -> Bool`
+- [ ] `SyntaxCompiler.IsNamePart` — `Private Function IsNamePart(String piece) -> Bool`
+- [ ] `SyntaxCompiler.IsNameCode` — `Private Function IsNameCode(Int code) -> Bool`
+- [ ] `SyntaxCompiler.IsNamePartCode` — `Private Function IsNamePartCode(Int code) -> Bool`
+- [ ] `SyntaxCompiler.TypeCatalog` — `Private Function TypeCatalog() -> String`
+- [ ] `SyntaxCompiler.PackageName` — `Private Function PackageName(String text) -> String`
+- [ ] `SyntaxCompiler.CollectTypes` — `Private Function CollectTypes(String text, String packageName, String catalog) -> String`
+- [ ] `SyntaxCompiler.TypeNameOn` — `Private Function TypeNameOn(String trimmed) -> String`
+- [ ] `SyntaxCompiler.DirectImports` — `Private Function DirectImports(String text) -> String`
+- [ ] `SyntaxCompiler.DeclaredNames` — `Private Function DeclaredNames(String text) -> String`
+- [ ] `SyntaxCompiler.ImportName` — `Private Function ImportName(String text) -> String`
+- [ ] `SyntaxCompiler.CatalogPackage` — `Private Function CatalogPackage(String catalog, String name) -> String`
+- [ ] `SyntaxCompiler.BeforeMark` — `Private Function BeforeMark(String text, String mark) -> String`
+- [ ] `SyntaxCompiler.TrimLeft` — `Private Function TrimLeft(String text) -> String`
+- [ ] `SyntaxCompiler.TrimEdge` — `Private Function TrimEdge(String text) -> String`
+- [ ] `SyntaxCompiler.PackagePath` — `Private Function PackagePath(String packageName) -> String`
+- [ ] `SyntaxCompiler.AttachDiagnostics` — `Private Function AttachDiagnostics(AstNode module, DiagnosticBag diagnostics) -> Void`
+
+## SyntaxCoverage.rx
+
+- [ ] `SyntaxCoverage.CoverSyntax` — `Public Function CoverSyntax() -> Int`
+
+## TextConvert.rx
+
+- [ ] `TextConvert.DigitValue` — `Public Function DigitValue(Char character) -> Int`
+- [ ] `TextConvert.ParseInteger` — `Public Function ParseInteger(String text) -> Int`
+- [ ] `TextConvert.StripNumericSuffix` — `Public Function StripNumericSuffix(String text) -> String`
+- [ ] `TextConvert.NumericBodyEnd` — `Private Function NumericBodyEnd(String text) -> Int`
+- [ ] `TextConvert.NumericSuffix` — `Public Function NumericSuffix(String text) -> String`
+- [ ] `TextConvert.SuffixTypeName` — `Public Function SuffixTypeName(String suffix) -> String`
+
+## Token.rx
+
+- [ ] No `Function`, `Constructor`, `Destructor`, or `Operator` in this file. The page still names the file and says what it holds.
+
+## TokenKind.rx
+
+- [ ] No `Function`, `Constructor`, `Destructor`, or `Operator` in this file. The page still names the file and says what it holds.
+
+## Tools/ImportHost.rx
+
+- [ ] `ImportHost.Constructor` — `Public Constructor()`
+- [ ] `ImportHost.Run` — `Public Function Run(Args<String> args) -> Int`
+- [ ] `ImportHost.Forward` — `Private Function Forward(Args<String> args) -> Int`
+- [ ] `ImportHost.Expand` — `Private Function Expand(String source, String sourcePath) -> String`
+- [ ] `ImportHost.RequireUses` — `Private Function RequireUses(String source) -> Void`
+- [ ] `ImportHost.IsBinder` — `Private Function IsBinder(String token) -> Bool`
+- [ ] `ImportHost.IsNameStart` — `Private Function IsNameStart(String piece) -> Bool`
+- [ ] `ImportHost.IsNamePart` — `Private Function IsNamePart(String piece) -> Bool`
+- [ ] `ImportHost.TypeCatalog` — `Private Function TypeCatalog() -> String`
+- [ ] `ImportHost.PackageName` — `Private Function PackageName(String text) -> String`
+- [ ] `ImportHost.CollectTypes` — `Private Function CollectTypes(String text, String packageName, String catalog) -> String`
+- [ ] `ImportHost.TypeNameOn` — `Private Function TypeNameOn(String trimmed) -> String`
+- [ ] `ImportHost.DirectImports` — `Private Function DirectImports(String text) -> String`
+- [ ] `ImportHost.DeclaredNames` — `Private Function DeclaredNames(String text) -> String`
+- [ ] `ImportHost.CatalogPackage` — `Private Function CatalogPackage(String catalog, String name) -> String`
+- [ ] `ImportHost.ImportName` — `Private Function ImportName(String text) -> String`
+- [ ] `ImportHost.BeforeMark` — `Private Function BeforeMark(String text, String mark) -> String`
+- [ ] `ImportHost.PackagePath` — `Private Function PackagePath(String packageName) -> String`
+- [ ] `ImportHost.TrimLeft` — `Private Function TrimLeft(String text) -> String`
+- [ ] `ImportHost.TrimEdge` — `Private Function TrimEdge(String text) -> String`
+- [ ] `ImportHost.Main` — `Public Function Main(Args<String> args) -> Int`
+- [ ] `ImportHost.RunProcess` — `Private Extern Function RunProcess(String command) -> Int;`
+
+## TypeChecker.rx
+
+- [ ] `Symbol.Constructor` — `Public Constructor()`
+- [ ] `TypeChecker.Constructor` — `Public Constructor(DiagnosticBag diagnostics)`
+- [ ] `TypeChecker.Check` — `Public Function Check(AstNode module) -> Void`
+- [ ] `TypeChecker.PredeclareFunctions` — `Private Function PredeclareFunctions(AstNode node) -> Void`
+- [ ] `TypeChecker.CheckNode` — `Private Function CheckNode(AstNode node) -> Void`
+- [ ] `TypeChecker.CheckScoped` — `Private Function CheckScoped(AstNode node) -> Void`
+- [ ] `TypeChecker.CheckVariable` — `Private Function CheckVariable(AstNode node) -> Void`
+- [ ] `TypeChecker.RequirePackageDescription` — `Private Function RequirePackageDescription(AstNode node) -> Void`
+- [ ] `TypeChecker.CheckFunction` — `Private Function CheckFunction(AstNode node) -> Void`
+- [ ] `TypeChecker.CheckIf` — `Private Function CheckIf(AstNode node) -> Void`
+- [ ] `TypeChecker.CheckFor` — `Private Function CheckFor(AstNode node) -> Void`
+- [ ] `TypeChecker.CheckMatch` — `Private Function CheckMatch(AstNode node) -> Void`
+- [ ] `TypeChecker.CheckAssignment` — `Private Function CheckAssignment(AstNode node) -> Void`
+- [ ] `TypeChecker.Infer` — `Private Function Infer(AstNode? node) -> String`
+- [ ] `TypeChecker.InferCall` — `Private Function InferCall(AstNode node) -> String`
+- [ ] `TypeChecker.RequireAssignable` — `Private Function RequireAssignable(AstNode node, String expected, String actual) -> Void`
+- [ ] `TypeChecker.RequireBool` — `Private Function RequireBool(AstNode? node, String actual) -> Void`
+- [ ] `TypeChecker.MissingType` — `Private Function MissingType(AstNode node, String label) -> Void`
+- [ ] `TypeChecker.Undefined` — `Private Function Undefined(AstNode node) -> Void`
+- [ ] `TypeChecker.MemberPath` — `Private Function MemberPath(AstNode? node) -> String`
+- [ ] `TypeChecker.IsProven` — `Private Function IsProven(String path) -> Bool`
+- [ ] `TypeChecker.RememberExcluded` — `Private Function RememberExcluded(AstNode? condition) -> Void`
+- [ ] `TypeChecker.RememberProofs` — `Private Function RememberProofs(AstNode? condition) -> Void`
+- [ ] `TypeChecker.NoteNullNarrowing` — `Private Function NoteNullNarrowing(AstNode? condition) -> Symbol?`
+- [ ] `TypeChecker.NoteNullExit` — `Private Function NoteNullExit(AstNode? condition) -> Symbol?`
+- [ ] `TypeChecker.BindPattern` — `Private Function BindPattern(AstNode? pattern, String typeName) -> Void`
+- [ ] `TypeChecker.ReturnsAlways` — `Private Function ReturnsAlways(AstNode node) -> Bool`
+- [ ] `TypeChecker.RegisterFunction` — `Private Function RegisterFunction(AstNode node) -> Void`
+- [ ] `TypeChecker.FunctionNodeOf` — `Private Function FunctionNodeOf(String name) -> AstNode?`
+- [ ] `TypeChecker.ArgumentName` — `Private Function ArgumentName(AstNode call, Int position, String parameterName) -> String`
+- [ ] `TypeChecker.CheckMutableArguments` — `Private Function CheckMutableArguments(AstNode call, AstNode function) -> Bool`
+- [ ] `TypeChecker.FunctionSignature` — `Private Function FunctionSignature(AstNode node) -> String`
+- [ ] `TypeChecker.FunctionTypeOf` — `Private Function FunctionTypeOf(String name) -> String`
+- [ ] `TypeChecker.ReferenceType` — `Private Function ReferenceType(AstNode node) -> String`
+- [ ] `TypeChecker.RefPayload` — `Private Function RefPayload(String typeName) -> String`
+- [ ] `TypeChecker.DefineTypeFields` — `Private Function DefineTypeFields() -> Void`
+- [ ] `TypeChecker.Define` — `Private Function Define(String name, String typeName, Bool mutable, Bool nullable, Bool initialized, Bool isFunction, Bool isAsync, Bool isConst, Int line, Int column) -> Void`
+- [ ] `TypeChecker.Find` — `Private Function Find(String name) -> Symbol?`
+- [ ] `TypeChecker.PushScope` — `Private Function PushScope() -> Void`
+- [ ] `TypeChecker.PopScope` — `Private Function PopScope() -> Void`
+- [ ] `TypeChecker.CollectAliases` — `Private Function CollectAliases(AstNode node) -> Void`
+- [ ] `TypeChecker.ResolveType` — `Private Function ResolveType(String name) -> String`
+- [ ] `TypeChecker.ApplyAlias` — `Private Function ApplyAlias(String name) -> String`
+- [ ] `TypeChecker.SubstituteAlias` — `Private Function SubstituteAlias(String target, String parameters, String arguments) -> String`
+- [ ] `TypeChecker.SplitTypeList` — `Private Function SplitTypeList(String text, List<String> parts) -> Void`
+- [ ] `TypeChecker.TrimType` — `Private Function TrimType(String text) -> String`
+- [ ] `TypeChecker.ReplaceParameter` — `Private Function ReplaceParameter(String token, List<String> names, List<String> values) -> String`
+- [ ] `TypeChecker.GenericParameterText` — `Private Function GenericParameterText(AstNode node) -> String`
+- [ ] `TypeChecker.GenericParametersOf` — `Private Function GenericParametersOf(String name) -> String`
+- [ ] `TypeChecker.AppliedOwner` — `Private Function AppliedOwner(String owner) -> String`
+- [ ] `TypeChecker.TypeArguments` — `Private Function TypeArguments(String owner) -> String`
+- [ ] `TypeChecker.AppliedObjectType` — `Private Function AppliedObjectType(AstNode node) -> String`
+- [ ] `TypeChecker.FieldTypeOf` — `Private Function FieldTypeOf(String owner, String name) -> String`
+- [ ] `TypeChecker.TypeText` — `Private Function TypeText(AstNode? type) -> String`
+- [ ] `TypeChecker.PromiseTypeOf` — `Private Function PromiseTypeOf(AstNode member) -> String`
+- [ ] `TypeChecker.PromiseCombinatorType` — `Private Function PromiseCombinatorType(AstNode node, String method) -> String`
+- [ ] `TypeChecker.WhenAllType` — `Private Function WhenAllType(AstNode node) -> String`
+- [ ] `TypeChecker.TaskCallType` — `Private Function TaskCallType(String owner, String name) -> String`
+- [ ] `TypeChecker.InnerTask` — `Private Function InnerTask(String typeName) -> String`
+- [ ] `TypeChecker.StripOptional` — `Private Function StripOptional(String typeName) -> String`
+- [ ] `TypeChecker.ListForm` — `Private Function ListForm(String typeName) -> String`
+- [ ] `TypeChecker.WidensTo` — `Private Function WidensTo(String expected, String actual) -> Bool`
+- [ ] `TypeChecker.CallArgumentType` — `Private Function CallArgumentType(AstNode node) -> String`
+- [ ] `TypeChecker.CallTupleType` — `Private Function CallTupleType(AstNode node) -> String`
+- [ ] `TypeChecker.LiteralElement` — `Private Function LiteralElement(AstNode node) -> String`
+- [ ] `TypeChecker.ElementName` — `Private Function ElementName(String typeName) -> String`
+- [ ] `TypeChecker.SameElements` — `Private Function SameElements(String expected, String actual) -> Bool`
+- [ ] `TypeChecker.FixedCount` — `Private Function FixedCount(String typeName) -> Int`
+- [ ] `TypeChecker.DigitsOnly` — `Private Function DigitsOnly(String text) -> Bool`
+- [ ] `TypeChecker.WidthBits` — `Private Function WidthBits(String typeName) -> Int`
+- [ ] `TypeChecker.CleanDigits` — `Private Function CleanDigits(String text) -> String`
+- [ ] `TypeChecker.DigitAt` — `Private Function DigitAt(String text, Int index) -> Int`
+- [ ] `TypeChecker.DigitChar` — `Private Function DigitChar(Int digit) -> String`
+- [ ] `TypeChecker.DoubleDecimal` — `Private Function DoubleDecimal(String digits) -> String`
+- [ ] `TypeChecker.MinusOneDecimal` — `Private Function MinusOneDecimal(String digits) -> String`
+- [ ] `TypeChecker.PowerLimit` — `Private Function PowerLimit(Int bits, Bool includeTop) -> String`
+- [ ] `TypeChecker.DigitsWithin` — `Private Function DigitsWithin(String digits, String limit) -> Bool`
+- [ ] `TypeChecker.FitsIntegerLiteral` — `Private Function FitsIntegerLiteral(AstNode node, String expected) -> Bool`
+- [ ] `TypeChecker.FitsFloatLiteral` — `Private Function FitsFloatLiteral(AstNode node, String expected) -> Bool`
+- [ ] `TypeChecker.FitsDecimalLiteral` — `Private Function FitsDecimalLiteral(AstNode node, String expected) -> Bool`
+- [ ] `TypeChecker.IsNumeric` — `Private Function IsNumeric(String typeName) -> Bool`
+- [ ] `TypeChecker.IsDeclaredType` — `Private Function IsDeclaredType(String name) -> Bool`
+- [ ] `TypeChecker.IsTypeName` — `Private Function IsTypeName(String name) -> Bool`
+- [ ] `TypeChecker.IsCamel` — `Private Function IsCamel(String name) -> Bool`
+- [ ] `TypeChecker.CollectTypes` — `Private Function CollectTypes(AstNode node) -> Void`
+- [ ] `TypeChecker.CollectImportAliases` — `Private Function CollectImportAliases(AstNode node) -> Void`
+- [ ] `TypeChecker.PackageLeaf` — `Private Function PackageLeaf(String name) -> String`
+- [ ] `TypeChecker.ImportPackage` — `Private Function ImportPackage(String name) -> String`
+- [ ] `TypeChecker.SamePackage` — `Private Function SamePackage(String left, String right) -> Bool`
+- [ ] `TypeChecker.PackageMemberType` — `Private Function PackageMemberType(String packageName, String member) -> String`
+- [ ] `TypeChecker.TypeFlagOf` — `Private Function TypeFlagOf(String name) -> String`
+- [ ] `TypeChecker.PackageOf` — `Private Function PackageOf(String name) -> String`
+- [ ] `TypeChecker.MemberVisibility` — `Private Function MemberVisibility(String owner, String name) -> String`
+- [ ] `TypeChecker.MemberKind` — `Private Function MemberKind(String owner, String name) -> String`
+- [ ] `TypeChecker.CheckTypeRules` — `Private Function CheckTypeRules(AstNode node) -> Void`
+- [ ] `TypeChecker.HasConcrete` — `Private Function HasConcrete(String typeName, String memberName) -> Bool`
+- [ ] `TypeChecker.DeclaringOwner` — `Private Function DeclaringOwner(String owner, String memberName) -> String`
+- [ ] `TypeChecker.BaseDeclaringOwner` — `Private Function BaseDeclaringOwner(String owner, String memberName) -> String`
+- [ ] `TypeChecker.CheckVisibility` — `Private Function CheckVisibility(String owner, String memberName, AstNode node) -> Void`
+- [ ] `TypeChecker.Derives` — `Private Function Derives(String derived, String base) -> Bool`
+- [ ] `TypeChecker.IsAmbiguousMember` — `Private Function IsAmbiguousMember(String typeName, String memberName) -> Bool`
+- [ ] `TypeChecker.HasModifier` — `Private Function HasModifier(AstNode node, String name) -> Bool`
+- [ ] `TypeChecker.CheckRetained` — `Private Function CheckRetained(AstNode node, Bool imported) -> Void`
+- [ ] `TypeChecker.LoopAdds` — `Private Function LoopAdds(AstNode? node) -> Bool`
+- [ ] `TypeChecker.SearchRestarts` — `Private Function SearchRestarts(AstNode? node) -> Bool`
+- [ ] `TypeChecker.OneArgSearch` — `Private Function OneArgSearch(AstNode node) -> Bool`
+- [ ] `TypeChecker.LoopTruncates` — `Private Function LoopTruncates(AstNode? node) -> Bool`
+- [ ] `TypeChecker.ReportCharacterLeak` — `Private Function ReportCharacterLeak(AstNode? node, Bool growth) -> Void`
+- [ ] `TypeChecker.CheckLeaks` — `Private Function CheckLeaks(AstNode module) -> Int`
+- [ ] `TypeChecker.CollectOwnedReturns` — `Private Function CollectOwnedReturns(AstNode node) -> Bool`
+- [ ] `TypeChecker.ReturnIsOwned` — `Private Function ReturnIsOwned(String name) -> Bool`
+- [ ] `TypeChecker.ReturnsOwned` — `Private Function ReturnsOwned(AstNode function) -> Bool`
+- [ ] `TypeChecker.StatementOwns` — `Private Function StatementOwns(AstNode function, AstNode node) -> Bool`
+- [ ] `TypeChecker.ExpressionOwns` — `Private Function ExpressionOwns(AstNode function, AstNode node) -> Bool`
+- [ ] `TypeChecker.NameOwns` — `Private Function NameOwns(AstNode function, AstNode? node, String name) -> Bool`
+- [ ] `TypeChecker.ResetLeak` — `Private Function ResetLeak() -> Void`
+- [ ] `TypeChecker.ScanLeaks` — `Private Function ScanLeaks(AstNode node) -> Bool`
+- [ ] `TypeChecker.ScanBranches` — `Private Function ScanBranches(AstNode? first, AstNode? second, AstNode node) -> Bool`
+- [ ] `TypeChecker.NotePointer` — `Private Function NotePointer(String name, AstNode source, Int line, Int column) -> Void`
+- [ ] `TypeChecker.ReleaseOwned` — `Private Function ReleaseOwned(String name, AstNode node, Bool transfer) -> Void`
+- [ ] `TypeChecker.DropOwned` — `Private Function DropOwned(Int depth) -> Void`
+- [ ] `TypeChecker.ContainsBreak` — `Private Function ContainsBreak(AstNode node) -> Bool`
+- [ ] `TypeChecker.HasLive` — `Private Function HasLive() -> Bool`
+- [ ] `TypeChecker.AllocationKind` — `Private Function AllocationKind(AstNode? node) -> String`
+- [ ] `TypeChecker.CallRole` — `Private Function CallRole(AstNode node) -> String`
+- [ ] `TypeChecker.ArgumentExpression` — `Private Function ArgumentExpression(AstNode node, Int position) -> AstNode?`
+- [ ] `TypeChecker.DirectName` — `Private Function DirectName(AstNode? node) -> String`
+- [ ] `TypeChecker.NoteEdge` — `Private Function NoteEdge(AstNode node, String owner, String value) -> Void`
+- [ ] `TypeChecker.LeakReaches` — `Private Function LeakReaches(String start, String goal) -> Bool`
+- [ ] `TypeChecker.OwnedIndex` — `Private Function OwnedIndex(String name) -> Int`
+- [ ] `TypeChecker.ReportLeak` — `Private Function ReportLeak(AstNode node, String message, String expected, String actual) -> Void`
+- [ ] `TypeChecker.ReportLeakAt` — `Private Function ReportLeakAt(Int line, Int column, String message, String expected, String actual) -> Void`
+- [ ] `TypeChecker.CopyStates` — `Private Function CopyStates() -> List<String>`
+- [ ] `TypeChecker.CopyNames` — `Private Function CopyNames() -> List<String>`
+- [ ] `TypeChecker.CopyDepths` — `Private Function CopyDepths() -> List<Int>`
+- [ ] `TypeChecker.CopyLines` — `Private Function CopyLines() -> List<Int>`
+- [ ] `TypeChecker.CopyColumns` — `Private Function CopyColumns() -> List<Int>`
+- [ ] `TypeChecker.CopyEdges` — `Private Function CopyEdges(List<String> edges) -> List<String>`
+- [ ] `TypeChecker.ApplyStates` — `Private Function ApplyStates(List<String> states) -> Void`
+- [ ] `TypeChecker.CompareStates` — `Private Function CompareStates(List<String> left, List<String> right, Int count, AstNode node) -> Void`
+- [ ] `TypeChecker.TrimOwned` — `Private Function TrimOwned(Int count) -> Void`
+- [ ] `TypeChecker.TrimDefers` — `Private Function TrimDefers(Int count) -> Void`
+- [ ] `TypeChecker.RunDefers` — `Private Function RunDefers(Int depth) -> Void`
+- [ ] `TypeChecker.NoteTypeNarrowing` — `Private Function NoteTypeNarrowing(AstNode? condition) -> Symbol?`
+- [ ] `TypeChecker.NarrowedType` — `Private Function NarrowedType(AstNode? condition) -> String`
+- [ ] `TypeChecker.CopyInit` — `Private Function CopyInit() -> List<Int>`
+- [ ] `TypeChecker.RestoreInit` — `Private Function RestoreInit(List<Int> flags) -> Void`
+- [ ] `TypeChecker.MergeInit` — `Private Function MergeInit(List<Int> left, List<Int> right) -> Void`
+- [ ] `TypeChecker.IsDynamic` — `Private Function IsDynamic(String typeName) -> Bool`
+- [ ] `TypeChecker.RejectDynamic` — `Private Function RejectDynamic(AstNode node, String typeName) -> Void`
+- [ ] `TypeChecker.MapKey` — `Private Function MapKey(String typeName) -> String`
+- [ ] `TypeChecker.IsHashable` — `Private Function IsHashable(String typeName) -> Bool`
+- [ ] `TypeChecker.TypeKindOf` — `Private Function TypeKindOf(String name) -> String`
+- [ ] `TypeChecker.UnionParts` — `Private Function UnionParts(String typeName) -> List<String>`
+- [ ] `TypeChecker.MatchResultType` — `Private Function MatchResultType(AstNode node) -> String`
+- [ ] `TypeChecker.CheckOperatorShape` — `Private Function CheckOperatorShape(AstNode node, List<AstNode> parameters, AstNode? returnNode) -> Void`
+- [ ] `TypeChecker.OperatorResult` — `Private Function OperatorResult(AstNode node, String symbol, String left, String right) -> String`
+- [ ] `TypeChecker.TypeParameterNames` — `Private Function TypeParameterNames(AstNode function) -> String`
+- [ ] `TypeChecker.CallTypeArguments` — `Private Function CallTypeArguments(AstNode? callee) -> String`
+- [ ] `TypeChecker.CheckConstraints` — `Private Function CheckConstraints(AstNode call, AstNode function) -> Void`
+- [ ] `TypeChecker.Satisfies` — `Private Function Satisfies(String typeName, String constraint) -> Bool`
+- [ ] `TypeChecker.IsCopyable` — `Private Function IsCopyable(String typeName) -> Bool`
+- [ ] `TypeChecker.IsComparable` — `Private Function IsComparable(String typeName) -> Bool`
+- [ ] `TypeChecker.CheckArgumentTypes` — `Private Function CheckArgumentTypes(AstNode call, AstNode function) -> Void`
+- [ ] `TypeChecker.FindArgument` — `Private Function FindArgument(AstNode call, String parameterName, Int position) -> AstNode?`
+- [ ] `TypeChecker.IsOpenType` — `Private Function IsOpenType(AstNode function, String typeName) -> Bool`
+- [ ] `TypeChecker.SignatureOf` — `Private Function SignatureOf(String owner, String name) -> String`
+- [ ] `TypeChecker.CheckImplementations` — `Private Function CheckImplementations(AstNode node) -> Void`
+
+Total source declarations outside Packages: 1297

@@ -1,0 +1,51 @@
+// Tests for Host.rx.
+
+Test WriteText {
+    Constraint: HostDesk().WriteText("note.txt", "hello") == 1;
+    Processing: HostDesk().WriteText("note.txt", "hello");
+    Output: 1;
+}
+
+Test ReadText {
+    Case "missing" {
+        Input: path = "missing.txt";
+        Output: "";
+    }
+}
+
+Test SampleRead {
+    Case "stored" {
+        Input:;
+        Assert: Result == "hello";
+    }
+}
+
+Test Find {
+    Case "bot" {
+        Input: text = "robot", pattern = "bot";
+        Assert: Result == 2;
+    }
+    Case "missing" {
+        Input: text = "robot", pattern = "cat";
+        Assert: Result == -1;
+    }
+}
+
+Test Clock {
+    Case "millis" {
+        Input:;
+        Assert: Result >= 0;
+    }
+}
+
+Test Run {
+    Constraint: HostDesk().Run("build") == 0;
+    Processing: HostDesk().Run("build");
+    Output: 0;
+}
+
+Test Start {
+    Constraint: HostDesk().Start("worker") == 0;
+    Processing: HostDesk().Start("worker");
+    Output: 0;
+}

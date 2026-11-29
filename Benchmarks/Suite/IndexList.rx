@@ -1,0 +1,32 @@
+// Index-linked list walk.
+Package Bench.IndexList
+Explain {
+    Description: "Index-linked list walk.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Index-linked list walk.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var value = List<Int>();
+    Var next = List<Int>();
+    For i In 0..=511 {
+        value.Add(i + 1);
+        If (i == 511) { next.Add(-1); }
+        Else { next.Add(i + 1); }
+    }
+    Var at = 0;
+    Var result = 0;
+    While (at != -1) {
+        result = result + value[at];
+        at = next[at];
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

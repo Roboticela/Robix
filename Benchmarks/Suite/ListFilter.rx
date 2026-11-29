@@ -1,0 +1,25 @@
+// Sum of the even values in a list.
+Package Bench.ListFilter
+Explain {
+    Description: "Sum of the even values in a list.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Sum of the even values in a list.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var values = List<Int>();
+    For i In 1..=512 { values.Add(i); }
+    Var result = 0;
+    For i In 0..=511 {
+        If ((values[i] & 1) == 0) { result = result + values[i]; }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

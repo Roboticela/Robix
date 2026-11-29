@@ -28,7 +28,7 @@ Public Class RxPass {
     Explain {
         Description: "Inline a small function at its call sites.";
         Input: ir = "RXIR text";
-        Processing: "A leaf that only adds its arguments is copied into each call and then deleted.";
+        Processing: "A leaf that adds its two integer arguments and nothing else is copied into each call and then deleted.";
         Output: "RXIR text without that call.";
     } {
         List<String> lines = This.Lines(ir);
@@ -40,7 +40,7 @@ Public Class RxPass {
             If (name != "" && name != "Main") {
                 String body = This.BodyFrom(lines, index);
                 Int leaf = 0;
-                If (body.IndexOf(" = add i64 ") >= 0 && body.IndexOf("ret i64 ") >= 0 && body.IndexOf("call ") < 0 && body.IndexOf("branch ") < 0 && body.IndexOf("jump ") < 0) {
+                If (body.IndexOf(" = add i64 ") >= 0 && body.IndexOf("ret i64 ") >= 0 && body.IndexOf("arg i64 0") >= 0 && body.IndexOf("arg i64 1") >= 0 && body.IndexOf("call ") < 0 && body.IndexOf("branch ") < 0 && body.IndexOf("jump ") < 0 && body.IndexOf("field ") < 0 && body.IndexOf("const ") < 0) {
                     leaf = 1;
                 }
                 names.Add(name);
@@ -441,8 +441,7 @@ Public Class RxPass {
             }
             cursor = cursor + 1;
         }
-        If (first == "") { Return line; }
-        If (second == "") { second = first; }
+        If (first == "" || second == "") { Return line; }
         Return dest + " = add i64 " + first + ", " + second;
     }
 

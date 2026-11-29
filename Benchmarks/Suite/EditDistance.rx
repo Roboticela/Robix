@@ -1,0 +1,41 @@
+// Levenshtein distance of two short strings, repeated.
+Package Bench.EditDistance
+Explain {
+    Description: "Levenshtein distance of two short strings, repeated.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Levenshtein distance of two short strings, repeated.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For rep In 1..=200 {
+        Var prev = List<Int>();
+        Var cur = List<Int>();
+        For j In 0..=12 { prev.Add(j); cur.Add(0); }
+        For i In 1..=12 {
+            cur[0] = i;
+            For j In 1..=12 {
+                Var cost = 1;
+                If ((i * 3 + rep) % 7 == (j * 5) % 7) { cost = 0; }
+                Var del = prev[j] + 1;
+                Var ins = cur[j - 1] + 1;
+                Var sub = prev[j - 1] + cost;
+                Var best = del;
+                If (ins < best) { best = ins; }
+                If (sub < best) { best = sub; }
+                cur[j] = best;
+            }
+            For j In 0..=12 { prev[j] = cur[j]; }
+        }
+        result = result + prev[12];
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

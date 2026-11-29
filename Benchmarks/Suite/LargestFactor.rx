@@ -1,0 +1,31 @@
+// Largest prime factor sweep, the Project Euler 3 kernel.
+Package Bench.LargestFactor
+Explain {
+    Description: "Largest prime factor sweep, the Project Euler 3 kernel.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Largest prime factor sweep, the Project Euler 3 kernel.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For n0 In 2..=3000 {
+        Var n = n0;
+        Var factor = 2;
+        Var last = 1;
+        While (factor * factor <= n) {
+            If (n % factor == 0) { last = factor; n = n / factor; }
+            Else { factor = factor + 1; }
+        }
+        If (n > last) { last = n; }
+        result = result + last;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

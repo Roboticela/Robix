@@ -1,0 +1,30 @@
+// Scan a source text for braces, the front-end microbenchmark.
+Package Bench.StringScan
+Explain {
+    Description: "Scan a source text for braces, the front-end microbenchmark.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Scan a source text for braces, the front-end microbenchmark.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For rep In 1..=20000 {
+        Var text = "function Main() -> Int { Return 0; }";
+        Var index = 0;
+        While (index < text.Length()) {
+            Var character = text.GetChar(index);
+            If (character == '{') { result = result + 1; }
+            If (character == '}') { result = result + 1; }
+            index = index + 1;
+        }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

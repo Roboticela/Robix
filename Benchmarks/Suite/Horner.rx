@@ -1,0 +1,28 @@
+// Horner polynomial evaluation repeated across many inputs.
+Package Bench.Horner
+Explain {
+    Description: "Horner polynomial evaluation repeated across many inputs.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Horner polynomial evaluation repeated across many inputs.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For n In 1..=200000 {
+        Var acc = 0;
+        acc = acc * n + 3;
+        acc = acc * n + 5;
+        acc = acc * n + 7;
+        acc = acc * n + 9;
+        result = result + (acc % 1000003);
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

@@ -1,0 +1,25 @@
+// Integer series for pi times one million, a pidigits-style kernel.
+Package Bench.PiDigits
+Explain {
+    Description: "Integer series for pi times one million, a pidigits-style kernel.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Integer series for pi times one million, a pidigits-style kernel.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    Var sign = 1;
+    For i In 0..=50000 {
+        result = result + sign * (4000000 / (i * 2 + 1));
+        sign = 0 - sign;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

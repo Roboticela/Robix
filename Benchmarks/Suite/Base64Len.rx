@@ -1,0 +1,23 @@
+// Encoded length of buffers from 1 to 100000 bytes.
+Package Bench.Base64Len
+Explain {
+    Description: "Encoded length of buffers from 1 to 100000 bytes.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Encoded length of buffers from 1 to 100000 bytes.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For n In 1..=100000 {
+        result = result + ((n + 2) / 3) * 4;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

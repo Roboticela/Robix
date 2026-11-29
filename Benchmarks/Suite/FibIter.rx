@@ -1,0 +1,27 @@
+// Iterative Fibonacci, the standard integer recurrence.
+Package Bench.FibIter
+Explain {
+    Description: "Iterative Fibonacci, the standard integer recurrence.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Iterative Fibonacci, the standard integer recurrence.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var a = 0;
+    Var b = 1;
+    For i In 1..=70 {
+        Var next = a + b;
+        a = b;
+        b = next;
+    }
+    Var result = a;
+    Print(result);
+    Return ExitCode.Success;
+}

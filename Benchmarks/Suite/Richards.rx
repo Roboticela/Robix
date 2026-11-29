@@ -1,0 +1,30 @@
+// Richards-style task queue of four counters.
+Package Bench.Richards
+Explain {
+    Description: "Richards-style task queue of four counters.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Richards-style task queue of four counters.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var tasks = List<Int>();
+    tasks.Add(0);
+    tasks.Add(0);
+    tasks.Add(0);
+    tasks.Add(0);
+    Var result = 0;
+    For i In 1..=200000 {
+        Var id = i % 4;
+        tasks[id] = tasks[id] + 1;
+        result = result + tasks[id];
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

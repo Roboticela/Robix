@@ -1,0 +1,23 @@
+// Project Euler 1 scaled, the sum of multiples of 3 or 5.
+Package Bench.Multiples
+Explain {
+    Description: "Project Euler 1 scaled, the sum of multiples of 3 or 5.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Project Euler 1 scaled, the sum of multiples of 3 or 5.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For i In 1..=100000 {
+        If (i % 3 == 0 || i % 5 == 0) { result = result + i; }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

@@ -1,0 +1,36 @@
+// Binary-tree allocation checksum from the language shootout.
+Package Bench.BinaryTrees
+Explain {
+    Description: "Binary-tree allocation checksum from the language shootout.";
+};
+
+Import Robix.Core;
+
+Public Class Tree {
+    Public Int depth;
+    Public Function Make(Int level) -> Int
+    Explain {
+        Description: "Build a checksum down the tree.";
+        Input: level = "Remaining depth";
+        Processing: "Allocate a node and add the two children.";
+        Output: "The tree checksum.";
+    } {
+        Var node = Tree();
+        node.depth = level;
+        If (level == 0) { Return 1; }
+        Return node.Make(level - 1) + node.Make(level - 1) + level;
+    }
+}
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Binary-tree allocation checksum from the language shootout.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var root = Tree();
+    Var result = root.Make(14);
+    Print(result);
+    Return ExitCode.Success;
+}

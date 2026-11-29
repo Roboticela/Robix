@@ -1,0 +1,27 @@
+// xorshift32 summed over a long stream.
+Package Bench.Xorshift
+Explain {
+    Description: "xorshift32 summed over a long stream.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "xorshift32 summed over a long stream.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var state = 2463534242;
+    Var result = 0;
+    For i In 1..=200000 {
+        state = (state ^ ((state << 13) & 4294967295)) & 4294967295;
+        state = (state ^ (state >> 17)) & 4294967295;
+        state = (state ^ ((state << 5) & 4294967295)) & 4294967295;
+        result = result + (state % 1000003);
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

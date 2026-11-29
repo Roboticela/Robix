@@ -1,0 +1,31 @@
+// Merge of two sorted runs.
+Package Bench.MergeRuns
+Explain {
+    Description: "Merge of two sorted runs.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Merge of two sorted runs.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var left = List<Int>();
+    Var right = List<Int>();
+    For i In 0..=255 { left.Add(i * 2); right.Add(i * 2 + 1); }
+    Var i = 0;
+    Var j = 0;
+    Var result = 0;
+    Var rank = 1;
+    While (i < 256 && j < 256) {
+        If (left[i] <= right[j]) { result = result + left[i] * rank; i = i + 1; }
+        Else { result = result + right[j] * rank; j = j + 1; }
+        rank = rank + 1;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

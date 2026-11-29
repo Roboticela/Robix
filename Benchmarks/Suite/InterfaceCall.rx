@@ -1,0 +1,45 @@
+// One-implementation interface calls.
+Package Bench.InterfaceCall
+Explain {
+    Description: "One-implementation interface calls.";
+};
+
+Import Robix.Core;
+
+Public Interface Stepper {
+    Public Function Step(Int value) -> Int
+    Explain {
+        Description: "Advance a value.";
+        Input: value = "The current total";
+        Processing: "Add one.";
+        Output: "The next total.";
+    };
+}
+
+Public Class OnlyStep : Stepper {
+    Public Function Step(Int value) -> Int
+    Explain {
+        Description: "Add one.";
+        Input: value = "The current total";
+        Processing: "Add one.";
+        Output: "The next total.";
+    } {
+        Return value + 1;
+    }
+}
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "One-implementation interface calls.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var worker = OnlyStep();
+    Var result = 0;
+    For i In 1..=200000 {
+        result = worker.Step(result);
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

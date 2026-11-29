@@ -1,0 +1,47 @@
+// Integer n-body energy after a short kick, from the language shootout.
+Package Bench.NBody
+Explain {
+    Description: "Integer n-body energy after a short kick, from the language shootout.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Integer n-body energy after a short kick, from the language shootout.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var px = List<Int>();
+    Var py = List<Int>();
+    Var vx = List<Int>();
+    Var vy = List<Int>();
+    For i In 0..=4 {
+        px.Add((i * 30) - 60);
+        py.Add((i * 17) - 40);
+        vx.Add(0);
+        vy.Add(0);
+    }
+    For step In 1..=200 {
+        For i In 0..=4 {
+            For j In (i + 1)..=4 {
+                Var dx = px[i] - px[j];
+                Var dy = py[i] - py[j];
+                vx[i] = vx[i] - dx / 50;
+                vy[i] = vy[i] - dy / 50;
+                vx[j] = vx[j] + dx / 50;
+                vy[j] = vy[j] + dy / 50;
+            }
+        }
+        For i In 0..=4 {
+            px[i] = px[i] + vx[i];
+            py[i] = py[i] + vy[i];
+        }
+    }
+    Var result = 0;
+    For i In 0..=4 { result = result + px[i] * px[i] + py[i] * py[i]; }
+    Print(result);
+    Return ExitCode.Success;
+}

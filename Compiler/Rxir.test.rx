@@ -65,7 +65,7 @@ Test BoolTrue {
 Test HelloLines {
     Case "greeting and total" {
         Input:;
-        Assert: Result.IndexOf("print str str0") >= 0 && Result.IndexOf("Hello, Robix") >= 0 && Result.IndexOf("print i64") >= 0 && Result.IndexOf("add i64") >= 0 && Result.IndexOf("cmp le") >= 0 && Result.IndexOf("note") < 0 && Result.IndexOf("call") < 0;
+        Assert: Result.IndexOf("print str str0") >= 0 && Result.IndexOf("Hello, Robix") >= 0 && Result.IndexOf("print i64") >= 0 && Result.IndexOf("add i64") >= 0 && Result.IndexOf("div i64") >= 0 && Result.IndexOf("note") < 0 && Result.IndexOf("call") < 0;
     }
 }
 
@@ -225,3 +225,69 @@ Test IndexAddress { Output: True; }
 Test FieldOffset { Output: True; }
 Test EnumOrdinal { Output: True; }
 Test CharCode { Output: True; }
+
+Test ClosureAdd {
+    Case "encoded closure" {
+        Input:;
+        Assert: Result.IndexOf("function Lambda0") >= 0 && Result.IndexOf("addr Lambda0") >= 0 && Result.IndexOf("icall i64") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test ClosureCapture {
+    Case "captured local" {
+        Input:;
+        Assert: Result.IndexOf("function Lambda0") >= 0 && Result.IndexOf("storefield i64 8") >= 0 && Result.IndexOf("field i64 8") >= 0 && Result.IndexOf("icall i64") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test ObjectFields {
+    Case "two fields" {
+        Input:;
+        Assert: Result.IndexOf("call i64 @rx_alloc") >= 0 && Result.IndexOf("storefield i64 0") >= 0 && Result.IndexOf("storefield i64 8") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test AwaitValue {
+    Case "wait" {
+        Input:;
+        Assert: Result.IndexOf("call i64 @rx_task_wait") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test DynamicBlock {
+    Case "tagged block" {
+        Input:;
+        Assert: Result.IndexOf("call i64 @rx_alloc") >= 0 && Result.IndexOf("storefield i64 0") >= 0 && Result.IndexOf("storefield i64 8") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test YieldValue {
+    Case "generator" {
+        Input:;
+        Assert: Result.IndexOf("call i64 @rx_alloc") >= 0 && Result.IndexOf("storefield i64 0") >= 0 && Result.IndexOf("storefield i64 8") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test NoteAuto { Output: True; }
+Test ReleaseAutos { Output: True; }
+
+Test AsyncValue {
+    Case "ready task" {
+        Input:;
+        Assert: Result.IndexOf("-> ptr") >= 0 && Result.IndexOf("call ptr @rx_task_ready") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test FinishValue { Output: True; }
+Test AppendPending { Output: True; }
+Test Known {
+    Case "blank" {
+        Input:;
+        Assert: Result == False;
+    }
+}
+Test CollectFree { Output: True; }
+Test LowerClosure { Output: True; }
+Test LowerObject { Output: True; }
+Test LowerAwait { Output: True; }
+Test LowerIndirect { Output: True; }

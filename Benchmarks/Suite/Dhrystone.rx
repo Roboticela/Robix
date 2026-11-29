@@ -1,0 +1,27 @@
+// Dhrystone-like mix of calls, indexes, and string length.
+Package Bench.Dhrystone
+Explain {
+    Description: "Dhrystone-like mix of calls, indexes, and string length.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Dhrystone-like mix of calls, indexes, and string length.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var table = List<Int>();
+    For i In 0..=15 { table.Add(i); }
+    Var result = 0;
+    For i In 1..=100000 {
+        Var text = "DHRYSTONE";
+        table[i % 16] = table[(i + 1) % 16] + text.Length();
+        result = result + table[i % 16];
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

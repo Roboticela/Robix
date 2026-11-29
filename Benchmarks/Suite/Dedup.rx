@@ -1,0 +1,28 @@
+// Count of values that differ from the previous one.
+Package Bench.Dedup
+Explain {
+    Description: "Count of values that differ from the previous one.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Count of values that differ from the previous one.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    Var prev = -1;
+    Var state = 1;
+    For i In 1..=100000 {
+        state = state * 1103515245 + 12345;
+        state = state & 2147483647;
+        Var value = state % 8;
+        If (value != prev) { result = result + 1; prev = value; }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

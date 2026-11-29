@@ -1,0 +1,27 @@
+// Count of pairs that add to a target.
+Package Bench.TwoSum
+Explain {
+    Description: "Count of pairs that add to a target.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Count of pairs that add to a target.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var values = List<Int>();
+    For i In 0..=199 { values.Add((i * 17) % 80); }
+    Var result = 0;
+    For i In 0..=199 {
+        For j In (i + 1)..=199 {
+            If (values[i] + values[j] == 40) { result = result + 1; }
+        }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

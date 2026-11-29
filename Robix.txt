@@ -4,6 +4,54 @@
 // One compiler, one assembly language, one encoder. Linux x86-64 is the first target. Windows x86-64 is the same compiler with a different target record.
 // Add clear examples in the Examples folder for every feature or syntax that is implemented.
 
+# Compiler-encoded language features
+
+These four features are required. Closures, object literals, and Async/Await are encoded by the compiler. JSON and events are library operations on top of that encoding.
+
+## Closures
+
+A lambda lowers to a function named `LambdaN`. The value of the lambda is a pointer allocated with `rx_alloc`.
+
+- Word 0 is the address of `LambdaN`, emitted as `addr LambdaN`.
+- Each captured local is copied into the following words, starting at byte 8.
+- The lambda function receives that pointer as `env`. A captured name loads `field` from `env`.
+- A call of a closure loads word 0 and uses `icall`. The closure pointer is the first argument, then the written arguments.
+
+A lambda with no captured locals still uses that record so every call has one shape. `Async Function (...) =>` sets the lambda's `TaskReturn` and returns a task pointer.
+
+## Object literals
+
+`Point { X: 1, Y: 2 }` and a record literal `{ X: 1, Y: 2 }` allocate one object with `rx_alloc` and `storefield` each field.
+
+- A recorded class uses the field offsets from that class.
+- Any other literal stores fields in source order at bytes 0, 8, 16, and so on.
+- The expression's value is the object pointer.
+
+## Async, Await, and Task
+
+`Await` expression lowers to `call i64 @rx_task_wait`. An `Async` function returns `ptr`. Each returned value is passed through `call ptr @rx_task_ready` before `ret`.
+
+The scheduler is two routines the assembler emits when a program calls them:
+
+- `rx_task_ready(value)` allocates 16 bytes, stores 1 in word 0, stores `value` in word 1, and returns the task pointer.
+- `rx_task_wait(task)` returns word 1.
+
+`rx_task_ready` runs the value to completion and stores it. `Await` reads that stored word. A task is the pointer those two routines share.
+
+## JSON
+
+`JSON.Parse(text)` and `JSON.Stringify(value)` are the required pair. The full API is `Robix.JSON` below. Parse builds the object-literal record above. Stringify walks that record. The compiler does not add a separate JSON opcode.
+
+## Events
+
+Register, fire, and remove are required. `EventDesk` provides them:
+
+- `Register(eventSlot, listenerName, listenerRank)` stores a listener. It is `Subscribe`.
+- `Fire(eventSlot, payload)` runs the listeners. It is `Emit`.
+- `Remove(listenerSlot)` clears one listener.
+
+A listener name is the function or closure that runs when the event fires.
+
 # Robix Built-in Package Catalogue
 ## Proposed Standard Library and SDK Package Names
 

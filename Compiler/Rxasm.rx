@@ -625,11 +625,21 @@ Public Class RxAssembler {
     Public Bool NeedRuntime;
     Public Bool NeedKernel;
     Public Bool NeedHeap;
+    Public Bool NeedTask;
     Public String Target;
     Public String FnSymbol;
     Public List<String> BodyLines;
     Public List<String> DataNames;
     Public List<String> DataTexts;
+    Public List<String> NNames;
+    Public List<Int> NValues;
+    Public List<String> PNames;
+    Public List<String> PLabels;
+    Public List<String> SNames;
+    Public List<String> SLabels;
+    Public List<String> SavedList;
+    Public String RaxName;
+    Public Int FoldValue;
 
     Public Constructor() {
         This.Target = "linux-x64";
@@ -965,6 +975,7 @@ Public Class RxAssembler {
         This.NeedRuntime = False;
         This.NeedKernel = False;
         This.NeedHeap = False;
+        This.NeedTask = False;
         This.FnSymbol = "";
         This.AsmLines = List<String>();
         This.BodyLines = List<String>();
@@ -974,6 +985,15 @@ Public Class RxAssembler {
         This.VRegs = List<String>();
         This.CNames = List<String>();
         This.CCodes = List<String>();
+        This.NNames = List<String>();
+        This.NValues = List<Int>();
+        This.PNames = List<String>();
+        This.PLabels = List<String>();
+        This.SNames = List<String>();
+        This.SLabels = List<String>();
+        This.SavedList = List<String>();
+        This.RaxName = "";
+        This.FoldValue = 0;
     }
 
     Private Function ClearCode() -> Void {
@@ -1003,10 +1023,18 @@ Public Class RxAssembler {
             String symbol = "Function";
             If (tokens.Count() > 1) { symbol = tokens[1]; }
             This.FnSymbol = symbol;
+            This.NNames = List<String>();
+            This.NValues = List<Int>();
+            This.PNames = List<String>();
+            This.PLabels = List<String>();
+            This.SNames = List<String>();
+            This.SLabels = List<String>();
+            This.RaxName = "";
             Return;
         }
         If (tokens[0] == "block" && tokens.Count() > 1) {
-            This.AddBody(".L" + tokens[1] + ":");
+            This.RaxName = "";
+            This.AddBody(".L" + This.FnSymbol + "_" + tokens[1] + ":");
             Return;
         }
         If (tokens[0] == "data" && tokens.Count() > 2) {
@@ -1053,7 +1081,7 @@ Public Class RxAssembler {
             Return;
         }
         If (tokens[0] == "jump" && tokens.Count() > 1) {
-            This.AddBody("    jmp .L" + tokens[1]);
+            This.AddBody("    jmp .L" + This.FnSymbol + "_" + tokens[1]);
             Return;
         }
         If (tokens[0] == "branch" && tokens.Count() > 4) {
@@ -1067,6 +1095,11 @@ Public Class RxAssembler {
                 This.AddBody("    mov rax, " + value);
                 This.AddBody("    mov " + slot + ", rax");
             }
+            String label = "";
+            If (tokens[2].StartsWith("str")) { label = tokens[2]; }
+            Else If (This.KnownStr(tokens[2]) == 1) { label = This.PLabels[This.FoldValue]; }
+            This.NoteSlot(tokens[3], label);
+            If (label != "") { This.RaxName = tokens[2]; }
             Return;
         }
         If (tokens[0] == "storefield" && tokens.Count() > 4) {
@@ -1105,15 +1138,44 @@ Public Class RxAssembler {
                 String slot = This.Bind(dest);
                 If (spelling.StartsWith("str")) {
                     This.AddBody("    lea rax, " + spelling);
+                    This.NoteStr(dest, spelling);
                 } Else {
                     This.AddBody("    mov rax, 0");
                 }
                 This.AddBody("    mov " + slot + ", rax");
+                This.RaxName = dest;
                 Return;
             }
             String slot = This.Bind(dest);
             This.AddBody("    mov rax, " + spelling);
             This.AddBody("    mov " + slot + ", rax");
+            This.NoteConst(dest, ParseInteger(spelling));
+            This.RaxName = dest;
+            Return;
+        }
+        If (opcode == "addr" && tokens.Count() > 3) {
+            String slot = This.Bind(dest);
+            This.AddBody("    lea rax, " + tokens[3]);
+            This.AddBody("    mov " + slot + ", rax");
+            Return;
+        }
+        If (opcode == "icall" && tokens.Count() > 4) {
+            String code = This.Operand(tokens[4]);
+            String held = This.Bind(dest + "code");
+            This.AddBody("    mov rax, " + code);
+            This.AddBody("    mov " + held + ", rax");
+            Int cursor = 5;
+            Int arg = 0;
+            While (cursor + 1 < tokens.Count()) {
+                String phys = This.Operand(tokens[cursor + 1]);
+                This.AddBody("    mov " + This.ArgReg(arg) + ", " + phys);
+                arg = arg + 1;
+                cursor = cursor + 2;
+            }
+            This.AddBody("    mov rax, " + held);
+            This.AddBody("    callreg rax");
+            String saved = This.Bind(dest);
+            If (saved != "rax") { This.AddBody("    mov " + saved + ", rax"); }
             Return;
         }
         If (opcode == "arg" && tokens.Count() > 4) {
@@ -1128,15 +1190,24 @@ Public Class RxAssembler {
                 This.AddBody("    mov rax, " + slot);
                 This.AddBody("    mov " + loaded + ", rax");
             }
+            If (This.KnownSlot(tokens[4]) == 1) { This.NoteStr(dest, This.SLabels[This.FoldValue]); }
+            This.RaxName = dest;
             Return;
         }
         If (opcode == "cmp" && tokens.Count() > 6) {
             This.RememberCond(dest, tokens[3]);
             String left = This.Bind(tokens[5]);
             String right = This.Bind(tokens[6]);
-            This.AddBody("    mov rax, " + left);
-            This.AddBody("    mov rcx, " + right);
-            This.AddBody("    cmp rax, rcx");
+            If (This.RaxName != tokens[5]) {
+                This.AddBody("    mov rax, " + left);
+                This.RaxName = tokens[5];
+            }
+            If (This.Known(tokens[6]) == 1 && This.FoldValue >= -2147483648 && This.FoldValue <= 2147483647) {
+                This.AddBody("    cmp rax, " + This.FoldValue.ToString());
+            } Else {
+                This.AddBody("    mov rcx, " + right);
+                This.AddBody("    cmp rax, rcx");
+            }
             Return;
         }
         If (opcode == "field" && tokens.Count() > 5) {
@@ -1163,34 +1234,153 @@ Public Class RxAssembler {
             String saved = This.Bind(dest);
             String left = This.Bind(tokens[4]);
             String right = This.Bind(tokens[5]);
-            This.AddBody("    mov rax, " + left);
-            This.AddBody("    xor rdx, rdx");
+            Int divisorKnown = This.Known(tokens[5]);
+            Int divisor = This.FoldValue;
+            If (divisorKnown == 1 && This.Known(tokens[4]) == 1 && divisor != 0) {
+                Int folded = This.FoldValue / divisor;
+                If (opcode == "rem") { folded = This.FoldValue % divisor; }
+                This.NoteConst(dest, folded);
+                This.AddBody("    mov rax, " + folded.ToString());
+                This.AddBody("    mov " + saved + ", rax");
+                This.RaxName = dest;
+                Return;
+            }
+            If (This.RaxName != tokens[4]) {
+                This.AddBody("    mov rax, " + left);
+            }
+            If (divisorKnown == 1 && divisor == 10) {
+                This.AddBody("    mov r11, rax");
+                This.AddBody("    mov rcx, 7378697629483820647");
+                This.AddBody("    imulq rcx");
+                This.AddBody("    mov rax, rdx");
+                This.AddBody("    shr rax, 63");
+                This.AddBody("    sar rdx, 2");
+                This.AddBody("    add rax, rdx");
+                If (opcode == "rem") {
+                    This.AddBody("    mov rcx, 10");
+                    This.AddBody("    imul rax, rcx");
+                    This.AddBody("    mov rcx, r11");
+                    This.AddBody("    sub rcx, rax");
+                    This.AddBody("    mov " + saved + ", rcx");
+                    This.RaxName = "";
+                } Else {
+                    This.AddBody("    mov " + saved + ", rax");
+                    This.RaxName = dest;
+                }
+                Return;
+            }
+            Int shift = 0;
+            Int cursor = divisor;
+            Int pow = 0;
+            If (divisorKnown == 1 && divisor > 1) {
+                While (cursor > 1 && cursor % 2 == 0) {
+                    cursor = cursor / 2;
+                    shift = shift + 1;
+                }
+                If (cursor == 1 && shift > 0 && shift < 63) { pow = 1; }
+            }
+            If (pow == 1) {
+                This.AddBody("    mov r11, rax");
+                This.AddBody("    mov rdx, rax");
+                This.AddBody("    sar rdx, 63");
+                This.AddBody("    mov rcx, " + (divisor - 1).ToString());
+                This.AddBody("    and rdx, rcx");
+                This.AddBody("    add rax, rdx");
+                This.AddBody("    sar rax, " + shift.ToString());
+                If (opcode == "rem") {
+                    This.AddBody("    mov rcx, " + divisor.ToString());
+                    This.AddBody("    imul rax, rcx");
+                    This.AddBody("    mov rcx, r11");
+                    This.AddBody("    sub rcx, rax");
+                    This.AddBody("    mov " + saved + ", rcx");
+                    This.RaxName = "";
+                } Else {
+                    This.AddBody("    mov " + saved + ", rax");
+                    This.RaxName = dest;
+                }
+                Return;
+            }
+            This.AddBody("    cqo");
             This.AddBody("    mov rcx, " + right);
             This.AddBody("    idiv rcx");
-            If (opcode == "rem") { This.AddBody("    mov " + saved + ", rdx"); }
-            Else { This.AddBody("    mov " + saved + ", rax"); }
+            If (opcode == "rem") {
+                This.AddBody("    mov " + saved + ", rdx");
+                This.RaxName = "";
+            } Else {
+                This.AddBody("    mov " + saved + ", rax");
+                This.RaxName = dest;
+            }
             Return;
         }
         If (tokens.Count() > 5 && (opcode == "add" || opcode == "sub" || opcode == "and" || opcode == "or" || opcode == "xor" || opcode == "mul")) {
             String saved = This.Bind(dest);
             String left = This.Bind(tokens[4]);
             String right = This.Bind(tokens[5]);
-            This.AddBody("    mov rax, " + left);
-            This.AddBody("    mov rcx, " + right);
-            String mnemonic = opcode;
-            If (opcode == "mul") { mnemonic = "imul"; }
-            This.AddBody("    " + mnemonic + " rax, rcx");
+            Int rightKnown = This.Known(tokens[5]);
+            Int rightValue = This.FoldValue;
+            Int leftKnown = This.Known(tokens[4]);
+            Int leftValue = This.FoldValue;
+            If (leftKnown == 1 && rightKnown == 1) {
+                Int folded = leftValue + rightValue;
+                If (opcode == "sub") { folded = leftValue - rightValue; }
+                If (opcode == "and") { folded = leftValue & rightValue; }
+                If (opcode == "or") { folded = leftValue | rightValue; }
+                If (opcode == "xor") { folded = leftValue ^ rightValue; }
+                If (opcode == "mul") { folded = leftValue * rightValue; }
+                This.NoteConst(dest, folded);
+                This.AddBody("    mov rax, " + folded.ToString());
+                This.AddBody("    mov " + saved + ", rax");
+                This.RaxName = dest;
+                Return;
+            }
+            If (This.RaxName != tokens[4]) {
+                This.AddBody("    mov rax, " + left);
+            }
+            If (rightKnown == 1 && (opcode == "add" || opcode == "sub") && rightValue >= -2147483648 && rightValue <= 2147483647) {
+                This.AddBody("    " + opcode + " rax, " + rightValue.ToString());
+            } Else {
+                This.AddBody("    mov rcx, " + right);
+                String mnemonic = opcode;
+                If (opcode == "mul") { mnemonic = "imul"; }
+                This.AddBody("    " + mnemonic + " rax, rcx");
+            }
             This.AddBody("    mov " + saved + ", rax");
+            This.RaxName = dest;
             Return;
         }
         If ((opcode == "shl" || opcode == "shr") && tokens.Count() > 5) {
             String saved = This.Bind(dest);
             String left = This.Bind(tokens[4]);
             String right = This.Bind(tokens[5]);
-            This.AddBody("    mov rax, " + left);
-            This.AddBody("    mov rcx, " + right);
-            This.AddBody("    " + opcode + " rax, cl");
+            Int rightKnown = This.Known(tokens[5]);
+            Int rightValue = This.FoldValue;
+            Int leftKnown = This.Known(tokens[4]);
+            Int leftValue = This.FoldValue;
+            If (leftKnown == 1 && rightKnown == 1 && leftValue >= 0 && rightValue >= 0 && rightValue < 64) {
+                Int folded = leftValue;
+                Int count = 0;
+                While (count < rightValue) {
+                    If (opcode == "shr") { folded = folded / 2; }
+                    Else { folded = folded * 2; }
+                    count = count + 1;
+                }
+                This.NoteConst(dest, folded);
+                This.AddBody("    mov rax, " + folded.ToString());
+                This.AddBody("    mov " + saved + ", rax");
+                This.RaxName = dest;
+                Return;
+            }
+            If (This.RaxName != tokens[4]) {
+                This.AddBody("    mov rax, " + left);
+            }
+            If (rightKnown == 1 && rightValue >= 0 && rightValue < 64) {
+                This.AddBody("    " + opcode + " rax, " + rightValue.ToString());
+            } Else {
+                This.AddBody("    mov rcx, " + right);
+                This.AddBody("    " + opcode + " rax, cl");
+            }
             This.AddBody("    mov " + saved + ", rax");
+            This.RaxName = dest;
             Return;
         }
         This.SawSkip = True;
@@ -1217,8 +1407,8 @@ Public Class RxAssembler {
                 }
             }
         }
-        This.AddBody("    " + jump + " .L" + yes);
-        This.AddBody("    jmp .L" + no);
+        This.AddBody("    " + jump + " .L" + This.FnSymbol + "_" + yes);
+        This.AddBody("    jmp .L" + This.FnSymbol + "_" + no);
     }
 
     Private Function EmitPrint(List<String> tokens) -> Void {
@@ -1259,12 +1449,28 @@ Public Class RxAssembler {
             arg = arg + 1;
             cursor = cursor + 2;
         }
+        If (symbol == "rx_reset" || symbol == "rx_mark" || symbol == "rx_alloc" || symbol == "rx_alloc_manual" || symbol == "rx_retain" || symbol == "rx_release" || symbol == "rx_free") { This.NeedHeap = True; }
+        If (symbol == "rx_task_ready" || symbol == "rx_task_wait") {
+            This.NeedTask = True;
+            This.NeedHeap = True;
+        }
         This.AddBody("    call " + symbol);
     }
 
     Private Function EmitValueCall(String dest, List<String> tokens) -> Void {
         String symbol = "Call";
         If (tokens.Count() > 4) { symbol = This.Symbol(tokens[4]); }
+        If (symbol == "rx_strlen" && tokens.Count() > 6 && This.KnownStr(tokens[6]) == 1) {
+            Int length = This.TextLength(This.PLabels[This.FoldValue]);
+            If (length >= 0) {
+                String saved = This.Bind(dest);
+                This.AddBody("    mov rax, " + length.ToString());
+                This.AddBody("    mov " + saved + ", rax");
+                This.NoteConst(dest, length);
+                This.RaxName = dest;
+                Return;
+            }
+        }
         Int cursor = 5;
         Int arg = 0;
         While (cursor + 1 < tokens.Count()) {
@@ -1273,12 +1479,25 @@ Public Class RxAssembler {
             arg = arg + 1;
             cursor = cursor + 2;
         }
+        If (symbol == "rx_getchar") {
+            This.AddBody("    ldbyte rax, rdi+rsi");
+            String saved = This.Bind(dest);
+            If (saved != "rax") { This.AddBody("    mov " + saved + ", rax"); }
+            This.RaxName = dest;
+            Return;
+        }
         If (symbol == "Ownership_Allocate") { This.NeedRuntime = True; }
         If (symbol == "rx_strlen" || symbol == "rx_getchar") { This.NeedString = True; }
-        If (symbol == "rx_alloc" || symbol == "Text_Concat") { This.NeedHeap = True; This.NeedString = True; }
+        If (symbol == "rx_alloc" || symbol == "rx_alloc_manual" || symbol == "rx_retain" || symbol == "rx_release" || symbol == "rx_free" || symbol == "Text_Concat" || symbol == "rx_mark") { This.NeedHeap = True; }
+        If (symbol == "rx_alloc" || symbol == "Text_Concat") { This.NeedString = True; }
+        If (symbol == "rx_task_ready" || symbol == "rx_task_wait") {
+            This.NeedTask = True;
+            This.NeedHeap = True;
+        }
         This.AddBody("    call " + symbol);
         String phys = This.Bind(dest);
         If (phys != "rax") { This.AddBody("    mov " + phys + ", rax"); }
+        This.RaxName = dest;
     }
 
     Private Function Symbol(String token) -> String {
@@ -1310,6 +1529,33 @@ Public Class RxAssembler {
             If (kind == "neg") { This.Append(encoder.NegReg(This.Lefts[index])); }
             If (kind == "shlcl") { This.Append(encoder.ShiftRax(4)); }
             If (kind == "shrcl") { This.Append(encoder.ShiftRax(5)); }
+            If (kind == "shlimm" || kind == "shrimm" || kind == "sarimm") {
+                Int extension = 4;
+                If (kind == "shrimm") { extension = 5; }
+                If (kind == "sarimm") { extension = 7; }
+                String reg = This.Lefts[index];
+                Int rex = 72;
+                If (This.RegHigh(reg) == 1) { rex = 73; }
+                This.Code.Add(rex);
+                This.Code.Add(193);
+                This.Code.Add(192 + extension * 8 + This.RegLow(reg));
+                Int amount = ParseInteger(This.Rights[index]);
+                If (amount < 0) { amount = 0; }
+                This.Code.Add(amount % 64);
+            }
+            If (kind == "push" || kind == "pop") {
+                Int opcode = 80;
+                If (kind == "pop") { opcode = 88; }
+                This.Code.Add(65);
+                This.Code.Add(opcode + This.RegLow(This.Lefts[index]));
+            }
+            If (kind == "imulq") {
+                Int rex = 72;
+                If (This.RegHigh(This.Lefts[index]) == 1) { rex = 73; }
+                This.Code.Add(rex);
+                This.Code.Add(247);
+                This.Code.Add(232 + This.RegLow(This.Lefts[index]));
+            }
             If (kind == "dec") { This.Append(encoder.DecReg(This.Lefts[index])); }
             If (kind == "idiv") { This.Append(encoder.IdivReg(This.Lefts[index])); }
             If (kind == "cqo") { This.Append(encoder.CqoBytes()); }
@@ -1392,6 +1638,12 @@ Public Class RxAssembler {
         If (first == "syscall") { This.AddOp("syscall", "", "", 2); Return; }
         If (first == "cqo") { This.AddOp("cqo", "", "", 2); Return; }
         If (first == "neg" && tokens.Count() > 1) { This.AddOp("neg", tokens[1], "", 3); Return; }
+        If (first == "push" && tokens.Count() > 1) { This.AddOp("push", tokens[1], "", 2); Return; }
+        If (first == "pop" && tokens.Count() > 1) { This.AddOp("pop", tokens[1], "", 2); Return; }
+        If (first == "imulq" && tokens.Count() > 1) { This.AddOp("imulq", tokens[1], "", 3); Return; }
+        If (first == "sar" && tokens.Count() > 2 && This.IsImm(tokens[2])) { This.AddOp("sarimm", tokens[1], tokens[2], 4); Return; }
+        If (first == "shl" && tokens.Count() > 2 && This.IsImm(tokens[2])) { This.AddOp("shlimm", tokens[1], tokens[2], 4); Return; }
+        If (first == "shr" && tokens.Count() > 2 && This.IsImm(tokens[2])) { This.AddOp("shrimm", tokens[1], tokens[2], 4); Return; }
         If (first == "shl" && tokens.Count() > 2) { This.AddOp("shlcl", tokens[1], "", 3); Return; }
         If (first == "shr" && tokens.Count() > 2) { This.AddOp("shrcl", tokens[1], "", 3); Return; }
         If (first == "dec" && tokens.Count() > 1) { This.AddOp("dec", tokens[1], "", 3); Return; }
@@ -1672,11 +1924,222 @@ Public Class RxAssembler {
         Return text;
     }
 
+    Private Function Known(String name) -> Int {
+        Int index = 0;
+        While (index < This.NNames.Count()) {
+            If (This.NNames[index] == name) {
+                This.FoldValue = This.NValues[index];
+                Return 1;
+            }
+            index = index + 1;
+        }
+        Return 0;
+    }
+
+    Private Function NoteConst(String name, Int value) -> Void {
+        Int index = 0;
+        While (index < This.NNames.Count()) {
+            If (This.NNames[index] == name) {
+                This.NValues[index] = value;
+                Return;
+            }
+            index = index + 1;
+        }
+        This.NNames.Add(name);
+        This.NValues.Add(value);
+    }
+
+    Private Function KnownStr(String name) -> Int {
+        Int index = 0;
+        While (index < This.PNames.Count()) {
+            If (This.PNames[index] == name && This.PLabels[index] != "") {
+                This.FoldValue = index;
+                Return 1;
+            }
+            index = index + 1;
+        }
+        Return 0;
+    }
+
+    Private Function NoteStr(String name, String label) -> Void {
+        Int index = 0;
+        While (index < This.PNames.Count()) {
+            If (This.PNames[index] == name) {
+                This.PLabels[index] = label;
+                Return;
+            }
+            index = index + 1;
+        }
+        This.PNames.Add(name);
+        This.PLabels.Add(label);
+    }
+
+    Private Function KnownSlot(String name) -> Int {
+        Int index = 0;
+        While (index < This.SNames.Count()) {
+            If (This.SNames[index] == name && This.SLabels[index] != "") {
+                This.FoldValue = index;
+                Return 1;
+            }
+            index = index + 1;
+        }
+        Return 0;
+    }
+
+    Private Function NoteSlot(String name, String label) -> Void {
+        Int index = 0;
+        While (index < This.SNames.Count()) {
+            If (This.SNames[index] == name) {
+                This.SLabels[index] = label;
+                Return;
+            }
+            index = index + 1;
+        }
+        This.SNames.Add(name);
+        This.SLabels.Add(label);
+    }
+
+    Private Function TextLength(String label) -> Int {
+        Int index = 0;
+        While (index < This.DataNames.Count()) {
+            If (This.DataNames[index] == label) {
+                String text = This.DataTexts[index];
+                Int length = text.Length();
+                Int cursor = 0;
+                While (cursor < text.Length()) {
+                    If (text.GetChar(cursor).ToInt() == 10) {
+                        length = cursor;
+                        cursor = text.Length();
+                    } Else {
+                        cursor = cursor + 1;
+                    }
+                }
+                Return length;
+            }
+            index = index + 1;
+        }
+        Return -1;
+    }
+
+    Private Function RewriteTail() -> Void {
+        Int index = 0;
+        While (index + 4 < This.BodyLines.Count()) {
+            Var callTokens = This.Tokens(This.BodyLines[index]);
+            Var storeTokens = This.Tokens(This.BodyLines[index + 1]);
+            Var loadTokens = This.Tokens(This.BodyLines[index + 2]);
+            Var retTokens = This.Tokens(This.BodyLines[index + 4]);
+            Int matched = 0;
+            If (callTokens.Count() > 1 && storeTokens.Count() > 2 && loadTokens.Count() > 1 && retTokens.Count() > 0) { matched = 1; }
+            If (matched == 1) {
+            If (callTokens[0] == "call" && storeTokens[0] == "mov" && loadTokens[0] == "mov" && loadTokens[1] == "rax" && This.BodyLines[index + 3] == "@epilogue" && retTokens[0] == "ret") {
+                String stored = "";
+                String loaded = "";
+                Int slot = 0;
+                While (slot < storeTokens.Count()) {
+                    If (storeTokens[slot].StartsWith("[rsp+")) { stored = storeTokens[slot]; }
+                    slot = slot + 1;
+                }
+                slot = 0;
+                While (slot < loadTokens.Count()) {
+                    If (loadTokens[slot].StartsWith("[rsp+")) { loaded = loadTokens[slot]; }
+                    slot = slot + 1;
+                }
+                If (stored != "" && stored == loaded) {
+                    This.BodyLines[index] = "";
+                    This.BodyLines[index + 1] = "";
+                    This.BodyLines[index + 2] = "";
+                    This.BodyLines[index + 4] = "    jmp " + callTokens[1];
+                }
+            }
+            }
+            index = index + 1;
+        }
+    }
+
+    Private Function Promote() -> Int {
+        This.SavedList = List<String>();
+        Var slots = List<String>();
+        Var counts = List<Int>();
+        Int line = 0;
+        While (line < This.BodyLines.Count()) {
+            Var tokens = This.Tokens(This.BodyLines[line]);
+            Int token = 0;
+            While (token < tokens.Count()) {
+                String text = tokens[token];
+                If (text.StartsWith("[rsp+") && text.EndsWith("]")) {
+                    Int found = 0;
+                    Int at = 0;
+                    While (at < slots.Count()) {
+                        If (slots[at] == text) {
+                            counts[at] = counts[at] + 1;
+                            found = 1;
+                        }
+                        at = at + 1;
+                    }
+                    If (found == 0) {
+                        slots.Add(text);
+                        counts.Add(1);
+                    }
+                }
+                token = token + 1;
+            }
+            line = line + 1;
+        }
+        Int picked = 0;
+        While (picked < 4) {
+            Int best = -1;
+            Int bestCount = 3;
+            Int at = 0;
+            While (at < slots.Count()) {
+                If (counts[at] > bestCount) {
+                    best = at;
+                    bestCount = counts[at];
+                }
+                at = at + 1;
+            }
+            If (best < 0) { picked = 4; }
+            Else {
+                String reg = "r12";
+                If (picked == 1) { reg = "r13"; }
+                If (picked == 2) { reg = "r14"; }
+                If (picked == 3) { reg = "r15"; }
+                String slot = slots[best];
+                counts[best] = 0;
+                This.SavedList.Add(reg);
+                Int rewrite = 0;
+                While (rewrite < This.BodyLines.Count()) {
+                    Var parts = This.Tokens(This.BodyLines[rewrite]);
+                    Int replaced = 0;
+                    Int part = 0;
+                    String built = "    ";
+                    While (part < parts.Count()) {
+                        String text = parts[part];
+                        If (text == slot) {
+                            text = reg;
+                            replaced = 1;
+                        }
+                        If (part > 0) { built = built + " "; }
+                        built = built + text;
+                        part = part + 1;
+                    }
+                    If (replaced == 1) { This.BodyLines[rewrite] = built; }
+                    rewrite = rewrite + 1;
+                }
+                picked = picked + 1;
+            }
+        }
+        Return This.SavedList.Count();
+    }
+
     Private Function FlushFunction() -> Void {
         If (!This.InFunction) { Return; }
+        This.RewriteTail();
+        This.Promote();
+        Int pushes = This.SavedList.Count();
         Int frame = This.Pool * 8;
-        Int remainder = frame % 16;
-        If (remainder == 0) { frame = frame + 8; }
+        Int want = 8;
+        If (pushes % 2 == 1) { want = 0; }
+        If (frame % 16 != want) { frame = frame + 8; }
         If (This.AsmLines.Count() == 0) {
             This.AddAsm(".arch x86_64");
             String dialect = "linux";
@@ -1687,13 +2150,23 @@ Public Class RxAssembler {
         }
         This.AddAsm(".global " + This.FnSymbol);
         This.AddAsm(This.FnSymbol + ":");
+        Int pushed = 0;
+        While (pushed < This.SavedList.Count()) {
+            This.AddAsm("    push " + This.SavedList[pushed]);
+            pushed = pushed + 1;
+        }
         This.AddAsm("    sub rsp, " + frame.ToString());
         Int index = 0;
         While (index < This.BodyLines.Count()) {
             String line = This.BodyLines[index];
             If (line == "@epilogue") {
                 This.AddAsm("    add rsp, " + frame.ToString());
-            } Else {
+                Int pop = This.SavedList.Count() - 1;
+                While (pop >= 0) {
+                    This.AddAsm("    pop " + This.SavedList[pop]);
+                    pop = pop - 1;
+                }
+            } Else If (line != "") {
                 This.AddAsm(line);
             }
             index = index + 1;
@@ -1702,7 +2175,9 @@ Public Class RxAssembler {
     }
 
     Private Function EmitTail() -> Void {
+        If (This.NeedTask) { This.NeedHeap = True; }
         If (This.NeedHeap) { This.EmitHeap(); }
+        If (This.NeedTask) { This.EmitTasks(); }
         If (This.NeedString) {
             This.AddAsm("rx_strlen:");
             This.AddAsm("    xor rax, rax");
@@ -1840,6 +2315,25 @@ Public Class RxAssembler {
         Return This.Bind(token);
     }
 
+    Private Function EmitTasks() -> Void {
+        This.AddAsm("rx_task_ready:");
+        This.AddAsm("    sub rsp, 8");
+        This.AddAsm("    mov [rsp+0], rdi");
+        This.AddAsm("    mov rdi, 16");
+        This.AddAsm("    call rx_alloc");
+        This.AddAsm("    mov rcx, rax");
+        This.AddAsm("    mov rax, 1");
+        This.AddAsm("    mov [rcx+0], rax");
+        This.AddAsm("    mov rax, [rsp+0]");
+        This.AddAsm("    mov [rcx+8], rax");
+        This.AddAsm("    mov rax, rcx");
+        This.AddAsm("    add rsp, 8");
+        This.AddAsm("    ret");
+        This.AddAsm("rx_task_wait:");
+        This.AddAsm("    mov rax, [rdi+8]");
+        This.AddAsm("    ret");
+    }
+
     Private Function EmitHeap() -> Void {
         This.AddAsm("rx_alloc:");
         This.AddAsm("    cmp rbx, 0");
@@ -1878,6 +2372,7 @@ Public Class RxAssembler {
         This.AddAsm("    mov rax, 16777216");
         This.AddAsm("    mov [rbx+8], rax");
         This.AddAsm(".Lbump:");
+        This.AddAsm("    add rdi, 16");
         This.AddAsm("    mov rdx, [rbx+0]");
         This.AddAsm("    mov rcx, rdx");
         This.AddAsm("    add rcx, rdi");
@@ -1894,6 +2389,82 @@ Public Class RxAssembler {
         This.AddAsm("    mov [rbx+0], rcx");
         This.AddAsm("    mov rax, rbx");
         This.AddAsm("    add rax, rdx");
+        This.AddAsm("    add rax, 16");
+        This.AddAsm("    mov rcx, rax");
+        This.AddAsm("    sub rcx, 16");
+        This.AddAsm("    mov rdx, 0");
+        This.AddAsm("    mov [rcx+0], rdx");
+        This.AddAsm("    mov rdx, 1");
+        This.AddAsm("    mov [rcx+8], rdx");
+        This.AddAsm("    ret");
+        This.AddAsm("rx_alloc_manual:");
+        This.AddAsm("    call rx_alloc");
+        This.AddAsm("    cmp rax, 0");
+        This.AddAsm("    je .Lmanual0");
+        This.AddAsm("    mov rcx, rax");
+        This.AddAsm("    sub rcx, 16");
+        This.AddAsm("    mov rdx, 1");
+        This.AddAsm("    mov [rcx+0], rdx");
+        This.AddAsm("    xor rdx, rdx");
+        This.AddAsm("    mov [rcx+8], rdx");
+        This.AddAsm(".Lmanual0:");
+        This.AddAsm("    ret");
+        This.AddAsm("rx_retain:");
+        This.AddAsm("    cmp rdi, 0");
+        This.AddAsm("    je .Lretain0");
+        This.AddAsm("    mov rcx, rdi");
+        This.AddAsm("    sub rcx, 16");
+        This.AddAsm("    mov rax, [rcx+0]");
+        This.AddAsm("    cmp rax, 0");
+        This.AddAsm("    jne .Lretain0");
+        This.AddAsm("    mov rax, [rcx+8]");
+        This.AddAsm("    add rax, 1");
+        This.AddAsm("    mov [rcx+8], rax");
+        This.AddAsm(".Lretain0:");
+        This.AddAsm("    ret");
+        This.AddAsm("rx_release:");
+        This.AddAsm("    cmp rdi, 0");
+        This.AddAsm("    je .Lrelease0");
+        This.AddAsm("    mov rcx, rdi");
+        This.AddAsm("    sub rcx, 16");
+        This.AddAsm("    mov rax, [rcx+0]");
+        This.AddAsm("    cmp rax, 0");
+        This.AddAsm("    jne .Lrelease0");
+        This.AddAsm("    mov rax, [rcx+8]");
+        This.AddAsm("    cmp rax, 0");
+        This.AddAsm("    je .Lrelease0");
+        This.AddAsm("    sub rax, 1");
+        This.AddAsm("    mov [rcx+8], rax");
+        This.AddAsm(".Lrelease0:");
+        This.AddAsm("    ret");
+        This.AddAsm("rx_free:");
+        This.AddAsm("    cmp rdi, 0");
+        This.AddAsm("    je .Lfree0");
+        This.AddAsm("    mov rcx, rdi");
+        This.AddAsm("    sub rcx, 16");
+        This.AddAsm("    mov rax, [rcx+0]");
+        This.AddAsm("    cmp rax, 1");
+        This.AddAsm("    jne .Lfree0");
+        This.AddAsm("    mov rax, 2");
+        This.AddAsm("    mov [rcx+0], rax");
+        This.AddAsm("    mov rax, 1");
+        This.AddAsm("    ret");
+        This.AddAsm(".Lfree0:");
+        This.AddAsm("    xor rax, rax");
+        This.AddAsm("    ret");
+        This.AddAsm("rx_mark:");
+        This.AddAsm("    cmp rbx, 0");
+        This.AddAsm("    jne .Lmarked");
+        This.AddAsm("    mov rax, 256");
+        This.AddAsm("    ret");
+        This.AddAsm(".Lmarked:");
+        This.AddAsm("    mov rax, [rbx+0]");
+        This.AddAsm("    ret");
+        This.AddAsm("rx_reset:");
+        This.AddAsm("    cmp rbx, 0");
+        This.AddAsm("    je .Lreset");
+        This.AddAsm("    mov [rbx+0], rdi");
+        This.AddAsm(".Lreset:");
         This.AddAsm("    ret");
         This.AddAsm("Text_Concat:");
         This.AddAsm("    sub rsp, 56");

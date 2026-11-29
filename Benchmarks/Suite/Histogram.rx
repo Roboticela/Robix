@@ -1,0 +1,31 @@
+// Histogram of a linear congruential stream.
+Package Bench.Histogram
+Explain {
+    Description: "Histogram of a linear congruential stream.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Histogram of a linear congruential stream.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var bins = List<Int>();
+    For i In 0..=255 { bins.Add(0); }
+    Var state = 1;
+    For i In 1..=200000 {
+        state = state * 1103515245;
+        state = state + 12345;
+        state = state & 2147483647;
+        Var bin = state & 255;
+        bins[bin] = bins[bin] + 1;
+    }
+    Var result = 0;
+    For i In 0..=255 { result = result + bins[i] * (i + 1); }
+    Print(result);
+    Return ExitCode.Success;
+}

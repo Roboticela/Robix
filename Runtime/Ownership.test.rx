@@ -18,6 +18,44 @@ Test Unwind { Output: True; }
 Test Release { Output: True; }
 Test Retain { Output: True; }
 
+Test AllocateAuto {
+    Case "payload follows the header" {
+        Input: bytes = 4;
+        Assert: Result >= 16;
+    }
+}
+
+Test AllocateManual {
+    Case "manual header" {
+        Input: bytes = 4;
+        Assert: Result >= 16;
+    }
+}
+
+Test Tag {
+    Case "missing" {
+        Input: pointer = 0;
+        Assert: Result == -1;
+    }
+}
+
+Test RefCount {
+    Case "missing" {
+        Input: pointer = 0;
+        Assert: Result == -1;
+    }
+}
+
+Test FindBlock { Output: True; }
+Test Place { Output: True; }
+
+Test SampleDual {
+    Case "both tags" {
+        Input:;
+        Assert: Result == 1;
+    }
+}
+
 Test SampleReuse {
     Case "watermark" {
         Input:;

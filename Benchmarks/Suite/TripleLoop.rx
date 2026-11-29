@@ -1,0 +1,27 @@
+// Three-deep loop used by numeric kernels.
+Package Bench.TripleLoop
+Explain {
+    Description: "Three-deep loop used by numeric kernels.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Three-deep loop used by numeric kernels.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For z In 1..=40 {
+        For y In 1..=40 {
+            For x In 1..=40 {
+                result = result + x * y + z;
+            }
+        }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

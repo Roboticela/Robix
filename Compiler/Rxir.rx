@@ -39,6 +39,18 @@ Public Class RxProgram {
     Public List<String> ValueNames;
     Public List<String> ValueTypes;
     Public String LastConstruct;
+    Public List<String> FieldOwners;
+    Public List<String> FieldNames;
+    Public List<Int> FieldOffsets;
+    Public List<String> SizeNames;
+    Public List<Int> SizeValues;
+    Public String CurrentClass;
+    Public Int LambdaSerial;
+    Public Bool TaskReturn;
+    Public List<String> Pending;
+    Public List<String> CaptureNames;
+    Public List<String> CaptureMachines;
+    Public List<String> AutoTemps;
 
     Public Constructor() {
         This.Reset();
@@ -73,7 +85,7 @@ Public Class RxProgram {
         If (module.Children != Null) {
             For child In module.Children {
                 If (This.Imported(child)) { Continue; }
-                If (child.Kind == AstKind.Class && child.Name != "") { This.ClassNames.Add(child.Name); }
+                If (child.Kind == AstKind.Class && child.Name != "") { This.RecordClass(child); }
             }
             For child In module.Children {
                 If (This.Imported(child)) { Continue; }
@@ -381,6 +393,228 @@ Public Class RxProgram {
         Return This.LowerModule(module);
     }
 
+    Public Function ClosureAdd() -> String
+    Explain {
+        Description: "Lower a closure that adds its two arguments.";
+        Input: none = "No input";
+        Processing: "Build Main calling Function (left, right) => left + right with 1 and 2.";
+        Output: "RXIR with a Lambda function, an address, and an indirect call.";
+    } {
+        AstNode leftParam = AstNode();
+        leftParam.Name = "left";
+        AstNode rightParam = AstNode();
+        rightParam.Name = "right";
+        AstNode leftName = AstNode();
+        leftName.Kind = AstKind.Name;
+        leftName.Name = "left";
+        AstNode rightName = AstNode();
+        rightName.Kind = AstKind.Name;
+        rightName.Name = "right";
+        AstNode sum = AstNode();
+        sum.Kind = AstKind.Binary;
+        sum.Operator = "+";
+        sum.Left = leftName;
+        sum.Right = rightName;
+        AstNode lambda = AstNode();
+        lambda.Kind = AstKind.Lambda;
+        lambda.FlagA = True;
+        lambda.Left = sum;
+        lambda.Parameters.Add(leftParam);
+        lambda.Parameters.Add(rightParam);
+        AstNode one = AstNode();
+        one.Kind = AstKind.IntegerLiteral;
+        one.Text = "1";
+        AstNode two = AstNode();
+        two.Kind = AstKind.IntegerLiteral;
+        two.Text = "2";
+        AstNode call = AstNode();
+        call.Kind = AstKind.Call;
+        call.Left = lambda;
+        call.Parameters.Add(one);
+        call.Parameters.Add(two);
+        AstNode ret = AstNode();
+        ret.Kind = AstKind.Return;
+        ret.Left = call;
+        Return This.LowerBody("Main", "Int", ret);
+    }
+
+    Public Function ClosureCapture() -> String
+    Explain {
+        Description: "Lower a closure that reads a local from the enclosing function.";
+        Input: none = "No input";
+        Processing: "Store base, build Function (x) => x + base, and call it with 1.";
+        Output: "RXIR that copies base into the closure and loads it from the environment.";
+    } {
+        AstNode ten = AstNode();
+        ten.Kind = AstKind.IntegerLiteral;
+        ten.Text = "10";
+        AstNode baseVar = AstNode();
+        baseVar.Kind = AstKind.Variable;
+        baseVar.Name = "base";
+        baseVar.Initializer = ten;
+        AstNode xParam = AstNode();
+        xParam.Name = "x";
+        AstNode xName = AstNode();
+        xName.Kind = AstKind.Name;
+        xName.Name = "x";
+        AstNode baseName = AstNode();
+        baseName.Kind = AstKind.Name;
+        baseName.Name = "base";
+        AstNode sum = AstNode();
+        sum.Kind = AstKind.Binary;
+        sum.Operator = "+";
+        sum.Left = xName;
+        sum.Right = baseName;
+        AstNode lambda = AstNode();
+        lambda.Kind = AstKind.Lambda;
+        lambda.FlagA = True;
+        lambda.Left = sum;
+        lambda.Parameters.Add(xParam);
+        AstNode addVar = AstNode();
+        addVar.Kind = AstKind.Variable;
+        addVar.Name = "add";
+        addVar.Initializer = lambda;
+        AstNode one = AstNode();
+        one.Kind = AstKind.IntegerLiteral;
+        one.Text = "1";
+        AstNode addName = AstNode();
+        addName.Kind = AstKind.Name;
+        addName.Name = "add";
+        AstNode call = AstNode();
+        call.Kind = AstKind.Call;
+        call.Left = addName;
+        call.Parameters.Add(one);
+        AstNode ret = AstNode();
+        ret.Kind = AstKind.Return;
+        ret.Left = call;
+        AstNode block = AstNode();
+        block.Kind = AstKind.Block;
+        block.Children.Add(baseVar);
+        block.Children.Add(addVar);
+        block.Children.Add(ret);
+        Return This.LowerBody("Main", "Int", block);
+    }
+
+    Public Function ObjectFields() -> String
+    Explain {
+        Description: "Lower an object literal with two fields.";
+        Input: none = "No input";
+        Processing: "Build Point { X: 1, Y: 2 } and return it.";
+        Output: "RXIR that allocates the object and stores both fields.";
+    } {
+        AstNode one = AstNode();
+        one.Kind = AstKind.IntegerLiteral;
+        one.Text = "1";
+        AstNode two = AstNode();
+        two.Kind = AstKind.IntegerLiteral;
+        two.Text = "2";
+        AstNode xField = AstNode();
+        xField.Kind = AstKind.Argument;
+        xField.Name = "X";
+        xField.Left = one;
+        AstNode yField = AstNode();
+        yField.Kind = AstKind.Argument;
+        yField.Name = "Y";
+        yField.Left = two;
+        AstNode literal = AstNode();
+        literal.Kind = AstKind.ObjectLiteral;
+        literal.Name = "Point";
+        literal.Children.Add(xField);
+        literal.Children.Add(yField);
+        AstNode ret = AstNode();
+        ret.Kind = AstKind.Return;
+        ret.Left = literal;
+        Return This.LowerBody("Main", "Int", ret);
+    }
+
+    Public Function AwaitValue() -> String
+    Explain {
+        Description: "Lower Await to a wait on a task.";
+        Input: none = "No input";
+        Processing: "Build return Await 1.";
+        Output: "RXIR that calls rx_task_wait.";
+    } {
+        AstNode one = AstNode();
+        one.Kind = AstKind.IntegerLiteral;
+        one.Text = "1";
+        AstNode waited = AstNode();
+        waited.Kind = AstKind.Await;
+        waited.Left = one;
+        AstNode ret = AstNode();
+        ret.Kind = AstKind.Return;
+        ret.Left = waited;
+        Return This.LowerBody("Main", "Int", ret);
+    }
+
+    Public Function DynamicBlock() -> String
+    Explain {
+        Description: "Lower a Dynamic value to an automatic block.";
+        Input: none = "No input";
+        Processing: "Allocate 16 bytes, store a type tag and a payload.";
+        Output: "RXIR for an automatic Dynamic record.";
+    } {
+        This.Reset();
+        This.AddLine("function Main() -> ptr");
+        This.StartBlock("entry");
+        String size = This.ConstName("16", "i64");
+        String block = This.Fresh();
+        This.AddOp(block + " = call i64 @rx_alloc i64 " + size);
+        This.NoteAuto(block);
+        String tag = This.ConstName("4", "i64");
+        String payload = This.ConstName("7", "i64");
+        This.AddOp("storefield i64 0 " + block + " " + tag);
+        This.AddOp("storefield i64 8 " + block + " " + payload);
+        This.FinishValue(This.MakeValue(block, "ptr"));
+        This.AddLine("");
+        Return This.JoinLines();
+    }
+
+    Public Function YieldValue() -> String
+    Explain {
+        Description: "Lower Yield to an automatic generator.";
+        Input: none = "No input";
+        Processing: "Build Yield 4. The generator stores state 1 and the value.";
+        Output: "RXIR that allocates a generator and does not skip Yield.";
+    } {
+        AstNode four = AstNode();
+        four.Kind = AstKind.IntegerLiteral;
+        four.Text = "4";
+        AstNode yielded = AstNode();
+        yielded.Kind = AstKind.Yield;
+        yielded.Left = four;
+        Return This.LowerBody("Main", "Int", yielded);
+    }
+
+    Public Function AsyncValue() -> String
+    Explain {
+        Description: "Lower an Async function to a finished task.";
+        Input: none = "No input";
+        Processing: "Build Async Main that returns 7.";
+        Output: "RXIR that calls rx_task_ready and returns a pointer.";
+    } {
+        This.Reset();
+        AstNode seven = AstNode();
+        seven.Kind = AstKind.IntegerLiteral;
+        seven.Text = "7";
+        AstNode ret = AstNode();
+        ret.Kind = AstKind.Return;
+        ret.Left = seven;
+        AstNode body = AstNode();
+        body.Kind = AstKind.Block;
+        body.Children.Add(ret);
+        AstNode typeNode = AstNode();
+        typeNode.Kind = AstKind.Type;
+        typeNode.Name = "Int";
+        AstNode function = AstNode();
+        function.Kind = AstKind.Function;
+        function.Name = "Main";
+        function.FlagA = True;
+        function.Type = typeNode;
+        function.Body = body;
+        This.LowerFunction(function, "");
+        Return This.JoinLines();
+    }
+
     Private Function LowerBody(String name, String returnType, AstNode statement) -> String {
         This.Reset();
         AstNode body = AstNode();
@@ -420,6 +654,18 @@ Public Class RxProgram {
         This.ValueNames = List<String>();
         This.ValueTypes = List<String>();
         This.LastConstruct = "";
+        This.FieldOwners = List<String>();
+        This.FieldNames = List<String>();
+        This.FieldOffsets = List<Int>();
+        This.SizeNames = List<String>();
+        This.SizeValues = List<Int>();
+        This.CurrentClass = "";
+        This.LambdaSerial = 0;
+        This.TaskReturn = False;
+        This.Pending = List<String>();
+        This.CaptureNames = List<String>();
+        This.CaptureMachines = List<String>();
+        This.AutoTemps = List<String>();
     }
 
     Private Function AddLine(String text) -> String {
@@ -510,10 +756,20 @@ Public Class RxProgram {
         This.LocalNames = List<String>();
         This.LocalSlots = List<String>();
         This.LocalMachines = List<String>();
+        This.CurrentClass = className;
         String symbol = node.Name;
         If (symbol == "") { symbol = "Function"; }
         If (className != "" && symbol != "Main") { symbol = className + "_" + symbol; }
         String returnMachine = This.MachineType(This.TypeLabel(node.Type));
+        This.CaptureNames = List<String>();
+        This.CaptureMachines = List<String>();
+        This.TaskReturn = node.FlagA;
+        If (node.Modifiers != Null) {
+            For modifier In node.Modifiers {
+                If (modifier == "Async") { This.TaskReturn = True; }
+            }
+        }
+        If (This.TaskReturn) { returnMachine = "ptr"; }
         String signature = "function " + symbol + "(";
         Int index = 0;
         If (node.Parameters != Null) {
@@ -552,14 +808,68 @@ Public Class RxProgram {
         If (node.Body != Null) { This.LowerBlock(node.Body); }
         If (node.Body == Null && node.Left != Null) {
             RxValue value = This.LowerExpr(node.Left);
-            This.AddOp("ret " + value.Machine + " " + value.Name);
-            This.Terminated = True;
+            This.FinishValue(value);
         }
         If (!This.Terminated) { This.DefaultReturn(returnMachine); }
         This.AddLine("");
+        This.AppendPending();
+        This.AutoTemps = List<String>();
+    }
+
+    Private Function NoteAuto(String name) -> Void {
+        If (name == "") { Return; }
+        This.AutoTemps.Add(name);
+    }
+
+    Private Function ReleaseAutos(String keep) -> Void {
+        Int index = 0;
+        While (index < This.AutoTemps.Count()) {
+            String name = This.AutoTemps[index];
+            If (name != keep) {
+                This.AddOp("call void @rx_release ptr " + name);
+            }
+            index = index + 1;
+        }
+    }
+
+    Private Function FinishValue(RxValue value) -> Void {
+        This.ReleaseAutos(value.Name);
+        If (This.TaskReturn) {
+            String task = This.Fresh();
+            String machine = value.Machine;
+            String name = value.Name;
+            If (name == "") {
+                name = This.Fresh();
+                machine = "i64";
+                This.AddOp(name + " = const i64 0");
+            }
+            This.AddOp(task + " = call ptr @rx_task_ready " + machine + " " + name);
+            This.AddOp("ret ptr " + task);
+        } Else If (value.Name == "") {
+            This.AddOp("ret void");
+        } Else {
+            This.AddOp("ret " + value.Machine + " " + value.Name);
+        }
+        This.Terminated = True;
+    }
+
+    Private Function AppendPending() -> Void {
+        Int index = 0;
+        While (index < This.Pending.Count()) {
+            This.Lines.Add(This.Pending[index]);
+            index = index + 1;
+        }
+        This.Pending = List<String>();
     }
 
     Private Function DefaultReturn(String machine) -> Void {
+        If (This.TaskReturn) {
+            String name = This.Fresh();
+            This.AddOp(name + " = const i64 0");
+            This.FinishValue(This.MakeValue(name, "i64"));
+            Return;
+        }
+        This.ReleaseAutos("");
         If (machine == "void" || machine == "") {
             This.AddOp("ret void");
         } Else If (machine == "f64" || machine == "f32") {
@@ -642,8 +952,9 @@ Public Class RxProgram {
             This.Remember(node.Name, machine);
             This.AddOp("store " + machine + " " + initial.Name + ", " + This.SlotOf(node.Name));
             If (This.LastConstruct != "") {
+                String construct = This.LastConstruct + "";
                 This.ValueNames.Add(node.Name);
-                This.ValueTypes.Add(This.LastConstruct);
+                This.ValueTypes.Add(construct);
                 This.LastConstruct = "";
             }
             If (node.Children != Null) {
@@ -663,12 +974,10 @@ Public Class RxProgram {
         }
         If (node.Kind == AstKind.Return) {
             If (node.Left == Null) {
-                This.AddOp("ret void");
+                This.FinishValue(This.MakeValue("", "void"));
             } Else {
-                RxValue value = This.LowerExpr(node.Left);
-                This.AddOp("ret " + value.Machine + " " + value.Name);
+                This.FinishValue(This.LowerExpr(node.Left));
             }
-            This.Terminated = True;
             Return;
         }
         If (node.Kind == AstKind.If) {
@@ -736,8 +1045,16 @@ Public Class RxProgram {
             This.AddOp(cmp + " = cmp le i64 " + current.Name + ", " + end.Name);
             This.Branch(This.MakeValue(cmp, "i8"), body, done);
             This.StartBlock(body);
+            Bool reuse = False;
+            String mark = "";
+            If (node.Body != Null && This.BodyAllocates(node.Body) && !This.StoresOuterPointer(node.Body)) {
+                reuse = True;
+                mark = This.Fresh();
+                This.AddOp(mark + " = call i64 @rx_mark");
+            }
             If (node.Body != Null) { This.LowerBlock(node.Body); }
             If (!This.Terminated) {
+                If (reuse) { This.AddOp("call void @rx_reset i64 " + mark); }
                 RxValue now = This.LoadName(indexName);
                 String one = This.ConstName("1", "i64");
                 String next = This.Fresh();
@@ -801,6 +1118,19 @@ Public Class RxProgram {
                 This.AddOp("jump " + head);
                 This.Terminated = True;
             }
+            Return;
+        }
+        If (node.Kind == AstKind.Yield) {
+            RxValue value = This.MakeValue(This.ConstName("0", "i64"), "i64");
+            If (node.Left != Null) { value = This.LowerExpr(node.Left); }
+            String size = This.ConstName("16", "i64");
+            String generated = This.Fresh();
+            This.AddOp(generated + " = call i64 @rx_alloc i64 " + size);
+            This.NoteAuto(generated);
+            String state = This.ConstName("1", "i64");
+            This.AddOp("storefield i64 0 " + generated + " " + state);
+            This.AddOp("storefield " + value.Machine + " 8 " + generated + " " + value.Name);
+            This.FinishValue(This.MakeValue(generated, "ptr"));
             Return;
         }
         If (node.Kind == AstKind.Missing || node.Kind == AstKind.Explain) {
@@ -932,7 +1262,7 @@ Public Class RxProgram {
             If (node.Right != Null) { value = This.LowerExpr(node.Right); }
             RxValue base = This.MakeValue(This.ConstName("0", "i64"), "i64");
             If (node.Left.Left != Null) { base = This.LowerExpr(node.Left.Left); }
-            Int offset = This.FieldOffset(node.Left.Name);
+            Int offset = This.FieldOffset(This.ReceiverType(node.Left.Left), node.Left.Name);
             This.AddOp("storefield i64 " + offset.ToString() + " " + base.Name + " " + value.Name);
             Return;
         }
@@ -955,7 +1285,7 @@ Public Class RxProgram {
         }
         RxValue base = This.MakeValue(This.ConstName("0", "i64"), "i64");
         If (node.Left != Null) { base = This.LowerExpr(node.Left); }
-        Int offset = This.FieldOffset(node.Name);
+        Int offset = This.FieldOffset(This.ReceiverType(node.Left), node.Name);
         String name = This.Fresh();
         This.AddOp(name + " = field i64 " + offset.ToString() + " " + base.Name);
         Return This.MakeValue(name, "i64");
@@ -983,7 +1313,98 @@ Public Class RxProgram {
         Return This.MakeValue(address, "i64");
     }
 
-    Private Function FieldOffset(String name) -> Int {
+    Private Function RecordClass(AstNode child) -> Void {
+        This.ClassNames.Add(child.Name);
+        Int offset = 0;
+        If (child.Children != Null) {
+            For member In child.Children {
+                If (member.Kind == AstKind.Field && member.Name != "") {
+                    This.FieldOwners.Add(child.Name);
+                    This.FieldNames.Add(member.Name);
+                    This.FieldOffsets.Add(offset);
+                    offset = offset + 8;
+                }
+            }
+        }
+        Int size = offset;
+        If (size < 16) { size = 16; }
+        Int remainder = size % 16;
+        If (remainder != 0) { size = size + (16 - remainder); }
+        This.SizeNames.Add(child.Name);
+        This.SizeValues.Add(size);
+    }
+
+    Private Function ClassBytes(String name) -> Int {
+        Int index = 0;
+        While (index < This.SizeNames.Count()) {
+            If (This.SizeNames[index] == name) { Return This.SizeValues[index]; }
+            index = index + 1;
+        }
+        Return 768;
+    }
+
+    Private Function ReceiverType(AstNode node) -> String {
+        If (node == Null || node.Kind != AstKind.Name) { Return ""; }
+        If (node.Name == "This") { Return This.CurrentClass; }
+        Return This.TypeOf(node.Name);
+    }
+
+    Private Function BodyAllocates(AstNode node) -> Bool {
+        If (node == Null) { Return False; }
+        If (node.Kind == AstKind.Call && node.Left != Null && node.Left.Kind == AstKind.Name) {
+            If (node.Left.Name == "List" || This.IsClass(node.Left.Name)) { Return True; }
+        }
+        If (node.Body != Null && This.BodyAllocates(node.Body)) { Return True; }
+        If (node.Left != Null && This.BodyAllocates(node.Left)) { Return True; }
+        If (node.Right != Null && This.BodyAllocates(node.Right)) { Return True; }
+        If (node.Condition != Null && This.BodyAllocates(node.Condition)) { Return True; }
+        If (node.Otherwise != Null && This.BodyAllocates(node.Otherwise)) { Return True; }
+        If (node.Initializer != Null && This.BodyAllocates(node.Initializer)) { Return True; }
+        If (node.Extra != Null && This.BodyAllocates(node.Extra)) { Return True; }
+        If (node.Children != Null) {
+            For child In node.Children {
+                If (This.BodyAllocates(child)) { Return True; }
+            }
+        }
+        If (node.Parameters != Null) {
+            For argument In node.Parameters {
+                If (This.BodyAllocates(argument)) { Return True; }
+            }
+        }
+        Return False;
+    }
+
+    Private Function StoresOuterPointer(AstNode node) -> Bool {
+        If (node == Null) { Return False; }
+        If (node.Kind == AstKind.Assignment && node.Left != Null && node.Left.Kind == AstKind.Name) {
+            If (This.MachineOfSlot(node.Left.Name) == "ptr") { Return True; }
+        }
+        If (node.Body != Null && This.StoresOuterPointer(node.Body)) { Return True; }
+        If (node.Left != Null && This.StoresOuterPointer(node.Left)) { Return True; }
+        If (node.Right != Null && This.StoresOuterPointer(node.Right)) { Return True; }
+        If (node.Condition != Null && This.StoresOuterPointer(node.Condition)) { Return True; }
+        If (node.Otherwise != Null && This.StoresOuterPointer(node.Otherwise)) { Return True; }
+        If (node.Initializer != Null && This.StoresOuterPointer(node.Initializer)) { Return True; }
+        If (node.Extra != Null && This.StoresOuterPointer(node.Extra)) { Return True; }
+        If (node.Children != Null) {
+            For child In node.Children {
+                If (This.StoresOuterPointer(child)) { Return True; }
+            }
+        }
+        If (node.Parameters != Null) {
+            For argument In node.Parameters {
+                If (This.StoresOuterPointer(argument)) { Return True; }
+            }
+        }
+        Return False;
+    }
+
+    Private Function FieldOffset(String typeName, String name) -> Int {
+        Int cursor = 0;
+        While (cursor < This.FieldNames.Count()) {
+            If (This.FieldOwners[cursor] == typeName && This.FieldNames[cursor] == name) { Return This.FieldOffsets[cursor]; }
+            cursor = cursor + 1;
+        }
         If (name == "Kind") { Return 0; }
         If (name == "Line") { Return 8; }
         If (name == "Column") { Return 16; }
@@ -1068,6 +1489,23 @@ Public Class RxProgram {
         String slot = This.SlotOf(name);
         String machine = This.MachineOfSlot(name);
         If (slot == "") {
+            Int found = -1;
+            Int index = 0;
+            While (index < This.CaptureNames.Count()) {
+                If (This.CaptureNames[index] == name) { found = index; }
+                index = index + 1;
+            }
+            If (found >= 0) {
+                String envSlot = This.SlotOf("env");
+                String envName = This.Fresh();
+                This.AddOp(envName + " = load ptr " + envSlot);
+                String loaded = This.Fresh();
+                Int offset = 8 + found * 8;
+                String captured = "i64";
+                If (found < This.CaptureMachines.Count()) { captured = This.CaptureMachines[found]; }
+                This.AddOp(loaded + " = field " + captured + " " + offset.ToString() + " " + envName);
+                Return This.MakeValue(loaded, captured);
+            }
             String missing = This.Fresh();
             This.AddOp(missing + " = const i64 0");
             Return This.MakeValue(missing, "i64");
@@ -1075,6 +1513,241 @@ Public Class RxProgram {
         String loaded = This.Fresh();
         This.AddOp(loaded + " = load " + machine + " " + slot);
         Return This.MakeValue(loaded, machine);
+    }
+
+    Private Function Known(List<String> names, String name) -> Bool {
+        If (names == Null || name == "") { Return False; }
+        Int index = 0;
+        While (index < names.Count()) {
+            If (names[index] == name) { Return True; }
+            index = index + 1;
+        }
+        Return False;
+    }
+
+    Private Function CollectFree(AstNode node, List<String> bound, List<String> free, List<String> machines) -> Void {
+        If (node == Null || bound == Null || free == Null || machines == Null) { Return; }
+        If (node.Kind == AstKind.Lambda) {
+            Var inner = List<String>();
+            Int index = 0;
+            While (index < bound.Count()) {
+                inner.Add(bound[index]);
+                index = index + 1;
+            }
+            If (node.Parameters != Null) {
+                For parameter In node.Parameters {
+                    If (parameter.Name != "") { inner.Add(parameter.Name); }
+                }
+            }
+            This.CollectFree(node.Body, inner, free, machines);
+            This.CollectFree(node.Left, inner, free, machines);
+            Return;
+        }
+        If (node.Kind == AstKind.Variable && node.Name != "") {
+            This.CollectFree(node.Initializer, bound, free, machines);
+            bound.Add(node.Name);
+        }
+        If (node.Kind == AstKind.Name && node.Name != "" && !This.Known(bound, node.Name) && !This.Known(free, node.Name) && This.SlotOf(node.Name) != "") {
+            free.Add(node.Name);
+            machines.Add(This.MachineOfSlot(node.Name));
+        }
+        This.CollectFree(node.Body, bound, free, machines);
+        This.CollectFree(node.Left, bound, free, machines);
+        This.CollectFree(node.Right, bound, free, machines);
+        This.CollectFree(node.Condition, bound, free, machines);
+        This.CollectFree(node.Otherwise, bound, free, machines);
+        This.CollectFree(node.Extra, bound, free, machines);
+        If (node.Kind != AstKind.Variable) { This.CollectFree(node.Initializer, bound, free, machines); }
+        If (node.Children != Null) {
+            For child In node.Children {
+                This.CollectFree(child, bound, free, machines);
+            }
+        }
+        If (node.Parameters != Null && node.Kind != AstKind.Lambda) {
+            For argument In node.Parameters {
+                This.CollectFree(argument, bound, free, machines);
+            }
+        }
+    }
+
+    Private Function LowerClosure(AstNode node) -> RxValue {
+        If (node == Null) { Return This.MakeValue(This.ConstName("0", "ptr"), "ptr"); }
+        String symbol = "Lambda" + This.LambdaSerial.ToString();
+        This.LambdaSerial = This.LambdaSerial + 1;
+        Var captures = List<String>();
+        Var captureMachines = List<String>();
+        Var bound = List<String>();
+        This.CollectFree(node, bound, captures, captureMachines);
+        Var parentLines = This.Lines;
+        Int parentCounter = This.Counter;
+        Int parentBlocks = This.BlockSerial;
+        Int parentLoops = This.LoopCount;
+        Bool parentTerminated = This.Terminated;
+        Bool parentTask = This.TaskReturn;
+        String parentClass = This.CurrentClass;
+        Var parentLocals = This.LocalNames;
+        Var parentSlots = This.LocalSlots;
+        Var parentLocalMachines = This.LocalMachines;
+        Var parentCaptures = This.CaptureNames;
+        Var parentCaptureMachines = This.CaptureMachines;
+        Var parentValues = This.ValueNames;
+        Var parentValueTypes = This.ValueTypes;
+        Var parentAutos = This.AutoTemps;
+        This.Lines = List<String>();
+        This.Counter = 0;
+        This.BlockSerial = 0;
+        This.LoopCount = 0;
+        This.Terminated = False;
+        This.LocalNames = List<String>();
+        This.LocalSlots = List<String>();
+        This.LocalMachines = List<String>();
+        This.CaptureNames = captures;
+        This.CaptureMachines = captureMachines;
+        This.ValueNames = List<String>();
+        This.ValueTypes = List<String>();
+        This.AutoTemps = List<String>();
+        This.CurrentClass = "";
+        This.TaskReturn = node.FlagB;
+        String returnMachine = "i64";
+        If (node.Type != Null) { returnMachine = This.MachineType(This.TypeLabel(node.Type)); }
+        If (This.TaskReturn) { returnMachine = "ptr"; }
+        String signature = "function " + symbol + "(env: ptr";
+        Int index = 0;
+        If (node.Parameters != Null) {
+            For parameter In node.Parameters {
+                String paramName = parameter.Name;
+                If (paramName == "") { paramName = "p" + index.ToString(); }
+                String machine = "i64";
+                If (parameter.Type != Null) { machine = This.MachineType(This.TypeLabel(parameter.Type)); }
+                signature = signature + ", " + paramName + ": " + machine;
+                index = index + 1;
+            }
+        }
+        signature = signature + ") -> " + returnMachine;
+        This.AddLine(signature);
+        This.StartBlock("entry");
+        String env = This.Fresh();
+        This.AddOp(env + " = arg ptr 0");
+        This.Remember("env", "ptr");
+        This.AddOp("store ptr " + env + ", " + This.SlotOf("env"));
+        index = 1;
+        If (node.Parameters != Null) {
+            For parameter In node.Parameters {
+                String paramName = parameter.Name;
+                If (paramName == "") { paramName = "p" + (index - 1).ToString(); }
+                String machine = "i64";
+                If (parameter.Type != Null) { machine = This.MachineType(This.TypeLabel(parameter.Type)); }
+                String incoming = This.Fresh();
+                This.AddOp(incoming + " = arg " + machine + " " + index.ToString());
+                This.Remember(paramName, machine);
+                This.AddOp("store " + machine + " " + incoming + ", " + This.SlotOf(paramName));
+                index = index + 1;
+            }
+        }
+        If (node.Body != Null) { This.LowerBlock(node.Body); }
+        If (node.Body == Null && node.Left != Null) {
+            This.FinishValue(This.LowerExpr(node.Left));
+        }
+        If (!This.Terminated) {
+            String zero = This.Fresh();
+            This.AddOp(zero + " = const i64 0");
+            This.FinishValue(This.MakeValue(zero, "i64"));
+        }
+        This.AddLine("");
+        Int line = 0;
+        While (line < This.Lines.Count()) {
+            This.Pending.Add(This.Lines[line]);
+            line = line + 1;
+        }
+        This.Lines = parentLines;
+        This.Counter = parentCounter;
+        This.BlockSerial = parentBlocks;
+        This.LoopCount = parentLoops;
+        This.Terminated = parentTerminated;
+        This.TaskReturn = parentTask;
+        This.CurrentClass = parentClass;
+        This.LocalNames = parentLocals;
+        This.LocalSlots = parentSlots;
+        This.LocalMachines = parentLocalMachines;
+        This.CaptureNames = parentCaptures;
+        This.CaptureMachines = parentCaptureMachines;
+        This.ValueNames = parentValues;
+        This.ValueTypes = parentValueTypes;
+        This.AutoTemps = parentAutos;
+        Int bytes = 8 + captures.Count() * 8;
+        If (bytes < 16) { bytes = 16; }
+        String size = This.ConstName(bytes.ToString(), "i64");
+        String allocated = This.Fresh();
+        This.AddOp(allocated + " = call i64 @rx_alloc i64 " + size);
+        This.NoteAuto(allocated);
+        String code = This.Fresh();
+        This.AddOp(code + " = addr " + symbol);
+        This.AddOp("storefield i64 0 " + allocated + " " + code);
+        Int slot = 0;
+        While (slot < captures.Count()) {
+            RxValue captured = This.LoadName(captures[slot]);
+            Int offset = 8 + slot * 8;
+            This.AddOp("storefield " + captured.Machine + " " + offset.ToString() + " " + allocated + " " + captured.Name);
+            slot = slot + 1;
+        }
+        This.LastConstruct = "Closure";
+        Return This.MakeValue(allocated, "ptr");
+    }
+
+    Private Function LowerObject(AstNode node) -> RxValue {
+        If (node == Null) { Return This.MakeValue(This.ConstName("0", "ptr"), "ptr"); }
+        Int count = 0;
+        If (node.Children != Null) { count = node.Children.Count(); }
+        Int bytes = count * 8;
+        If (bytes < 16) { bytes = 16; }
+        If (node.Name != "" && This.IsClass(node.Name)) { bytes = This.ClassBytes(node.Name); }
+        String size = This.ConstName(bytes.ToString(), "i64");
+        String allocated = This.Fresh();
+        This.AddOp(allocated + " = call i64 @rx_alloc i64 " + size);
+        This.NoteAuto(allocated);
+        Int index = 0;
+        If (node.Children != Null) {
+            For field In node.Children {
+                Int offset = index * 8;
+                Int cursor = 0;
+                While (cursor < This.FieldNames.Count()) {
+                    If (This.FieldOwners[cursor] == node.Name && This.FieldNames[cursor] == field.Name) { offset = This.FieldOffsets[cursor]; }
+                    cursor = cursor + 1;
+                }
+                AstNode expr = field;
+                If (field.Left != Null) { expr = field.Left; }
+                RxValue value = This.LowerExpr(expr);
+                This.AddOp("storefield " + value.Machine + " " + offset.ToString() + " " + allocated + " " + value.Name);
+                index = index + 1;
+            }
+        }
+        If (node.Name != "") { This.LastConstruct = node.Name; }
+        Return This.MakeValue(allocated, "ptr");
+    }
+
+    Private Function LowerAwait(AstNode node) -> RxValue {
+        RxValue inner = This.MakeValue(This.ConstName("0", "ptr"), "ptr");
+        If (node != Null && node.Left != Null) { inner = This.LowerExpr(node.Left); }
+        String waited = This.Fresh();
+        This.AddOp(waited + " = call i64 @rx_task_wait ptr " + inner.Name);
+        Return This.MakeValue(waited, "i64");
+    }
+
+    Private Function LowerIndirect(RxValue closure, AstNode node) -> RxValue {
+        String code = This.Fresh();
+        This.AddOp(code + " = field i64 0 " + closure.Name);
+        String args = " ptr " + closure.Name;
+        If (node != Null && node.Parameters != Null) {
+            For argument In node.Parameters {
+                AstNode expr = argument;
+                If (argument.Kind == AstKind.Argument && argument.Left != Null) { expr = argument.Left; }
+                RxValue value = This.LowerExpr(expr);
+                args = args + " " + value.Machine + " " + value.Name;
+            }
+        }
+        String name = This.Fresh();
+        This.AddOp(name + " = icall i64 " + code + args);
+        Return This.MakeValue(name, "i64");
     }
 
     Private Function LowerExpr(AstNode? node) -> RxValue {
@@ -1157,6 +1830,9 @@ Public Class RxProgram {
             If (node.Left != Null && node.Left.Kind == AstKind.Index) { Return This.LowerIndex(node.Left); }
             Return This.MakeValue(This.ConstName("0", "i64"), "i64");
         }
+        If (node.Kind == AstKind.Lambda) { Return This.LowerClosure(node); }
+        If (node.Kind == AstKind.ObjectLiteral || node.Kind == AstKind.RecordLiteral) { Return This.LowerObject(node); }
+        If (node.Kind == AstKind.Await) { Return This.LowerAwait(node); }
         String name = This.Fresh();
         This.AddLine("note " + This.KindName(node.Kind));
         This.AddOp(name + " = const i64 0");
@@ -1194,6 +1870,49 @@ Public Class RxProgram {
     }
 
     Private Function LowerBinary(AstNode node) -> RxValue {
+        If (node.Operator == "&&" || node.Operator == "||" || node.Operator == "And" || node.Operator == "Or") {
+            RxValue left = This.MakeValue(This.ConstName("0", "i64"), "i64");
+            If (node.Left != Null) { left = This.LowerExpr(node.Left); }
+            String leftYes = This.NextBlock();
+            String leftNo = This.NextBlock();
+            String leftJoin = This.NextBlock();
+            This.Branch(left, leftYes, leftNo);
+            String leftLocal = This.Fresh();
+            This.Remember(leftLocal, "i64");
+            This.StartBlock(leftYes);
+            This.AddOp("store i64 " + This.ConstName("1", "i64") + ", " + This.SlotOf(leftLocal));
+            This.AddOp("jump " + leftJoin);
+            This.Terminated = True;
+            This.StartBlock(leftNo);
+            This.AddOp("store i64 " + This.ConstName("0", "i64") + ", " + This.SlotOf(leftLocal));
+            This.AddOp("jump " + leftJoin);
+            This.Terminated = True;
+            This.StartBlock(leftJoin);
+            RxValue leftBit = This.LoadName(leftLocal);
+            RxValue right = This.MakeValue(This.ConstName("0", "i64"), "i64");
+            If (node.Right != Null) { right = This.LowerExpr(node.Right); }
+            String rightYes = This.NextBlock();
+            String rightNo = This.NextBlock();
+            String rightJoin = This.NextBlock();
+            This.Branch(right, rightYes, rightNo);
+            String rightLocal = This.Fresh();
+            This.Remember(rightLocal, "i64");
+            This.StartBlock(rightYes);
+            This.AddOp("store i64 " + This.ConstName("1", "i64") + ", " + This.SlotOf(rightLocal));
+            This.AddOp("jump " + rightJoin);
+            This.Terminated = True;
+            This.StartBlock(rightNo);
+            This.AddOp("store i64 " + This.ConstName("0", "i64") + ", " + This.SlotOf(rightLocal));
+            This.AddOp("jump " + rightJoin);
+            This.Terminated = True;
+            This.StartBlock(rightJoin);
+            RxValue rightBit = This.LoadName(rightLocal);
+            String logic = "and";
+            If (node.Operator == "||" || node.Operator == "Or") { logic = "or"; }
+            String combined = This.Fresh();
+            This.AddOp(combined + " = " + logic + " i64 " + leftBit.Name + ", " + rightBit.Name);
+            Return This.MakeValue(combined, "i64");
+        }
         RxValue left = This.MakeValue("", "i64");
         RxValue right = This.MakeValue("", "i64");
         If (node.Left != Null) { left = This.LowerExpr(node.Left); }
@@ -1423,6 +2142,19 @@ Public Class RxProgram {
                 symbol = node.Left.Left.Name + "_" + node.Left.Name;
             }
         }
+        If (symbol == "Memory_Allocate") {
+            RxValue size = This.MakeValue(This.ConstName("0", "i64"), "i64");
+            If (node.Parameters != Null) {
+                For argument In node.Parameters {
+                    AstNode expr = argument;
+                    If (argument.Kind == AstKind.Argument && argument.Left != Null) { expr = argument.Left; }
+                    size = This.LowerExpr(expr);
+                }
+            }
+            String manual = This.Fresh();
+            This.AddOp(manual + " = call i64 @rx_alloc_manual i64 " + size.Name);
+            Return This.MakeValue(manual, "ptr");
+        }
         If (symbol == "args_Count") {
             RxValue count = This.LoadName("args");
             Return This.MakeValue(count.Name, "i64");
@@ -1431,16 +2163,24 @@ Public Class RxProgram {
             String size = This.ConstName("8208", "i64");
             String allocated = This.Fresh();
             This.AddOp(allocated + " = call i64 @rx_alloc i64 " + size);
+            This.NoteAuto(allocated);
             String zero = This.ConstName("0", "i64");
             This.AddOp("storefield i64 0 " + allocated + " " + zero);
             Return This.MakeValue(allocated, "ptr");
         }
         If (This.IsClass(symbol)) {
-            String size = This.ConstName("768", "i64");
+            String size = This.ConstName(This.ClassBytes(symbol).ToString(), "i64");
             String allocated = This.Fresh();
             This.AddOp(allocated + " = call i64 @rx_alloc i64 " + size);
+            This.NoteAuto(allocated);
             This.LastConstruct = symbol;
             Return This.MakeValue(allocated, "ptr");
+        }
+        If (node.Left != Null && node.Left.Kind == AstKind.Lambda) {
+            Return This.LowerIndirect(This.LowerExpr(node.Left), node);
+        }
+        If (node.Left != Null && node.Left.Kind == AstKind.Name && This.TypeOf(node.Left.Name) == "Closure") {
+            Return This.LowerIndirect(This.LowerExpr(node.Left), node);
         }
         If (This.TryFold(symbol, node)) {
             Return This.MakeValue(This.ConstName(This.FoldValue.ToString(), "i64"), "i64");

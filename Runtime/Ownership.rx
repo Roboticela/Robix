@@ -15,6 +15,11 @@ Public Class Ownership {
     Public Int Chunks;
     Public Int Page;
     Public Int Mmap;
+    Public List<Int> BlockPtr;
+    Public List<Int> BlockTag;
+    Public List<Int> BlockCount;
+    Public List<Int> BlockSize;
+    Public List<Int> BlockLive;
 
     Public Constructor() {
         This.Ensure();
@@ -135,16 +140,66 @@ Public Class Ownership {
         Return index;
     }
 
-    Public Function Free(Int pointer) -> Int
+    Public Function AllocateAuto(Int bytes) -> Int
     Explain {
-        Description: "Drop a single block.";
-        Input: pointer = "The block offset";
-        Processing: "A bump heap does not walk a free list. PopScope releases the scope.";
-        Output: "Zero.";
+        Description: "Allocate an automatic block.";
+        Input: bytes = "The number of payload bytes";
+        Processing: "Write tag 0 and a reference count of 1 in front of the payload.";
+        Output: "The payload offset.";
+    } {
+        Return This.Place(0, bytes);
+    }
+
+    Public Function AllocateManual(Int bytes) -> Int
+    Explain {
+        Description: "Allocate a manual block.";
+        Input: bytes = "The number of payload bytes";
+        Processing: "Write tag 1 and a reference count of 0. Free is required.";
+        Output: "The payload offset.";
+    } {
+        Return This.Place(1, bytes);
+    }
+
+    Public Function Tag(Int pointer) -> Int
+    Explain {
+        Description: "Read the block tag.";
+        Input: pointer = "The payload offset";
+        Processing: "Tag 0 is automatic. Tag 1 is manual. A missing header is -1.";
+        Output: "The tag.";
     } {
         This.Ensure();
-        If (pointer < 0) { Return 0; }
-        Return 0;
+        Int index = This.FindBlock(pointer);
+        If (index < 0) { Return -1; }
+        Return This.BlockTag[index];
+    }
+
+    Public Function RefCount(Int pointer) -> Int
+    Explain {
+        Description: "Read the reference count.";
+        Input: pointer = "The payload offset";
+        Processing: "Automatic blocks start at 1. Manual blocks stay at 0.";
+        Output: "The count, or -1 when the pointer has no header.";
+    } {
+        This.Ensure();
+        Int index = This.FindBlock(pointer);
+        If (index < 0) { Return -1; }
+        Return This.BlockCount[index];
+    }
+
+    Public Function Free(Int pointer) -> Int
+    Explain {
+        Description: "Free a manual block.";
+        Input: pointer = "The payload offset";
+        Processing: "Tag 1 becomes free. An automatic block is left for Release.";
+        Output: "One when a manual block is freed.";
+    } {
+        This.Ensure();
+        Int index = This.FindBlock(pointer);
+        If (index < 0) { Return 0; }
+        If (This.BlockTag[index] != 1 || This.BlockLive[index] == 0) { Return 0; }
+        This.BlockLive[index] = 0;
+        This.Heap[pointer - 16] = 2;
+        Return 1;
     }
 
     Public Function Read(Int pointer) -> Int
@@ -236,23 +291,36 @@ Public Class Ownership {
 
     Public Function Release(Int pointer) -> Int
     Explain {
-        Description: "Release a tracked pointer.";
-        Input: pointer = "The offset";
-        Processing: "The bump heap releases memory by resetting a scope, not by a free list.";
-        Output: "Zero.";
+        Description: "Drop one automatic reference.";
+        Input: pointer = "The payload offset";
+        Processing: "Tag 0 loses one count and is cleared at zero. Tag 1 is unchanged.";
+        Output: "One when the automatic block reaches zero.";
     } {
-        Return This.Free(pointer);
+        This.Ensure();
+        Int index = This.FindBlock(pointer);
+        If (index < 0) { Return 0; }
+        If (This.BlockTag[index] != 0 || This.BlockLive[index] == 0) { Return 0; }
+        If (This.BlockCount[index] > 0) { This.BlockCount[index] = This.BlockCount[index] - 1; }
+        This.Heap[pointer - 8] = This.BlockCount[index];
+        If (This.BlockCount[index] > 0) { Return 0; }
+        This.BlockLive[index] = 0;
+        This.Heap[pointer - 16] = 2;
+        Return 1;
     }
 
     Public Function Retain(Int pointer) -> Int
     Explain {
-        Description: "Retain a tracked pointer.";
-        Input: pointer = "The offset";
-        Processing: "A bump block stays live until its scope ends.";
-        Output: "The same offset.";
+        Description: "Add one automatic reference.";
+        Input: pointer = "The payload offset";
+        Processing: "Tag 0 gains one count. Tag 1 is returned unchanged.";
+        Output: "The count after the retain, or the same pointer when it is not automatic.";
     } {
         This.Ensure();
-        Return pointer;
+        Int index = This.FindBlock(pointer);
+        If (index < 0 || This.BlockTag[index] != 0 || This.BlockLive[index] == 0) { Return pointer; }
+        This.BlockCount[index] = This.BlockCount[index] + 1;
+        This.Heap[pointer - 8] = This.BlockCount[index];
+        Return This.BlockCount[index];
     }
 
     Public Function SampleReuse() -> Int
@@ -294,6 +362,29 @@ Public Class Ownership {
         Return 0;
     }
 
+    Public Function SampleDual() -> Int
+    Explain {
+        Description: "Show automatic and manual blocks in one heap.";
+        Input: none = "No input";
+        Processing: "Count an automatic block down to zero. Free only the manual block.";
+        Output: "One when both tags behave.";
+    } {
+        This.Reset();
+        Int auto = This.AllocateAuto(4);
+        Int manual = This.AllocateManual(4);
+        If (This.Tag(auto) != 0 || This.RefCount(auto) != 1) { Return 0; }
+        If (This.Tag(manual) != 1 || This.RefCount(manual) != 0) { Return 0; }
+        This.Write(auto, 9);
+        If (This.Read(auto) != 9) { Return 0; }
+        If (This.Retain(auto) != 2) { Return 0; }
+        If (This.Release(auto) != 0) { Return 0; }
+        If (This.Release(auto) != 1) { Return 0; }
+        If (This.Free(auto) != 0) { Return 0; }
+        If (This.Release(manual) != 0) { Return 0; }
+        If (This.Free(manual) != 1) { Return 0; }
+        Return 1;
+    }
+
     Public Function SampleMap() -> Int
     Explain {
         Description: "Show that growth asks mmap for pages.";
@@ -318,12 +409,55 @@ Public Class Ownership {
         This.Chunks = 0;
         This.Page = 4096;
         This.Mmap = 9;
+        This.BlockPtr = List<Int>();
+        This.BlockTag = List<Int>();
+        This.BlockCount = List<Int>();
+        This.BlockSize = List<Int>();
+        This.BlockLive = List<Int>();
     }
 
     Private Function Ensure() -> Void {
         If (This.Heap == Null) { This.Heap = List<Int>(); }
         If (This.Marks == Null) { This.Marks = List<Int>(); }
+        If (This.BlockPtr == Null) { This.BlockPtr = List<Int>(); }
+        If (This.BlockTag == Null) { This.BlockTag = List<Int>(); }
+        If (This.BlockCount == Null) { This.BlockCount = List<Int>(); }
+        If (This.BlockSize == Null) { This.BlockSize = List<Int>(); }
+        If (This.BlockLive == Null) { This.BlockLive = List<Int>(); }
         If (This.Page == 0) { This.Reset(); }
+    }
+
+    Private Function FindBlock(Int pointer) -> Int {
+        Int index = 0;
+        While (index < This.BlockPtr.Count()) {
+            If (This.BlockPtr[index] == pointer) { Return index; }
+            index = index + 1;
+        }
+        Return -1;
+    }
+
+    Private Function Place(Int tag, Int bytes) -> Int {
+        This.Ensure();
+        Int count = bytes;
+        If (count < 1) { count = 1; }
+        Int payload = This.Cursor + 16;
+        This.GrowTo(payload + count);
+        Int index = 0;
+        While (index < 16 + count) {
+            This.Heap[This.Cursor + index] = 0;
+            index = index + 1;
+        }
+        This.Heap[payload - 16] = tag;
+        Int refs = 0;
+        If (tag == 0) { refs = 1; }
+        This.Heap[payload - 8] = refs;
+        This.BlockPtr.Add(payload);
+        This.BlockTag.Add(tag);
+        This.BlockCount.Add(refs);
+        This.BlockSize.Add(count);
+        This.BlockLive.Add(1);
+        This.Cursor = payload + count;
+        Return payload;
     }
 
     Private Function Grow(Int bytes) -> Void {

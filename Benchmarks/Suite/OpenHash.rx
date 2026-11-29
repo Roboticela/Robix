@@ -1,0 +1,38 @@
+// Open-addressed hash inserts and lookups.
+Package Bench.OpenHash
+Explain {
+    Description: "Open-addressed hash inserts and lookups.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Open-addressed hash inserts and lookups.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var slots = List<Int>();
+    For i In 0..=255 { slots.Add(-1); }
+    For key In 1..=180 {
+        Var slot = (key * 17) % 256;
+        Var go = 1;
+        While (go == 1) {
+            If (slots[slot] == -1) { slots[slot] = key; go = 0; }
+            Else { slot = (slot + 1) % 256; }
+        }
+    }
+    Var result = 0;
+    For key In 1..=180 {
+        Var slot = (key * 17) % 256;
+        Var go = 1;
+        While (go == 1) {
+            If (slots[slot] == key) { result = result + 1; go = 0; }
+            Else { slot = (slot + 1) % 256; }
+        }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

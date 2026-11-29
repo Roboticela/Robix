@@ -1,0 +1,32 @@
+// One power iteration of a small spectral-norm matrix.
+Package Bench.Spectral
+Explain {
+    Description: "One power iteration of a small spectral-norm matrix.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "One power iteration of a small spectral-norm matrix.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var u = List<Int>();
+    Var v = List<Int>();
+    For i In 0..=31 { u.Add(1); v.Add(0); }
+    For rep In 1..=40 {
+        For i In 0..=31 {
+            Var sum = 0;
+            For j In 0..=31 { sum = sum + u[j] / (i + j + 1); }
+            v[i] = sum;
+        }
+        For i In 0..=31 { u[i] = v[i]; }
+    }
+    Var result = 0;
+    For i In 0..=31 { result = result + u[i]; }
+    Print(result);
+    Return ExitCode.Success;
+}

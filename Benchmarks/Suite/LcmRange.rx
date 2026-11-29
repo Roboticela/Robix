@@ -1,0 +1,30 @@
+// Least common multiple of the integers from 1 through 20.
+Package Bench.LcmRange
+Explain {
+    Description: "Least common multiple of the integers from 1 through 20.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Least common multiple of the integers from 1 through 20.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 1;
+    For n In 1..=20 {
+        Var a = result;
+        Var b = n;
+        While (b != 0) {
+            Var next = a % b;
+            a = b;
+            b = next;
+        }
+        result = result / a * n;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

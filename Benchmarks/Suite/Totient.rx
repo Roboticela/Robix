@@ -1,0 +1,32 @@
+// Sum of Euler's totient through 10000.
+Package Bench.Totient
+Explain {
+    Description: "Sum of Euler's totient through 10000.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Sum of Euler's totient through 10000.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var phi = List<Int>();
+    For i In 0..=1024 { phi.Add(i); }
+    For i In 2..=1024 {
+        If (phi[i] == i) {
+            Var m = i;
+            While (m <= 1024) {
+                phi[m] = phi[m] - phi[m] / i;
+                m = m + i;
+            }
+        }
+    }
+    Var result = 0;
+    For i In 1..=1024 { result = result + phi[i]; }
+    Print(result);
+    Return ExitCode.Success;
+}

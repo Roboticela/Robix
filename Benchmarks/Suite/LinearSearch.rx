@@ -1,0 +1,29 @@
+// Linear search over a packed table.
+Package Bench.LinearSearch
+Explain {
+    Description: "Linear search over a packed table.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Linear search over a packed table.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var values = List<Int>();
+    For i In 0..=255 { values.Add(i * 3); }
+    Var result = 0;
+    For key In 0..=767 {
+        Var found = 0;
+        For i In 0..=255 {
+            If (values[i] == key) { found = 1; }
+        }
+        result = result + found;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

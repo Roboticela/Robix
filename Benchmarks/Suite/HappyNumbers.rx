@@ -1,0 +1,35 @@
+// Count of happy numbers below 20000.
+Package Bench.HappyNumbers
+Explain {
+    Description: "Count of happy numbers below 20000.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Count of happy numbers below 20000.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For n In 1..=20000 {
+        Var value = n;
+        Var guard = 0;
+        While (value != 1 && guard < 32) {
+            Var next = 0;
+            While (value != 0) {
+                Var digit = value % 10;
+                next = next + digit * digit;
+                value = value / 10;
+            }
+            value = next;
+            guard = guard + 1;
+        }
+        If (value == 1) { result = result + 1; }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

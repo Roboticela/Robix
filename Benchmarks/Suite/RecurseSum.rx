@@ -1,0 +1,31 @@
+// Recursive range sum.
+Package Bench.RecurseSum
+Explain {
+    Description: "Recursive range sum.";
+};
+
+Import Robix.Core;
+
+Public Function Slice(Int lo, Int hi) -> Int
+Explain {
+    Description: "Sum a range by splitting it.";
+    Input: lo = "First", hi = "Last";
+    Processing: "Split until the range is one value.";
+    Output: "The sum.";
+} {
+    If (lo == hi) { Return lo; }
+    Var mid = (lo + hi) / 2;
+    Return Slice(lo, mid) + Slice(mid + 1, hi);
+}
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Recursive range sum.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = Slice(1, 20000);
+    Print(result);
+    Return ExitCode.Success;
+}

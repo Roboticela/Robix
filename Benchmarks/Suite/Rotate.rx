@@ -1,0 +1,28 @@
+// Rotate a buffer and checksum it.
+Package Bench.Rotate
+Explain {
+    Description: "Rotate a buffer and checksum it.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Rotate a buffer and checksum it.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var values = List<Int>();
+    For i In 0..=255 { values.Add(i); }
+    For rep In 1..=500 {
+        Var first = values[0];
+        For i In 0..=254 { values[i] = values[i + 1]; }
+        values[255] = first;
+    }
+    Var result = 0;
+    For i In 0..=255 { result = result + values[i] * (i + 1); }
+    Print(result);
+    Return ExitCode.Success;
+}

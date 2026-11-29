@@ -1,0 +1,29 @@
+// Middle binomial coefficient, the Pascal-row benchmark.
+Package Bench.Pascal
+Explain {
+    Description: "Middle binomial coefficient, the Pascal-row benchmark.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Middle binomial coefficient, the Pascal-row benchmark.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var row = List<Int>();
+    row.Add(1);
+    For n In 1..=32 {
+        Var next = List<Int>();
+        next.Add(1);
+        For i In 0..=(n - 2) { next.Add(row[i] + row[i + 1]); }
+        next.Add(1);
+        row = next;
+    }
+    Var result = row[16];
+    Print(result);
+    Return ExitCode.Success;
+}

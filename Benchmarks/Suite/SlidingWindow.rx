@@ -1,0 +1,26 @@
+// Maximum sum of a window of five.
+Package Bench.SlidingWindow
+Explain {
+    Description: "Maximum sum of a window of five.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Maximum sum of a window of five.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var values = List<Int>();
+    For i In 0..=255 { values.Add((i * 13) % 50); }
+    Var result = 0;
+    For i In 0..=251 {
+        Var sum = values[i] + values[i + 1] + values[i + 2] + values[i + 3] + values[i + 4];
+        If (sum > result) { result = sum; }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

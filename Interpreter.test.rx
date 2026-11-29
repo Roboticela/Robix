@@ -1366,3 +1366,10 @@ Test StandardLibrary {
     Processing: True;
     Output: True;
 }
+
+Test FormatTrace {
+    Case "line" {
+        Input: line = 12;
+        Assert: Result.IndexOf("line 12") >= 0;
+    }
+}

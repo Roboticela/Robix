@@ -1,0 +1,36 @@
+// Floyd-Warshall on 24 vertices.
+Package Bench.Floyd
+Explain {
+    Description: "Floyd-Warshall on 24 vertices.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Floyd-Warshall on 24 vertices.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var dist = List<Int>();
+    For i In 0..=575 {
+        Var y = i / 24;
+        Var x = i % 24;
+        If (x == y) { dist.Add(0); }
+        Else { dist.Add(((x * 7 + y * 3) % 20) + 1); }
+    }
+    For k In 0..=23 {
+        For y In 0..=23 {
+            For x In 0..=23 {
+                Var alt = dist[y * 24 + k] + dist[k * 24 + x];
+                If (alt < dist[y * 24 + x]) { dist[y * 24 + x] = alt; }
+            }
+        }
+    }
+    Var result = 0;
+    For i In 0..=575 { result = result + dist[i]; }
+    Print(result);
+    Return ExitCode.Success;
+}

@@ -1,0 +1,36 @@
+// Binary search hits and misses.
+Package Bench.BinarySearch
+Explain {
+    Description: "Binary search hits and misses.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Binary search hits and misses.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var values = List<Int>();
+    For i In 0..=511 { values.Add(i * 2); }
+    Var result = 0;
+    For key In 0..=1023 {
+        Var lo = 0;
+        Var hi = 511;
+        Var found = 0;
+        While (lo <= hi) {
+            Var mid = (lo + hi) / 2;
+            If (values[mid] == key) { found = 1; lo = hi + 1; }
+            Else {
+                If (values[mid] < key) { lo = mid + 1; }
+                Else { hi = mid - 1; }
+            }
+        }
+        result = result + found;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

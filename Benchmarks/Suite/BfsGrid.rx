@@ -1,0 +1,44 @@
+// Breadth-first search on a 32 by 32 grid.
+Package Bench.BfsGrid
+Explain {
+    Description: "Breadth-first search on a 32 by 32 grid.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Breadth-first search on a 32 by 32 grid.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var seen = List<Int>();
+    Var qx = List<Int>();
+    Var qy = List<Int>();
+    For i In 0..=1023 { seen.Add(0); }
+    seen[0] = 1;
+    qx.Add(0);
+    qy.Add(0);
+    Var head = 0;
+    Var result = 0;
+    While (head < qx.Count()) {
+        Var x = qx[head];
+        Var y = qy[head];
+        head = head + 1;
+        result = result + 1;
+        If (x + 1 < 32 && seen[y * 32 + x + 1] == 0) {
+            seen[y * 32 + x + 1] = 1;
+            qx.Add(x + 1);
+            qy.Add(y);
+        }
+        If (y + 1 < 32 && seen[(y + 1) * 32 + x] == 0) {
+            seen[(y + 1) * 32 + x] = 1;
+            qx.Add(x);
+            qy.Add(y + 1);
+        }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

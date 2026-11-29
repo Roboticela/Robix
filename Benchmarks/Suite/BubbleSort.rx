@@ -1,0 +1,32 @@
+// Bubble sort, the classic exchange benchmark.
+Package Bench.BubbleSort
+Explain {
+    Description: "Bubble sort, the classic exchange benchmark.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Bubble sort, the classic exchange benchmark.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var values = List<Int>();
+    For i In 0..=249 { values.Add(250 - i); }
+    For pass In 1..=249 {
+        For i In 0..=248 {
+            If (values[i] > values[i + 1]) {
+                Var tmp = values[i];
+                values[i] = values[i + 1];
+                values[i + 1] = tmp;
+            }
+        }
+    }
+    Var result = 0;
+    For i In 0..=249 { result = result + values[i] * (i + 1); }
+    Print(result);
+    Return ExitCode.Success;
+}

@@ -1,0 +1,28 @@
+// Constraint propagation of three variables.
+Package Bench.Constraint
+Explain {
+    Description: "Constraint propagation of three variables.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Constraint propagation of three variables.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var a = 1;
+    Var b = 2;
+    Var c = 3;
+    For i In 1..=200000 {
+        a = b + 1;
+        b = c + a;
+        c = a + 2;
+    }
+    Var result = a + b + c;
+    Print(result);
+    Return ExitCode.Success;
+}

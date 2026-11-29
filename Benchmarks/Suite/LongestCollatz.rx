@@ -1,0 +1,31 @@
+// Project Euler 14, the longest Collatz chain under 50000.
+Package Bench.LongestCollatz
+Explain {
+    Description: "Project Euler 14, the longest Collatz chain under 50000.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Project Euler 14, the longest Collatz chain under 50000.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var best = 0;
+    Var result = 0;
+    For start In 1..=50000 {
+        Var value = start;
+        Var steps = 0;
+        While (value != 1) {
+            If ((value & 1) == 0) { value = value / 2; }
+            Else { value = value * 3 + 1; }
+            steps = steps + 1;
+        }
+        If (steps > best) { best = steps; result = start; }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

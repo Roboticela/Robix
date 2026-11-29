@@ -1,0 +1,30 @@
+// CRC-32 of a repeated buffer.
+Package Bench.Crc32
+Explain {
+    Description: "CRC-32 of a repeated buffer.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "CRC-32 of a repeated buffer.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 4294967295;
+    For rep In 1..=200 {
+        For i In 0..=63 {
+            result = result ^ (65 + (i % 26));
+            For bit In 1..=8 {
+                If ((result & 1) == 1) { result = ((result >> 1) ^ 3988292384) & 4294967295; }
+                Else { result = (result >> 1) & 4294967295; }
+            }
+        }
+    }
+    result = (result ^ 4294967295) & 4294967295;
+    Print(result);
+    Return ExitCode.Success;
+}

@@ -1,0 +1,29 @@
+// Coin-change combination count.
+Package Bench.CoinChange
+Explain {
+    Description: "Coin-change combination count.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Coin-change combination count.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var ways = List<Int>();
+    For i In 0..=200 { ways.Add(0); }
+    ways[0] = 1;
+    For coin In 1..=8 {
+        Var value = coin * coin;
+        For amount In value..=200 {
+            ways[amount] = ways[amount] + ways[amount - value];
+        }
+    }
+    Var result = ways[200];
+    Print(result);
+    Return ExitCode.Success;
+}

@@ -1,0 +1,21 @@
+// Empty counted loop, the loop-overhead microbenchmark.
+Package Bench.LoopOverhead
+Explain {
+    Description: "Empty counted loop, the loop-overhead microbenchmark.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Empty counted loop, the loop-overhead microbenchmark.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For i In 1..=5000000 { result = result + 1; }
+    Print(result);
+    Return ExitCode.Success;
+}

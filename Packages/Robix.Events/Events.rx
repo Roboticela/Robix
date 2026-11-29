@@ -87,6 +87,16 @@ Class EventDesk {
         Return This.Bind(eventSlot, listenerName, listenerRank, 0);
     }
 
+    Public Function Register(Int eventSlot, String listenerName, Int listenerRank) -> Int
+    Explain {
+        Description: "Register a listener.";
+        Input: eventSlot = "Event slot", listenerName = "Listener name", listenerRank = "Priority, higher first";
+        Processing: "Store the listener on the event.";
+        Output: "The listener slot, or -1.";
+    } {
+        Return This.Subscribe(eventSlot, listenerName, listenerRank);
+    }
+
     Public Function Once(Int eventSlot, String listenerName) -> Int
     Explain {
         Description: "Subscribe a one-shot listener.";
@@ -117,6 +127,16 @@ Class EventDesk {
         Output: "The number of listeners that ran.";
     } {
         Return This.Accept(eventSlot, payload);
+    }
+
+    Public Function Fire(Int eventSlot, Int payload) -> Int
+    Explain {
+        Description: "Fire an event.";
+        Input: eventSlot = "Event slot", payload = "Event value";
+        Processing: "A paused desk queues the event. Otherwise listeners run, higher priority first.";
+        Output: "The number of listeners that ran.";
+    } {
+        Return This.Emit(eventSlot, payload);
     }
 
     Public Function Dispatch(Int eventSlot, Int payload) -> Int

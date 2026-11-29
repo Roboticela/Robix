@@ -1,0 +1,23 @@
+// Repeated multiply-modulo, the inner loop of a linear congruential bench.
+Package Bench.ModMix
+Explain {
+    Description: "Repeated multiply-modulo, the inner loop of a linear congruential bench.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Repeated multiply-modulo, the inner loop of a linear congruential bench.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For i In 1..=500000 {
+        result = (result + i * 17) % 1000003;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

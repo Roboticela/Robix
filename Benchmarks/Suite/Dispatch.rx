@@ -1,0 +1,34 @@
+// Calls spread across four small functions.
+Package Bench.Dispatch
+Explain {
+    Description: "Calls spread across four small functions.";
+};
+
+Import Robix.Core;
+
+Public Function A(Int n) -> Int
+Explain { Description: "First worker."; Input: n = "Value"; Processing: "Add 1."; Output: "The sum."; } { Return n + 1; }
+Public Function B(Int n) -> Int
+Explain { Description: "Second worker."; Input: n = "Value"; Processing: "Add 2."; Output: "The sum."; } { Return n + 2; }
+Public Function C(Int n) -> Int
+Explain { Description: "Third worker."; Input: n = "Value"; Processing: "Add 3."; Output: "The sum."; } { Return n + 3; }
+Public Function D(Int n) -> Int
+Explain { Description: "Fourth worker."; Input: n = "Value"; Processing: "Add 4."; Output: "The sum."; } { Return n + 4; }
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Calls spread across four small functions.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For i In 1..=100000 {
+        If ((i & 3) == 0) { result = result + A(i); }
+        If ((i & 3) == 1) { result = result + B(i); }
+        If ((i & 3) == 2) { result = result + C(i); }
+        If ((i & 3) == 3) { result = result + D(i); }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

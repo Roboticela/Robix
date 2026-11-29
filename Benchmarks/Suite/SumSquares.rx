@@ -1,0 +1,23 @@
+// Whetstone-style sum of squares.
+Package Bench.SumSquares
+Explain {
+    Description: "Whetstone-style sum of squares.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Whetstone-style sum of squares.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For i In 1..=1000000 {
+        result = result + i * i;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

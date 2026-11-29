@@ -1,0 +1,32 @@
+// Euclid's algorithm over a square of inputs.
+Package Bench.GcdSweep
+Explain {
+    Description: "Euclid's algorithm over a square of inputs.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Euclid's algorithm over a square of inputs.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For a In 1..=300 {
+        For b In 1..=300 {
+            Var x = a;
+            Var y = b;
+            While (y != 0) {
+                Var next = x % y;
+                x = y;
+                y = next;
+            }
+            result = result + x;
+        }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

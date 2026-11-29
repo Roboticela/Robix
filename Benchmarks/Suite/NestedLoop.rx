@@ -1,0 +1,25 @@
+// Dhrystone-style nested counting loop.
+Package Bench.NestedLoop
+Explain {
+    Description: "Dhrystone-style nested counting loop.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Dhrystone-style nested counting loop.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For y In 1..=400 {
+        For x In 1..=400 {
+            result = result + x + y;
+        }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

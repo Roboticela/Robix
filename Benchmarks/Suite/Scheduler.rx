@@ -1,0 +1,35 @@
+// Round-robin scheduler checksum.
+Package Bench.Scheduler
+Explain {
+    Description: "Round-robin scheduler checksum.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Round-robin scheduler checksum.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var left = List<Int>();
+    left.Add(1000);
+    left.Add(2000);
+    left.Add(3000);
+    left.Add(4000);
+    Var result = 0;
+    Var id = 0;
+    Var live = 4;
+    While (live != 0) {
+        If (left[id] != 0) {
+            left[id] = left[id] - 1;
+            result = result + id + 1;
+            If (left[id] == 0) { live = live - 1; }
+        }
+        id = (id + 1) % 4;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

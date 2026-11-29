@@ -1,0 +1,35 @@
+// Direct method calls, the object-call microbenchmark.
+Package Bench.MethodCall
+Explain {
+    Description: "Direct method calls, the object-call microbenchmark.";
+};
+
+Import Robix.Core;
+
+Public Class Counter {
+    Public Function Next(Int value) -> Int
+    Explain {
+        Description: "Add one.";
+        Input: value = "The current total";
+        Processing: "Add one.";
+        Output: "The next total.";
+    } {
+        Return value + 1;
+    }
+}
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Direct method calls, the object-call microbenchmark.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var counter = Counter();
+    Var result = 0;
+    For i In 1..=200000 {
+        result = counter.Next(result);
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

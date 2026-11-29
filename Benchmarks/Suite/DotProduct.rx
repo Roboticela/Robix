@@ -1,0 +1,23 @@
+// Dot product of two sequences.
+Package Bench.DotProduct
+Explain {
+    Description: "Dot product of two sequences.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Dot product of two sequences.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For i In 1..=200000 {
+        result = result + (i % 100) * ((i * 3) % 100);
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

@@ -1,0 +1,35 @@
+// Manhattan length of a congruential walk.
+Package Bench.RandomWalk
+Explain {
+    Description: "Manhattan length of a congruential walk.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Manhattan length of a congruential walk.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var state = 7;
+    Var x = 0;
+    Var y = 0;
+    For i In 1..=200000 {
+        state = state * 1103515245 + 12345;
+        state = state & 2147483647;
+        If ((state & 3) == 0) { x = x + 1; }
+        If ((state & 3) == 1) { x = x - 1; }
+        If ((state & 3) == 2) { y = y + 1; }
+        If ((state & 3) == 3) { y = y - 1; }
+    }
+    Var ax = x;
+    Var ay = y;
+    If (ax < 0) { ax = 0 - ax; }
+    If (ay < 0) { ay = 0 - ay; }
+    Var result = ax + ay;
+    Print(result);
+    Return ExitCode.Success;
+}

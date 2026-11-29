@@ -1,0 +1,30 @@
+// Collatz stopping times, the 3n+1 microbenchmark.
+Package Bench.Collatz
+Explain {
+    Description: "Collatz stopping times, the 3n+1 microbenchmark.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Collatz stopping times, the 3n+1 microbenchmark.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For start In 1..=20000 {
+        Var value = start;
+        Var steps = 0;
+        While (value != 1) {
+            If ((value & 1) == 0) { value = value / 2; }
+            Else { value = value * 3 + 1; }
+            steps = steps + 1;
+        }
+        result = result + steps;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

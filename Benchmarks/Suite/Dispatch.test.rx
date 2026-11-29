@@ -1,0 +1,5 @@
+Test A { Output: True; }
+Test B { Output: True; }
+Test C { Output: True; }
+Test D { Output: True; }
+Test Main { Output: True; }

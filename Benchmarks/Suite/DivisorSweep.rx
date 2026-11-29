@@ -1,0 +1,23 @@
+// Sum of integer quotients, the divisor loop from number-theory benches.
+Package Bench.DivisorSweep
+Explain {
+    Description: "Sum of integer quotients, the divisor loop from number-theory benches.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Sum of integer quotients, the divisor loop from number-theory benches.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For i In 1..=200000 {
+        result = result + 200000 / i;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

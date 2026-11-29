@@ -1,0 +1,30 @@
+// Project Euler 30, sum of numbers equal to the fifth powers of their digits.
+Package Bench.DigitFifth
+Explain {
+    Description: "Project Euler 30, sum of numbers equal to the fifth powers of their digits.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Project Euler 30, sum of numbers equal to the fifth powers of their digits.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For n In 2..=200000 {
+        Var value = n;
+        Var sum = 0;
+        While (value != 0) {
+            Var digit = value % 10;
+            sum = sum + digit * digit * digit * digit * digit;
+            value = value / 10;
+        }
+        If (sum == n) { result = result + n; }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

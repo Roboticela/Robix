@@ -1,0 +1,32 @@
+// 0-1 knapsack dynamic program.
+Package Bench.Knapsack
+Explain {
+    Description: "0-1 knapsack dynamic program.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "0-1 knapsack dynamic program.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var best = List<Int>();
+    For w In 0..=200 { best.Add(0); }
+    For item In 0..=19 {
+        Var weight = item + 1;
+        Var value = (item * 5 + 3) % 30;
+        Var w = 200;
+        While (w >= weight) {
+            Var take = best[w - weight] + value;
+            If (take > best[w]) { best[w] = take; }
+            w = w - 1;
+        }
+    }
+    Var result = best[200];
+    Print(result);
+    Return ExitCode.Success;
+}

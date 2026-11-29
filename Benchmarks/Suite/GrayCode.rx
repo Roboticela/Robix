@@ -1,0 +1,23 @@
+// Sum of binary-reflected Gray codes.
+Package Bench.GrayCode
+Explain {
+    Description: "Sum of binary-reflected Gray codes.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Sum of binary-reflected Gray codes.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For i In 0..=200000 {
+        result = result + (i ^ (i >> 1));
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

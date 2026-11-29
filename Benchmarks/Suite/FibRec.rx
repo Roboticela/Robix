@@ -1,0 +1,30 @@
+// Recursive Fibonacci, the classic call benchmark.
+Package Bench.FibRec
+Explain {
+    Description: "Recursive Fibonacci, the classic call benchmark.";
+};
+
+Import Robix.Core;
+
+Public Function Fib(Int n) -> Int
+Explain {
+    Description: "Fibonacci by two recursive calls.";
+    Input: n = "The index";
+    Processing: "Add the two preceding values.";
+    Output: "The Fibonacci number.";
+} {
+    If (n < 2) { Return n; }
+    Return Fib(n - 1) + Fib(n - 2);
+}
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Recursive Fibonacci, the classic call benchmark.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = Fib(32);
+    Print(result);
+    Return ExitCode.Success;
+}

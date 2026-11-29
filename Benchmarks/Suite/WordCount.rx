@@ -1,0 +1,33 @@
+// Count words in a repeated sentence.
+Package Bench.WordCount
+Explain {
+    Description: "Count words in a repeated sentence.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Count words in a repeated sentence.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For rep In 1..=20000 {
+        Var text = "the quick brown fox jumps";
+        Var index = 0;
+        Var inWord = 0;
+        While (index < text.Length()) {
+            If (text.GetChar(index) == ' ') { inWord = 0; }
+            Else {
+                If (inWord == 0) { result = result + 1; }
+                inWord = 1;
+            }
+            index = index + 1;
+        }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

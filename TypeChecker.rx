@@ -2707,7 +2707,7 @@ Public Class TypeChecker {
         If (!skip && (node.Kind == AstKind.While || node.Kind == AstKind.For)) {
             Bool growth = node.Kind == AstKind.While && !This.LoopTruncates(node);
             If (growth && This.LoopAdds(node.Body) && This.SearchRestarts(node.Body)) {
-                This.diagnostics.Warning("RX144", "This loop searches from the start on every pass and keeps every added piece. Pass the resume index to IndexOf. There is no garbage collector.", node.Line, node.Column);
+                This.diagnostics.Warning("RX144", "This loop searches from the start on every pass and keeps every added piece. Pass the resume index to IndexOf. The automatic count does not see that search.", node.Line, node.Column);
             }
             This.ReportCharacterLeak(node.Body, growth);
             This.ReportCharacterLeak(node.Condition, growth);
@@ -2781,14 +2781,14 @@ Public Class TypeChecker {
             AstNode argument = node.Parameters[1];
             If (argument.Kind == AstKind.Argument && argument.Left != Null) { argument = argument.Left; }
             If (argument.Kind == AstKind.IntegerLiteral && argument.Text == "1") {
-                This.diagnostics.Warning("RX142", "This loop allocates a one-character string on every pass. GetChar reads the byte and frees nothing later, because there is no garbage collector.", node.Line, node.Column);
+                This.diagnostics.Warning("RX142", "This loop allocates a one-character string on every pass. GetChar reads the byte. The automatic count does not free that fresh string.", node.Line, node.Column);
             }
         }
         If (growth && node.Kind == AstKind.Call && node.Left != Null && node.Left.Name == "Add") {
             AstNode owner = node.Left.Left;
             While (owner != Null && owner.Kind == AstKind.Member) { owner = owner.Left; }
             If (owner != Null && owner.Kind == AstKind.Name && owner.Name == "This") {
-                This.diagnostics.Warning("RX143", "This loop keeps every added object. Truncate the list back to the size from before the iteration. There is no garbage collector.", node.Line, node.Column);
+                This.diagnostics.Warning("RX143", "This loop keeps every added object. Truncate the list back to the size from before the iteration. The automatic count keeps the list alive.", node.Line, node.Column);
             }
         }
         For child In node.Children { This.ReportCharacterLeak(child, growth); }
@@ -3206,6 +3206,7 @@ Public Class TypeChecker {
             index = This.ownedNames.Count() - 1;
         }
         String kind = This.AllocationKind(source);
+        If (kind == "allocate" && This.CallRole(source) != "allocate") { kind = "none"; }
         If (kind == "allocate" || kind == "move") {
             If (This.ownedStates[index] == "live") {
                 This.ReportLeak(source, "Assigning this pointer leaks the allocation it already owns.", "Memory.Free before the assignment", name);
@@ -3373,7 +3374,7 @@ Public Class TypeChecker {
 
     Private Function ReportLeakAt(Int line, Int column, String message, String expected, String actual) -> Void {
         This.leakCount = This.leakCount + 1;
-        String text = "This will leak memory. Robix has no garbage collector. " + message;
+        String text = "This will leak memory. Automatic values use a count. Manual pointers must be freed. " + message;
         This.diagnostics.TypeError("RX141", text, line, column, expected, actual, "Free the allocation on every path, or break the ownership cycle.");
     }
 

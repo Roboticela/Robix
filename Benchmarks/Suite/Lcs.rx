@@ -1,0 +1,33 @@
+// Longest common subsequence length.
+Package Bench.Lcs
+Explain {
+    Description: "Longest common subsequence length.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Longest common subsequence length.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var dp = List<Int>();
+    For i In 0..=168 { dp.Add(0); }
+    For i In 1..=12 {
+        For j In 1..=12 {
+            If ((i * 3) % 5 == (j * 2) % 5) { dp[i * 13 + j] = dp[(i - 1) * 13 + (j - 1)] + 1; }
+            Else {
+                Var up = dp[(i - 1) * 13 + j];
+                Var left = dp[i * 13 + (j - 1)];
+                If (up > left) { dp[i * 13 + j] = up; }
+                Else { dp[i * 13 + j] = left; }
+            }
+        }
+    }
+    Var result = dp[12 * 13 + 12];
+    Print(result);
+    Return ExitCode.Success;
+}

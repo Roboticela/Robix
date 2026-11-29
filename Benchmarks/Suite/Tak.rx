@@ -1,0 +1,30 @@
+// Takeuchi function from the Gabriel benchmarks.
+Package Bench.Tak
+Explain {
+    Description: "Takeuchi function from the Gabriel benchmarks.";
+};
+
+Import Robix.Core;
+
+Public Function Tak(Int x, Int y, Int z) -> Int
+Explain {
+    Description: "Takeuchi recursion.";
+    Input: x = "First", y = "Second", z = "Third";
+    Processing: "Recurse until the second argument is not smaller.";
+    Output: "The Takeuchi value.";
+} {
+    If (y >= x) { Return z; }
+    Return Tak(Tak(x - 1, y, z), Tak(y - 1, z, x), Tak(z - 1, x, y));
+}
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Takeuchi function from the Gabriel benchmarks.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = Tak(12, 8, 4);
+    Print(result);
+    Return ExitCode.Success;
+}

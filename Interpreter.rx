@@ -83,6 +83,8 @@ Public Class Interpreter {
     Private Int statementCount;
     Private String coverageText;
     Private String callStackText;
+    Private Bool collectingYields;
+    Private Value yielded;
 
     Public Constructor() {
         This.names = List<String>();
@@ -126,6 +128,8 @@ Public Class Interpreter {
         This.statementCount = 0;
         This.coverageText = "\n";
         This.callStackText = "";
+        This.collectingYields = False;
+        This.yielded = This.MakeVoid();
     }
 
     Public Function SetConsole(Bool enabled, Int port) -> Void
@@ -223,6 +227,18 @@ Public Class Interpreter {
             index = index + 1;
         }
         Return text;
+    }
+
+    Public Function FormatTrace(Int line) -> String
+    Explain {
+        Description: "Format the throw traceback.";
+        Input: line = "The line of the Throw";
+        Processing: "Put the line first, then the function names already on the call stack.";
+        Output: "The traceback text.";
+    } {
+        String stack = "";
+        If (This.callStackText != Null) { stack = This.callStackText; }
+        Return "line " + line.ToString() + "\n" + stack;
     }
 
     Public Function StackText() -> String
@@ -1093,6 +1109,10 @@ Public Class Interpreter {
         }
         If (node.Kind == AstKind.Throw) {
             If (node.Left != Null) { This.thrown = This.Evaluate(node.Left); }
+            String trace = This.FormatTrace(node.Line);
+            String prior = "";
+            If (This.thrown.Text != Null) { prior = This.thrown.Text; }
+            This.thrown.Text = prior + "\n" + trace;
             This.signal = "throw";
             Return This.MakeVoid();
         }
@@ -1177,7 +1197,9 @@ Public Class Interpreter {
             Value item = This.MakeVoid();
             If (node.Left != Null) { item = This.Evaluate(node.Left); }
             This.yields.Add(item);
-            Return This.MakeVoid();
+            This.yielded = item;
+            If (!This.collectingYields) { This.signal = "yield"; }
+            Return item;
         }
         If (node.Kind == AstKind.Continue) {
             This.signal = "continue";
@@ -2840,12 +2862,21 @@ Public Class Interpreter {
         String previousStack = "";
         If (This.callStackText != Null) { previousStack = This.callStackText; }
         This.callStackText = function.Name + "\n" + previousStack;
+        Bool previousCollect = This.collectingYields;
+        This.collectingYields = iterator;
         If (function.Body != Null) {
             This.ExecuteNode(function.Body);
         } Else If (function.Left != Null) {
             This.returnValue = This.Evaluate(function.Left);
         }
         Value result = This.returnValue;
+        If (!iterator && This.signal == "yield") {
+            result = This.MakeArray();
+            result.Text = "Generator";
+            result.Elements.Add(This.MakeInt(1));
+            result.Elements.Add(This.yielded);
+            This.signal = "";
+        }
         If (iterator) {
             result = This.MakeArray();
             For item In This.yields { result.Elements.Add(item); }
@@ -2854,6 +2885,7 @@ Public Class Interpreter {
         This.signal = previous;
         This.returnValue = previousReturn;
         This.callStackText = previousStack;
+        This.collectingYields = previousCollect;
         This.PopScope();
         Return result;
     }

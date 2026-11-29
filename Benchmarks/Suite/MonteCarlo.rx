@@ -1,0 +1,30 @@
+// Integer Monte Carlo hits inside a circle.
+Package Bench.MonteCarlo
+Explain {
+    Description: "Integer Monte Carlo hits inside a circle.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Integer Monte Carlo hits inside a circle.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var state = 1;
+    Var result = 0;
+    For i In 1..=200000 {
+        state = state * 1103515245 + 12345;
+        state = state & 2147483647;
+        Var x = state % 1000;
+        state = state * 1103515245 + 12345;
+        state = state & 2147483647;
+        Var y = state % 1000;
+        If (x * x + y * y <= 1000000) { result = result + 1; }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

@@ -1,0 +1,25 @@
+// Allocate and drop a one-element list on every iteration.
+Package Bench.AllocChurn
+Explain {
+    Description: "Allocate and drop a one-element list on every iteration.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Allocate and drop a one-element list on every iteration.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For i In 1..=2000 {
+        Var values = List<Int>();
+        values.Add(i);
+        result = result + values.Count();
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

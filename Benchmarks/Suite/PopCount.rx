@@ -1,0 +1,27 @@
+// Population count of the integers through 200000.
+Package Bench.PopCount
+Explain {
+    Description: "Population count of the integers through 200000.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Population count of the integers through 200000.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For i In 1..=200000 {
+        Var value = i;
+        While (value != 0) {
+            result = result + (value & 1);
+            value = value >> 1;
+        }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

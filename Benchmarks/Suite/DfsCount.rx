@@ -1,0 +1,42 @@
+// Depth-first count of a complete binary heap stored in a list.
+Package Bench.DfsCount
+Explain {
+    Description: "Depth-first count of a complete binary heap stored in a list.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Depth-first count of a complete binary heap stored in a list.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var heap = List<Int>();
+    For i In 0..=510 { heap.Add(i + 1); }
+    Var result = 0;
+    Var stack = List<Int>();
+    stack.Add(0);
+    Var top = 1;
+    While (top != 0) {
+        top = top - 1;
+        Var at = stack[top];
+        result = result + heap[at];
+        Var left = at * 2 + 1;
+        Var right = left + 1;
+        If (right < 511) {
+            If (top == stack.Count()) { stack.Add(right); }
+            Else { stack[top] = right; }
+            top = top + 1;
+        }
+        If (left < 511) {
+            If (top == stack.Count()) { stack.Add(left); }
+            Else { stack[top] = left; }
+            top = top + 1;
+        }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

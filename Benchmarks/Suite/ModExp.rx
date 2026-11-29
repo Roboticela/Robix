@@ -1,0 +1,31 @@
+// Binary modular exponentiation summed over many bases.
+Package Bench.ModExp
+Explain {
+    Description: "Binary modular exponentiation summed over many bases.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Binary modular exponentiation summed over many bases.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For base In 2..=400 {
+        Var exp = 100;
+        Var cur = base;
+        Var acc = 1;
+        While (exp != 0) {
+            If ((exp & 1) == 1) { acc = (acc * cur) % 1000000007; }
+            cur = (cur * cur) % 1000000007;
+            exp = exp >> 1;
+        }
+        result = result + acc;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

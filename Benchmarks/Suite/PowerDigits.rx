@@ -1,0 +1,32 @@
+// Digit sum of 2 to the 1000, Project Euler 16.
+Package Bench.PowerDigits
+Explain {
+    Description: "Digit sum of 2 to the 1000, Project Euler 16.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Digit sum of 2 to the 1000, Project Euler 16.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var digits = List<Int>();
+    digits.Add(1);
+    For step In 1..=1000 {
+        Var carry = 0;
+        For i In 0..=(digits.Count() - 1) {
+            Var value = digits[i] * 2 + carry;
+            digits[i] = value % 10;
+            carry = value / 10;
+        }
+        If (carry != 0) { digits.Add(carry); }
+    }
+    Var result = 0;
+    For i In 0..=(digits.Count() - 1) { result = result + digits[i]; }
+    Print(result);
+    Return ExitCode.Success;
+}

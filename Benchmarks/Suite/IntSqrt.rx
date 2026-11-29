@@ -1,0 +1,27 @@
+// Integer square roots, the Babylonian kernel summed once per input.
+Package Bench.IntSqrt
+Explain {
+    Description: "Integer square roots, the Babylonian kernel summed once per input.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Integer square roots, the Babylonian kernel summed once per input.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For n In 1..=100000 {
+        Var guess = n;
+        guess = (guess + n / guess) / 2;
+        guess = (guess + n / guess) / 2;
+        guess = (guess + n / guess) / 2;
+        result = result + guess;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

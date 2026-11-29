@@ -1,0 +1,27 @@
+// Data-dependent branch from a linear congruential bit.
+Package Bench.RandomBranch
+Explain {
+    Description: "Data-dependent branch from a linear congruential bit.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Data-dependent branch from a linear congruential bit.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var state = 1;
+    Var result = 0;
+    For i In 1..=300000 {
+        state = state * 1103515245 + 12345;
+        state = state & 2147483647;
+        If ((state & 1) == 1) { result = result + 1; }
+        Else { result = result + 2; }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

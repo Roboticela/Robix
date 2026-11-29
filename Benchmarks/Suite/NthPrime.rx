@@ -1,0 +1,32 @@
+// The 2000th prime.
+Package Bench.NthPrime
+Explain {
+    Description: "The 2000th prime.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "The 2000th prime.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var seen = 0;
+    Var n = 1;
+    While (seen < 2000) {
+        n = n + 1;
+        Var prime = 1;
+        Var d = 2;
+        While (d * d <= n) {
+            If (n % d == 0) { prime = 0; d = n; }
+            Else { d = d + 1; }
+        }
+        seen = seen + prime;
+    }
+    Var result = n;
+    Print(result);
+    Return ExitCode.Success;
+}

@@ -1,0 +1,38 @@
+// Reverse complement checksum from the language shootout.
+Package Bench.RevComp
+Explain {
+    Description: "Reverse complement checksum from the language shootout.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Reverse complement checksum from the language shootout.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var text = List<Int>();
+    For i In 0..=255 {
+        Var base = 65;
+        If (i % 4 == 1) { base = 67; }
+        If (i % 4 == 2) { base = 71; }
+        If (i % 4 == 3) { base = 84; }
+        text.Add(base);
+    }
+    Var result = 0;
+    For rep In 1..=2000 {
+        For i In 0..=255 {
+            Var base = text[255 - i];
+            Var comp = 84;
+            If (base == 67) { comp = 71; }
+            If (base == 71) { comp = 67; }
+            If (base == 84) { comp = 65; }
+            result = result + comp;
+        }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

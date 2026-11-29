@@ -1,0 +1,31 @@
+// FASTA base selection from the language shootout, as an integer checksum.
+Package Bench.Fasta
+Explain {
+    Description: "FASTA base selection from the language shootout, as an integer checksum.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "FASTA base selection from the language shootout, as an integer checksum.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    Var state = 42;
+    For i In 1..=100000 {
+        state = state * 3877 + 29573;
+        state = state % 139968;
+        Var pick = state % 100;
+        Var base = 65;
+        If (pick >= 30) { base = 67; }
+        If (pick >= 50) { base = 71; }
+        If (pick >= 80) { base = 84; }
+        result = result + base;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

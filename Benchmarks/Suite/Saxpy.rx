@@ -1,0 +1,23 @@
+// Integer saxpy, the BLAS vector update.
+Package Bench.Saxpy
+Explain {
+    Description: "Integer saxpy, the BLAS vector update.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Integer saxpy, the BLAS vector update.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For i In 1..=200000 {
+        result = result + (3 * (i % 50) + (i % 7));
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

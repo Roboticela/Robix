@@ -1,0 +1,59 @@
+// Iterative quicksort of a congruential sequence.
+Package Bench.QuickSort
+Explain {
+    Description: "Iterative quicksort of a congruential sequence.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Iterative quicksort of a congruential sequence.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var values = List<Int>();
+    Var state = 1;
+    For i In 0..=255 {
+        state = state * 1103515245 + 12345;
+        state = state & 2147483647;
+        values.Add(state % 100000);
+    }
+    Var lows = List<Int>();
+    Var highs = List<Int>();
+    lows.Add(0);
+    highs.Add(255);
+    Var top = 1;
+    While (top != 0) {
+        top = top - 1;
+        Var lo = lows[top];
+        Var hi = highs[top];
+        If (lo < hi) {
+            Var pivot = values[hi];
+            Var store = lo;
+            For i In lo..=(hi - 1) {
+                If (values[i] <= pivot) {
+                    Var tmp = values[store];
+                    values[store] = values[i];
+                    values[i] = tmp;
+                    store = store + 1;
+                }
+            }
+            Var tmp = values[store];
+            values[store] = values[hi];
+            values[hi] = tmp;
+            If (top == lows.Count()) { lows.Add(lo); highs.Add(store - 1); }
+            Else { lows[top] = lo; highs[top] = store - 1; }
+            top = top + 1;
+            If (top == lows.Count()) { lows.Add(store + 1); highs.Add(hi); }
+            Else { lows[top] = store + 1; highs[top] = hi; }
+            top = top + 1;
+        }
+    }
+    Var result = 0;
+    For i In 0..=255 { result = result + values[i] * (i + 1); }
+    Print(result);
+    Return ExitCode.Success;
+}

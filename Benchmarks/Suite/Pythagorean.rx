@@ -1,0 +1,26 @@
+// Project Euler 9, the special Pythagorean triplet product.
+Package Bench.Pythagorean
+Explain {
+    Description: "Project Euler 9, the special Pythagorean triplet product.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Project Euler 9, the special Pythagorean triplet product.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For a In 1..=998 {
+        For b In (a + 1)..=998 {
+            Var c = 1000 - a - b;
+            If (b < c && a * a + b * b == c * c) { result = a * b * c; }
+        }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

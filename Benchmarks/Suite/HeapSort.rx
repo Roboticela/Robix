@@ -1,0 +1,56 @@
+// Heapsort of a congruential sequence.
+Package Bench.HeapSort
+Explain {
+    Description: "Heapsort of a congruential sequence.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Heapsort of a congruential sequence.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var values = List<Int>();
+    values.Add(0);
+    Var state = 1;
+    For i In 1..=256 {
+        state = state * 1103515245;
+        state = state + 12345;
+        state = state & 2147483647;
+        values.Add(state % 100000);
+    }
+    For start In 1..=256 {
+        Var hole = start;
+        Var key = values[hole];
+        While (hole > 1 && values[hole / 2] < key) {
+            values[hole] = values[hole / 2];
+            hole = hole / 2;
+        }
+        values[hole] = key;
+    }
+    Var result = 0;
+    For taken In 1..=256 {
+        result = result + values[1] * taken;
+        Var last = values[257 - taken];
+        Var hole = 1;
+        Var go = 1;
+        While (go == 1) {
+            Var child = hole * 2;
+            If (child > 256 - taken) { go = 0; }
+            Else {
+                If (child + 1 <= 256 - taken && values[child + 1] > values[child]) { child = child + 1; }
+                If (values[child] > last) {
+                    values[hole] = values[child];
+                    hole = child;
+                } Else { go = 0; }
+            }
+        }
+        values[hole] = last;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

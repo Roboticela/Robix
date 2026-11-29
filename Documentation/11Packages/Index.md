@@ -1,0 +1,3697 @@
+# Package Function Index
+
+Every `Function`, `Constructor`, `Destructor`, and `Operator` under `Packages`, except files named `.test.rx` or `.tests.rx`. Public, Private, Protected, Internal, and unspecified visibility are all listed, in source order.
+
+A box is checked only when that package page has a one-sentence meaning, the signature, the Explain fields in easy words, and a working example. A private function uses the same parts. If the source has no Explain block, the section says so.
+
+Test files are not in this list. A `Test` is a language form in `10Syntax/Forms.md`, not a library function.
+
+## Robix.Algorithms
+
+75 declarations. 58 public.
+
+- [ ] `AlgorithmDesk.Constructor` — `Public Constructor()`
+- [ ] `AlgorithmDesk.Execute` — `Public Function Execute(Int algorithm, Int input) -> Int`
+- [ ] `AlgorithmDesk.ExecuteAsync` — `Public Function ExecuteAsync(Int algorithm, Int input) -> Int`
+- [ ] `AlgorithmDesk.TryExecute` — `Public Function TryExecute(Int algorithm, Int input) -> Int`
+- [ ] `AlgorithmDesk.ExecuteBatch` — `Public Function ExecuteBatch(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.ExecuteParallel` — `Public Function ExecuteParallel(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.ExecuteStreaming` — `Public Function ExecuteStreaming(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.ExecuteWithTimeout` — `Public Function ExecuteWithTimeout(Int algorithm, Int input, Int timeout) -> Int`
+- [ ] `AlgorithmDesk.ExecuteWithCancellation` — `Public Function ExecuteWithCancellation(Int algorithm, Int input, Int token) -> Int`
+- [ ] `AlgorithmDesk.RegisterAlgorithm` — `Public Function RegisterAlgorithm(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.UnregisterAlgorithm` — `Public Function UnregisterAlgorithm(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.FindAlgorithm` — `Public Function FindAlgorithm(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.GetAlgorithm` — `Public Function GetAlgorithm(Int slot) -> Int`
+- [ ] `AlgorithmDesk.ListAlgorithms` — `Public Function ListAlgorithms() -> Int`
+- [ ] `AlgorithmDesk.GetAlgorithmMetadata` — `Public Function GetAlgorithmMetadata(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.GetAlgorithmVersion` — `Public Function GetAlgorithmVersion(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.GetSupportedInputTypes` — `Public Function GetSupportedInputTypes(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.GetSupportedOutputTypes` — `Public Function GetSupportedOutputTypes(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.AnalyzeComplexity` — `Public Function AnalyzeComplexity(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.EstimateTimeComplexity` — `Public Function EstimateTimeComplexity(Int algorithm, Int input) -> Int`
+- [ ] `AlgorithmDesk.EstimateSpaceComplexity` — `Public Function EstimateSpaceComplexity(Int algorithm, Int input) -> Int`
+- [ ] `AlgorithmDesk.Benchmark` — `Public Function Benchmark(Int algorithm, Int input) -> Int`
+- [ ] `AlgorithmDesk.ProfileAlgorithm` — `Public Function ProfileAlgorithm(Int algorithm, Int input) -> Int`
+- [ ] `AlgorithmDesk.TraceAlgorithm` — `Public Function TraceAlgorithm(Int algorithm, Int input) -> Int`
+- [ ] `AlgorithmDesk.ValidateAlgorithm` — `Public Function ValidateAlgorithm(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.VerifyOutput` — `Public Function VerifyOutput(Int algorithm, Int input, Int result) -> Int`
+- [ ] `AlgorithmDesk.CompareAlgorithms` — `Public Function CompareAlgorithms(Int left, Int right, Int input) -> Int`
+- [ ] `AlgorithmDesk.SelectAlgorithm` — `Public Function SelectAlgorithm(Int problemCode) -> Int`
+- [ ] `AlgorithmDesk.SelectFastest` — `Public Function SelectFastest(Int left, Int right) -> Int`
+- [ ] `AlgorithmDesk.SelectLowestMemory` — `Public Function SelectLowestMemory(Int left, Int right) -> Int`
+- [ ] `AlgorithmDesk.ComposeAlgorithms` — `Public Function ComposeAlgorithms(Int first, Int second, Int input) -> Int`
+- [ ] `AlgorithmDesk.CreatePipeline` — `Public Function CreatePipeline() -> Int`
+- [ ] `AlgorithmDesk.AddPipelineStage` — `Public Function AddPipelineStage(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.RemovePipelineStage` — `Public Function RemovePipelineStage(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.ExecutePipeline` — `Public Function ExecutePipeline(Int input) -> Int`
+- [ ] `AlgorithmDesk.Swap` — `Public Function Swap(Int left, Int right) -> Int`
+- [ ] `AlgorithmDesk.Compare` — `Public Function Compare(Int left, Int right) -> Int`
+- [ ] `AlgorithmDesk.Reverse` — `Public Function Reverse() -> Int`
+- [ ] `AlgorithmDesk.Rotate` — `Public Function Rotate(Int offset) -> Int`
+- [ ] `AlgorithmDesk.Partition` — `Public Function Partition(Int pivot) -> Int`
+- [ ] `AlgorithmDesk.StablePartition` — `Public Function StablePartition(Int pivot) -> Int`
+- [ ] `AlgorithmDesk.IsSorted` — `Public Function IsSorted(Int pattern) -> Int`
+- [ ] `AlgorithmDesk.IsSortedDescending` — `Public Function IsSortedDescending(Int pattern) -> Int`
+- [ ] `AlgorithmDesk.IsPartitioned` — `Public Function IsPartitioned(Int pivot) -> Int`
+- [ ] `AlgorithmDesk.IsPermutation` — `Public Function IsPermutation(Int pattern) -> Int`
+- [ ] `AlgorithmDesk.GeneratePermutation` — `Public Function GeneratePermutation(Int index) -> Int`
+- [ ] `AlgorithmDesk.NextPermutation` — `Public Function NextPermutation() -> Int`
+- [ ] `AlgorithmDesk.PreviousPermutation` — `Public Function PreviousPermutation() -> Int`
+- [ ] `AlgorithmDesk.CountInversions` — `Public Function CountInversions() -> Int`
+- [ ] `AlgorithmDesk.MeasureComparisons` — `Public Function MeasureComparisons() -> Int`
+- [ ] `AlgorithmDesk.MeasureSwaps` — `Public Function MeasureSwaps() -> Int`
+- [ ] `AlgorithmDesk.SetPolicy` — `Public Function SetPolicy(Int value) -> Int`
+- [ ] `AlgorithmDesk.SetMutation` — `Public Function SetMutation(Int value) -> Int`
+- [ ] `AlgorithmDesk.SetDeterminism` — `Public Function SetDeterminism(Int value) -> Int`
+- [ ] `AlgorithmDesk.IsDeterministic` — `Public Function IsDeterministic(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.ReportProgress` — `Public Function ReportProgress(Int algorithm, Int input) -> Int`
+- [ ] `AlgorithmDesk.Status` — `Public Function Status(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `AlgorithmDesk.Known` — `Private Function Known(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.Apply` — `Private Function Apply(Int algorithm, Int input) -> Int`
+- [ ] `AlgorithmDesk.TimeOf` — `Private Function TimeOf(Int algorithm, Int input) -> Int`
+- [ ] `AlgorithmDesk.Fold` — `Private Function Fold(Int algorithm, Int lastOnly) -> Int`
+- [ ] `AlgorithmDesk.Search` — `Private Function Search(Int algorithm) -> Int`
+- [ ] `AlgorithmDesk.CountUsed` — `Private Function CountUsed() -> Int`
+- [ ] `AlgorithmDesk.FillSorted` — `Private Function FillSorted() -> Int`
+- [ ] `AlgorithmDesk.FillReverse` — `Private Function FillReverse() -> Int`
+- [ ] `AlgorithmDesk.FillMixed` — `Private Function FillMixed() -> Int`
+- [ ] `AlgorithmDesk.FillDuplicate` — `Private Function FillDuplicate() -> Int`
+- [ ] `AlgorithmDesk.FillAlmost` — `Private Function FillAlmost() -> Int`
+- [ ] `AlgorithmDesk.FillPattern` — `Private Function FillPattern(Int pattern) -> Int`
+- [ ] `AlgorithmDesk.CopyBack` — `Private Function CopyBack() -> Int`
+- [ ] `AlgorithmDesk.ReverseRange` — `Private Function ReverseRange(Int start) -> Int`
+- [ ] `AlgorithmDesk.StepNext` — `Private Function StepNext() -> Int`
+- [ ] `AlgorithmDesk.StepPrevious` — `Private Function StepPrevious() -> Int`
+- [ ] `AlgorithmDesk.Divide` — `Private Function Divide(Int pivot) -> Int`
+
+## Robix.Algorithms.Graphs
+
+129 declarations. 92 public.
+
+- [ ] `GraphDesk.Constructor` — `Public Constructor()`
+- [ ] `GraphDesk.CreateGraph` — `Public Function CreateGraph() -> Int`
+- [ ] `GraphDesk.CreateDirectedGraph` — `Public Function CreateDirectedGraph() -> Int`
+- [ ] `GraphDesk.CreateUndirectedGraph` — `Public Function CreateUndirectedGraph() -> Int`
+- [ ] `GraphDesk.AddVertex` — `Public Function AddVertex(Int vertex) -> Int`
+- [ ] `GraphDesk.AddEdge` — `Public Function AddEdge(Int from, Int toward) -> Int`
+- [ ] `GraphDesk.AddWeightedEdge` — `Public Function AddWeightedEdge(Int from, Int toward, Int cost) -> Int`
+- [ ] `GraphDesk.RemoveVertex` — `Public Function RemoveVertex(Int vertex) -> Int`
+- [ ] `GraphDesk.RemoveEdge` — `Public Function RemoveEdge(Int from, Int toward) -> Int`
+- [ ] `GraphDesk.GetVertices` — `Public Function GetVertices() -> Int`
+- [ ] `GraphDesk.GetEdges` — `Public Function GetEdges() -> Int`
+- [ ] `GraphDesk.GetNeighbors` — `Public Function GetNeighbors(Int vertex) -> Int`
+- [ ] `GraphDesk.GetDegree` — `Public Function GetDegree(Int vertex) -> Int`
+- [ ] `GraphDesk.GetInDegree` — `Public Function GetInDegree(Int vertex) -> Int`
+- [ ] `GraphDesk.GetOutDegree` — `Public Function GetOutDegree(Int vertex) -> Int`
+- [ ] `GraphDesk.BFS` — `Public Function BFS(Int start) -> Int`
+- [ ] `GraphDesk.DFS` — `Public Function DFS(Int start) -> Int`
+- [ ] `GraphDesk.IterativeDFS` — `Public Function IterativeDFS(Int start) -> Int`
+- [ ] `GraphDesk.RecursiveDFS` — `Public Function RecursiveDFS(Int start) -> Int`
+- [ ] `GraphDesk.BidirectionalBFS` — `Public Function BidirectionalBFS(Int start, Int goal) -> Int`
+- [ ] `GraphDesk.DepthLimitedSearch` — `Public Function DepthLimitedSearch(Int start, Int limit) -> Int`
+- [ ] `GraphDesk.IterativeDeepeningDFS` — `Public Function IterativeDeepeningDFS(Int start) -> Int`
+- [ ] `GraphDesk.TopologicalSort` — `Public Function TopologicalSort() -> Int`
+- [ ] `GraphDesk.Dijkstra` — `Public Function Dijkstra(Int source) -> Int`
+- [ ] `GraphDesk.BellmanFord` — `Public Function BellmanFord(Int source) -> Int`
+- [ ] `GraphDesk.FloydWarshall` — `Public Function FloydWarshall() -> Int`
+- [ ] `GraphDesk.Johnson` — `Public Function Johnson(Int source) -> Int`
+- [ ] `GraphDesk.AStar` — `Public Function AStar(Int source, Int goal) -> Int`
+- [ ] `GraphDesk.IDAStar` — `Public Function IDAStar(Int source, Int goal) -> Int`
+- [ ] `GraphDesk.BidirectionalDijkstra` — `Public Function BidirectionalDijkstra(Int source, Int goal) -> Int`
+- [ ] `GraphDesk.ZeroOneBFS` — `Public Function ZeroOneBFS(Int source) -> Int`
+- [ ] `GraphDesk.ShortestPathDAG` — `Public Function ShortestPathDAG(Int source) -> Int`
+- [ ] `GraphDesk.FindShortestPath` — `Public Function FindShortestPath(Int source, Int goal) -> Int`
+- [ ] `GraphDesk.FindAllShortestPaths` — `Public Function FindAllShortestPaths(Int source, Int goal) -> Int`
+- [ ] `GraphDesk.Kruskal` — `Public Function Kruskal() -> Int`
+- [ ] `GraphDesk.Prim` — `Public Function Prim() -> Int`
+- [ ] `GraphDesk.Boruvka` — `Public Function Boruvka() -> Int`
+- [ ] `GraphDesk.MinimumSpanningTree` — `Public Function MinimumSpanningTree() -> Int`
+- [ ] `GraphDesk.MaximumSpanningTree` — `Public Function MaximumSpanningTree() -> Int`
+- [ ] `GraphDesk.MinimumSpanningForest` — `Public Function MinimumSpanningForest() -> Int`
+- [ ] `GraphDesk.IsConnected` — `Public Function IsConnected() -> Int`
+- [ ] `GraphDesk.IsStronglyConnected` — `Public Function IsStronglyConnected() -> Int`
+- [ ] `GraphDesk.ConnectedComponents` — `Public Function ConnectedComponents() -> Int`
+- [ ] `GraphDesk.StronglyConnectedComponents` — `Public Function StronglyConnectedComponents() -> Int`
+- [ ] `GraphDesk.WeaklyConnectedComponents` — `Public Function WeaklyConnectedComponents() -> Int`
+- [ ] `GraphDesk.TarjanSCC` — `Public Function TarjanSCC() -> Int`
+- [ ] `GraphDesk.KosarajuSCC` — `Public Function KosarajuSCC() -> Int`
+- [ ] `GraphDesk.FindBridges` — `Public Function FindBridges() -> Int`
+- [ ] `GraphDesk.FindArticulationPoints` — `Public Function FindArticulationPoints() -> Int`
+- [ ] `GraphDesk.FindBiconnectedComponents` — `Public Function FindBiconnectedComponents() -> Int`
+- [ ] `GraphDesk.HasCycle` — `Public Function HasCycle() -> Int`
+- [ ] `GraphDesk.FindCycle` — `Public Function FindCycle() -> Int`
+- [ ] `GraphDesk.FindAllCycles` — `Public Function FindAllCycles() -> Int`
+- [ ] `GraphDesk.DetectNegativeCycle` — `Public Function DetectNegativeCycle() -> Int`
+- [ ] `GraphDesk.FindEulerianPath` — `Public Function FindEulerianPath() -> Int`
+- [ ] `GraphDesk.FindEulerianCircuit` — `Public Function FindEulerianCircuit() -> Int`
+- [ ] `GraphDesk.FindHamiltonianPath` — `Public Function FindHamiltonianPath() -> Int`
+- [ ] `GraphDesk.FindHamiltonianCycle` — `Public Function FindHamiltonianCycle() -> Int`
+- [ ] `GraphDesk.FordFulkerson` — `Public Function FordFulkerson(Int source, Int sink) -> Int`
+- [ ] `GraphDesk.EdmondsKarp` — `Public Function EdmondsKarp(Int source, Int sink) -> Int`
+- [ ] `GraphDesk.Dinic` — `Public Function Dinic(Int source, Int sink) -> Int`
+- [ ] `GraphDesk.PushRelabel` — `Public Function PushRelabel(Int source, Int sink) -> Int`
+- [ ] `GraphDesk.MaximumFlow` — `Public Function MaximumFlow(Int source, Int sink) -> Int`
+- [ ] `GraphDesk.MinimumCut` — `Public Function MinimumCut(Int source, Int sink) -> Int`
+- [ ] `GraphDesk.MinimumCostFlow` — `Public Function MinimumCostFlow(Int source, Int sink) -> Int`
+- [ ] `GraphDesk.MaximumMatching` — `Public Function MaximumMatching() -> Int`
+- [ ] `GraphDesk.BipartiteMatching` — `Public Function BipartiteMatching() -> Int`
+- [ ] `GraphDesk.HopcroftKarp` — `Public Function HopcroftKarp() -> Int`
+- [ ] `GraphDesk.HungarianAlgorithm` — `Public Function HungarianAlgorithm() -> Int`
+- [ ] `GraphDesk.StableMatching` — `Public Function StableMatching() -> Int`
+- [ ] `GraphDesk.IsBipartite` — `Public Function IsBipartite() -> Int`
+- [ ] `GraphDesk.IsAcyclic` — `Public Function IsAcyclic() -> Int`
+- [ ] `GraphDesk.IsTree` — `Public Function IsTree() -> Int`
+- [ ] `GraphDesk.IsPlanar` — `Public Function IsPlanar() -> Int`
+- [ ] `GraphDesk.IsComplete` — `Public Function IsComplete() -> Int`
+- [ ] `GraphDesk.IsRegular` — `Public Function IsRegular() -> Int`
+- [ ] `GraphDesk.IsEulerian` — `Public Function IsEulerian() -> Int`
+- [ ] `GraphDesk.IsHamiltonian` — `Public Function IsHamiltonian() -> Int`
+- [ ] `GraphDesk.GraphDensity` — `Public Function GraphDensity() -> Int`
+- [ ] `GraphDesk.GraphDiameter` — `Public Function GraphDiameter() -> Int`
+- [ ] `GraphDesk.GraphRadius` — `Public Function GraphRadius() -> Int`
+- [ ] `GraphDesk.GraphGirth` — `Public Function GraphGirth() -> Int`
+- [ ] `GraphDesk.PageRank` — `Public Function PageRank() -> Int`
+- [ ] `GraphDesk.DegreeCentrality` — `Public Function DegreeCentrality() -> Int`
+- [ ] `GraphDesk.ClosenessCentrality` — `Public Function ClosenessCentrality() -> Int`
+- [ ] `GraphDesk.BetweennessCentrality` — `Public Function BetweennessCentrality() -> Int`
+- [ ] `GraphDesk.EigenvectorCentrality` — `Public Function EigenvectorCentrality() -> Int`
+- [ ] `GraphDesk.KatzCentrality` — `Public Function KatzCentrality() -> Int`
+- [ ] `GraphDesk.CommunityDetection` — `Public Function CommunityDetection() -> Int`
+- [ ] `GraphDesk.LabelPropagation` — `Public Function LabelPropagation() -> Int`
+- [ ] `GraphDesk.Louvain` — `Public Function Louvain() -> Int`
+- [ ] `GraphDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `GraphDesk.Load` — `Private Function Load() -> Int`
+- [ ] `GraphDesk.DegreeOf` — `Private Function DegreeOf(Int vertex) -> Int`
+- [ ] `GraphDesk.HasEdge` — `Private Function HasEdge(Int from, Int toward) -> Int`
+- [ ] `GraphDesk.EdgeWeight` — `Private Function EdgeWeight(Int from, Int toward) -> Int`
+- [ ] `GraphDesk.UndirectedCount` — `Private Function UndirectedCount() -> Int`
+- [ ] `GraphDesk.Opposite` — `Private Function Opposite(Int edge) -> Int`
+- [ ] `GraphDesk.BfsSum` — `Private Function BfsSum(Int start) -> Int`
+- [ ] `GraphDesk.DfsSum` — `Private Function DfsSum(Int start) -> Int`
+- [ ] `GraphDesk.LimitedCount` — `Private Function LimitedCount(Int start, Int limit) -> Int`
+- [ ] `GraphDesk.RunDijkstra` — `Private Function RunDijkstra(Int source) -> Int`
+- [ ] `GraphDesk.Shortest` — `Private Function Shortest(Int source, Int goal) -> Int`
+- [ ] `GraphDesk.SetDist` — `Private Function SetDist(Int index, Int value) -> Int`
+- [ ] `GraphDesk.GetDist` — `Private Function GetDist(Int index) -> Int`
+- [ ] `GraphDesk.AllPairs` — `Private Function AllPairs() -> Int`
+- [ ] `GraphDesk.Root` — `Private Function Root(Int vertex) -> Int`
+- [ ] `GraphDesk.MstWeight` — `Private Function MstWeight(Int maximum) -> Int`
+- [ ] `GraphDesk.BoruvkaWeight` — `Private Function BoruvkaWeight() -> Int`
+- [ ] `GraphDesk.Reach` — `Private Function Reach(Int start) -> Int`
+- [ ] `GraphDesk.InitResidual` — `Private Function InitResidual() -> Int`
+- [ ] `GraphDesk.SendFlow` — `Private Function SendFlow(Int sink) -> Int`
+- [ ] `GraphDesk.DfsFlow` — `Private Function DfsFlow(Int source, Int sink) -> Int`
+- [ ] `GraphDesk.BfsFlow` — `Private Function BfsFlow(Int source, Int sink) -> Int`
+- [ ] `GraphDesk.DinicFlow` — `Private Function DinicFlow(Int source, Int sink) -> Int`
+- [ ] `GraphDesk.PushFlow` — `Private Function PushFlow(Int source, Int sink) -> Int`
+- [ ] `GraphDesk.MinCost` — `Private Function MinCost(Int source, Int sink) -> Int`
+- [ ] `GraphDesk.MatchSize` — `Private Function MatchSize() -> Int`
+- [ ] `GraphDesk.AssignCost` — `Private Function AssignCost() -> Int`
+- [ ] `GraphDesk.TwoColor` — `Private Function TwoColor() -> Int`
+- [ ] `GraphDesk.EulerWalk` — `Private Function EulerWalk() -> Int`
+- [ ] `GraphDesk.HamiltonWalk` — `Private Function HamiltonWalk(Int closed) -> Int`
+- [ ] `GraphDesk.BridgeCount` — `Private Function BridgeCount() -> Int`
+- [ ] `GraphDesk.CutCount` — `Private Function CutCount() -> Int`
+- [ ] `GraphDesk.Eccentricity` — `Private Function Eccentricity(Int vertex) -> Int`
+- [ ] `GraphDesk.Girth` — `Private Function Girth() -> Int`
+- [ ] `GraphDesk.Betweenness` — `Private Function Betweenness() -> Int`
+- [ ] `GraphDesk.RankOf` — `Private Function RankOf(Int vertex) -> Int`
+- [ ] `GraphDesk.LabelCount` — `Private Function LabelCount() -> Int`
+
+## Robix.Algorithms.PatternMatching
+
+55 declarations. 34 public.
+
+- [ ] `PatternDesk.Constructor` — `Public Constructor()`
+- [ ] `PatternDesk.Match` — `Public Function Match(String input, String pattern) -> Int`
+- [ ] `PatternDesk.MatchAll` — `Public Function MatchAll(String input, String pattern) -> Int`
+- [ ] `PatternDesk.IsMatch` — `Public Function IsMatch(String input, String pattern) -> Int`
+- [ ] `PatternDesk.FindMatch` — `Public Function FindMatch(String input, String pattern) -> Int`
+- [ ] `PatternDesk.FindMatches` — `Public Function FindMatches(String input, String pattern) -> Int`
+- [ ] `PatternDesk.CountMatches` — `Public Function CountMatches(String input, String pattern) -> Int`
+- [ ] `PatternDesk.MatchAt` — `Public Function MatchAt(String input, String pattern, Int position) -> Int`
+- [ ] `PatternDesk.CompilePattern` — `Public Function CompilePattern(String pattern) -> Int`
+- [ ] `PatternDesk.ParsePattern` — `Public Function ParsePattern(String text) -> Int`
+- [ ] `PatternDesk.ValidatePattern` — `Public Function ValidatePattern(String pattern) -> Int`
+- [ ] `PatternDesk.OptimizePattern` — `Public Function OptimizePattern(String pattern) -> Int`
+- [ ] `PatternDesk.ExplainPattern` — `Public Function`
+- [ ] `PatternDesk.GetPatternCaptures` — `Public Function GetPatternCaptures(String pattern) -> Int`
+- [ ] `PatternDesk.ExactMatch` — `Public Function ExactMatch(String input, String pattern) -> Int`
+- [ ] `PatternDesk.WildcardMatch` — `Public Function WildcardMatch(String input, String pattern) -> Int`
+- [ ] `PatternDesk.GlobMatch` — `Public Function GlobMatch(String input, String pattern) -> Int`
+- [ ] `PatternDesk.RegexMatch` — `Public Function RegexMatch(String input, String pattern) -> Int`
+- [ ] `PatternDesk.TokenMatch` — `Public Function TokenMatch(String tokens, String pattern) -> Int`
+- [ ] `PatternDesk.SequenceMatch` — `Public Function SequenceMatch(String sequence, String pattern) -> Int`
+- [ ] `PatternDesk.TreePatternMatch` — `Public Function TreePatternMatch(String tree, String pattern) -> Int`
+- [ ] `PatternDesk.GraphPatternMatch` — `Public Function GraphPatternMatch(String graph, String pattern) -> Int`
+- [ ] `PatternDesk.StructuralMatch` — `Public Function StructuralMatch(String value, String pattern) -> Int`
+- [ ] `PatternDesk.FuzzyMatch` — `Public Function FuzzyMatch(String input, String pattern) -> Int`
+- [ ] `PatternDesk.ApproximateMatch` — `Public Function ApproximateMatch(String input, String pattern, Int maxDistance) -> Int`
+- [ ] `PatternDesk.EditDistanceMatch` — `Public Function EditDistanceMatch(String input, String pattern, Int maxEdits) -> Int`
+- [ ] `PatternDesk.HammingMatch` — `Public Function HammingMatch(String input, String pattern, Int maxDistance) -> Int`
+- [ ] `PatternDesk.MultiPatternMatch` — `Public Function MultiPatternMatch(String input, String patterns) -> Int`
+- [ ] `PatternDesk.ReplaceMatches` — `Public Function ReplaceMatches(String input, String pattern, String replacement) -> Int`
+- [ ] `PatternDesk.ReplaceFirstMatch` — `Public Function ReplaceFirstMatch(String input, String pattern, String replacement) -> Int`
+- [ ] `PatternDesk.ExtractMatches` — `Public Function ExtractMatches(String input, String pattern) -> Int`
+- [ ] `PatternDesk.ExtractGroups` — `Public Function ExtractGroups(String input, String pattern) -> Int`
+- [ ] `PatternDesk.SplitByPattern` — `Public Function SplitByPattern(String input, String pattern) -> Int`
+- [ ] `PatternDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `PatternDesk.At` — `Private Function At(String text, Int index) -> Int`
+- [ ] `PatternDesk.Prepare` — `Private Function Prepare(String text, String pattern) -> Int`
+- [ ] `PatternDesk.EqualAt` — `Private Function EqualAt(String text, Int start, String pattern) -> Int`
+- [ ] `PatternDesk.First` — `Private Function First(String text, String pattern) -> Int`
+- [ ] `PatternDesk.CountAt` — `Private Function CountAt(String text, String pattern) -> Int`
+- [ ] `PatternDesk.Stars` — `Private Function Stars(String pattern) -> Int`
+- [ ] `PatternDesk.Captures` — `Private Function Captures(String pattern) -> Int`
+- [ ] `PatternDesk.Valid` — `Private Function Valid(String pattern) -> Int`
+- [ ] `PatternDesk.Collapse` — `Private Function Collapse(String pattern) -> Int`
+- [ ] `PatternDesk.Fold` — `Private Function Fold(String pattern) -> Int`
+- [ ] `PatternDesk.Whole` — `Private Function Whole(String text, String pattern) -> Int`
+- [ ] `PatternDesk.Distance` — `Private Function Distance(String left, String right) -> Int`
+- [ ] `PatternDesk.Ham` — `Private Function Ham(String left, String right) -> Int`
+- [ ] `PatternDesk.Edge` — `Private Function Edge(String pair) -> Int`
+- [ ] `PatternDesk.Digit` — `Private Function Digit(String text, Int index) -> Int`
+- [ ] `PatternDesk.PrefixOf` — `Private Function PrefixOf(String tree, String pattern) -> Int`
+- [ ] `PatternDesk.Apply` — `Private Function Apply(String input, String pattern, String replacement, Int firstOnly) -> Int`
+- [ ] `PatternDesk.Groups` — `Private Function Groups(String input, String pattern) -> Int`
+- [ ] `PatternDesk.LetterCount` — `Private Function LetterCount(String pattern) -> Int`
+- [ ] `PatternDesk.EqualLetters` — `Private Function EqualLetters(String text, Int start, String pattern) -> Int`
+- [ ] `PatternDesk.Pieces` — `Private Function Pieces(String input, String pattern) -> Int`
+
+## Robix.Algorithms.Searching
+
+68 declarations. 55 public.
+
+- [ ] `SearchingDesk.Constructor` — `Public Constructor()`
+- [ ] `SearchingDesk.Find` — `Public Function Find(Int target) -> Int`
+- [ ] `SearchingDesk.FindFirst` — `Public Function FindFirst(Int code) -> Int`
+- [ ] `SearchingDesk.FindLast` — `Public Function FindLast(Int code) -> Int`
+- [ ] `SearchingDesk.FindAll` — `Public Function FindAll(Int code) -> Int`
+- [ ] `SearchingDesk.FindIndex` — `Public Function FindIndex(Int code) -> Int`
+- [ ] `SearchingDesk.FindLastIndex` — `Public Function FindLastIndex(Int code) -> Int`
+- [ ] `SearchingDesk.Contains` — `Public Function Contains(Int target) -> Int`
+- [ ] `SearchingDesk.ContainsAny` — `Public Function ContainsAny(Int first, Int second) -> Int`
+- [ ] `SearchingDesk.ContainsAll` — `Public Function ContainsAll(Int first, Int second) -> Int`
+- [ ] `SearchingDesk.CountMatches` — `Public Function CountMatches(Int code) -> Int`
+- [ ] `SearchingDesk.LinearSearch` — `Public Function LinearSearch(Int target) -> Int`
+- [ ] `SearchingDesk.SentinelLinearSearch` — `Public Function SentinelLinearSearch(Int target) -> Int`
+- [ ] `SearchingDesk.BinarySearch` — `Public Function BinarySearch(Int target) -> Int`
+- [ ] `SearchingDesk.RecursiveBinarySearch` — `Public Function RecursiveBinarySearch(Int target) -> Int`
+- [ ] `SearchingDesk.IterativeBinarySearch` — `Public Function IterativeBinarySearch(Int target) -> Int`
+- [ ] `SearchingDesk.JumpSearch` — `Public Function JumpSearch(Int target) -> Int`
+- [ ] `SearchingDesk.InterpolationSearch` — `Public Function InterpolationSearch(Int target) -> Int`
+- [ ] `SearchingDesk.ExponentialSearch` — `Public Function ExponentialSearch(Int target) -> Int`
+- [ ] `SearchingDesk.FibonacciSearch` — `Public Function FibonacciSearch(Int target) -> Int`
+- [ ] `SearchingDesk.TernarySearch` — `Public Function TernarySearch(Int left, Int right) -> Int`
+- [ ] `SearchingDesk.MetaBinarySearch` — `Public Function MetaBinarySearch(Int target) -> Int`
+- [ ] `SearchingDesk.LowerBound` — `Public Function LowerBound(Int target) -> Int`
+- [ ] `SearchingDesk.UpperBound` — `Public Function UpperBound(Int target) -> Int`
+- [ ] `SearchingDesk.EqualRange` — `Public Function EqualRange(Int target) -> Int`
+- [ ] `SearchingDesk.BinarySearchFirst` — `Public Function BinarySearchFirst(Int target) -> Int`
+- [ ] `SearchingDesk.BinarySearchLast` — `Public Function BinarySearchLast(Int target) -> Int`
+- [ ] `SearchingDesk.BinarySearchInsertionPoint` — `Public Function BinarySearchInsertionPoint(Int target) -> Int`
+- [ ] `SearchingDesk.SearchRotatedSortedArray` — `Public Function SearchRotatedSortedArray(Int target) -> Int`
+- [ ] `SearchingDesk.SearchNearlySortedArray` — `Public Function SearchNearlySortedArray(Int target) -> Int`
+- [ ] `SearchingDesk.SearchInfiniteSortedSequence` — `Public Function SearchInfiniteSortedSequence(Int target) -> Int`
+- [ ] `SearchingDesk.BuildSearchIndex` — `Public Function BuildSearchIndex() -> Int`
+- [ ] `SearchingDesk.RebuildSearchIndex` — `Public Function RebuildSearchIndex() -> Int`
+- [ ] `SearchingDesk.SearchIndex` — `Public Function SearchIndex(Int key) -> Int`
+- [ ] `SearchingDesk.InsertIntoIndex` — `Public Function InsertIntoIndex(Int key) -> Int`
+- [ ] `SearchingDesk.RemoveFromIndex` — `Public Function RemoveFromIndex(Int key) -> Int`
+- [ ] `SearchingDesk.UpdateIndex` — `Public Function UpdateIndex(Int key, Int value) -> Int`
+- [ ] `SearchingDesk.RangeSearch` — `Public Function RangeSearch(Int low, Int high) -> Int`
+- [ ] `SearchingDesk.PrefixSearch` — `Public Function PrefixSearch(Int prefix) -> Int`
+- [ ] `SearchingDesk.SuffixSearch` — `Public Function SuffixSearch(Int suffix) -> Int`
+- [ ] `SearchingDesk.WildcardSearch` — `Public Function WildcardSearch(Int pattern) -> Int`
+- [ ] `SearchingDesk.NearestNeighbor` — `Public Function NearestNeighbor(Int target) -> Int`
+- [ ] `SearchingDesk.KNearestNeighbors` — `Public Function KNearestNeighbors(Int target, Int count) -> Int`
+- [ ] `SearchingDesk.RadiusSearch` — `Public Function RadiusSearch(Int center, Int radius) -> Int`
+- [ ] `SearchingDesk.SpatialRangeSearch` — `Public Function SpatialRangeSearch(Int low, Int high) -> Int`
+- [ ] `SearchingDesk.BoundingBoxSearch` — `Public Function BoundingBoxSearch(Int low, Int high) -> Int`
+- [ ] `SearchingDesk.ApproximateNearestNeighbor` — `Public Function ApproximateNearestNeighbor(Int target) -> Int`
+- [ ] `SearchingDesk.GallopingSearch` — `Public Function GallopingSearch(Int target) -> Int`
+- [ ] `SearchingDesk.BidirectionalSearch` — `Public Function BidirectionalSearch(Int start, Int goal) -> Int`
+- [ ] `SearchingDesk.BeamSearch` — `Public Function BeamSearch(Int width) -> Int`
+- [ ] `SearchingDesk.BestFirstSearch` — `Public Function BestFirstSearch() -> Int`
+- [ ] `SearchingDesk.IterativeDeepeningSearch` — `Public Function IterativeDeepeningSearch(Int goal) -> Int`
+- [ ] `SearchingDesk.UniformCostSearch` — `Public Function UniformCostSearch(Int goal) -> Int`
+- [ ] `SearchingDesk.SearchCost` — `Public Function SearchCost(Int target) -> Int`
+- [ ] `SearchingDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `SearchingDesk.FillSorted` — `Private Function FillSorted() -> Int`
+- [ ] `SearchingDesk.FillDuplicates` — `Private Function FillDuplicates() -> Int`
+- [ ] `SearchingDesk.FillRotated` — `Private Function FillRotated() -> Int`
+- [ ] `SearchingDesk.FillNearly` — `Private Function FillNearly() -> Int`
+- [ ] `SearchingDesk.FillPoints` — `Private Function FillPoints() -> Int`
+- [ ] `SearchingDesk.Scan` — `Private Function Scan(Int target) -> Int`
+- [ ] `SearchingDesk.Halve` — `Private Function Halve(Int target) -> Int`
+- [ ] `SearchingDesk.HalveBetween` — `Private Function HalveBetween(Int low, Int high, Int target) -> Int`
+- [ ] `SearchingDesk.Bound` — `Private Function Bound(Int target, Int upper) -> Int`
+- [ ] `SearchingDesk.Matches` — `Private Function Matches(Int code, Int value) -> Int`
+- [ ] `SearchingDesk.Valley` — `Private Function Valley(Int point) -> Int`
+- [ ] `SearchingDesk.Abs` — `Private Function Abs(Int value) -> Int`
+- [ ] `SearchingDesk.OrderBuffer` — `Private Function OrderBuffer() -> Int`
+
+## Robix.Algorithms.Selection
+
+55 declarations. 37 public.
+
+- [ ] `SelectionDesk.Constructor` — `Public Constructor()`
+- [ ] `SelectionDesk.Select` — `Public Function Select(Int rank) -> Int`
+- [ ] `SelectionDesk.SelectMinimum` — `Public Function SelectMinimum() -> Int`
+- [ ] `SelectionDesk.SelectMaximum` — `Public Function SelectMaximum() -> Int`
+- [ ] `SelectionDesk.SelectNth` — `Public Function SelectNth(Int n) -> Int`
+- [ ] `SelectionDesk.SelectKthSmallest` — `Public Function SelectKthSmallest(Int k) -> Int`
+- [ ] `SelectionDesk.SelectKthLargest` — `Public Function SelectKthLargest(Int k) -> Int`
+- [ ] `SelectionDesk.SelectMedian` — `Public Function SelectMedian() -> Int`
+- [ ] `SelectionDesk.SelectLowerMedian` — `Public Function SelectLowerMedian() -> Int`
+- [ ] `SelectionDesk.SelectUpperMedian` — `Public Function SelectUpperMedian() -> Int`
+- [ ] `SelectionDesk.QuickSelect` — `Public Function QuickSelect(Int rank) -> Int`
+- [ ] `SelectionDesk.RandomizedQuickSelect` — `Public Function RandomizedQuickSelect(Int rank) -> Int`
+- [ ] `SelectionDesk.MedianOfMedians` — `Public Function MedianOfMedians(Int rank) -> Int`
+- [ ] `SelectionDesk.IntroSelect` — `Public Function IntroSelect(Int rank) -> Int`
+- [ ] `SelectionDesk.HeapSelect` — `Public Function HeapSelect(Int rank) -> Int`
+- [ ] `SelectionDesk.TournamentSelect` — `Public Function TournamentSelect(Int rank) -> Int`
+- [ ] `SelectionDesk.FloydRivestSelect` — `Public Function FloydRivestSelect(Int rank) -> Int`
+- [ ] `SelectionDesk.TopK` — `Public Function TopK(Int k) -> Int`
+- [ ] `SelectionDesk.BottomK` — `Public Function BottomK(Int k) -> Int`
+- [ ] `SelectionDesk.TopKSorted` — `Public Function TopKSorted(Int k) -> Int`
+- [ ] `SelectionDesk.BottomKSorted` — `Public Function BottomKSorted(Int k) -> Int`
+- [ ] `SelectionDesk.TopKBy` — `Public Function TopKBy(Int k, Int selector) -> Int`
+- [ ] `SelectionDesk.TopKDistinct` — `Public Function TopKDistinct(Int k) -> Int`
+- [ ] `SelectionDesk.StreamingTopK` — `Public Function StreamingTopK(Int k) -> Int`
+- [ ] `SelectionDesk.SelectPercentile` — `Public Function SelectPercentile(Int percentile) -> Int`
+- [ ] `SelectionDesk.SelectQuantile` — `Public Function SelectQuantile(Int probability) -> Int`
+- [ ] `SelectionDesk.SelectQuartile` — `Public Function SelectQuartile(Int quartile) -> Int`
+- [ ] `SelectionDesk.SelectDecile` — `Public Function SelectDecile(Int decile) -> Int`
+- [ ] `SelectionDesk.WeightedMedian` — `Public Function WeightedMedian() -> Int`
+- [ ] `SelectionDesk.WeightedQuantile` — `Public Function WeightedQuantile(Int probability) -> Int`
+- [ ] `SelectionDesk.Rank` — `Public Function Rank(Int target) -> Int`
+- [ ] `SelectionDesk.DenseRank` — `Public Function DenseRank(Int target) -> Int`
+- [ ] `SelectionDesk.CompetitionRank` — `Public Function CompetitionRank(Int target) -> Int`
+- [ ] `SelectionDesk.FractionalRank` — `Public Function FractionalRank(Int target) -> Int`
+- [ ] `SelectionDesk.FindRank` — `Public Function FindRank(Int target) -> Int`
+- [ ] `SelectionDesk.FindOrderStatistic` — `Public Function FindOrderStatistic(Int rank) -> Int`
+- [ ] `SelectionDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `SelectionDesk.FillMixed` — `Private Function FillMixed() -> Int`
+- [ ] `SelectionDesk.FillDuplicates` — `Private Function FillDuplicates() -> Int`
+- [ ] `SelectionDesk.FillWeights` — `Private Function FillWeights() -> Int`
+- [ ] `SelectionDesk.Order` — `Private Function Order() -> Int`
+- [ ] `SelectionDesk.SortSpan` — `Private Function SortSpan(Int low, Int high) -> Int`
+- [ ] `SelectionDesk.Partition` — `Private Function Partition(Int low, Int high) -> Int`
+- [ ] `SelectionDesk.Quick` — `Private Function Quick(Int target) -> Int`
+- [ ] `SelectionDesk.QuickFrom` — `Private Function QuickFrom(Int low, Int high, Int target) -> Int`
+- [ ] `SelectionDesk.Heapify` — `Private Function Heapify() -> Int`
+- [ ] `SelectionDesk.Sift` — `Private Function Sift(Int index, Int size) -> Int`
+- [ ] `SelectionDesk.PopMin` — `Private Function PopMin(Int size) -> Int`
+- [ ] `SelectionDesk.TakeMin` — `Private Function TakeMin() -> Int`
+- [ ] `SelectionDesk.MedianOfThree` — `Private Function MedianOfThree() -> Int`
+- [ ] `SelectionDesk.PlacePivot` — `Private Function PlacePivot(Int pivot) -> Int`
+- [ ] `SelectionDesk.SumHigh` — `Private Function SumHigh(Int count) -> Int`
+- [ ] `SelectionDesk.SumLow` — `Private Function SumLow(Int count) -> Int`
+- [ ] `SelectionDesk.Locate` — `Private Function Locate(Int target) -> Int`
+- [ ] `SelectionDesk.WeightedAt` — `Private Function WeightedAt(Int threshold) -> Int`
+
+## Robix.Algorithms.Sorting
+
+103 declarations. 77 public.
+
+- [ ] `SortingDesk.Constructor` — `Public Constructor()`
+- [ ] `SortingDesk.Sort` — `Public Function Sort() -> Int`
+- [ ] `SortingDesk.SortAscending` — `Public Function SortAscending() -> Int`
+- [ ] `SortingDesk.SortDescending` — `Public Function SortDescending() -> Int`
+- [ ] `SortingDesk.StableSort` — `Public Function StableSort() -> Int`
+- [ ] `SortingDesk.UnstableSort` — `Public Function UnstableSort() -> Int`
+- [ ] `SortingDesk.SortInPlace` — `Public Function SortInPlace() -> Int`
+- [ ] `SortingDesk.SortedCopy` — `Public Function SortedCopy() -> Int`
+- [ ] `SortingDesk.PartialSort` — `Public Function PartialSort(Int count) -> Int`
+- [ ] `SortingDesk.BubbleSort` — `Public Function BubbleSort() -> Int`
+- [ ] `SortingDesk.OptimizedBubbleSort` — `Public Function OptimizedBubbleSort() -> Int`
+- [ ] `SortingDesk.CocktailShakerSort` — `Public Function CocktailShakerSort() -> Int`
+- [ ] `SortingDesk.CombSort` — `Public Function CombSort() -> Int`
+- [ ] `SortingDesk.SelectionSort` — `Public Function SelectionSort() -> Int`
+- [ ] `SortingDesk.DoubleSelectionSort` — `Public Function DoubleSelectionSort() -> Int`
+- [ ] `SortingDesk.InsertionSort` — `Public Function InsertionSort() -> Int`
+- [ ] `SortingDesk.BinaryInsertionSort` — `Public Function BinaryInsertionSort() -> Int`
+- [ ] `SortingDesk.ShellSort` — `Public Function ShellSort() -> Int`
+- [ ] `SortingDesk.MergeSort` — `Public Function MergeSort() -> Int`
+- [ ] `SortingDesk.BottomUpMergeSort` — `Public Function BottomUpMergeSort() -> Int`
+- [ ] `SortingDesk.NaturalMergeSort` — `Public Function NaturalMergeSort() -> Int`
+- [ ] `SortingDesk.QuickSort` — `Public Function QuickSort() -> Int`
+- [ ] `SortingDesk.RandomizedQuickSort` — `Public Function RandomizedQuickSort() -> Int`
+- [ ] `SortingDesk.ThreeWayQuickSort` — `Public Function ThreeWayQuickSort() -> Int`
+- [ ] `SortingDesk.DualPivotQuickSort` — `Public Function DualPivotQuickSort() -> Int`
+- [ ] `SortingDesk.HeapSort` — `Public Function HeapSort() -> Int`
+- [ ] `SortingDesk.IntroSort` — `Public Function IntroSort() -> Int`
+- [ ] `SortingDesk.TimSort` — `Public Function TimSort() -> Int`
+- [ ] `SortingDesk.SmoothSort` — `Public Function SmoothSort() -> Int`
+- [ ] `SortingDesk.TreeSort` — `Public Function TreeSort() -> Int`
+- [ ] `SortingDesk.TournamentSort` — `Public Function TournamentSort() -> Int`
+- [ ] `SortingDesk.CycleSort` — `Public Function CycleSort() -> Int`
+- [ ] `SortingDesk.GnomeSort` — `Public Function GnomeSort() -> Int`
+- [ ] `SortingDesk.OddEvenSort` — `Public Function OddEvenSort() -> Int`
+- [ ] `SortingDesk.PancakeSort` — `Public Function PancakeSort() -> Int`
+- [ ] `SortingDesk.CountingSort` — `Public Function CountingSort() -> Int`
+- [ ] `SortingDesk.RadixSort` — `Public Function RadixSort() -> Int`
+- [ ] `SortingDesk.LSDRadixSort` — `Public Function LSDRadixSort() -> Int`
+- [ ] `SortingDesk.MSDRadixSort` — `Public Function MSDRadixSort() -> Int`
+- [ ] `SortingDesk.BucketSort` — `Public Function BucketSort() -> Int`
+- [ ] `SortingDesk.PigeonholeSort` — `Public Function PigeonholeSort() -> Int`
+- [ ] `SortingDesk.FlashSort` — `Public Function FlashSort() -> Int`
+- [ ] `SortingDesk.AmericanFlagSort` — `Public Function AmericanFlagSort() -> Int`
+- [ ] `SortingDesk.TopKSort` — `Public Function TopKSort(Int count) -> Int`
+- [ ] `SortingDesk.NthElement` — `Public Function NthElement(Int index) -> Int`
+- [ ] `SortingDesk.SortNearlySorted` — `Public Function SortNearlySorted() -> Int`
+- [ ] `SortingDesk.SortLinkedList` — `Public Function SortLinkedList() -> Int`
+- [ ] `SortingDesk.SortMatrixRows` — `Public Function SortMatrixRows() -> Int`
+- [ ] `SortingDesk.SortMatrixColumns` — `Public Function SortMatrixColumns() -> Int`
+- [ ] `SortingDesk.LexicographicSort` — `Public Function LexicographicSort() -> Int`
+- [ ] `SortingDesk.NaturalSort` — `Public Function NaturalSort() -> Int`
+- [ ] `SortingDesk.CaseInsensitiveSort` — `Public Function CaseInsensitiveSort() -> Int`
+- [ ] `SortingDesk.LocaleAwareSort` — `Public Function LocaleAwareSort(Int locale) -> Int`
+- [ ] `SortingDesk.MultiKeySort` — `Public Function MultiKeySort() -> Int`
+- [ ] `SortingDesk.ParallelMergeSort` — `Public Function ParallelMergeSort() -> Int`
+- [ ] `SortingDesk.ParallelQuickSort` — `Public Function ParallelQuickSort() -> Int`
+- [ ] `SortingDesk.ParallelRadixSort` — `Public Function ParallelRadixSort() -> Int`
+- [ ] `SortingDesk.BitonicSort` — `Public Function BitonicSort() -> Int`
+- [ ] `SortingDesk.OddEvenMergeSort` — `Public Function OddEvenMergeSort() -> Int`
+- [ ] `SortingDesk.ExternalMergeSort` — `Public Function ExternalMergeSort() -> Int`
+- [ ] `SortingDesk.ExternalSort` — `Public Function ExternalSort() -> Int`
+- [ ] `SortingDesk.MultiwayMerge` — `Public Function MultiwayMerge() -> Int`
+- [ ] `SortingDesk.KWayMerge` — `Public Function KWayMerge() -> Int`
+- [ ] `SortingDesk.IsSorted` — `Public Function IsSorted() -> Int`
+- [ ] `SortingDesk.IsSortedAscending` — `Public Function IsSortedAscending() -> Int`
+- [ ] `SortingDesk.IsSortedDescending` — `Public Function IsSortedDescending() -> Int`
+- [ ] `SortingDesk.IsStableSort` — `Public Function IsStableSort(Int algorithm) -> Int`
+- [ ] `SortingDesk.CountInversions` — `Public Function CountInversions() -> Int`
+- [ ] `SortingDesk.VerifySort` — `Public Function VerifySort() -> Int`
+- [ ] `SortingDesk.MeasureComparisons` — `Public Function MeasureComparisons() -> Int`
+- [ ] `SortingDesk.MeasureSwaps` — `Public Function MeasureSwaps() -> Int`
+- [ ] `SortingDesk.EstimateSortMemory` — `Public Function EstimateSortMemory(Int algorithm) -> Int`
+- [ ] `SortingDesk.IsInPlace` — `Public Function IsInPlace(Int algorithm) -> Int`
+- [ ] `SortingDesk.IsComparisonBased` — `Public Function IsComparisonBased(Int algorithm) -> Int`
+- [ ] `SortingDesk.IsDeterministic` — `Public Function IsDeterministic(Int algorithm) -> Int`
+- [ ] `SortingDesk.SetDirection` — `Public Function SetDirection(Int value) -> Int`
+- [ ] `SortingDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `SortingDesk.FillMixed` — `Private Function FillMixed() -> Int`
+- [ ] `SortingDesk.FillSorted` — `Private Function FillSorted() -> Int`
+- [ ] `SortingDesk.FillReverse` — `Private Function FillReverse() -> Int`
+- [ ] `SortingDesk.Score` — `Private Function Score() -> Int`
+- [ ] `SortingDesk.Total` — `Private Function Total() -> Int`
+- [ ] `SortingDesk.Ordered` — `Private Function Ordered(Int decreasing) -> Int`
+- [ ] `SortingDesk.Exchange` — `Private Function Exchange(Int left, Int right) -> Int`
+- [ ] `SortingDesk.Flip` — `Private Function Flip(Int last) -> Int`
+- [ ] `SortingDesk.InsertRange` — `Private Function InsertRange(Int start, Int end) -> Int`
+- [ ] `SortingDesk.Bubble` — `Private Function Bubble(Int early) -> Int`
+- [ ] `SortingDesk.Cocktail` — `Private Function Cocktail() -> Int`
+- [ ] `SortingDesk.Comb` — `Private Function Comb() -> Int`
+- [ ] `SortingDesk.Select` — `Private Function Select(Int start, Int end) -> Int`
+- [ ] `SortingDesk.DoubleSelect` — `Private Function DoubleSelect() -> Int`
+- [ ] `SortingDesk.BinaryInsert` — `Private Function BinaryInsert() -> Int`
+- [ ] `SortingDesk.Shell` — `Private Function Shell() -> Int`
+- [ ] `SortingDesk.MergeUp` — `Private Function MergeUp() -> Int`
+- [ ] `SortingDesk.Quick` — `Private Function Quick() -> Int`
+- [ ] `SortingDesk.Sift` — `Private Function Sift(Int index, Int size) -> Int`
+- [ ] `SortingDesk.Heap` — `Private Function Heap() -> Int`
+- [ ] `SortingDesk.Cycle` — `Private Function Cycle() -> Int`
+- [ ] `SortingDesk.Gnome` — `Private Function Gnome() -> Int`
+- [ ] `SortingDesk.OddEven` — `Private Function OddEven() -> Int`
+- [ ] `SortingDesk.Pancake` — `Private Function Pancake() -> Int`
+- [ ] `SortingDesk.Count` — `Private Function Count() -> Int`
+- [ ] `SortingDesk.Bitonic` — `Private Function Bitonic() -> Int`
+
+## Robix.Algorithms.Strings
+
+80 declarations. 52 public.
+
+- [ ] `StringDesk.Constructor` — `Public Constructor()`
+- [ ] `StringDesk.FindSubstring` — `Public Function FindSubstring(String text, String pattern) -> Int`
+- [ ] `StringDesk.FindAllSubstrings` — `Public Function FindAllSubstrings(String text, String pattern) -> Int`
+- [ ] `StringDesk.ContainsSubstring` — `Public Function ContainsSubstring(String text, String pattern) -> Int`
+- [ ] `StringDesk.StartsWith` — `Public Function StartsWith(String text, String prefix) -> Int`
+- [ ] `StringDesk.EndsWith` — `Public Function EndsWith(String text, String suffix) -> Int`
+- [ ] `StringDesk.CountOccurrences` — `Public Function CountOccurrences(String text, String pattern) -> Int`
+- [ ] `StringDesk.FindFirstOccurrence` — `Public Function FindFirstOccurrence(String text, String pattern) -> Int`
+- [ ] `StringDesk.FindLastOccurrence` — `Public Function FindLastOccurrence(String text, String pattern) -> Int`
+- [ ] `StringDesk.NaiveStringSearch` — `Public Function NaiveStringSearch(String text, String pattern) -> Int`
+- [ ] `StringDesk.KMPSearch` — `Public Function KMPSearch(String text, String pattern) -> Int`
+- [ ] `StringDesk.BoyerMooreSearch` — `Public Function BoyerMooreSearch(String text, String pattern) -> Int`
+- [ ] `StringDesk.RabinKarpSearch` — `Public Function RabinKarpSearch(String text, String pattern) -> Int`
+- [ ] `StringDesk.ZAlgorithmSearch` — `Public Function ZAlgorithmSearch(String text, String pattern) -> Int`
+- [ ] `StringDesk.AhoCorasickSearch` — `Public Function AhoCorasickSearch(String text, String pattern) -> Int`
+- [ ] `StringDesk.SundaySearch` — `Public Function SundaySearch(String text, String pattern) -> Int`
+- [ ] `StringDesk.HorspoolSearch` — `Public Function HorspoolSearch(String text, String pattern) -> Int`
+- [ ] `StringDesk.TwoWayStringSearch` — `Public Function TwoWayStringSearch(String text, String pattern) -> Int`
+- [ ] `StringDesk.ComputePrefixFunction` — `Public Function ComputePrefixFunction(String text) -> Int`
+- [ ] `StringDesk.ComputeZFunction` — `Public Function ComputeZFunction(String text) -> Int`
+- [ ] `StringDesk.BuildSuffixArray` — `Public Function BuildSuffixArray(String text) -> Int`
+- [ ] `StringDesk.BuildSuffixTree` — `Public Function BuildSuffixTree(String text) -> Int`
+- [ ] `StringDesk.BuildSuffixAutomaton` — `Public Function BuildSuffixAutomaton(String text) -> Int`
+- [ ] `StringDesk.BuildLCPArray` — `Public Function BuildLCPArray(String text) -> Int`
+- [ ] `StringDesk.LongestRepeatedSubstring` — `Public Function LongestRepeatedSubstring(String text) -> Int`
+- [ ] `StringDesk.LongestCommonPrefix` — `Public Function LongestCommonPrefix(String left, String right) -> Int`
+- [ ] `StringDesk.LongestCommonSuffix` — `Public Function LongestCommonSuffix(String left, String right) -> Int`
+- [ ] `StringDesk.LevenshteinDistance` — `Public Function LevenshteinDistance(String left, String right) -> Int`
+- [ ] `StringDesk.DamerauLevenshteinDistance` — `Public Function DamerauLevenshteinDistance(String left, String right) -> Int`
+- [ ] `StringDesk.HammingDistance` — `Public Function HammingDistance(String left, String right) -> Int`
+- [ ] `StringDesk.JaroSimilarity` — `Public Function JaroSimilarity(String left, String right) -> Int`
+- [ ] `StringDesk.JaroWinklerSimilarity` — `Public Function JaroWinklerSimilarity(String left, String right) -> Int`
+- [ ] `StringDesk.LongestCommonSubsequence` — `Public Function LongestCommonSubsequence(String left, String right) -> Int`
+- [ ] `StringDesk.LongestCommonSubstring` — `Public Function LongestCommonSubstring(String left, String right) -> Int`
+- [ ] `StringDesk.EditScript` — `Public Function EditScript(String left, String right) -> Int`
+- [ ] `StringDesk.MinimumEditOperations` — `Public Function MinimumEditOperations(String left, String right) -> Int`
+- [ ] `StringDesk.IsPalindrome` — `Public Function IsPalindrome(String text) -> Int`
+- [ ] `StringDesk.LongestPalindromicSubstring` — `Public Function LongestPalindromicSubstring(String text) -> Int`
+- [ ] `StringDesk.LongestPalindromicSubsequence` — `Public Function LongestPalindromicSubsequence(String text) -> Int`
+- [ ] `StringDesk.ManacherAlgorithm` — `Public Function ManacherAlgorithm(String text) -> Int`
+- [ ] `StringDesk.CountPalindromicSubstrings` — `Public Function CountPalindromicSubstrings(String text) -> Int`
+- [ ] `StringDesk.MinimumPalindromePartition` — `Public Function MinimumPalindromePartition(String text) -> Int`
+- [ ] `StringDesk.CheckAnagram` — `Public Function CheckAnagram(String left, String right) -> Int`
+- [ ] `StringDesk.GroupAnagrams` — `Public Function GroupAnagrams(String left, String right) -> Int`
+- [ ] `StringDesk.MinimumWindowSubstring` — `Public Function MinimumWindowSubstring(String text, String pattern) -> Int`
+- [ ] `StringDesk.FindRotations` — `Public Function FindRotations(String text) -> Int`
+- [ ] `StringDesk.IsRotation` — `Public Function IsRotation(String left, String right) -> Int`
+- [ ] `StringDesk.BoothMinimumRotation` — `Public Function BoothMinimumRotation(String text) -> Int`
+- [ ] `StringDesk.RunLengthEncode` — `Public Function RunLengthEncode(String text) -> Int`
+- [ ] `StringDesk.RunLengthDecode` — `Public Function RunLengthDecode(String text) -> Int`
+- [ ] `StringDesk.ComputeRollingHash` — `Public Function ComputeRollingHash(String text) -> Int`
+- [ ] `StringDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `StringDesk.At` — `Private Function At(String text, Int index) -> Int`
+- [ ] `StringDesk.Prepare` — `Private Function Prepare(String text, String pattern) -> Int`
+- [ ] `StringDesk.EqualAt` — `Private Function EqualAt(String text, Int start, String pattern) -> Int`
+- [ ] `StringDesk.First` — `Private Function First(String text, String pattern) -> Int`
+- [ ] `StringDesk.Last` — `Private Function Last(String text, String pattern) -> Int`
+- [ ] `StringDesk.CountAt` — `Private Function CountAt(String text, String pattern) -> Int`
+- [ ] `StringDesk.PiSum` — `Private Function PiSum(String text) -> Int`
+- [ ] `StringDesk.FillZ` — `Private Function FillZ(String text) -> Int`
+- [ ] `StringDesk.ZSum` — `Private Function ZSum(String text) -> Int`
+- [ ] `StringDesk.SuffixBefore` — `Private Function SuffixBefore(String text, Int left, Int right) -> Int`
+- [ ] `StringDesk.SuffixHash` — `Private Function SuffixHash(String text) -> Int`
+- [ ] `StringDesk.LcpTotal` — `Private Function LcpTotal(String text) -> Int`
+- [ ] `StringDesk.Repeated` — `Private Function Repeated(String text) -> Int`
+- [ ] `StringDesk.Distinct` — `Private Function Distinct(String text) -> Int`
+- [ ] `StringDesk.Automaton` — `Private Function Automaton(String text) -> Int`
+- [ ] `StringDesk.Shared` — `Private Function Shared(String left, String right, Int fromEnd) -> Int`
+- [ ] `StringDesk.Edit` — `Private Function Edit(String left, String right, Int transposition) -> Int`
+- [ ] `StringDesk.SetCell` — `Private Function SetCell(Int index, Int stored) -> Int`
+- [ ] `StringDesk.GetCell` — `Private Function GetCell(Int index) -> Int`
+- [ ] `StringDesk.Matches` — `Private Function Matches(String left, String right) -> Int`
+- [ ] `StringDesk.Subsequence` — `Private Function Subsequence(String left, String right) -> Int`
+- [ ] `StringDesk.SubstringSpan` — `Private Function SubstringSpan(String left, String right) -> Int`
+- [ ] `StringDesk.Palindrome` — `Private Function Palindrome(String text, Int left, Int right) -> Int`
+- [ ] `StringDesk.LongestPal` — `Private Function LongestPal(String text) -> Int`
+- [ ] `StringDesk.Anagram` — `Private Function Anagram(String left, String right) -> Int`
+- [ ] `StringDesk.Covers` — `Private Function Covers(String text, Int start, Int end, String pattern) -> Int`
+- [ ] `StringDesk.SameRotation` — `Private Function SameRotation(String text, Int left, Int right) -> Int`
+- [ ] `StringDesk.RotationBefore` — `Private Function RotationBefore(String text, Int left, Int right) -> Int`
+
+## Robix.Algorithms.Trees
+
+86 declarations. 69 public.
+
+- [ ] `TreeDesk.Constructor` — `Public Constructor()`
+- [ ] `TreeDesk.CreateTree` — `Public Function CreateTree(Int root) -> Int`
+- [ ] `TreeDesk.CreateBinaryTree` — `Public Function CreateBinaryTree(Int root) -> Int`
+- [ ] `TreeDesk.CreateBinarySearchTree` — `Public Function CreateBinarySearchTree(Int count) -> Int`
+- [ ] `TreeDesk.BuildBalancedTree` — `Public Function BuildBalancedTree(Int count) -> Int`
+- [ ] `TreeDesk.Insert` — `Public Function Insert(Int key) -> Int`
+- [ ] `TreeDesk.InsertNode` — `Public Function InsertNode(Int parent, Int child) -> Int`
+- [ ] `TreeDesk.Remove` — `Public Function Remove(Int key) -> Int`
+- [ ] `TreeDesk.RemoveNode` — `Public Function RemoveNode(Int key) -> Int`
+- [ ] `TreeDesk.ReplaceNode` — `Public Function ReplaceNode(Int oldKey, Int newKey) -> Int`
+- [ ] `TreeDesk.RotateLeft` — `Public Function RotateLeft(Int key) -> Int`
+- [ ] `TreeDesk.RotateRight` — `Public Function RotateRight(Int key) -> Int`
+- [ ] `TreeDesk.Rebalance` — `Public Function Rebalance() -> Int`
+- [ ] `TreeDesk.Clear` — `Public Function Clear() -> Int`
+- [ ] `TreeDesk.CloneTree` — `Public Function CloneTree() -> Int`
+- [ ] `TreeDesk.PreOrderTraversal` — `Public Function PreOrderTraversal() -> Int`
+- [ ] `TreeDesk.InOrderTraversal` — `Public Function InOrderTraversal() -> Int`
+- [ ] `TreeDesk.PostOrderTraversal` — `Public Function PostOrderTraversal() -> Int`
+- [ ] `TreeDesk.LevelOrderTraversal` — `Public Function LevelOrderTraversal() -> Int`
+- [ ] `TreeDesk.BreadthFirstTraversal` — `Public Function BreadthFirstTraversal() -> Int`
+- [ ] `TreeDesk.DepthFirstTraversal` — `Public Function DepthFirstTraversal() -> Int`
+- [ ] `TreeDesk.ReverseLevelOrderTraversal` — `Public Function ReverseLevelOrderTraversal() -> Int`
+- [ ] `TreeDesk.ZigZagTraversal` — `Public Function ZigZagTraversal() -> Int`
+- [ ] `TreeDesk.MorrisInOrderTraversal` — `Public Function MorrisInOrderTraversal() -> Int`
+- [ ] `TreeDesk.IterativeTreeTraversal` — `Public Function IterativeTreeTraversal() -> Int`
+- [ ] `TreeDesk.FindNode` — `Public Function FindNode(Int key) -> Int`
+- [ ] `TreeDesk.FindMinimum` — `Public Function FindMinimum() -> Int`
+- [ ] `TreeDesk.FindMaximum` — `Public Function FindMaximum() -> Int`
+- [ ] `TreeDesk.FindSuccessor` — `Public Function FindSuccessor(Int key) -> Int`
+- [ ] `TreeDesk.FindPredecessor` — `Public Function FindPredecessor(Int key) -> Int`
+- [ ] `TreeDesk.LowerBound` — `Public Function LowerBound(Int key) -> Int`
+- [ ] `TreeDesk.UpperBound` — `Public Function UpperBound(Int key) -> Int`
+- [ ] `TreeDesk.FindKthSmallest` — `Public Function FindKthSmallest(Int k) -> Int`
+- [ ] `TreeDesk.FindKthLargest` — `Public Function FindKthLargest(Int k) -> Int`
+- [ ] `TreeDesk.GetHeight` — `Public Function GetHeight() -> Int`
+- [ ] `TreeDesk.GetDepth` — `Public Function GetDepth(Int key) -> Int`
+- [ ] `TreeDesk.GetSize` — `Public Function GetSize() -> Int`
+- [ ] `TreeDesk.GetLeafCount` — `Public Function GetLeafCount() -> Int`
+- [ ] `TreeDesk.GetInternalNodeCount` — `Public Function GetInternalNodeCount() -> Int`
+- [ ] `TreeDesk.GetBalanceFactor` — `Public Function GetBalanceFactor(Int key) -> Int`
+- [ ] `TreeDesk.GetDiameter` — `Public Function GetDiameter() -> Int`
+- [ ] `TreeDesk.GetWidth` — `Public Function GetWidth() -> Int`
+- [ ] `TreeDesk.GetLevelCount` — `Public Function GetLevelCount() -> Int`
+- [ ] `TreeDesk.IsBalanced` — `Public Function IsBalanced() -> Int`
+- [ ] `TreeDesk.IsComplete` — `Public Function IsComplete() -> Int`
+- [ ] `TreeDesk.IsFull` — `Public Function IsFull() -> Int`
+- [ ] `TreeDesk.IsPerfect` — `Public Function IsPerfect() -> Int`
+- [ ] `TreeDesk.IsBinarySearchTree` — `Public Function IsBinarySearchTree() -> Int`
+- [ ] `TreeDesk.FindParent` — `Public Function FindParent(Int key) -> Int`
+- [ ] `TreeDesk.FindAncestors` — `Public Function FindAncestors(Int key) -> Int`
+- [ ] `TreeDesk.FindDescendants` — `Public Function FindDescendants(Int key) -> Int`
+- [ ] `TreeDesk.LowestCommonAncestor` — `Public Function LowestCommonAncestor(Int left, Int right) -> Int`
+- [ ] `TreeDesk.DistanceBetweenNodes` — `Public Function DistanceBetweenNodes(Int left, Int right) -> Int`
+- [ ] `TreeDesk.GetPathToNode` — `Public Function GetPathToNode(Int key) -> Int`
+- [ ] `TreeDesk.FindSubtree` — `Public Function FindSubtree(Int key) -> Int`
+- [ ] `TreeDesk.IsSubtree` — `Public Function IsSubtree(Int key) -> Int`
+- [ ] `TreeDesk.RangeQuery` — `Public Function RangeQuery(Int left, Int right) -> Int`
+- [ ] `TreeDesk.RangeUpdate` — `Public Function RangeUpdate(Int left, Int right, Int delta) -> Int`
+- [ ] `TreeDesk.PrefixSum` — `Public Function PrefixSum(Int index) -> Int`
+- [ ] `TreeDesk.UpdateFenwick` — `Public Function UpdateFenwick(Int index, Int delta) -> Int`
+- [ ] `TreeDesk.TrieInsert` — `Public Function TrieInsert(Int word) -> Int`
+- [ ] `TreeDesk.TrieSearch` — `Public Function TrieSearch(Int word) -> Int`
+- [ ] `TreeDesk.TrieStartsWith` — `Public Function TrieStartsWith(Int prefix) -> Int`
+- [ ] `TreeDesk.BuildSuffixTree` — `Public Function BuildSuffixTree(String text) -> Int`
+- [ ] `TreeDesk.TreeEditDistance` — `Public Function TreeEditDistance(Int left, Int right) -> Int`
+- [ ] `TreeDesk.TreeIsomorphism` — `Public Function TreeIsomorphism(Int left, Int right) -> Int`
+- [ ] `TreeDesk.SerializeTree` — `Public Function SerializeTree() -> Int`
+- [ ] `TreeDesk.DeserializeTree` — `Public Function DeserializeTree(Int code) -> Int`
+- [ ] `TreeDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `TreeDesk.Load` — `Private Function Load() -> Int`
+- [ ] `TreeDesk.Present` — `Private Function Present(Int index) -> Int`
+- [ ] `TreeDesk.IndexOf` — `Private Function IndexOf(Int key) -> Int`
+- [ ] `TreeDesk.LeftOf` — `Private Function LeftOf(Int index) -> Int`
+- [ ] `TreeDesk.RightOf` — `Private Function RightOf(Int index) -> Int`
+- [ ] `TreeDesk.ParentOf` — `Private Function ParentOf(Int index) -> Int`
+- [ ] `TreeDesk.DepthAt` — `Private Function DepthAt(Int index) -> Int`
+- [ ] `TreeDesk.HeightAt` — `Private Function HeightAt(Int index) -> Int`
+- [ ] `TreeDesk.SizeAt` — `Private Function SizeAt(Int index) -> Int`
+- [ ] `TreeDesk.LeafCount` — `Private Function LeafCount() -> Int`
+- [ ] `TreeDesk.AncestorSum` — `Private Function AncestorSum(Int key) -> Int`
+- [ ] `TreeDesk.Fill` — `Private Function Fill(Int kind) -> Int`
+- [ ] `TreeDesk.Walk` — `Private Function Walk(Int kind) -> Int`
+- [ ] `TreeDesk.RangeSum` — `Private Function RangeSum(Int left, Int right) -> Int`
+- [ ] `TreeDesk.LowBit` — `Private Function LowBit(Int number) -> Int`
+- [ ] `TreeDesk.FenwickPrefix` — `Private Function FenwickPrefix(Int index, Int delta) -> Int`
+- [ ] `TreeDesk.Covers` — `Private Function Covers(Int word, Int prefix) -> Int`
+
+## Robix.Async
+
+26 declarations. 25 public.
+
+- [ ] `Flow.Constructor` — `Public Constructor()`
+- [ ] `Flow.Start` — `Public Function Start() -> Int`
+- [ ] `Flow.Complete` — `Public Function Complete(Int amount) -> Int`
+- [ ] `Flow.Fail` — `Public Function Fail(String text) -> Int`
+- [ ] `Flow.Cancel` — `Public Function Cancel() -> Int`
+- [ ] `Flow.Resolve` — `Public Function Resolve(Int amount) -> Int`
+- [ ] `Flow.Reject` — `Public Function Reject(String text) -> Int`
+- [ ] `Flow.State` — `Public Function State() -> String`
+- [ ] `Flow.Value` — `Public Function Value() -> Int`
+- [ ] `Flow.Error` — `Public Function Error() -> String`
+- [ ] `Flow.Result` — `Public Function Result() -> String`
+- [ ] `Flow.Then` — `Public Function Then(Int amount) -> Int`
+- [ ] `Flow.Map` — `Public Function Map(Int code) -> Int`
+- [ ] `Flow.FlatMap` — `Public Function FlatMap() -> Int`
+- [ ] `Flow.Catch` — `Public Function Catch() -> Int`
+- [ ] `Flow.Finally` — `Public Function Finally() -> Int`
+- [ ] `Flow.Configure` — `Public Function Configure(Int flag) -> Int`
+- [ ] `Flow.SetLocal` — `Public Function SetLocal(Int amount) -> Int`
+- [ ] `Flow.GetLocal` — `Public Function GetLocal() -> Int`
+- [ ] `Flow.WaitPermit` — `Public Function WaitPermit() -> Int`
+- [ ] `Flow.ReleasePermit` — `Public Function ReleasePermit() -> Int`
+- [ ] `Flow.Arm` — `Public Function Arm() -> Int`
+- [ ] `Flow.WaitEvent` — `Public Function WaitEvent() -> Int`
+- [ ] `Flow.WithCancellation` — `Public Function WithCancellation(Int amount, Int canceled) -> Int`
+- [ ] `Flow.MarkHeld` — `Public Function MarkHeld() -> Int`
+- [ ] `Flow.IntText` — `Private Function IntText(Int amount) -> String`
+
+## Robix.Attributes
+
+23 declarations. 19 public.
+
+- [ ] `AttributeDesk.Constructor` — `Public Constructor()`
+- [ ] `AttributeDesk.Known` — `Public Function Known(String attributeName) -> Int`
+- [ ] `AttributeDesk.Define` — `Public Function Define(String attributeName, String targetUsage) -> Int`
+- [ ] `AttributeDesk.Unregister` — `Public Function Unregister(Int slot) -> Int`
+- [ ] `AttributeDesk.Targets` — `Public Function Targets(Int slot) -> String`
+- [ ] `AttributeDesk.Apply` — `Public Function Apply(String target, String kind, String memberName, String attributeName, String argument) -> Int`
+- [ ] `AttributeDesk.ApplyRange` — `Public Function ApplyRange(String target, String kind, String memberName, String attributeName, Int rangeLow, Int rangeHigh) -> Int`
+- [ ] `AttributeDesk.Validate` — `Public Function Validate(Int slot) -> Int`
+- [ ] `AttributeDesk.CheckRange` — `Public Function CheckRange(Int slot) -> Int`
+- [ ] `AttributeDesk.Has` — `Public Function Has(String target, String memberName, String attributeName) -> Int`
+- [ ] `AttributeDesk.Argument` — `Public Function Argument(Int slot) -> String`
+- [ ] `AttributeDesk.Replace` — `Public Function Replace(Int slot, String argument) -> Int`
+- [ ] `AttributeDesk.Remove` — `Public Function Remove(Int slot) -> Int`
+- [ ] `AttributeDesk.CopyTo` — `Public Function CopyTo(String source, String destination) -> Int`
+- [ ] `AttributeDesk.Clear` — `Public Function Clear(String target) -> Int`
+- [ ] `AttributeDesk.Applied` — `Public Function Applied(String target) -> Int`
+- [ ] `AttributeDesk.NameAt` — `Public Function NameAt(String target, Int index) -> String`
+- [ ] `AttributeDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `AttributeDesk.Stats` — `Public Function Stats() -> String`
+- [ ] `AttributeDesk.Find` — `Private Function Find(String attributeName) -> Int`
+- [ ] `AttributeDesk.Claim` — `Private Function Claim() -> Int`
+- [ ] `AttributeDesk.Live` — `Private Function Live(Int slot) -> Int`
+- [ ] `AttributeDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.BigNumbers
+
+48 declarations. 44 public.
+
+- [ ] `BigNumbersDesk.Constructor` — `Public Constructor()`
+- [ ] `BigNumbersDesk.FromInt` — `Public Function FromInt(Int value) -> Int`
+- [ ] `BigNumbersDesk.Value` — `Public Function Value() -> Int`
+- [ ] `BigNumbersDesk.Limb` — `Public Function Limb(Int index) -> Int`
+- [ ] `BigNumbersDesk.Add` — `Public Function Add(Int left, Int right) -> Int`
+- [ ] `BigNumbersDesk.Subtract` — `Public Function Subtract(Int left, Int right) -> Int`
+- [ ] `BigNumbersDesk.Multiply` — `Public Function Multiply(Int left, Int right) -> Int`
+- [ ] `BigNumbersDesk.Divide` — `Public Function Divide(Int left, Int right) -> Int`
+- [ ] `BigNumbersDesk.DivRem` — `Public Function DivRem(Int left, Int right) -> Int`
+- [ ] `BigNumbersDesk.Remainder` — `Public Function Remainder(Int left, Int right) -> Int`
+- [ ] `BigNumbersDesk.Mod` — `Public Function Mod(Int left, Int right) -> Int`
+- [ ] `BigNumbersDesk.Pow` — `Public Function Pow(Int baseValue, Int exponent) -> Int`
+- [ ] `BigNumbersDesk.PowMod` — `Public Function PowMod(Int baseValue, Int exponent, Int modulus) -> Int`
+- [ ] `BigNumbersDesk.Sqrt` — `Public Function Sqrt(Int value) -> Int`
+- [ ] `BigNumbersDesk.Cbrt` — `Public Function Cbrt(Int value) -> Int`
+- [ ] `BigNumbersDesk.Gcd` — `Public Function Gcd(Int left, Int right) -> Int`
+- [ ] `BigNumbersDesk.Lcm` — `Public Function Lcm(Int left, Int right) -> Int`
+- [ ] `BigNumbersDesk.Factorial` — `Public Function Factorial(Int n) -> Int`
+- [ ] `BigNumbersDesk.Binomial` — `Public Function Binomial(Int n, Int k) -> Int`
+- [ ] `BigNumbersDesk.IsPrime` — `Public Function IsPrime(Int value) -> Int`
+- [ ] `BigNumbersDesk.NextPrime` — `Public Function NextPrime(Int value) -> Int`
+- [ ] `BigNumbersDesk.PreviousPrime` — `Public Function PreviousPrime(Int value) -> Int`
+- [ ] `BigNumbersDesk.ModInverse` — `Public Function ModInverse(Int value, Int modulus) -> Int`
+- [ ] `BigNumbersDesk.ExtendedGcd` — `Public Function ExtendedGcd(Int left, Int right) -> Int`
+- [ ] `BigNumbersDesk.Bezout` — `Public Function Bezout(Int index) -> Int`
+- [ ] `BigNumbersDesk.BitLength` — `Public Function BitLength(Int value) -> Int`
+- [ ] `BigNumbersDesk.PopulationCount` — `Public Function PopulationCount(Int value) -> Int`
+- [ ] `BigNumbersDesk.IsPowerOfTwo` — `Public Function IsPowerOfTwo(Int value) -> Int`
+- [ ] `BigNumbersDesk.And` — `Public Function And(Int left, Int right) -> Int`
+- [ ] `BigNumbersDesk.Or` — `Public Function Or(Int left, Int right) -> Int`
+- [ ] `BigNumbersDesk.Xor` — `Public Function Xor(Int left, Int right) -> Int`
+- [ ] `BigNumbersDesk.ShiftLeft` — `Public Function ShiftLeft(Int value, Int count) -> Int`
+- [ ] `BigNumbersDesk.ShiftRight` — `Public Function ShiftRight(Int value, Int count) -> Int`
+- [ ] `BigNumbersDesk.TestBit` — `Public Function TestBit(Int value, Int index) -> Int`
+- [ ] `BigNumbersDesk.CreateRational` — `Public Function CreateRational(Int numerator, Int denominator) -> Int`
+- [ ] `BigNumbersDesk.Denominator` — `Public Function Denominator() -> Int`
+- [ ] `BigNumbersDesk.AddRational` — `Public Function AddRational(Int n1, Int d1, Int n2, Int d2) -> Int`
+- [ ] `BigNumbersDesk.SubtractRational` — `Public Function SubtractRational(Int n1, Int d1, Int n2, Int d2) -> Int`
+- [ ] `BigNumbersDesk.MultiplyRational` — `Public Function MultiplyRational(Int n1, Int d1, Int n2, Int d2) -> Int`
+- [ ] `BigNumbersDesk.DivideRational` — `Public Function DivideRational(Int n1, Int d1, Int n2, Int d2) -> Int`
+- [ ] `BigNumbersDesk.ParseBigInteger` — `Public Function ParseBigInteger(String text) -> Int`
+- [ ] `BigNumbersDesk.TryParseBigInteger` — `Public Function TryParseBigInteger(String text) -> Int`
+- [ ] `BigNumbersDesk.ToDecimalString` — `Public Function ToDecimalString(Int value) -> String`
+- [ ] `BigNumbersDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `BigNumbersDesk.MulSmall` — `Private Function MulSmall(Int factor) -> Int`
+- [ ] `BigNumbersDesk.Bits` — `Private Function Bits(Int left, Int right, Int kind) -> Int`
+- [ ] `BigNumbersDesk.Abs` — `Private Function Abs(Int value) -> Int`
+- [ ] `BigNumbersDesk.Digit` — `Private Function Digit(String piece) -> Int`
+
+## Robix.Cancellation
+
+31 declarations. 27 public.
+
+- [ ] `CancelDesk.Constructor` — `Public Constructor()`
+- [ ] `CancelDesk.Create` — `Public Function Create(String sourceName) -> Int`
+- [ ] `CancelDesk.Cancel` — `Public Function Cancel(Int slot, String why) -> Int`
+- [ ] `CancelDesk.CancelAfter` — `Public Function CancelAfter(Int slot, Int ticks) -> Int`
+- [ ] `CancelDesk.Advance` — `Public Function Advance(Int ticks) -> Int`
+- [ ] `CancelDesk.Reset` — `Public Function Reset(Int slot) -> Int`
+- [ ] `CancelDesk.Dispose` — `Public Function Dispose(Int slot) -> Int`
+- [ ] `CancelDesk.Requested` — `Public Function Requested(Int slot) -> Int`
+- [ ] `CancelDesk.ThrowIf` — `Public Function ThrowIf(Int slot) -> Int`
+- [ ] `CancelDesk.Register` — `Public Function Register(Int slot, String label) -> Int`
+- [ ] `CancelDesk.Unregister` — `Public Function Unregister(Int slot) -> Int`
+- [ ] `CancelDesk.Callbacks` — `Public Function Callbacks(Int slot) -> Int`
+- [ ] `CancelDesk.Reason` — `Public Function Reason(Int slot) -> String`
+- [ ] `CancelDesk.State` — `Public Function State(Int slot) -> String`
+- [ ] `CancelDesk.Link` — `Public Function Link(Int parent, Int child) -> Int`
+- [ ] `CancelDesk.Group` — `Public Function Group() -> Int`
+- [ ] `CancelDesk.Join` — `Public Function Join(Int slot, Int groupId) -> Int`
+- [ ] `CancelDesk.CancelAll` — `Public Function CancelAll(Int groupId) -> Int`
+- [ ] `CancelDesk.Scope` — `Public Function Scope() -> Int`
+- [ ] `CancelDesk.Enter` — `Public Function Enter(Int slot, Int scopeId) -> Int`
+- [ ] `CancelDesk.CancelScope` — `Public Function CancelScope(Int scopeId) -> Int`
+- [ ] `CancelDesk.WithCancel` — `Public Function WithCancel(Int slot, Int amount) -> Int`
+- [ ] `CancelDesk.WhenCanceled` — `Public Function WhenCanceled(Int slot) -> Int`
+- [ ] `CancelDesk.SetPolicy` — `Public Function SetPolicy(Int slot, Int mode) -> Int`
+- [ ] `CancelDesk.PolicyName` — `Public Function PolicyName(Int slot) -> String`
+- [ ] `CancelDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `CancelDesk.Stats` — `Public Function Stats() -> String`
+- [ ] `CancelDesk.Mark` — `Private Function Mark(Int slot, String why) -> Int`
+- [ ] `CancelDesk.Known` — `Private Function Known(Int slot) -> Int`
+- [ ] `CancelDesk.Claim` — `Private Function Claim() -> Int`
+- [ ] `CancelDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Collections
+
+104 declarations. 95 public.
+
+- [ ] `IntList.Constructor` — `Public Constructor()`
+- [ ] `IntList.Append` — `Public Function Append(Int value) -> Int`
+- [ ] `IntList.Insert` — `Public Function Insert(Int index, Int value) -> Int`
+- [ ] `IntList.RemoveAt` — `Public Function RemoveAt(Int index) -> Int`
+- [ ] `IntList.Remove` — `Public Function Remove(Int value) -> Int`
+- [ ] `IntList.Clear` — `Public Function Clear() -> Int`
+- [ ] `IntList.Count` — `Public Function Count() -> Int`
+- [ ] `IntList.IsEmpty` — `Public Function IsEmpty() -> Int`
+- [ ] `IntList.Get` — `Public Function Get(Int index) -> Int`
+- [ ] `IntList.PutAt` — `Public Function PutAt(Int index, Int value) -> Int`
+- [ ] `IntList.Holds` — `Public Function Holds(Int value) -> Int`
+- [ ] `IntList.IndexOf` — `Public Function IndexOf(Int value) -> Int`
+- [ ] `IntList.LastIndexOf` — `Public Function LastIndexOf(Int value) -> Int`
+- [ ] `IntList.Copy` — `Public Function Copy() -> IntList`
+- [ ] `IntList.Plus` — `Public Function Plus(Int value) -> IntList`
+- [ ] `IntList.Reverse` — `Public Function Reverse() -> Int`
+- [ ] `IntList.Sort` — `Public Function Sort() -> Int`
+- [ ] `IntList.Shuffle` — `Public Function Shuffle(Int seed) -> Int`
+- [ ] `IntList.BinarySearch` — `Public Function BinarySearch(Int value) -> Int`
+- [ ] `IntList.Find` — `Public Function Find(Int mode) -> Int`
+- [ ] `IntList.CountWhere` — `Public Function CountWhere(Int mode) -> Int`
+- [ ] `IntList.Filter` — `Public Function Filter(Int mode) -> IntList`
+- [ ] `IntList.MapValues` — `Public Function MapValues(Int mode) -> IntList`
+- [ ] `IntList.Distinct` — `Public Function Distinct() -> IntList`
+- [ ] `IntList.Chunk` — `Public Function Chunk(Int size) -> String`
+- [ ] `IntList.GroupText` — `Public Function GroupText() -> String`
+- [ ] `IntList.Flatten` — `Public Function Flatten(IntList other) -> IntList`
+- [ ] `IntList.ContainsAny` — `Public Function ContainsAny(IntList other) -> Int`
+- [ ] `IntList.ContainsAll` — `Public Function ContainsAll(IntList other) -> Int`
+- [ ] `IntList.Sum` — `Public Function Sum() -> Int`
+- [ ] `IntList.AverageText` — `Public Function AverageText() -> String`
+- [ ] `IntList.Min` — `Public Function Min() -> Int`
+- [ ] `IntList.Max` — `Public Function Max() -> Int`
+- [ ] `IntList.Aggregate` — `Public Function Aggregate() -> Int`
+- [ ] `IntList.Any` — `Public Function Any(Int mode) -> Int`
+- [ ] `IntList.All` — `Public Function All(Int mode) -> Int`
+- [ ] `IntList.First` — `Public Function First() -> Int`
+- [ ] `IntList.Last` — `Public Function Last() -> Int`
+- [ ] `IntList.ToText` — `Public Function ToText() -> String`
+- [ ] `IntList.Matches` — `Private Function Matches(Int value, Int mode) -> Int`
+- [ ] `IntList.IntText` — `Private Function IntText(Int value) -> String`
+- [ ] `LinkedInts.Constructor` — `Public Constructor()`
+- [ ] `LinkedInts.AddLast` — `Public Function AddLast(Int value) -> Int`
+- [ ] `LinkedInts.AddFirst` — `Public Function AddFirst(Int value) -> Int`
+- [ ] `LinkedInts.RemoveFirst` — `Public Function RemoveFirst() -> Int`
+- [ ] `LinkedInts.First` — `Public Function First() -> Int`
+- [ ] `LinkedInts.Last` — `Public Function Last() -> Int`
+- [ ] `LinkedInts.Count` — `Public Function Count() -> Int`
+- [ ] `IntStack.Constructor` — `Public Constructor()`
+- [ ] `IntStack.Push` — `Public Function Push(Int value) -> Int`
+- [ ] `IntStack.Pop` — `Public Function Pop() -> Int`
+- [ ] `IntStack.Peek` — `Public Function Peek() -> Int`
+- [ ] `IntQueue.Constructor` — `Public Constructor()`
+- [ ] `IntQueue.Enqueue` — `Public Function Enqueue(Int value) -> Int`
+- [ ] `IntQueue.Dequeue` — `Public Function Dequeue() -> Int`
+- [ ] `IntDeque.Constructor` — `Public Constructor()`
+- [ ] `IntDeque.PushFront` — `Public Function PushFront(Int value) -> Int`
+- [ ] `IntDeque.PushBack` — `Public Function PushBack(Int value) -> Int`
+- [ ] `IntDeque.PopFront` — `Public Function PopFront() -> Int`
+- [ ] `IntDeque.PopBack` — `Public Function PopBack() -> Int`
+- [ ] `PriorityList.Constructor` — `Public Constructor()`
+- [ ] `PriorityList.Enqueue` — `Public Function Enqueue(Int value, Int priority) -> Int`
+- [ ] `PriorityList.Dequeue` — `Public Function Dequeue() -> Int`
+- [ ] `TextMap.Constructor` — `Public Constructor()`
+- [ ] `TextMap.Put` — `Public Function Put(String key, Int value) -> Int`
+- [ ] `TextMap.Get` — `Public Function Get(String key) -> Int`
+- [ ] `TextMap.Contains` — `Public Function Contains(String key) -> Int`
+- [ ] `TextMap.Remove` — `Public Function Remove(String key) -> Int`
+- [ ] `TextMap.Count` — `Public Function Count() -> Int`
+- [ ] `TextMap.KeyAt` — `Public Function KeyAt(Int index) -> String`
+- [ ] `TextMap.Locate` — `Private Function Locate(String key) -> Int`
+- [ ] `TextMap.Compare` — `Private Function Compare(String left, String right) -> Int`
+- [ ] `IntSet.Constructor` — `Public Constructor()`
+- [ ] `IntSet.Add` — `Public Function Add(Int value) -> Int`
+- [ ] `IntSet.Contains` — `Public Function Contains(Int value) -> Int`
+- [ ] `IntSet.Count` — `Public Function Count() -> Int`
+- [ ] `IntSet.ToText` — `Public Function ToText() -> String`
+- [ ] `IntSet.Union` — `Public Function Union(IntSet other) -> IntSet`
+- [ ] `IntSet.Intersect` — `Public Function Intersect(IntSet other) -> IntSet`
+- [ ] `IntSet.Except` — `Public Function Except(IntSet other) -> IntSet`
+- [ ] `IntSet.Symmetric` — `Public Function Symmetric(IntSet other) -> IntSet`
+- [ ] `IntSet.IsSubset` — `Public Function IsSubset(IntSet other) -> Int`
+- [ ] `IntSet.IsSuperset` — `Public Function IsSuperset(IntSet other) -> Int`
+- [ ] `IntSet.Overlaps` — `Public Function Overlaps(IntSet other) -> Int`
+- [ ] `IntSet.AddAll` — `Public Function AddAll(IntSet target) -> Int`
+- [ ] `BitSet.Constructor` — `Public Constructor()`
+- [ ] `BitSet.SetBit` — `Public Function SetBit(Int index) -> Int`
+- [ ] `BitSet.GetBit` — `Public Function GetBit(Int index) -> Int`
+- [ ] `BitSet.CountBits` — `Public Function CountBits() -> Int`
+- [ ] `BitSet.Mask` — `Private Function Mask(Int index) -> Int`
+- [ ] `BloomSet.Constructor` — `Public Constructor()`
+- [ ] `BloomSet.Add` — `Public Function Add(String text) -> Int`
+- [ ] `BloomSet.MightContain` — `Public Function MightContain(String text) -> Int`
+- [ ] `BloomSet.Missing` — `Private Function Missing(String text) -> Int`
+- [ ] `BloomSet.Bit` — `Private Function Bit(Int index) -> Int`
+- [ ] `BloomSet.Mask` — `Private Function Mask(Int index) -> Int`
+- [ ] `BloomSet.Hash` — `Private Function Hash(String text) -> Int`
+- [ ] `RingBuffer.Constructor` — `Public Constructor()`
+- [ ] `RingBuffer.Write` — `Public Function Write(Int value) -> Int`
+- [ ] `RingBuffer.Read` — `Public Function Read() -> Int`
+- [ ] `WatchList.Constructor` — `Public Constructor()`
+- [ ] `WatchList.Add` — `Public Function Add(Int value) -> Int`
+- [ ] `WatchList.Remove` — `Public Function Remove(Int value) -> Int`
+- [ ] `WatchList.Changes` — `Public Function Changes() -> Int`
+
+## Robix.Color
+
+36 declarations. 28 public.
+
+- [ ] `ColorDesk.Constructor` — `Public Constructor()`
+- [ ] `ColorDesk.Rgb` — `Public Function Rgb(Int r, Int g, Int b) -> Int`
+- [ ] `ColorDesk.Rgba` — `Public Function Rgba(Int r, Int g, Int b, Int a) -> Int`
+- [ ] `ColorDesk.Hex` — `Public Function Hex(String text) -> Int`
+- [ ] `ColorDesk.FromHsv` — `Public Function FromHsv(Int h, Int s, Int v) -> Int`
+- [ ] `ColorDesk.FromHsl` — `Public Function FromHsl(Int h, Int s, Int l) -> Int`
+- [ ] `ColorDesk.FromCmyk` — `Public Function FromCmyk(Int cyan, Int magenta, Int yellow, Int key) -> Int`
+- [ ] `ColorDesk.From256` — `Public Function From256(Int index) -> Int`
+- [ ] `ColorDesk.FromAnsi` — `Public Function FromAnsi(String name) -> Int`
+- [ ] `ColorDesk.ToHex` — `Public Function ToHex() -> String`
+- [ ] `ColorDesk.Red` — `Public Function Red() -> Int`
+- [ ] `ColorDesk.Green` — `Public Function Green() -> Int`
+- [ ] `ColorDesk.Blue` — `Public Function Blue() -> Int`
+- [ ] `ColorDesk.Alpha` — `Public Function Alpha() -> Int`
+- [ ] `ColorDesk.Hue` — `Public Function Hue() -> Int`
+- [ ] `ColorDesk.Saturation` — `Public Function Saturation() -> Int`
+- [ ] `ColorDesk.Value` — `Public Function Value() -> Int`
+- [ ] `ColorDesk.Lightness` — `Public Function Lightness() -> Int`
+- [ ] `ColorDesk.Lighten` — `Public Function Lighten(Int percent) -> Int`
+- [ ] `ColorDesk.Darken` — `Public Function Darken(Int percent) -> Int`
+- [ ] `ColorDesk.Mix` — `Public Function Mix(Int r, Int g, Int b, Int percent) -> Int`
+- [ ] `ColorDesk.Invert` — `Public Function Invert() -> Int`
+- [ ] `ColorDesk.Grayscale` — `Public Function Grayscale() -> Int`
+- [ ] `ColorDesk.WithAlpha` — `Public Function WithAlpha(Int a) -> Int`
+- [ ] `ColorDesk.IsDark` — `Public Function IsDark() -> Int`
+- [ ] `ColorDesk.IsLight` — `Public Function IsLight() -> Int`
+- [ ] `ColorDesk.Contrast` — `Public Function Contrast(Int r, Int g, Int b, Int otherR, Int otherG, Int otherB) -> Int`
+- [ ] `ColorDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `ColorDesk.Store` — `Private Function Store(Int r, Int g, Int b, Int a) -> Int`
+- [ ] `ColorDesk.Scale` — `Private Function Scale(Int amount) -> Int`
+- [ ] `ColorDesk.Cube` — `Private Function Cube(Int level) -> Int`
+- [ ] `ColorDesk.AnsiIndex` — `Private Function AnsiIndex(Int index) -> Int`
+- [ ] `ColorDesk.Pair` — `Private Function Pair(String text, Int index) -> Int`
+- [ ] `ColorDesk.Nibble` — `Private Function Nibble(String piece) -> Int`
+- [ ] `ColorDesk.ByteText` — `Private Function ByteText(Int channel) -> String`
+- [ ] `ColorDesk.Clamp` — `Private Function Clamp(Int channel) -> Int`
+
+## Robix.Concurrency
+
+55 declarations. 54 public.
+
+- [ ] `Lane.Constructor` — `Public Constructor()`
+- [ ] `Lane.SetDegree` — `Public Function SetDegree(Int value) -> Int`
+- [ ] `Lane.RunFor` — `Public Function RunFor(Int start, Int end) -> Int`
+- [ ] `Lane.BreakFor` — `Public Function BreakFor(Int start, Int end, Int stopAt) -> Int`
+- [ ] `Lane.Stopped` — `Public Function Stopped() -> Int`
+- [ ] `Lane.Load3` — `Public Function Load3(Int first, Int second, Int third) -> Int`
+- [ ] `Lane.Load4` — `Public Function Load4(Int first, Int second, Int third, Int fourth) -> Int`
+- [ ] `Lane.Each` — `Public Function Each() -> Int`
+- [ ] `Lane.Scale` — `Public Function Scale() -> Int`
+- [ ] `Lane.Keep` — `Public Function Keep(Int minimum) -> Int`
+- [ ] `Lane.Total` — `Public Function Total() -> Int`
+- [ ] `Lane.First` — `Public Function First() -> Int`
+- [ ] `Lane.Last` — `Public Function Last() -> Int`
+- [ ] `Lane.Invoke` — `Public Function Invoke() -> Int`
+- [ ] `Lane.Push` — `Public Function Push(Int value) -> Int`
+- [ ] `Lane.Pop` — `Public Function Pop() -> Int`
+- [ ] `Lane.QSize` — `Public Function QSize() -> Int`
+- [ ] `Lane.StackPush` — `Public Function StackPush(Int value) -> Int`
+- [ ] `Lane.StackPop` — `Public Function StackPop() -> Int`
+- [ ] `Lane.Put` — `Public Function Put(String key, Int value) -> Int`
+- [ ] `Lane.Get` — `Public Function Get(String key) -> Int`
+- [ ] `Lane.BagAdd` — `Public Function BagAdd(Int value) -> Int`
+- [ ] `Lane.BagSize` — `Public Function BagSize() -> Int`
+- [ ] `Lane.BagHolds` — `Public Function BagHolds(Int value) -> Int`
+- [ ] `Lane.SetAdd` — `Public Function SetAdd(Int value) -> Int`
+- [ ] `Lane.SetSize` — `Public Function SetSize() -> Int`
+- [ ] `Lane.SetHolds` — `Public Function SetHolds(Int value) -> Int`
+- [ ] `Lane.TryWrite` — `Public Function TryWrite(Int value) -> Int`
+- [ ] `Lane.TryRead` — `Public Function TryRead() -> Int`
+- [ ] `Lane.Complete` — `Public Function Complete() -> Int`
+- [ ] `Lane.Filled` — `Public Function Filled() -> Int`
+- [ ] `Lane.Arrive` — `Public Function Arrive() -> Int`
+- [ ] `Lane.Generation` — `Public Function Generation() -> Int`
+- [ ] `Lane.Signal` — `Public Function Signal() -> Int`
+- [ ] `Lane.Left` — `Public Function Left() -> Int`
+- [ ] `Lane.IsSet` — `Public Function IsSet() -> Int`
+- [ ] `Lane.Wait` — `Public Function Wait() -> Int`
+- [ ] `Lane.Release` — `Public Function Release() -> Int`
+- [ ] `Lane.Enter` — `Public Function Enter() -> Int`
+- [ ] `Lane.Leave` — `Public Function Leave() -> Int`
+- [ ] `Lane.CellAdd` — `Public Function CellAdd(Int amount) -> Int`
+- [ ] `Lane.CellSub` — `Public Function CellSub(Int amount) -> Int`
+- [ ] `Lane.Exchange` — `Public Function Exchange(Int value) -> Int`
+- [ ] `Lane.CompareExchange` — `Public Function CompareExchange(Int expected, Int replacement) -> Int`
+- [ ] `Lane.CellIncrement` — `Public Function CellIncrement() -> Int`
+- [ ] `Lane.CellDecrement` — `Public Function CellDecrement() -> Int`
+- [ ] `Lane.CellRead` — `Public Function CellRead() -> Int`
+- [ ] `Lane.CellWrite` — `Public Function CellWrite(Int value) -> Int`
+- [ ] `Lane.BlockAdd` — `Public Function BlockAdd(Int value) -> Int`
+- [ ] `Lane.BlockTake` — `Public Function BlockTake() -> Int`
+- [ ] `Lane.BlockSize` — `Public Function BlockSize() -> Int`
+- [ ] `Lane.Produce` — `Public Function Produce(Int value) -> Int`
+- [ ] `Lane.Consume` — `Public Function Consume() -> Int`
+- [ ] `Lane.MarkHeld` — `Public Function MarkHeld() -> Int`
+- [ ] `Lane.Locate` — `Private Function Locate(String key) -> Int`
+
+## Robix.Console
+
+28 declarations. 17 public.
+
+- [ ] `ConsoleDesk.Constructor` — `Public Constructor()`
+- [ ] `ConsoleDesk.UseColor` — `Public Function UseColor(Int enabled) -> Int`
+- [ ] `ConsoleDesk.Write` — `Public Function Write(String text) -> Int`
+- [ ] `ConsoleDesk.WriteLine` — `Public Function WriteLine(String text) -> Int`
+- [ ] `ConsoleDesk.WriteInfo` — `Public Function WriteInfo(String text) -> Int`
+- [ ] `ConsoleDesk.WriteSuccess` — `Public Function WriteSuccess(String text) -> Int`
+- [ ] `ConsoleDesk.WriteWarning` — `Public Function WriteWarning(String text) -> Int`
+- [ ] `ConsoleDesk.WriteError` — `Public Function WriteError(String text) -> Int`
+- [ ] `ConsoleDesk.WriteColored` — `Public Function WriteColored(String text, Int red, Int green, Int blue) -> Int`
+- [ ] `ConsoleDesk.Transcript` — `Public Function Transcript() -> String`
+- [ ] `ConsoleDesk.ClearOutput` — `Public Function ClearOutput() -> Int`
+- [ ] `ConsoleDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `ConsoleDesk.UseTheme` — `Public Function UseTheme(String name) -> Int`
+- [ ] `ConsoleDesk.SetInk` — `Public Function SetInk(Int red, Int green, Int blue) -> Int`
+- [ ] `ConsoleDesk.Paint` — `Public Function Paint(String text) -> String`
+- [ ] `ConsoleDesk.WriteRich` — `Public Function WriteRich(String text) -> Int`
+- [ ] `ConsoleDesk.Report` — `Public Function Report(String kind, String title, String detail) -> Int`
+- [ ] `ConsoleDesk.WriteRole` — `Private Function WriteRole(String role, String text, Int red, Int green, Int blue) -> Int`
+- [ ] `ConsoleDesk.IntText` — `Private Function IntText(Int value) -> String`
+- [ ] `ConsoleDesk.CopyTheme` — `Private Function CopyTheme(ThemeDesk theme) -> Int`
+- [ ] `ConsoleDesk.Ink` — `Private Function Ink(String text) -> String`
+- [ ] `ConsoleDesk.Render` — `Private Function Render(String text) -> String`
+- [ ] `ConsoleDesk.ApplyTag` — `Private Function ApplyTag(String tag) -> String`
+- [ ] `ConsoleDesk.Sequence` — `Private Function Sequence(Int red, Int green, Int blue) -> String`
+- [ ] `ConsoleDesk.TagChannels` — `Private Function TagChannels(String tag) -> Int`
+- [ ] `ConsoleDesk.ReadRgb` — `Private Function ReadRgb(String text) -> Int`
+- [ ] `ConsoleDesk.FindMark` — `Private Function FindMark(String text, String mark, Int start) -> Int`
+- [ ] `ConsoleDesk.DigitOf` — `Private Function DigitOf(String mark) -> Int`
+
+## Robix.Console.Application
+
+8 declarations. 8 public.
+
+- [ ] `AppDesk.Constructor` — `Public Constructor()`
+- [ ] `AppDesk.SetBehavior` — `Public Function SetBehavior(Int next) -> Int`
+- [ ] `AppDesk.SetLaunch` — `Public Function SetLaunch(Int context) -> Int`
+- [ ] `AppDesk.SetExitMessage` — `Public Function SetExitMessage(String text) -> Int`
+- [ ] `AppDesk.ShouldPause` — `Public Function ShouldPause() -> Int`
+- [ ] `AppDesk.ExitMessage` — `Public Function ExitMessage() -> String`
+- [ ] `AppDesk.IsInteractive` — `Public Function IsInteractive() -> Int`
+- [ ] `AppDesk.Fault` — `Public Function Fault() -> String`
+
+## Robix.Console.Input
+
+15 declarations. 14 public.
+
+- [ ] `InputDesk.Constructor` — `Public Constructor()`
+- [ ] `InputDesk.Feed` — `Public Function Feed(String text) -> Int`
+- [ ] `InputDesk.ReadLine` — `Public Function ReadLine() -> String`
+- [ ] `InputDesk.ReadInteger` — `Public Function ReadInteger() -> Int`
+- [ ] `InputDesk.ReadBoolean` — `Public Function ReadBoolean() -> Int`
+- [ ] `InputDesk.Confirm` — `Public Function Confirm() -> Int`
+- [ ] `InputDesk.Password` — `Public Function Password() -> String`
+- [ ] `InputDesk.Prompt` — `Public Function Prompt(String label) -> String`
+- [ ] `InputDesk.AddItem` — `Public Function AddItem(String label) -> Int`
+- [ ] `InputDesk.Choose` — `Public Function Choose(Int index) -> Int`
+- [ ] `InputDesk.Selected` — `Public Function Selected() -> Int`
+- [ ] `InputDesk.Choice` — `Public Function Choice() -> String`
+- [ ] `InputDesk.Key` — `Public Function Key(String name) -> String`
+- [ ] `InputDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `InputDesk.Digit` — `Private Function Digit(String piece) -> Int`
+
+## Robix.Console.Screen
+
+21 declarations. 20 public.
+
+- [ ] `ScreenDesk.Constructor` — `Public Constructor()`
+- [ ] `ScreenDesk.Move` — `Public Function Move(Int nextColumn, Int nextRow) -> Int`
+- [ ] `ScreenDesk.Column` — `Public Function Column() -> Int`
+- [ ] `ScreenDesk.Row` — `Public Function Row() -> Int`
+- [ ] `ScreenDesk.Home` — `Public Function Home() -> Int`
+- [ ] `ScreenDesk.Hide` — `Public Function Hide() -> Int`
+- [ ] `ScreenDesk.Show` — `Public Function Show() -> Int`
+- [ ] `ScreenDesk.Visible` — `Public Function Visible() -> Int`
+- [ ] `ScreenDesk.Clear` — `Public Function Clear() -> Int`
+- [ ] `ScreenDesk.Cleared` — `Public Function Cleared() -> Int`
+- [ ] `ScreenDesk.Size` — `Public Function Size(Int nextWidth, Int nextHeight) -> Int`
+- [ ] `ScreenDesk.Width` — `Public Function Width() -> Int`
+- [ ] `ScreenDesk.Height` — `Public Function Height() -> Int`
+- [ ] `ScreenDesk.SetTitle` — `Public Function SetTitle(String text) -> Int`
+- [ ] `ScreenDesk.Title` — `Public Function Title() -> String`
+- [ ] `ScreenDesk.SetTrueColor` — `Public Function SetTrueColor(Int enabled) -> Int`
+- [ ] `ScreenDesk.SupportsTrueColor` — `Public Function SupportsTrueColor() -> Int`
+- [ ] `ScreenDesk.SupportsColor` — `Public Function SupportsColor() -> Int`
+- [ ] `ScreenDesk.CursorSequence` — `Public Function CursorSequence() -> String`
+- [ ] `ScreenDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `ScreenDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Console.Widget
+
+19 declarations. 16 public.
+
+- [ ] `WidgetDesk.Constructor` — `Public Constructor()`
+- [ ] `WidgetDesk.Start` — `Public Function Start(String name, Int amount) -> Int`
+- [ ] `WidgetDesk.SetValue` — `Public Function SetValue(Int next) -> Int`
+- [ ] `WidgetDesk.Percent` — `Public Function Percent() -> Int`
+- [ ] `WidgetDesk.Bar` — `Public Function Bar() -> String`
+- [ ] `WidgetDesk.Complete` — `Public Function Complete(String message) -> String`
+- [ ] `WidgetDesk.Fail` — `Public Function Fail(String message) -> String`
+- [ ] `WidgetDesk.Succeed` — `Public Function Succeed(String message) -> String`
+- [ ] `WidgetDesk.Status` — `Public Function Status() -> String`
+- [ ] `WidgetDesk.AddColumn` — `Public Function AddColumn(String left, String right) -> Int`
+- [ ] `WidgetDesk.AddRow` — `Public Function AddRow(String left, String right) -> Int`
+- [ ] `WidgetDesk.Table` — `Public Function Table() -> String`
+- [ ] `WidgetDesk.Panel` — `Public Function Panel(String title, String content) -> String`
+- [ ] `WidgetDesk.Live` — `Public Function Live(String text) -> Int`
+- [ ] `WidgetDesk.LiveText` — `Public Function LiveText() -> String`
+- [ ] `WidgetDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `WidgetDesk.Pad` — `Private Function Pad(String text) -> String`
+- [ ] `WidgetDesk.PadWidth` — `Private Function PadWidth(String text, Int width) -> String`
+- [ ] `WidgetDesk.Rule` — `Private Function Rule(Int width) -> String`
+
+## Robix.Conventions
+
+35 declarations. 28 public.
+
+- [ ] `ConventionDesk.Constructor` — `Public Constructor()`
+- [ ] `ConventionDesk.CheckName` — `Public Function CheckName(String name) -> Int`
+- [ ] `ConventionDesk.CheckAcronym` — `Public Function CheckAcronym(String name) -> Int`
+- [ ] `ConventionDesk.CheckGeneric` — `Public Function CheckGeneric(String name) -> Int`
+- [ ] `ConventionDesk.CheckAsync` — `Public Function CheckAsync(String name) -> Int`
+- [ ] `ConventionDesk.CheckVisibility` — `Public Function CheckVisibility(String name) -> Int`
+- [ ] `ConventionDesk.CheckCollection` — `Public Function CheckCollection(String name) -> Int`
+- [ ] `ConventionDesk.CheckType` — `Public Function CheckType(String name) -> Int`
+- [ ] `ConventionDesk.RequireDoc` — `Public Function RequireDoc(String description) -> Int`
+- [ ] `ConventionDesk.CheckNull` — `Public Function CheckNull(String text) -> Int`
+- [ ] `ConventionDesk.Accept` — `Public Function Accept(Int token, Int value) -> Int`
+- [ ] `ConventionDesk.CheckResource` — `Public Function CheckResource() -> Int`
+- [ ] `ConventionDesk.Ok` — `Public Function Ok(Int value) -> Int`
+- [ ] `ConventionDesk.Fail` — `Public Function Fail(String message) -> Int`
+- [ ] `ConventionDesk.Value` — `Public Function Value() -> Int`
+- [ ] `ConventionDesk.Error` — `Public Function Error() -> String`
+- [ ] `ConventionDesk.Note` — `Public Function Note() -> String`
+- [ ] `ConventionDesk.ReadFile` — `Public Async Function ReadFile() -> Task<Int>`
+- [ ] `ConventionDesk.ReadTextAsync` — `Public Async Function ReadTextAsync(String name) -> Task<Int>`
+- [ ] `ConventionDesk.WriteTextAsync` — `Public Async Function WriteTextAsync(String name, String text) -> Task<Int>`
+- [ ] `ConventionDesk.ConnectAsync` — `Public Async Function ConnectAsync(String host) -> Task<Int>`
+- [ ] `ConventionDesk.SendAsync` — `Public Async Function SendAsync(Int value) -> Task<Int>`
+- [ ] `ConventionDesk.ReceiveAsync` — `Public Async Function ReceiveAsync() -> Task<Int>`
+- [ ] `ConventionDesk.Dispose` — `Public Function Dispose() -> Int`
+- [ ] `ConventionDesk.DisposeAsync` — `Public Async Function DisposeAsync() -> Task<Int>`
+- [ ] `ConventionDesk.Disposed` — `Public Function Disposed() -> Int`
+- [ ] `ConventionDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `ConventionDesk.Stats` — `Public Function Stats() -> String`
+- [ ] `ConventionDesk.Mark` — `Private Function Mark(Int ok) -> Int`
+- [ ] `ConventionDesk.Pascal` — `Private Function Pascal(String name) -> Int`
+- [ ] `ConventionDesk.HasOpen` — `Private Function HasOpen(String name) -> Int`
+- [ ] `ConventionDesk.Upper` — `Private Function Upper(String piece) -> Int`
+- [ ] `ConventionDesk.Letter` — `Private Function Letter(String piece) -> Int`
+- [ ] `ConventionDesk.Digit` — `Private Function Digit(String piece) -> Int`
+- [ ] `ConventionDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Conversions
+
+81 declarations. 71 public.
+
+- [ ] `ConversionsDesk.Constructor` — `Public Constructor()`
+- [ ] `ConversionsDesk.SetOverflow` — `Public Function SetOverflow(Int mode) -> Int`
+- [ ] `ConversionsDesk.SetRounding` — `Public Function SetRounding(Int mode) -> Int`
+- [ ] `ConversionsDesk.Convert` — `Public Function Convert(Int value, Int target) -> Int`
+- [ ] `ConversionsDesk.AttemptConvert` — `Public Function AttemptConvert(Int value, Int target) -> Int`
+- [ ] `ConversionsDesk.CheckedConvert` — `Public Function CheckedConvert(Int value, Int target) -> Int`
+- [ ] `ConversionsDesk.ConvertSaturating` — `Public Function ConvertSaturating(Int value, Int target) -> Int`
+- [ ] `ConversionsDesk.ConvertTruncating` — `Public Function ConvertTruncating(Int value, Int target) -> Int`
+- [ ] `ConversionsDesk.ConvertOrDefault` — `Public Function ConvertOrDefault(Int value, Int target, Int fallback) -> Int`
+- [ ] `ConversionsDesk.ConvertOrThrow` — `Public Function ConvertOrThrow(Int value, Int target) -> Int`
+- [ ] `ConversionsDesk.CanConvert` — `Public Function CanConvert(Int source, Int target) -> Int`
+- [ ] `ConversionsDesk.GetConversion` — `Public Function GetConversion(Int source, Int target) -> Int`
+- [ ] `ConversionsDesk.ToByte` — `Public Function ToByte(Int value) -> Int`
+- [ ] `ConversionsDesk.ToSByte` — `Public Function ToSByte(Int value) -> Int`
+- [ ] `ConversionsDesk.ToInt16` — `Public Function ToInt16(Int value) -> Int`
+- [ ] `ConversionsDesk.ToUInt16` — `Public Function ToUInt16(Int value) -> Int`
+- [ ] `ConversionsDesk.ToInt32` — `Public Function ToInt32(Int value) -> Int`
+- [ ] `ConversionsDesk.ToUInt32` — `Public Function ToUInt32(Int value) -> Int`
+- [ ] `ConversionsDesk.ToInt64` — `Public Function ToInt64(Int value) -> Int`
+- [ ] `ConversionsDesk.ToUInt64` — `Public Function ToUInt64(Int value) -> Int`
+- [ ] `ConversionsDesk.ToInt128` — `Public Function ToInt128(Int value) -> Int`
+- [ ] `ConversionsDesk.ToUInt128` — `Public Function ToUInt128(Int value) -> Int`
+- [ ] `ConversionsDesk.ToFloat32` — `Public Function ToFloat32(Int value) -> Int`
+- [ ] `ConversionsDesk.ToFloat64` — `Public Function ToFloat64(Int value) -> Int`
+- [ ] `ConversionsDesk.ToDecimal` — `Public Function ToDecimal(Int value) -> Int`
+- [ ] `ConversionsDesk.ToBigInteger` — `Public Function ToBigInteger(Int value) -> Int`
+- [ ] `ConversionsDesk.ToBigDecimal` — `Public Function ToBigDecimal(Int value) -> Int`
+- [ ] `ConversionsDesk.ToText` — `Public Function ToText(Int value) -> String`
+- [ ] `ConversionsDesk.ToChar` — `Public Function ToChar(Int value) -> Int`
+- [ ] `ConversionsDesk.BooleanOf` — `Public Function BooleanOf(Int value) -> Int`
+- [ ] `ConversionsDesk.ParseInteger` — `Public Function ParseInteger(String text) -> Int`
+- [ ] `ConversionsDesk.ParseDecimal` — `Public Function ParseDecimal(String text) -> Int`
+- [ ] `ConversionsDesk.ParseFloatingPoint` — `Public Function ParseFloatingPoint(String text) -> Int`
+- [ ] `ConversionsDesk.ParseBoolean` — `Public Function ParseBoolean(String text) -> Int`
+- [ ] `ConversionsDesk.ParseDateTime` — `Public Function ParseDateTime(String text) -> Int`
+- [ ] `ConversionsDesk.ToDateTime` — `Public Function ToDateTime(Int packed) -> Int`
+- [ ] `ConversionsDesk.ToTimeSpan` — `Public Function ToTimeSpan(String text) -> Int`
+- [ ] `ConversionsDesk.ParseGuid` — `Public Function ParseGuid(String text) -> Int`
+- [ ] `ConversionsDesk.ToGuid` — `Public Function ToGuid(Int value) -> Int`
+- [ ] `ConversionsDesk.RegisterEnum` — `Public Function RegisterEnum(Int slot, String name) -> Int`
+- [ ] `ConversionsDesk.ParseEnum` — `Public Function ParseEnum(String text) -> Int`
+- [ ] `ConversionsDesk.ToEnum` — `Public Function ToEnum(Int value) -> Int`
+- [ ] `ConversionsDesk.ToBinary` — `Public Function ToBinary(Int value) -> String`
+- [ ] `ConversionsDesk.FromBinary` — `Public Function FromBinary(String text) -> Int`
+- [ ] `ConversionsDesk.ToHex` — `Public Function ToHex(Int value) -> String`
+- [ ] `ConversionsDesk.FromHex` — `Public Function FromHex(String text) -> Int`
+- [ ] `ConversionsDesk.ToBase16` — `Public Function ToBase16(Int value) -> String`
+- [ ] `ConversionsDesk.FromBase16` — `Public Function FromBase16(String text) -> Int`
+- [ ] `ConversionsDesk.ToBase64` — `Public Function ToBase64(Int value) -> String`
+- [ ] `ConversionsDesk.FromBase64` — `Public Function FromBase64(String text) -> Int`
+- [ ] `ConversionsDesk.ToBase32` — `Public Function ToBase32(Int value) -> String`
+- [ ] `ConversionsDesk.FromBase32` — `Public Function FromBase32(String text) -> Int`
+- [ ] `ConversionsDesk.ToBytes` — `Public Function ToBytes(Int value) -> Int`
+- [ ] `ConversionsDesk.FromBytes` — `Public Function FromBytes(Int low, Int high) -> Int`
+- [ ] `ConversionsDesk.SetItem` — `Public Function SetItem(Int index, Int value) -> Int`
+- [ ] `ConversionsDesk.ToArray` — `Public Function ToArray() -> Int`
+- [ ] `ConversionsDesk.ToList` — `Public Function ToList() -> Int`
+- [ ] `ConversionsDesk.ToDictionary` — `Public Function ToDictionary() -> Int`
+- [ ] `ConversionsDesk.ItemAt` — `Public Function ItemAt(Int index) -> Int`
+- [ ] `ConversionsDesk.ConvertCollection` — `Public Function ConvertCollection(Int target) -> Int`
+- [ ] `ConversionsDesk.ToNullable` — `Public Function ToNullable(Int value) -> Int`
+- [ ] `ConversionsDesk.ToNonNullable` — `Public Function ToNonNullable(Int value, Int missing) -> Int`
+- [ ] `ConversionsDesk.ToUnit` — `Public Function ToUnit(Int value, Int numerator, Int denominator) -> Int`
+- [ ] `ConversionsDesk.ConvertObject` — `Public Function ConvertObject(Int value, Int target) -> Int`
+- [ ] `ConversionsDesk.RegisterConverter` — `Public Function RegisterConverter(Int source, Int target) -> Int`
+- [ ] `ConversionsDesk.UnregisterConverter` — `Public Function UnregisterConverter(Int source, Int target) -> Int`
+- [ ] `ConversionsDesk.FindConverter` — `Public Function FindConverter(Int source, Int target) -> Int`
+- [ ] `ConversionsDesk.GetConversionPath` — `Public Function GetConversionPath(Int source, Int target) -> Int`
+- [ ] `ConversionsDesk.ValidateConversion` — `Public Function ValidateConversion(Int value, Int target) -> Int`
+- [ ] `ConversionsDesk.ListConverters` — `Public Function ListConverters() -> Int`
+- [ ] `ConversionsDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `ConversionsDesk.Truncate` — `Private Function Truncate(Int value, Int bits, Int low) -> Int`
+- [ ] `ConversionsDesk.LowBits` — `Private Function LowBits(Int value, Int bits) -> Int`
+- [ ] `ConversionsDesk.Digit` — `Private Function Digit(String piece) -> Int`
+- [ ] `ConversionsDesk.HexValue` — `Private Function HexValue(String piece) -> Int`
+- [ ] `ConversionsDesk.HexChar` — `Private Function HexChar(Int nibble) -> String`
+- [ ] `ConversionsDesk.Base64Value` — `Private Function Base64Value(String piece) -> Int`
+- [ ] `ConversionsDesk.Base64Char` — `Private Function Base64Char(Int value) -> String`
+- [ ] `ConversionsDesk.Base32Value` — `Private Function Base32Value(String piece) -> Int`
+- [ ] `ConversionsDesk.Base32Char` — `Private Function Base32Char(Int value) -> String`
+- [ ] `ConversionsDesk.Letter` — `Private Function Letter(Int offset, Int origin) -> String`
+
+## Robix.Core
+
+168 declarations. 159 public.
+
+- [ ] `Unit.Constructor` — `Public Constructor()`
+- [ ] `CoreIndex.Constructor` — `Public Constructor(Int offset, Int endRelative)`
+- [ ] `CoreRange.Constructor` — `Public Constructor(Int start, Int end, Int step)`
+- [ ] `CoreVersion.Constructor` — `Public Constructor(Int major, Int minor, Int patch)`
+- [ ] `TimeSpan.Constructor` — `Public Constructor(Int milliseconds)`
+- [ ] `DateTime.Constructor` — `Public Constructor(Int year, Int month, Int day)`
+- [ ] `CultureInfo.Constructor` — `Public Constructor(String name)`
+- [ ] `BigInteger.Constructor` — `Public Constructor(String digits)`
+- [ ] `Guid.Constructor` — `Public Constructor(String text)`
+- [ ] `ParseOutcome.Constructor` — `Public Constructor(Int ok, Int integer, Float number, String text)`
+- [ ] `ConversionError.Constructor` — `Public Constructor(String message)`
+- [ ] `Object.Constructor` — `Public Constructor(Int id, String name)`
+- [ ] `Value.Constructor` — `Public Constructor(String kindName, String text, Int integer, Float number)`
+- [ ] `Undefined.Constructor` — `Public Constructor()`
+- [ ] `Type.Constructor` — `Public Constructor(String name)`
+- [ ] `ObjectReference.Constructor` — `Public Constructor(Int id, String name)`
+- [ ] `ValueType.Constructor` — `Public Constructor(String name)`
+- [ ] `Enum.Constructor` — `Public Constructor(String name, Int ordinal)`
+- [ ] `Range.Constructor` — `Public Constructor(Int start, Int end)`
+- [ ] `Range.Constructor` — `Public Constructor(Int start, Int end, Int step)`
+- [ ] `Index.Constructor` — `Public Constructor(Int offset, Int endRelative)`
+- [ ] `Version.Constructor` — `Public Constructor(Int major, Int minor, Int patch)`
+- [ ] `Box.Constructor` — `Public Constructor(Int id, String text)`
+- [ ] `Box.Dispose` — `Public Function Dispose() -> Bool`
+- [ ] `Box.IsDisposed` — `Public Function IsDisposed() -> Bool`
+- [ ] `Box.Clone` — `Public Function Clone() -> Box`
+- [ ] `IComparable.CompareTo` — `Public Function CompareTo(T other) -> Int`
+- [ ] `IEquatable.Equals` — `Public Function Equals(T other) -> Bool`
+- [ ] `ICloneable.Clone` — `Public Function Clone() -> T`
+- [ ] `IDisposable.Dispose` — `Public Function Dispose() -> Void`
+- [ ] `IAsyncDisposable.DisposeAsync` — `Public Async Function DisposeAsync() -> Task<Void>`
+- [ ] `IAsyncDisposable.Clean` — `Private Function Clean(String text) -> String`
+- [ ] `IAsyncDisposable.Digit` — `Private Function Digit(String piece) -> Int`
+- [ ] `IAsyncDisposable.IsIntText` — `Private Function IsIntText(String text) -> Bool`
+- [ ] `IAsyncDisposable.IsFloatText` — `Private Function IsFloatText(String text) -> Bool`
+- [ ] `IAsyncDisposable.IsBoolText` — `Private Function IsBoolText(String text) -> Bool`
+- [ ] `IAsyncDisposable.Pad2` — `Private Function Pad2(Int value) -> String`
+- [ ] `IAsyncDisposable.HexDigit` — `Private Function HexDigit(Int value) -> String`
+- [ ] `IAsyncDisposable.HexValue` — `Private Function HexValue(String piece) -> Int`
+- [ ] `IAsyncDisposable.UnitText` — `Public Function UnitText() -> String`
+- [ ] `IAsyncDisposable.IsNullText` — `Public Function IsNullText(String? text) -> Bool`
+- [ ] `IAsyncDisposable.IsBlank` — `Public Function IsBlank(String text) -> Bool`
+- [ ] `IAsyncDisposable.IsDefined` — `Public Function IsDefined(Bool defined) -> Bool`
+- [ ] `IAsyncDisposable.IsUndefined` — `Public Function IsUndefined(String? value) -> Bool`
+- [ ] `IAsyncDisposable.IsNull` — `Public Function IsNull(String? value) -> Bool`
+- [ ] `IAsyncDisposable.GetType` — `Public Function GetType(Any value) -> Type`
+- [ ] `IAsyncDisposable.ToString` — `Public Function ToString(Any value) -> String`
+- [ ] `IAsyncDisposable.Equals` — `Public Function Equals(Any left, Any right) -> Bool`
+- [ ] `IAsyncDisposable.GetHashCode` — `Public Function GetHashCode(Any value) -> Int`
+- [ ] `IAsyncDisposable.Clone` — `Public Function Clone<T>(T value) -> T`
+- [ ] `IAsyncDisposable.Is` — `Public Function Is<T>(String value) -> Bool`
+- [ ] `IAsyncDisposable.As` — `Public Function As<T>(String value) -> String`
+- [ ] `IAsyncDisposable.Default` — `Public Function Default<T>() -> Int`
+- [ ] `IAsyncDisposable.Compare` — `Public Function Compare(Int left, Int right) -> Int`
+- [ ] `IAsyncDisposable.TryConvert` — `Public Function TryConvert<T>(String value) -> ParseOutcome`
+- [ ] `IAsyncDisposable.ConvertChecked` — `Public Function ConvertChecked<T>(String value) -> String`
+- [ ] `IAsyncDisposable.ConvertUnchecked` — `Public Function ConvertUnchecked<T>(String value) -> String`
+- [ ] `IAsyncDisposable.Kind` — `Public Function Kind(String text) -> String`
+- [ ] `IAsyncDisposable.HasInput` — `Public Function HasInput(String text) -> Bool`
+- [ ] `IAsyncDisposable.Input` — `Public Function Input() -> String`
+- [ ] `IAsyncDisposable.InputLine` — `Public Function InputLine() -> String`
+- [ ] `IAsyncDisposable.InputInt` — `Public Function InputInt() -> Int`
+- [ ] `IAsyncDisposable.InputFloat` — `Public Function InputFloat() -> Float`
+- [ ] `IAsyncDisposable.InputBool` — `Public Function InputBool() -> Bool`
+- [ ] `IAsyncDisposable.InputChar` — `Public Function InputChar() -> String`
+- [ ] `IAsyncDisposable.InputKey` — `Public Function InputKey() -> String`
+- [ ] `IAsyncDisposable.InputPassword` — `Public Function InputPassword() -> String`
+- [ ] `IAsyncDisposable.Prompt` — `Public Function Prompt(String message) -> String`
+- [ ] `IAsyncDisposable.PromptInt` — `Public Function PromptInt(String message) -> Int`
+- [ ] `IAsyncDisposable.PromptFloat` — `Public Function PromptFloat(String message) -> Float`
+- [ ] `IAsyncDisposable.PromptBool` — `Public Function PromptBool(String message) -> Bool`
+- [ ] `IAsyncDisposable.Confirm` — `Public Function Confirm(String message) -> Bool`
+- [ ] `IAsyncDisposable.Accepted` — `Public Function Accepted(String text, String kind) -> Bool`
+- [ ] `IAsyncDisposable.ReadText` — `Public Function ReadText(String text) -> String`
+- [ ] `IAsyncDisposable.ReadLine` — `Public Function ReadLine(String text) -> String`
+- [ ] `IAsyncDisposable.ReadInt` — `Public Function ReadInt(String text) -> Int`
+- [ ] `IAsyncDisposable.ReadFloat` — `Public Function ReadFloat(String text) -> Float`
+- [ ] `IAsyncDisposable.ReadBool` — `Public Function ReadBool(String text) -> Bool`
+- [ ] `IAsyncDisposable.ReadChar` — `Public Function ReadChar(String text) -> String`
+- [ ] `IAsyncDisposable.TryReadInt` — `Public Function TryReadInt(String text) -> ParseOutcome`
+- [ ] `IAsyncDisposable.TryReadFloat` — `Public Function TryReadFloat(String text) -> ParseOutcome`
+- [ ] `IAsyncDisposable.TryReadBool` — `Public Function TryReadBool(String text) -> ParseOutcome`
+- [ ] `IAsyncDisposable.ToBoolean` — `Public Function ToBoolean(String text) -> Bool`
+- [ ] `IAsyncDisposable.ToByte` — `Public Function ToByte(Int value) -> Int`
+- [ ] `IAsyncDisposable.ToInt32` — `Public Function ToInt32(Int value) -> Int`
+- [ ] `IAsyncDisposable.ToInt` — `Public Function ToInt(String text) -> Int`
+- [ ] `IAsyncDisposable.ToFloat64` — `Public Function ToFloat64(Int value) -> Float`
+- [ ] `IAsyncDisposable.ToFloat` — `Public Function ToFloat(String text) -> Float`
+- [ ] `IAsyncDisposable.ToDecimalText` — `Public Function ToDecimalText(Int value) -> String`
+- [ ] `IAsyncDisposable.ToChar` — `Public Function ToChar(String text) -> String`
+- [ ] `IAsyncDisposable.ToBigInteger` — `Public Function ToBigInteger(String digits) -> BigInteger`
+- [ ] `IAsyncDisposable.ToHex` — `Public Function ToHex(Int value) -> String`
+- [ ] `IAsyncDisposable.ToInt16` — `Public Function ToInt16(Int value) -> Int`
+- [ ] `IAsyncDisposable.ToUInt16` — `Public Function ToUInt16(Int value) -> Int`
+- [ ] `IAsyncDisposable.ToUInt32` — `Public Function ToUInt32(Int value) -> Int`
+- [ ] `IAsyncDisposable.ToInt64` — `Public Function ToInt64(Int value) -> Int`
+- [ ] `IAsyncDisposable.ToUInt64` — `Public Function ToUInt64(Int value) -> Int`
+- [ ] `IAsyncDisposable.ToFloat32` — `Public Function ToFloat32(Int value) -> Float`
+- [ ] `IAsyncDisposable.ParseInteger` — `Public Function ParseInteger(String text) -> Int`
+- [ ] `IAsyncDisposable.ParseFloatingPoint` — `Public Function ParseFloatingPoint(String text) -> Float`
+- [ ] `IAsyncDisposable.ParseBoolean` — `Public Function ParseBoolean(String text) -> Bool`
+- [ ] `IAsyncDisposable.CanConvert` — `Public Function CanConvert(String source, String target) -> Bool`
+- [ ] `IAsyncDisposable.ToBinary` — `Public Function ToBinary(Int value) -> String`
+- [ ] `IAsyncDisposable.FromBinary` — `Public Function FromBinary(String text) -> Int`
+- [ ] `IAsyncDisposable.ToBase` — `Public Function ToBase(Int value, Int radix) -> String`
+- [ ] `IAsyncDisposable.FromBase` — `Public Function FromBase(String text, Int radix) -> Int`
+- [ ] `IAsyncDisposable.ToBase64` — `Public Function ToBase64(String text) -> String`
+- [ ] `IAsyncDisposable.FromBase64` — `Public Function FromBase64(String text) -> String`
+- [ ] `IAsyncDisposable.Character` — `Private Function Character(Int code) -> String`
+- [ ] `IAsyncDisposable.FromHex` — `Public Function FromHex(String text) -> Int`
+- [ ] `IAsyncDisposable.IntText` — `Public Function IntText(Int value) -> String`
+- [ ] `IAsyncDisposable.FloatText` — `Public Function FloatText(Float value) -> String`
+- [ ] `IAsyncDisposable.BoolText` — `Public Function BoolText(Bool value) -> String`
+- [ ] `IAsyncDisposable.AddDigits` — `Public Function AddDigits(String left, String right) -> String`
+- [ ] `IAsyncDisposable.EqualsInt` — `Public Function EqualsInt(Int left, Int right) -> Bool`
+- [ ] `IAsyncDisposable.EqualsText` — `Public Function EqualsText(String left, String right) -> Bool`
+- [ ] `IAsyncDisposable.EqualsFloat` — `Public Function EqualsFloat(Float left, Float right) -> Bool`
+- [ ] `IAsyncDisposable.CompareInt` — `Public Function CompareInt(Int left, Int right) -> Int`
+- [ ] `IAsyncDisposable.CompareText` — `Public Function CompareText(String left, String right) -> Int`
+- [ ] `IAsyncDisposable.CompareFloat` — `Public Function CompareFloat(Float left, Float right) -> Int`
+- [ ] `IAsyncDisposable.Min` — `Public Function Min(Int left, Int right) -> Int`
+- [ ] `IAsyncDisposable.Max` — `Public Function Max(Int left, Int right) -> Int`
+- [ ] `IAsyncDisposable.Absolute` — `Public Function Absolute(Int value) -> Int`
+- [ ] `IAsyncDisposable.Sign` — `Public Function Sign(Int value) -> Int`
+- [ ] `IAsyncDisposable.Between` — `Public Function Between(Int value, Int minimum, Int maximum) -> Bool`
+- [ ] `IAsyncDisposable.Clamp` — `Public Function Clamp(Int value, Int minimum, Int maximum) -> Int`
+- [ ] `IAsyncDisposable.HashText` — `Public Function HashText(String text) -> Int`
+- [ ] `IAsyncDisposable.ReferenceEquals` — `Public Function ReferenceEquals(Box left, Box right) -> Bool`
+- [ ] `IAsyncDisposable.MakeRange` — `Public Function MakeRange(Int start, Int end) -> CoreRange`
+- [ ] `IAsyncDisposable.MakeRangeStep` — `Public Function MakeRangeStep(Int start, Int end, Int step) -> CoreRange`
+- [ ] `IAsyncDisposable.SumRange` — `Public Function SumRange(CoreRange range) -> Int`
+- [ ] `IAsyncDisposable.RangeCount` — `Public Function RangeCount(CoreRange range) -> Int`
+- [ ] `IAsyncDisposable.RangeContains` — `Public Function RangeContains(CoreRange range, Int value) -> Bool`
+- [ ] `IAsyncDisposable.At` — `Public Function At(Int index) -> Index`
+- [ ] `IAsyncDisposable.FromEnd` — `Public Function FromEnd(Int index) -> Index`
+- [ ] `IAsyncDisposable.GetOffset` — `Public Function GetOffset(Index index, Int length) -> Int`
+- [ ] `IAsyncDisposable.Swap` — `Public Function Swap(Int left, Int right) -> CoreRange`
+- [ ] `IAsyncDisposable.VersionText` — `Public Function VersionText(CoreVersion version) -> String`
+- [ ] `IAsyncDisposable.ParseVersion` — `Public Function ParseVersion(String text) -> CoreVersion`
+- [ ] `IAsyncDisposable.CompareVersion` — `Public Function CompareVersion(CoreVersion left, CoreVersion right) -> Int`
+- [ ] `IAsyncDisposable.SameVersion` — `Public Function SameVersion(CoreVersion left, CoreVersion right) -> Bool`
+- [ ] `IAsyncDisposable.IsCompatible` — `Public Function IsCompatible(CoreVersion current, CoreVersion required) -> Bool`
+- [ ] `IAsyncDisposable.BumpMajor` — `Public Function BumpMajor(CoreVersion version) -> CoreVersion`
+- [ ] `IAsyncDisposable.BumpMinor` — `Public Function BumpMinor(CoreVersion version) -> CoreVersion`
+- [ ] `IAsyncDisposable.BumpPatch` — `Public Function BumpPatch(CoreVersion version) -> CoreVersion`
+- [ ] `IAsyncDisposable.Milliseconds` — `Public Function Milliseconds(Int value) -> TimeSpan`
+- [ ] `IAsyncDisposable.Seconds` — `Public Function Seconds(Int value) -> TimeSpan`
+- [ ] `IAsyncDisposable.Minutes` — `Public Function Minutes(Int value) -> TimeSpan`
+- [ ] `IAsyncDisposable.Hours` — `Public Function Hours(Int value) -> TimeSpan`
+- [ ] `IAsyncDisposable.Days` — `Public Function Days(Int value) -> TimeSpan`
+- [ ] `IAsyncDisposable.TotalSeconds` — `Public Function TotalSeconds(TimeSpan span) -> Int`
+- [ ] `IAsyncDisposable.AddSpan` — `Public Function AddSpan(TimeSpan left, TimeSpan right) -> TimeSpan`
+- [ ] `IAsyncDisposable.SubtractSpan` — `Public Function SubtractSpan(TimeSpan left, TimeSpan right) -> TimeSpan`
+- [ ] `IAsyncDisposable.DateText` — `Public Function DateText(DateTime value) -> String`
+- [ ] `IAsyncDisposable.ParseDate` — `Public Function ParseDate(String text) -> DateTime`
+- [ ] `IAsyncDisposable.IsLeapYear` — `Public Function IsLeapYear(Int year) -> Bool`
+- [ ] `IAsyncDisposable.DaysInMonth` — `Public Function DaysInMonth(Int year, Int month) -> Int`
+- [ ] `IAsyncDisposable.AddDays` — `Public Function AddDays(DateTime value, Int days) -> DateTime`
+- [ ] `IAsyncDisposable.CompareDate` — `Public Function CompareDate(DateTime left, DateTime right) -> Int`
+- [ ] `IAsyncDisposable.NowMillis` — `Public Function NowMillis() -> Int`
+- [ ] `IAsyncDisposable.MakeGuid` — `Public Function MakeGuid(Int left, Int right) -> Guid`
+- [ ] `IAsyncDisposable.ParseGuid` — `Public Function ParseGuid(String text) -> Guid`
+- [ ] `IAsyncDisposable.EmptyGuid` — `Public Function EmptyGuid() -> Guid`
+- [ ] `IAsyncDisposable.GuidText` — `Public Function GuidText(Guid value) -> String`
+- [ ] `IAsyncDisposable.SameGuid` — `Public Function SameGuid(Guid left, Guid right) -> Bool`
+- [ ] `IAsyncDisposable.MemberwiseClone` — `Public Function MemberwiseClone<T>(T value) -> T`
+- [ ] `IAsyncDisposable.ClonePair` — `Public Function ClonePair(Int first, Int second) -> Array<Int>`
+- [ ] `IAsyncDisposable.CultureName` — `Public Function CultureName(CultureInfo culture) -> String`
+
+## Robix.Decimal
+
+57 declarations. 55 public.
+
+- [ ] `DecimalDesk.Constructor` — `Public Constructor()`
+- [ ] `DecimalDesk.SetScale` — `Public Function SetScale(Int digits) -> Int`
+- [ ] `DecimalDesk.GetScale` — `Public Function GetScale(Int value) -> Int`
+- [ ] `DecimalDesk.GetPrecision` — `Public Function GetPrecision() -> Int`
+- [ ] `DecimalDesk.SetPrecision` — `Public Function SetPrecision(Int digits) -> Int`
+- [ ] `DecimalDesk.SetRoundingMode` — `Public Function SetRoundingMode(Int roundingMode) -> Int`
+- [ ] `DecimalDesk.GetRoundingMode` — `Public Function GetRoundingMode() -> Int`
+- [ ] `DecimalDesk.Add` — `Public Function Add(Int left, Int right) -> Int`
+- [ ] `DecimalDesk.Subtract` — `Public Function Subtract(Int left, Int right) -> Int`
+- [ ] `DecimalDesk.Multiply` — `Public Function Multiply(Int left, Int right) -> Int`
+- [ ] `DecimalDesk.Divide` — `Public Function Divide(Int left, Int right) -> Int`
+- [ ] `DecimalDesk.Remainder` — `Public Function Remainder(Int left, Int right) -> Int`
+- [ ] `DecimalDesk.Modulo` — `Public Function Modulo(Int left, Int right) -> Int`
+- [ ] `DecimalDesk.DivRem` — `Public Function DivRem(Int left, Int right) -> Int`
+- [ ] `DecimalDesk.RemainderOf` — `Public Function RemainderOf() -> Int`
+- [ ] `DecimalDesk.Negate` — `Public Function Negate(Int value) -> Int`
+- [ ] `DecimalDesk.Abs` — `Public Function Abs(Int value) -> Int`
+- [ ] `DecimalDesk.Min` — `Public Function Min(Int left, Int right) -> Int`
+- [ ] `DecimalDesk.Max` — `Public Function Max(Int left, Int right) -> Int`
+- [ ] `DecimalDesk.Clamp` — `Public Function Clamp(Int value, Int low, Int high) -> Int`
+- [ ] `DecimalDesk.Compare` — `Public Function Compare(Int left, Int right) -> Int`
+- [ ] `DecimalDesk.Rescale` — `Public Function Rescale(Int value, Int digits) -> Int`
+- [ ] `DecimalDesk.Quantize` — `Public Function Quantize(Int value, Int exponent) -> Int`
+- [ ] `DecimalDesk.Normalize` — `Public Function Normalize(Int value) -> Int`
+- [ ] `DecimalDesk.StripTrailingZeros` — `Public Function StripTrailingZeros(Int value) -> Int`
+- [ ] `DecimalDesk.Round` — `Public Function Round(Int value, Int digits) -> Int`
+- [ ] `DecimalDesk.RoundToEven` — `Public Function RoundToEven(Int value, Int digits) -> Int`
+- [ ] `DecimalDesk.RoundAwayFromZero` — `Public Function RoundAwayFromZero(Int value, Int digits) -> Int`
+- [ ] `DecimalDesk.RoundTowardZero` — `Public Function RoundTowardZero(Int value, Int digits) -> Int`
+- [ ] `DecimalDesk.RoundTowardPositive` — `Public Function RoundTowardPositive(Int value, Int digits) -> Int`
+- [ ] `DecimalDesk.RoundTowardNegative` — `Public Function RoundTowardNegative(Int value, Int digits) -> Int`
+- [ ] `DecimalDesk.Floor` — `Public Function Floor(Int value) -> Int`
+- [ ] `DecimalDesk.Ceiling` — `Public Function Ceiling(Int value) -> Int`
+- [ ] `DecimalDesk.Truncate` — `Public Function Truncate(Int value) -> Int`
+- [ ] `DecimalDesk.Pow` — `Public Function Pow(Int value, Int exponent) -> Int`
+- [ ] `DecimalDesk.Sqrt` — `Public Function Sqrt(Int value) -> Int`
+- [ ] `DecimalDesk.Gcd` — `Public Function Gcd(Int left, Int right) -> Int`
+- [ ] `DecimalDesk.Lcm` — `Public Function Lcm(Int left, Int right) -> Int`
+- [ ] `DecimalDesk.Parse` — `Public Function Parse(String text) -> Int`
+- [ ] `DecimalDesk.TryParse` — `Public Function TryParse(String text) -> Int`
+- [ ] `DecimalDesk.FromInteger` — `Public Function FromInteger(Int value) -> Int`
+- [ ] `DecimalDesk.ToInteger` — `Public Function ToInteger(Int value) -> Int`
+- [ ] `DecimalDesk.ToInt32` — `Public Function ToInt32(Int value) -> Int`
+- [ ] `DecimalDesk.ToInt64` — `Public Function ToInt64(Int value) -> Int`
+- [ ] `DecimalDesk.SimpleInterest` — `Public Function SimpleInterest(Int principal, Int rate, Int periods) -> Int`
+- [ ] `DecimalDesk.CompoundInterest` — `Public Function CompoundInterest(Int principal, Int rate, Int periods) -> Int`
+- [ ] `DecimalDesk.CalculateInterest` — `Public Function CalculateInterest(Int principal, Int rate, Int periods) -> Int`
+- [ ] `DecimalDesk.CalculateDiscount` — `Public Function CalculateDiscount(Int price, Int percentage) -> Int`
+- [ ] `DecimalDesk.CalculateTax` — `Public Function CalculateTax(Int amount, Int rate) -> Int`
+- [ ] `DecimalDesk.CalculatePercentage` — `Public Function CalculatePercentage(Int value, Int percentage) -> Int`
+- [ ] `DecimalDesk.CalculatePercentageChange` — `Public Function CalculatePercentageChange(Int oldValue, Int newValue) -> Int`
+- [ ] `DecimalDesk.CalculateInstallment` — `Public Function CalculateInstallment(Int principal, Int rate, Int periods) -> Int`
+- [ ] `DecimalDesk.PresentValue` — `Public Function PresentValue(Int futureValue, Int rate, Int periods) -> Int`
+- [ ] `DecimalDesk.FutureValue` — `Public Function FutureValue(Int presentValue, Int rate, Int periods) -> Int`
+- [ ] `DecimalDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `DecimalDesk.DivideScaled` — `Private Function DivideScaled(Int value, Int divisor) -> Int`
+- [ ] `DecimalDesk.Digit` — `Private Function Digit(String piece) -> Int`
+
+## Robix.Delegates
+
+28 declarations. 22 public.
+
+- [ ] `DelegateDesk.Constructor` — `Public Constructor()`
+- [ ] `DelegateDesk.Create` — `Public Function Create(String delegateName, Int delegateKind, Int operation, Int boundValue) -> Int`
+- [ ] `DelegateDesk.CreateAsync` — `Public Function CreateAsync(String delegateName, Int operation, Int boundValue) -> Int`
+- [ ] `DelegateDesk.Bind` — `Public Function Bind(Int slot, Int boundValue) -> Int`
+- [ ] `DelegateDesk.Invoke` — `Public Function Invoke(Int slot, Int argument) -> Int`
+- [ ] `DelegateDesk.InvokeAsync` — `Public Function InvokeAsync(Int slot, Int argument) -> Int`
+- [ ] `DelegateDesk.Dynamic` — `Public Function Dynamic(Int slot, Int argument) -> Int`
+- [ ] `DelegateDesk.Combine` — `Public Function Combine(Int left, Int right) -> Int`
+- [ ] `DelegateDesk.Remove` — `Public Function Remove(Int slot, Int target) -> Int`
+- [ ] `DelegateDesk.Clear` — `Public Function Clear(Int slot) -> Int`
+- [ ] `DelegateDesk.Size` — `Public Function Size(Int slot) -> Int`
+- [ ] `DelegateDesk.At` — `Public Function At(Int slot, Int index) -> Int`
+- [ ] `DelegateDesk.TypeName` — `Public Function TypeName(Int slot) -> String`
+- [ ] `DelegateDesk.Target` — `Public Function Target(Int slot) -> Int`
+- [ ] `DelegateDesk.Method` — `Public Function Method(Int slot) -> String`
+- [ ] `DelegateDesk.Calls` — `Public Function Calls(Int slot) -> Int`
+- [ ] `DelegateDesk.IsMulticast` — `Public Function IsMulticast(Int slot) -> Int`
+- [ ] `DelegateDesk.SetOption` — `Public Function SetOption(Int slot, Int flag) -> Int`
+- [ ] `DelegateDesk.Option` — `Public Function Option(Int slot) -> Int`
+- [ ] `DelegateDesk.LastNote` — `Public Function LastNote() -> Int`
+- [ ] `DelegateDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `DelegateDesk.Stats` — `Public Function Stats() -> String`
+- [ ] `DelegateDesk.Arm` — `Private Function Arm(String delegateName, Int delegateKind, Int operation, Int boundValue) -> Int`
+- [ ] `DelegateDesk.Apply` — `Private Function Apply(Int slot, Int argument) -> Int`
+- [ ] `DelegateDesk.Child` — `Private Function Child(Int slot, Int index) -> Int`
+- [ ] `DelegateDesk.Known` — `Private Function Known(Int slot) -> Int`
+- [ ] `DelegateDesk.Claim` — `Private Function Claim() -> Int`
+- [ ] `DelegateDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Diagnostics
+
+37 declarations. 27 public.
+
+- [ ] `DiagnosticLog.Constructor` — `Public Constructor()`
+- [ ] `DiagnosticLog.Configure` — `Public Function Configure(String name) -> String`
+- [ ] `DiagnosticLog.Info` — `Public Function Info(String code, String message, String fileName, Int line, Int column) -> Int`
+- [ ] `DiagnosticLog.Warning` — `Public Function Warning(String code, String message, String fileName, Int line, Int column) -> Int`
+- [ ] `DiagnosticLog.Error` — `Public Function Error(String code, String message, String fileName, Int line, Int column) -> Int`
+- [ ] `DiagnosticLog.Critical` — `Public Function Critical(String code, String message, String fileName, Int line, Int column) -> Int`
+- [ ] `DiagnosticLog.Count` — `Public Function Count() -> Int`
+- [ ] `DiagnosticLog.CountLevel` — `Public Function CountLevel(Int level) -> Int`
+- [ ] `DiagnosticLog.At` — `Public Function At(Int index) -> String`
+- [ ] `DiagnosticLog.Snapshot` — `Public Function Snapshot() -> String`
+- [ ] `DiagnosticLog.Clear` — `Public Function Clear() -> Int`
+- [ ] `DiagnosticLog.Enter` — `Public Function Enter(String name, String fileName, Int line) -> Int`
+- [ ] `DiagnosticLog.Leave` — `Public Function Leave() -> Int`
+- [ ] `DiagnosticLog.Depth` — `Public Function Depth() -> Int`
+- [ ] `DiagnosticLog.Current` — `Public Function Current() -> String`
+- [ ] `DiagnosticLog.Caller` — `Public Function Caller() -> String`
+- [ ] `DiagnosticLog.Trace` — `Public Function Trace() -> String`
+- [ ] `DiagnosticLog.RuntimeText` — `Public Function RuntimeText() -> String`
+- [ ] `DiagnosticLog.ArgumentCount` — `Public Function ArgumentCount() -> Int`
+- [ ] `DiagnosticLog.Failure` — `Public Function Failure() -> String`
+- [ ] `DiagnosticLog.OpenSource` — `Public Function OpenSource(String name) -> Int`
+- [ ] `DiagnosticLog.Listen` — `Public Function Listen(String source, String listener) -> Int`
+- [ ] `DiagnosticLog.Ignore` — `Public Function Ignore(String source, String listener) -> Int`
+- [ ] `DiagnosticLog.Write` — `Public Function Write(String source, String code, String message) -> Int`
+- [ ] `DiagnosticLog.Heard` — `Public Function Heard() -> String`
+- [ ] `DiagnosticLog.ListenerCount` — `Public Function ListenerCount() -> Int`
+- [ ] `DiagnosticLog.Metrics` — `Public Function Metrics() -> String`
+- [ ] `DiagnosticLog.Report` — `Private Function Report(Int level, String code, String message, String fileName, Int line, Int column) -> Int`
+- [ ] `DiagnosticLog.LevelName` — `Private Function LevelName(Int level) -> String`
+- [ ] `DiagnosticLog.LevelDigit` — `Private Function LevelDigit(Int level) -> String`
+- [ ] `DiagnosticLog.Number` — `Private Function Number(String text) -> Int`
+- [ ] `DiagnosticLog.DropLast` — `Private Function DropLast(String text) -> String`
+- [ ] `DiagnosticLog.Pieces` — `Private Function Pieces(String text) -> Int`
+- [ ] `DiagnosticLog.Piece` — `Private Function Piece(String text, Int position) -> String`
+- [ ] `DiagnosticLog.Field` — `Private Function Field(String record, Int position) -> String`
+- [ ] `DiagnosticLog.CharAt` — `Private Function CharAt(String text, Int index) -> String`
+- [ ] `DiagnosticLog.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Events
+
+43 declarations. 35 public.
+
+- [ ] `EventDesk.Constructor` — `Public Constructor()`
+- [ ] `EventDesk.Open` — `Public Function Open(String eventName) -> Int`
+- [ ] `EventDesk.Subscribe` — `Public Function Subscribe(Int eventSlot, String listenerName, Int listenerRank) -> Int`
+- [ ] `EventDesk.Register` — `Public Function Register(Int eventSlot, String listenerName, Int listenerRank) -> Int`
+- [ ] `EventDesk.Once` — `Public Function Once(Int eventSlot, String listenerName) -> Int`
+- [ ] `EventDesk.Remove` — `Public Function Remove(Int listenerSlot) -> Int`
+- [ ] `EventDesk.Emit` — `Public Function Emit(Int eventSlot, Int payload) -> Int`
+- [ ] `EventDesk.Fire` — `Public Function Fire(Int eventSlot, Int payload) -> Int`
+- [ ] `EventDesk.Dispatch` — `Public Function Dispatch(Int eventSlot, Int payload) -> Int`
+- [ ] `EventDesk.Publish` — `Public Function Publish(Int eventSlot, Int payload) -> Int`
+- [ ] `EventDesk.DispatchAsync` — `Public Function DispatchAsync(Int eventSlot, Int payload) -> Int`
+- [ ] `EventDesk.Broadcast` — `Public Function Broadcast(Int payload) -> Int`
+- [ ] `EventDesk.HasListeners` — `Public Function HasListeners(Int eventSlot) -> Int`
+- [ ] `EventDesk.ListenerCount` — `Public Function ListenerCount(Int eventSlot) -> Int`
+- [ ] `EventDesk.ListenerAt` — `Public Function ListenerAt(Int eventSlot, Int index) -> String`
+- [ ] `EventDesk.Last` — `Public Function Last(Int eventSlot) -> Int`
+- [ ] `EventDesk.LastListener` — `Public Function LastListener() -> String`
+- [ ] `EventDesk.Calls` — `Public Function Calls(Int listenerSlot) -> Int`
+- [ ] `EventDesk.Pause` — `Public Function Pause() -> Int`
+- [ ] `EventDesk.Resume` — `Public Function Resume() -> Int`
+- [ ] `EventDesk.Flush` — `Public Function Flush() -> Int`
+- [ ] `EventDesk.Depth` — `Public Function Depth() -> Int`
+- [ ] `EventDesk.ClearListeners` — `Public Function ClearListeners(Int eventSlot) -> Int`
+- [ ] `EventDesk.ClearAll` — `Public Function ClearAll() -> Int`
+- [ ] `EventDesk.SetFilter` — `Public Function SetFilter(Int minimum) -> Int`
+- [ ] `EventDesk.SetTransform` — `Public Function SetTransform(Int addend) -> Int`
+- [ ] `EventDesk.SetMiddleware` — `Public Function SetMiddleware(Int enabled) -> Int`
+- [ ] `EventDesk.SetRoute` — `Public Function SetRoute(Int eventSlot, Int channel) -> Int`
+- [ ] `EventDesk.Route` — `Public Function Route(Int eventSlot) -> Int`
+- [ ] `EventDesk.SetContext` — `Public Function SetContext(String name) -> Int`
+- [ ] `EventDesk.Context` — `Public Function Context() -> String`
+- [ ] `EventDesk.WaitFor` — `Public Function WaitFor(Int eventSlot) -> Int`
+- [ ] `EventDesk.Meta` — `Public Function Meta(Int eventSlot) -> String`
+- [ ] `EventDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `EventDesk.Stats` — `Public Function Stats() -> String`
+- [ ] `EventDesk.Bind` — `Private Function Bind(Int eventSlot, String listenerName, Int listenerRank, Int oneShot) -> Int`
+- [ ] `EventDesk.Accept` — `Private Function Accept(Int eventSlot, Int payload) -> Int`
+- [ ] `EventDesk.Deliver` — `Private Function Deliver(Int eventSlot, Int payload) -> Int`
+- [ ] `EventDesk.KnownEvent` — `Private Function KnownEvent(Int slot) -> Int`
+- [ ] `EventDesk.KnownListener` — `Private Function KnownListener(Int slot) -> Int`
+- [ ] `EventDesk.ClaimEvent` — `Private Function ClaimEvent() -> Int`
+- [ ] `EventDesk.ClaimListener` — `Private Function ClaimListener() -> Int`
+- [ ] `EventDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Exceptions
+
+23 declarations. 22 public.
+
+- [ ] `FaultDesk.Constructor` — `Public Constructor()`
+- [ ] `FaultDesk.Known` — `Public Function Known(String name) -> Int`
+- [ ] `FaultDesk.ThrowIf` — `Public Function ThrowIf(Int condition, String name, String text) -> Int`
+- [ ] `FaultDesk.ThrowIfNull` — `Public Function ThrowIfNull(String text) -> Int`
+- [ ] `FaultDesk.Prepare` — `Public Function Prepare(String name, String text) -> Int`
+- [ ] `FaultDesk.RaiseWithInner` — `Public Function RaiseWithInner(String name, String text, String cause, String causeText) -> Int`
+- [ ] `FaultDesk.Enter` — `Public Function Enter(String name, String fileName, Int line) -> Int`
+- [ ] `FaultDesk.Kind` — `Public Function Kind() -> String`
+- [ ] `FaultDesk.Message` — `Public Function Message() -> String`
+- [ ] `FaultDesk.Inner` — `Public Function Inner() -> String`
+- [ ] `FaultDesk.Chain` — `Public Function Chain() -> String`
+- [ ] `FaultDesk.Info` — `Public Function Info() -> String`
+- [ ] `FaultDesk.Stack` — `Public Function Stack() -> String`
+- [ ] `FaultDesk.Capture` — `Public Function Capture() -> Int`
+- [ ] `FaultDesk.Restore` — `Public Function Restore() -> Int`
+- [ ] `FaultDesk.IsCancellation` — `Public Function IsCancellation() -> Int`
+- [ ] `FaultDesk.IsRecoverable` — `Public Function IsRecoverable() -> Int`
+- [ ] `FaultDesk.Handle` — `Public Function Handle(String filter) -> Int`
+- [ ] `FaultDesk.NoteCleanup` — `Public Function NoteCleanup() -> Int`
+- [ ] `FaultDesk.Cleaned` — `Public Function Cleaned() -> Int`
+- [ ] `FaultDesk.WasHandled` — `Public Function WasHandled() -> Int`
+- [ ] `FaultDesk.Error` — `Public Function Error() -> String`
+- [ ] `FaultDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Functions
+
+36 declarations. 31 public.
+
+- [ ] `Functions.Note` — `Public Function Note(String text) -> Void`
+- [ ] `Functions.ApplyFree` — `Public Function ApplyFree(String op, Int value) -> Int`
+- [ ] `Functions.ApplyFree2` — `Public Function ApplyFree2(String op, Int left, Int right) -> Int`
+- [ ] `Functions.AddPair` — `Public Function AddPair(Int left, Int right) -> Int`
+- [ ] `Toolbox.Constructor` — `Public Constructor()`
+- [ ] `Toolbox.Invoke` — `Public Function Invoke(String op, Int value) -> Int`
+- [ ] `Toolbox.Invoke2` — `Public Function Invoke2(String op, Int left, Int right) -> Int`
+- [ ] `Toolbox.Pipe` — `Public Function Pipe(Int value, String first, String second) -> Int`
+- [ ] `Toolbox.Compose` — `Public Function Compose(String outer, String inner, Int value) -> Int`
+- [ ] `Toolbox.Chain` — `Public Function Chain(Int value, String first, String second, String third) -> Int`
+- [ ] `Toolbox.Bind` — `Public Function Bind(String op, Int left) -> Int`
+- [ ] `Toolbox.CallBound` — `Public Function CallBound(Int right) -> Int`
+- [ ] `Toolbox.Curry` — `Public Function Curry(String op, Int left) -> Int`
+- [ ] `Toolbox.Uncurry` — `Public Function Uncurry(Int right) -> Int`
+- [ ] `Toolbox.Memoize` — `Public Function Memoize(String op, Int value) -> Int`
+- [ ] `Toolbox.Once` — `Public Function Once(String op, Int value) -> Int`
+- [ ] `Toolbox.Throttle` — `Public Function Throttle(String op, Int value, Int tick, Int gap) -> Int`
+- [ ] `Toolbox.Debounce` — `Public Function Debounce(String op, Int value, Int tick, Int gap) -> Int`
+- [ ] `Toolbox.Flush` — `Public Function Flush(Int tick) -> Int`
+- [ ] `Toolbox.Signature` — `Public Function Signature(String op) -> String`
+- [ ] `Toolbox.Parameters` — `Public Function Parameters(String op) -> String`
+- [ ] `Toolbox.ReturnType` — `Public Function ReturnType(String op) -> String`
+- [ ] `Toolbox.FunctionName` — `Public Function FunctionName(String op) -> String`
+- [ ] `Toolbox.Metadata` — `Public Function Metadata(String op) -> String`
+- [ ] `Toolbox.Calls` — `Public Function Calls() -> Int`
+- [ ] `Toolbox.Error` — `Public Function Error() -> String`
+- [ ] `Toolbox.Evaluate` — `Public Function Evaluate(String expression) -> Int`
+- [ ] `Toolbox.Visit` — `Public Function Visit(String expression) -> Int`
+- [ ] `Toolbox.Transform` — `Public Function Transform(String expression, String from, String to) -> String`
+- [ ] `Toolbox.Combine` — `Public Function Combine(String leftOp, String rightOp, Int value) -> String`
+- [ ] `Toolbox.Kind` — `Private Function Kind(String op) -> String`
+- [ ] `Toolbox.Token` — `Private Function Token(String expression, Int position) -> String`
+- [ ] `Toolbox.IsNumber` — `Private Function IsNumber(String token) -> Int`
+- [ ] `Toolbox.Number` — `Private Function Number(String token) -> Int`
+- [ ] `Toolbox.IntText` — `Private Function IntText(Int value) -> String`
+- [ ] `Toolbox.InvokeAsync` — `Public Async Function InvokeAsync(String op, Int value) -> Task<Int>`
+
+## Robix.Generics
+
+25 declarations. 20 public.
+
+- [ ] `GenericDesk.Constructor` — `Public Constructor()`
+- [ ] `GenericDesk.RegisterType` — `Public Function RegisterType(String typeName, Int typeShape, Int construct, String interfaceName) -> Int`
+- [ ] `GenericDesk.RegisterDefinition` — `Public Function RegisterDefinition(String definitionName, Int parameters) -> Int`
+- [ ] `GenericDesk.SetParameter` — `Public Function SetParameter(Int definition, Int index, String paramName, Int variance, String constraint) -> Int`
+- [ ] `GenericDesk.RemoveConstraint` — `Public Function RemoveConstraint(Int definition, Int index) -> Int`
+- [ ] `GenericDesk.Close` — `Public Function Close(Int definition, String first, String second) -> Int`
+- [ ] `GenericDesk.Infer` — `Public Function Infer(Int definition, String first, String second) -> Int`
+- [ ] `GenericDesk.Text` — `Public Function Text(Int closedSlot) -> String`
+- [ ] `GenericDesk.Validate` — `Public Function Validate(String typeName, String constraint) -> Int`
+- [ ] `GenericDesk.RegisterMethod` — `Public Function RegisterMethod(String methodName, Int definition, String returnType) -> Int`
+- [ ] `GenericDesk.MethodText` — `Public Function MethodText(Int methodSlot, Int closedSlot) -> String`
+- [ ] `GenericDesk.Variance` — `Public Function Variance(Int definition, Int index) -> Int`
+- [ ] `GenericDesk.VarianceName` — `Public Function VarianceName(Int definition, Int index) -> String`
+- [ ] `GenericDesk.IsCovariant` — `Public Function IsCovariant(Int definition, Int index) -> Int`
+- [ ] `GenericDesk.IsContravariant` — `Public Function IsContravariant(Int definition, Int index) -> Int`
+- [ ] `GenericDesk.IsInvariant` — `Public Function IsInvariant(Int definition, Int index) -> Int`
+- [ ] `GenericDesk.SetContext` — `Public Function SetContext(String name) -> Int`
+- [ ] `GenericDesk.Context` — `Public Function Context() -> String`
+- [ ] `GenericDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `GenericDesk.Stats` — `Public Function Stats() -> String`
+- [ ] `GenericDesk.Satisfies` — `Private Function Satisfies(String typeName, String constraint) -> Int`
+- [ ] `GenericDesk.FindType` — `Private Function FindType(String typeName) -> Int`
+- [ ] `GenericDesk.Claim` — `Private Function Claim(Array<Int> flags, Int kind) -> Int`
+- [ ] `GenericDesk.Known` — `Private Function Known(Array<Int> flags, Int slot) -> Int`
+- [ ] `GenericDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Gradient
+
+13 declarations. 10 public.
+
+- [ ] `GradientDesk.Constructor` — `Public Constructor()`
+- [ ] `GradientDesk.Stop` — `Public Function Stop(Int position, Int r, Int g, Int b) -> Int`
+- [ ] `GradientDesk.At` — `Public Function At(Int position) -> Int`
+- [ ] `GradientDesk.Linear` — `Public Function Linear(Int r, Int g, Int b, Int otherR, Int otherG, Int otherB, Int position) -> Int`
+- [ ] `GradientDesk.Rainbow` — `Public Function Rainbow(Int position) -> Int`
+- [ ] `GradientDesk.Clear` — `Public Function Clear() -> Int`
+- [ ] `GradientDesk.Red` — `Public Function Red() -> Int`
+- [ ] `GradientDesk.Green` — `Public Function Green() -> Int`
+- [ ] `GradientDesk.Blue` — `Public Function Blue() -> Int`
+- [ ] `GradientDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `GradientDesk.Blend` — `Private Function Blend(Int r, Int g, Int b, Int otherR, Int otherG, Int otherB, Int position) -> Int`
+- [ ] `GradientDesk.Paint` — `Private Function Paint(Int r, Int g, Int b) -> Int`
+- [ ] `GradientDesk.Clamp` — `Private Function Clamp(Int channel) -> Int`
+
+## Robix.Host
+
+9 declarations. 8 public.
+
+- [ ] `Host.ClockMillis` — `Private Extern Function ClockMillis() -> Int`
+- [ ] `HostDesk.Constructor` — `Public Constructor()`
+- [ ] `HostDesk.WriteText` — `Public Function WriteText(String path, String body) -> Int`
+- [ ] `HostDesk.ReadText` — `Public Function ReadText(String path) -> String`
+- [ ] `HostDesk.SampleRead` — `Public Function SampleRead() -> String`
+- [ ] `HostDesk.Find` — `Public Function Find(String text, String pattern) -> Int`
+- [ ] `HostDesk.Clock` — `Public Function Clock() -> Int`
+- [ ] `HostDesk.Run` — `Public Function Run(String command) -> Int`
+- [ ] `HostDesk.Start` — `Public Function Start(String name) -> Int`
+
+## Robix.Interfaces
+
+33 declarations. 31 public.
+
+- [ ] `IDisposable.Dispose` — `Public Function Dispose() -> Void`
+- [ ] `IAsyncDisposable.DisposeAsync` — `Public Async Function DisposeAsync() -> Task<Void>`
+- [ ] `IComparable.CompareTo` — `Public Function CompareTo(T other) -> Int`
+- [ ] `IEquatable.Equals` — `Public Function Equals(T other) -> Int`
+- [ ] `IEnumerable.GetEnumerator` — `Public Function GetEnumerator() -> Int`
+- [ ] `IEnumerator.Current` — `Public Function Current() -> T`
+- [ ] `IEnumerator.MoveNext` — `Public Function MoveNext() -> Int`
+- [ ] `IEnumerator.Reset` — `Public Function Reset() -> Void`
+- [ ] `IAsyncEnumerable.GetAsyncEnumerator` — `Public Function GetAsyncEnumerator(Int token) -> Int`
+- [ ] `IAsyncEnumerator.Current` — `Public Function Current() -> T`
+- [ ] `IAsyncEnumerator.MoveNextAsync` — `Public Async Function MoveNextAsync() -> Task<Int>`
+- [ ] `IAsyncEnumerator.DisposeAsync` — `Public Async Function DisposeAsync() -> Task<Void>`
+- [ ] `ICloneable.Clone` — `Public Function Clone() -> T`
+- [ ] `IValidator.Validate` — `Public Function Validate(T value) -> Int`
+- [ ] `IFactory.Create` — `Public Function Create() -> T`
+- [ ] `IntCursor.Constructor` — `Public Constructor()`
+- [ ] `IntCursor.Store` — `Public Function Store(Int value) -> Int`
+- [ ] `IntCursor.GetEnumerator` — `Public Function GetEnumerator() -> Int`
+- [ ] `IntCursor.GetAsyncEnumerator` — `Public Function GetAsyncEnumerator(Int token) -> Int`
+- [ ] `IntCursor.MoveNext` — `Public Function MoveNext() -> Int`
+- [ ] `IntCursor.MoveNextAsync` — `Public Async Function MoveNextAsync() -> Task<Int>`
+- [ ] `IntCursor.Current` — `Public Function Current() -> Int`
+- [ ] `IntCursor.Reset` — `Public Function Reset() -> Void`
+- [ ] `IntCursor.CompareTo` — `Public Function CompareTo(Int other) -> Int`
+- [ ] `IntCursor.Equals` — `Public Function Equals(Int other) -> Int`
+- [ ] `IntCursor.Clone` — `Public Function Clone() -> Int`
+- [ ] `IntCursor.Validate` — `Public Function Validate(Int value) -> Int`
+- [ ] `IntCursor.Create` — `Public Function Create() -> Int`
+- [ ] `IntCursor.Dispose` — `Public Function Dispose() -> Void`
+- [ ] `IntCursor.DisposeAsync` — `Public Async Function DisposeAsync() -> Task<Void>`
+- [ ] `IntCursor.Item` — `Private Function Item() -> Int`
+- [ ] `IntCursor.Step` — `Private Function Step() -> Int`
+- [ ] `IntCursor.Disposed` — `Public Function Disposed() -> Int`
+
+## Robix.Iteration
+
+28 declarations. 27 public.
+
+- [ ] `Walk.Constructor` — `Public Constructor()`
+- [ ] `Walk.Store` — `Public Function Store(Int value) -> Int`
+- [ ] `Walk.Load` — `Public Function Load(Array<Int> source) -> Int`
+- [ ] `Walk.Length` — `Public Function Length() -> Int`
+- [ ] `Walk.At` — `Public Function At(Int slot) -> Int`
+- [ ] `Walk.Configure` — `Public Function Configure(String name) -> String`
+- [ ] `Walk.Next` — `Public Function Next() -> Int`
+- [ ] `Walk.Current` — `Public Function Current() -> Int`
+- [ ] `Walk.HasNext` — `Public Function HasNext() -> Int`
+- [ ] `Walk.Reset` — `Public Function Reset() -> Int`
+- [ ] `Walk.Dispose` — `Public Function Dispose() -> Int`
+- [ ] `Walk.State` — `Public Function State() -> String`
+- [ ] `Walk.Copy` — `Public Function Copy() -> Walk`
+- [ ] `Walk.Take` — `Public Function Take(Int amount) -> Walk`
+- [ ] `Walk.Skip` — `Public Function Skip(Int amount) -> Walk`
+- [ ] `Walk.TakeWhile` — `Public Function TakeWhile(Int limitValue) -> Walk`
+- [ ] `Walk.SkipWhile` — `Public Function SkipWhile(Int limitValue) -> Walk`
+- [ ] `Walk.Reversed` — `Public Function Reversed() -> Walk`
+- [ ] `Walk.EnableCycle` — `Public Function EnableCycle() -> Int`
+- [ ] `Walk.Peek` — `Public Function Peek() -> Int`
+- [ ] `Walk.ZipText` — `Public Function ZipText(Walk other) -> String`
+- [ ] `Walk.EnumerateText` — `Public Function EnumerateText() -> String`
+- [ ] `Walk.EnableBuffer` — `Public Function EnableBuffer() -> Int`
+- [ ] `Walk.Fills` — `Public Function Fills() -> Int`
+- [ ] `Walk.Unbounded` — `Public Function Unbounded(Int start) -> Int`
+- [ ] `Walk.Cap` — `Public Function Cap(Int amount) -> Int`
+- [ ] `Walk.IntText` — `Private Function IntText(Int value) -> String`
+- [ ] `Walk.ReadAsync` — `Public Async Function ReadAsync(Walk source) -> Task<Int>`
+
+## Robix.Logging
+
+8 declarations. 7 public.
+
+- [ ] `LogDesk.Constructor` — `Public Constructor()`
+- [ ] `LogDesk.SetLevel` — `Public Function SetLevel(Int level) -> Int`
+- [ ] `LogDesk.Accept` — `Public Function Accept(Int level, String message) -> Int`
+- [ ] `LogDesk.Last` — `Public Function Last() -> String`
+- [ ] `LogDesk.Kept` — `Public Function Kept() -> Int`
+- [ ] `LogDesk.Dropped` — `Public Function Dropped() -> Int`
+- [ ] `LogDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `LogDesk.LevelName` — `Private Function LevelName(Int level) -> String`
+
+## Robix.Math
+
+88 declarations. 85 public.
+
+- [ ] `MathDesk.Constructor` — `Public Constructor()`
+- [ ] `MathDesk.Pi` — `Public Function Pi() -> Float`
+- [ ] `MathDesk.E` — `Public Function E() -> Float`
+- [ ] `MathDesk.Tau` — `Public Function Tau() -> Float`
+- [ ] `MathDesk.Phi` — `Public Function Phi() -> Float`
+- [ ] `MathDesk.Sqrt2` — `Public Function Sqrt2() -> Float`
+- [ ] `MathDesk.Sqrt3` — `Public Function Sqrt3() -> Float`
+- [ ] `MathDesk.Ln2` — `Public Function Ln2() -> Float`
+- [ ] `MathDesk.Ln10` — `Public Function Ln10() -> Float`
+- [ ] `MathDesk.Log2E` — `Public Function Log2E() -> Float`
+- [ ] `MathDesk.Log10E` — `Public Function Log10E() -> Float`
+- [ ] `MathDesk.Infinity` — `Public Function Infinity() -> Float`
+- [ ] `MathDesk.NegativeInfinity` — `Public Function NegativeInfinity() -> Float`
+- [ ] `MathDesk.NaN` — `Public Function NaN() -> Float`
+- [ ] `MathDesk.Epsilon` — `Public Function Epsilon() -> Float`
+- [ ] `MathDesk.Abs` — `Public Function Abs(Float value) -> Float`
+- [ ] `MathDesk.Sign` — `Public Function Sign(Float value) -> Int`
+- [ ] `MathDesk.Negate` — `Public Function Negate(Float value) -> Float`
+- [ ] `MathDesk.CopySign` — `Public Function CopySign(Float value, Float sign) -> Float`
+- [ ] `MathDesk.Min` — `Public Function Min(Float left, Float right) -> Float`
+- [ ] `MathDesk.Max` — `Public Function Max(Float left, Float right) -> Float`
+- [ ] `MathDesk.MinOf` — `Public Function MinOf(Float first, Float second, Float third) -> Float`
+- [ ] `MathDesk.MaxOf` — `Public Function MaxOf(Float first, Float second, Float third) -> Float`
+- [ ] `MathDesk.Clamp` — `Public Function Clamp(Float value, Float low, Float high) -> Float`
+- [ ] `MathDesk.Clamp01` — `Public Function Clamp01(Float value) -> Float`
+- [ ] `MathDesk.Saturate` — `Public Function Saturate(Float value) -> Float`
+- [ ] `MathDesk.Lerp` — `Public Function Lerp(Float start, Float end, Float amount) -> Float`
+- [ ] `MathDesk.InverseLerp` — `Public Function InverseLerp(Float start, Float end, Float value) -> Float`
+- [ ] `MathDesk.Remap` — `Public Function Remap(Float value, Float oldMin, Float oldMax, Float newMin, Float newMax) -> Float`
+- [ ] `MathDesk.Pow` — `Public Function Pow(Float value, Int exponent) -> Float`
+- [ ] `MathDesk.Sqrt` — `Public Function Sqrt(Float value) -> Float`
+- [ ] `MathDesk.Cbrt` — `Public Function Cbrt(Float value) -> Float`
+- [ ] `MathDesk.Root` — `Public Function Root(Float value, Int degree) -> Float`
+- [ ] `MathDesk.Hypot` — `Public Function Hypot(Float x, Float y) -> Float`
+- [ ] `MathDesk.Hypot3` — `Public Function Hypot3(Float x, Float y, Float z) -> Float`
+- [ ] `MathDesk.Square` — `Public Function Square(Float value) -> Float`
+- [ ] `MathDesk.Cube` — `Public Function Cube(Float value) -> Float`
+- [ ] `MathDesk.Reciprocal` — `Public Function Reciprocal(Float value) -> Float`
+- [ ] `MathDesk.Exp` — `Public Function Exp(Float value) -> Float`
+- [ ] `MathDesk.Exp2` — `Public Function Exp2(Int exponent) -> Float`
+- [ ] `MathDesk.Expm1` — `Public Function Expm1(Float value) -> Float`
+- [ ] `MathDesk.Log` — `Public Function Log(Float value) -> Float`
+- [ ] `MathDesk.Log2` — `Public Function Log2(Float value) -> Float`
+- [ ] `MathDesk.Log10` — `Public Function Log10(Float value) -> Float`
+- [ ] `MathDesk.Log1p` — `Public Function Log1p(Float value) -> Float`
+- [ ] `MathDesk.LogBase` — `Public Function LogBase(Float value, Float radix) -> Float`
+- [ ] `MathDesk.Floor` — `Public Function Floor(Float value) -> Float`
+- [ ] `MathDesk.Ceiling` — `Public Function Ceiling(Float value) -> Float`
+- [ ] `MathDesk.Truncate` — `Public Function Truncate(Float value) -> Float`
+- [ ] `MathDesk.Round` — `Public Function Round(Float value) -> Float`
+- [ ] `MathDesk.RoundToEven` — `Public Function RoundToEven(Float value) -> Float`
+- [ ] `MathDesk.RoundAwayFromZero` — `Public Function RoundAwayFromZero(Float value) -> Float`
+- [ ] `MathDesk.RoundToDigits` — `Public Function RoundToDigits(Float value, Int digits) -> Float`
+- [ ] `MathDesk.RoundToMultiple` — `Public Function RoundToMultiple(Float value, Float multiple) -> Float`
+- [ ] `MathDesk.FractionalPart` — `Public Function FractionalPart(Float value) -> Float`
+- [ ] `MathDesk.IntegerPart` — `Public Function IntegerPart(Float value) -> Float`
+- [ ] `MathDesk.Equals` — `Public Function Equals(Float left, Float right) -> Int`
+- [ ] `MathDesk.NearlyEquals` — `Public Function NearlyEquals(Float left, Float right, Float span) -> Int`
+- [ ] `MathDesk.IsZero` — `Public Function IsZero(Float value, Float span) -> Int`
+- [ ] `MathDesk.IsPositive` — `Public Function IsPositive(Float value) -> Int`
+- [ ] `MathDesk.IsNegative` — `Public Function IsNegative(Float value) -> Int`
+- [ ] `MathDesk.IsFinite` — `Public Function IsFinite(Float value) -> Int`
+- [ ] `MathDesk.IsInfinite` — `Public Function IsInfinite(Float value) -> Int`
+- [ ] `MathDesk.IsNaN` — `Public Function IsNaN(Float value) -> Int`
+- [ ] `MathDesk.IsNormal` — `Public Function IsNormal(Float value) -> Int`
+- [ ] `MathDesk.InRange` — `Public Function InRange(Float value, Float low, Float high) -> Int`
+- [ ] `MathDesk.IsPowerOfTwo` — `Public Function IsPowerOfTwo(Int value) -> Int`
+- [ ] `MathDesk.Factorial` — `Public Function Factorial(Int value) -> Int`
+- [ ] `MathDesk.DoubleFactorial` — `Public Function DoubleFactorial(Int value) -> Int`
+- [ ] `MathDesk.Gcd` — `Public Function Gcd(Int left, Int right) -> Int`
+- [ ] `MathDesk.Lcm` — `Public Function Lcm(Int left, Int right) -> Int`
+- [ ] `MathDesk.Mod` — `Public Function Mod(Int left, Int right) -> Int`
+- [ ] `MathDesk.EuclideanMod` — `Public Function EuclideanMod(Int left, Int right) -> Int`
+- [ ] `MathDesk.DivRem` — `Public Function DivRem(Int left, Int right) -> Int`
+- [ ] `MathDesk.Remainder` — `Public Function Remainder() -> Int`
+- [ ] `MathDesk.Wrap` — `Public Function Wrap(Float value, Float low, Float high) -> Float`
+- [ ] `MathDesk.PingPong` — `Public Function PingPong(Float value, Float length) -> Float`
+- [ ] `MathDesk.Step` — `Public Function Step(Float edge, Float value) -> Float`
+- [ ] `MathDesk.SmoothStep` — `Public Function SmoothStep(Float edge0, Float edge1, Float value) -> Float`
+- [ ] `MathDesk.SmootherStep` — `Public Function SmootherStep(Float edge0, Float edge1, Float value) -> Float`
+- [ ] `MathDesk.SetTolerance` — `Public Function SetTolerance(Float value) -> Int`
+- [ ] `MathDesk.Tolerance` — `Public Function Tolerance() -> Float`
+- [ ] `MathDesk.SetPrecision` — `Public Function SetPrecision(Int value) -> Int`
+- [ ] `MathDesk.Precision` — `Public Function Precision() -> Int`
+- [ ] `MathDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `MathDesk.WholeRoot` — `Private Function WholeRoot(Int value, Int degree) -> Int`
+- [ ] `MathDesk.PowerInt` — `Private Function PowerInt(Int value, Int exponent) -> Int`
+- [ ] `MathDesk.LogCount` — `Private Function LogCount(Float value, Int radix) -> Float`
+
+## Robix.Math.Algebra
+
+54 declarations. 39 public.
+
+- [ ] `AlgebraDesk.Constructor` — `Public Constructor()`
+- [ ] `AlgebraDesk.Parse` — `Public Function Parse(String text) -> Int`
+- [ ] `AlgebraDesk.Create` — `Public Function Create(Int constant, Int linear, Int square, Int cubic) -> Int`
+- [ ] `AlgebraDesk.Format` — `Public Function Format(Int slot) -> String`
+- [ ] `AlgebraDesk.Eval` — `Public Function Eval(Int slot, Int x) -> Int`
+- [ ] `AlgebraDesk.Degree` — `Public Function Degree(Int slot) -> Int`
+- [ ] `AlgebraDesk.Plus` — `Public Function Plus(Int left, Int right) -> Int`
+- [ ] `AlgebraDesk.Minus` — `Public Function Minus(Int left, Int right) -> Int`
+- [ ] `AlgebraDesk.Times` — `Public Function Times(Int left, Int right) -> Int`
+- [ ] `AlgebraDesk.Differentiate` — `Public Function Differentiate(Int slot) -> Int`
+- [ ] `AlgebraDesk.Integrate` — `Public Function Integrate(Int slot) -> Int`
+- [ ] `AlgebraDesk.Factor` — `Public Function Factor(Int slot) -> String`
+- [ ] `AlgebraDesk.SolveLinear` — `Public Function SolveLinear(Int scale, Int constant) -> Int`
+- [ ] `AlgebraDesk.SolveQuadratic` — `Public Function SolveQuadratic(Int square, Int linear, Int constant) -> Int`
+- [ ] `AlgebraDesk.Root` — `Public Function Root(Int index) -> Int`
+- [ ] `AlgebraDesk.CheckSolution` — `Public Function CheckSolution(Int square, Int linear, Int constant, Int x) -> Int`
+- [ ] `AlgebraDesk.SolveSystem` — `Public Function SolveSystem(Int a1, Int b1, Int c1, Int a2, Int b2, Int c2) -> Int`
+- [ ] `AlgebraDesk.SolutionX` — `Public Function SolutionX() -> Int`
+- [ ] `AlgebraDesk.SolutionY` — `Public Function SolutionY() -> Int`
+- [ ] `AlgebraDesk.Fraction` — `Public Function Fraction(Int numerator, Int denominator) -> Int`
+- [ ] `AlgebraDesk.PlusFraction` — `Public Function PlusFraction(Int left, Int right) -> Int`
+- [ ] `AlgebraDesk.MinusFraction` — `Public Function MinusFraction(Int left, Int right) -> Int`
+- [ ] `AlgebraDesk.TimesFraction` — `Public Function TimesFraction(Int left, Int right) -> Int`
+- [ ] `AlgebraDesk.DivideFraction` — `Public Function DivideFraction(Int left, Int right) -> Int`
+- [ ] `AlgebraDesk.Numerator` — `Public Function Numerator(Int slot) -> Int`
+- [ ] `AlgebraDesk.Denominator` — `Public Function Denominator(Int slot) -> Int`
+- [ ] `AlgebraDesk.Decimal` — `Public Function Decimal(Int slot) -> Float`
+- [ ] `AlgebraDesk.PlusComplex` — `Public Function PlusComplex(Int r1, Int i1, Int r2, Int i2) -> Int`
+- [ ] `AlgebraDesk.TimesComplex` — `Public Function TimesComplex(Int r1, Int i1, Int r2, Int i2) -> Int`
+- [ ] `AlgebraDesk.Imag` — `Public Function Imag() -> Int`
+- [ ] `AlgebraDesk.IsGroup` — `Public Function IsGroup(String name) -> Int`
+- [ ] `AlgebraDesk.IsRing` — `Public Function IsRing(String name) -> Int`
+- [ ] `AlgebraDesk.IsField` — `Public Function IsField(String name) -> Int`
+- [ ] `AlgebraDesk.IsCommutative` — `Public Function IsCommutative(String name) -> Int`
+- [ ] `AlgebraDesk.IsAssociative` — `Public Function IsAssociative(String name) -> Int`
+- [ ] `AlgebraDesk.Identity` — `Public Function Identity(String name) -> Int`
+- [ ] `AlgebraDesk.Inverse` — `Public Function Inverse(Int value, String name) -> Int`
+- [ ] `AlgebraDesk.Holds` — `Public Function Holds(Int low, Int high, Int value) -> Int`
+- [ ] `AlgebraDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `AlgebraDesk.Combine` — `Private Function Combine(Int left, Int right, Int scale) -> Int`
+- [ ] `AlgebraDesk.Term` — `Private Function Term(Int coeff, Int power, Int first) -> String`
+- [ ] `AlgebraDesk.FactorSign` — `Private Function FactorSign(Int root) -> String`
+- [ ] `AlgebraDesk.WholeSqrt` — `Private Function WholeSqrt(Int value) -> Int`
+- [ ] `AlgebraDesk.PullNumber` — `Private Function PullNumber(String text) -> Int`
+- [ ] `AlgebraDesk.DigitValue` — `Private Function DigitValue(String piece) -> Int`
+- [ ] `AlgebraDesk.Coeff` — `Private Function Coeff(Int slot, Int power) -> Int`
+- [ ] `AlgebraDesk.Put` — `Private Function Put(Int slot, Int power, Int value) -> Int`
+- [ ] `AlgebraDesk.Clear` — `Private Function Clear(Int slot) -> Int`
+- [ ] `AlgebraDesk.GcdInt` — `Private Function GcdInt(Int left, Int right) -> Int`
+- [ ] `AlgebraDesk.Known` — `Private Function Known(Int slot) -> Int`
+- [ ] `AlgebraDesk.KnownFraction` — `Private Function KnownFraction(Int slot) -> Int`
+- [ ] `AlgebraDesk.Claim` — `Private Function Claim() -> Int`
+- [ ] `AlgebraDesk.ClaimFraction` — `Private Function ClaimFraction() -> Int`
+- [ ] `AlgebraDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Math.Arithmetic
+
+71 declarations. 63 public.
+
+- [ ] `ArithmeticDesk.Constructor` — `Public Constructor()`
+- [ ] `ArithmeticDesk.Plus` — `Public Function Plus(Int left, Int right) -> Int`
+- [ ] `ArithmeticDesk.Minus` — `Public Function Minus(Int left, Int right) -> Int`
+- [ ] `ArithmeticDesk.Times` — `Public Function Times(Int left, Int right) -> Int`
+- [ ] `ArithmeticDesk.Quotient` — `Public Function Quotient(Int left, Int right) -> Int`
+- [ ] `ArithmeticDesk.DivRem` — `Public Function DivRem(Int left, Int right) -> Int`
+- [ ] `ArithmeticDesk.Remainder` — `Public Function Remainder() -> Int`
+- [ ] `ArithmeticDesk.Modulo` — `Public Function Modulo(Int left, Int right) -> Int`
+- [ ] `ArithmeticDesk.Negate` — `Public Function Negate(Int value) -> Int`
+- [ ] `ArithmeticDesk.Increment` — `Public Function Increment(Int value) -> Int`
+- [ ] `ArithmeticDesk.Decrement` — `Public Function Decrement(Int value) -> Int`
+- [ ] `ArithmeticDesk.Power` — `Public Function Power(Int value, Int exponent) -> Int`
+- [ ] `ArithmeticDesk.Gcd` — `Public Function Gcd(Int left, Int right) -> Int`
+- [ ] `ArithmeticDesk.Extended` — `Public Function Extended(Int left, Int right) -> Int`
+- [ ] `ArithmeticDesk.BezoutX` — `Public Function BezoutX() -> Int`
+- [ ] `ArithmeticDesk.BezoutY` — `Public Function BezoutY() -> Int`
+- [ ] `ArithmeticDesk.Lcm` — `Public Function Lcm(Int left, Int right) -> Int`
+- [ ] `ArithmeticDesk.Coprime` — `Public Function Coprime(Int left, Int right) -> Int`
+- [ ] `ArithmeticDesk.Divides` — `Public Function Divides(Int value, Int divisor) -> Int`
+- [ ] `ArithmeticDesk.DivisorText` — `Public Function DivisorText(Int value) -> String`
+- [ ] `ArithmeticDesk.DivisorCount` — `Public Function DivisorCount(Int value) -> Int`
+- [ ] `ArithmeticDesk.DivisorSum` — `Public Function DivisorSum(Int value) -> Int`
+- [ ] `ArithmeticDesk.Perfect` — `Public Function Perfect(Int value) -> Int`
+- [ ] `ArithmeticDesk.Abundant` — `Public Function Abundant(Int value) -> Int`
+- [ ] `ArithmeticDesk.Deficient` — `Public Function Deficient(Int value) -> Int`
+- [ ] `ArithmeticDesk.Amicable` — `Public Function Amicable(Int left, Int right) -> Int`
+- [ ] `ArithmeticDesk.Prime` — `Public Function Prime(Int value) -> Int`
+- [ ] `ArithmeticDesk.NextPrime` — `Public Function NextPrime(Int value) -> Int`
+- [ ] `ArithmeticDesk.PreviousPrime` — `Public Function PreviousPrime(Int value) -> Int`
+- [ ] `ArithmeticDesk.PrimeCount` — `Public Function PrimeCount(Int limit) -> Int`
+- [ ] `ArithmeticDesk.PrimeText` — `Public Function PrimeText(Int limit) -> String`
+- [ ] `ArithmeticDesk.PrimeRange` — `Public Function PrimeRange(Int low, Int high) -> String`
+- [ ] `ArithmeticDesk.FactorText` — `Public Function FactorText(Int value) -> String`
+- [ ] `ArithmeticDesk.SmallestFactor` — `Public Function SmallestFactor(Int value) -> Int`
+- [ ] `ArithmeticDesk.LargestFactor` — `Public Function LargestFactor(Int value) -> Int`
+- [ ] `ArithmeticDesk.Miller` — `Public Function Miller(Int value, Int rounds) -> Int`
+- [ ] `ArithmeticDesk.Factorial` — `Public Function Factorial(Int value) -> Int`
+- [ ] `ArithmeticDesk.DoubleFactorial` — `Public Function DoubleFactorial(Int value) -> Int`
+- [ ] `ArithmeticDesk.Permute` — `Public Function Permute(Int value, Int taken) -> Int`
+- [ ] `ArithmeticDesk.Choose` — `Public Function Choose(Int value, Int taken) -> Int`
+- [ ] `ArithmeticDesk.Multi` — `Public Function Multi(Int value, Int first, Int second, Int third) -> Int`
+- [ ] `ArithmeticDesk.Catalan` — `Public Function Catalan(Int value) -> Int`
+- [ ] `ArithmeticDesk.StirlingFirst` — `Public Function StirlingFirst(Int value, Int cycles) -> Int`
+- [ ] `ArithmeticDesk.StirlingSecond` — `Public Function StirlingSecond(Int value, Int parts) -> Int`
+- [ ] `ArithmeticDesk.Bell` — `Public Function Bell(Int value) -> Int`
+- [ ] `ArithmeticDesk.Fibonacci` — `Public Function Fibonacci(Int value) -> Int`
+- [ ] `ArithmeticDesk.FibonacciText` — `Public Function FibonacciText(Int count) -> String`
+- [ ] `ArithmeticDesk.PascalText` — `Public Function PascalText(Int row) -> String`
+- [ ] `ArithmeticDesk.ModAdd` — `Public Function ModAdd(Int left, Int right, Int modulus) -> Int`
+- [ ] `ArithmeticDesk.ModSubtract` — `Public Function ModSubtract(Int left, Int right, Int modulus) -> Int`
+- [ ] `ArithmeticDesk.ModMultiply` — `Public Function ModMultiply(Int left, Int right, Int modulus) -> Int`
+- [ ] `ArithmeticDesk.ModPower` — `Public Function ModPower(Int value, Int exponent, Int modulus) -> Int`
+- [ ] `ArithmeticDesk.ModInverse` — `Public Function ModInverse(Int value, Int modulus) -> Int`
+- [ ] `ArithmeticDesk.ModDivide` — `Public Function ModDivide(Int left, Int right, Int modulus) -> Int`
+- [ ] `ArithmeticDesk.Congruence` — `Public Function Congruence(Int scale, Int target, Int modulus) -> Int`
+- [ ] `ArithmeticDesk.RemainderTheorem` — `Public Function RemainderTheorem(Int first, Int firstMod, Int second, Int secondMod) -> Int`
+- [ ] `ArithmeticDesk.ArithmeticTerms` — `Public Function ArithmeticTerms(Int first, Int difference, Int count) -> String`
+- [ ] `ArithmeticDesk.GeometricTerms` — `Public Function GeometricTerms(Int first, Int ratio, Int count) -> String`
+- [ ] `ArithmeticDesk.Term` — `Public Function Term(Int index) -> Int`
+- [ ] `ArithmeticDesk.Span` — `Public Function Span(Int start, Int end) -> Int`
+- [ ] `ArithmeticDesk.ArithmeticTotal` — `Public Function ArithmeticTotal(Int first, Int difference, Int count) -> Int`
+- [ ] `ArithmeticDesk.GeometricTotal` — `Public Function GeometricTotal(Int first, Int ratio, Int count) -> Int`
+- [ ] `ArithmeticDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `ArithmeticDesk.Proper` — `Private Function Proper(Int value) -> Int`
+- [ ] `ArithmeticDesk.Reduce` — `Private Function Reduce(Int value, Int modulus) -> Int`
+- [ ] `ArithmeticDesk.Probe` — `Private Function Probe(Int index) -> Int`
+- [ ] `ArithmeticDesk.Witness` — `Private Function Witness(Int probe, Int odd, Int shifts, Int value) -> Int`
+- [ ] `ArithmeticDesk.CycleCount` — `Private Function CycleCount(Int value, Int cycles) -> Int`
+- [ ] `ArithmeticDesk.PartitionCount` — `Private Function PartitionCount(Int value, Int parts) -> Int`
+- [ ] `ArithmeticDesk.Join` — `Private Function Join() -> String`
+- [ ] `ArithmeticDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Math.Calculus
+
+59 declarations. 57 public.
+
+- [ ] `CalculusDesk.Constructor` — `Public Constructor()`
+- [ ] `CalculusDesk.Evaluate` — `Public Function Evaluate(Int shape, Int x) -> Int`
+- [ ] `CalculusDesk.Differentiate` — `Public Function Differentiate(Int shape) -> Int`
+- [ ] `CalculusDesk.DerivativeAt` — `Public Function DerivativeAt(Int shape, Int point) -> Int`
+- [ ] `CalculusDesk.NthDerivative` — `Public Function NthDerivative(Int shape, Int point, Int derivativeOrder) -> Int`
+- [ ] `CalculusDesk.PartialDifferentiate` — `Public Function PartialDifferentiate(Int variable, Int x, Int y) -> Int`
+- [ ] `CalculusDesk.MixedPartialDerivative` — `Public Function MixedPartialDerivative(Int x, Int y) -> Int`
+- [ ] `CalculusDesk.Gradient` — `Public Function Gradient(Int x, Int y) -> Int`
+- [ ] `CalculusDesk.GradientY` — `Public Function GradientY() -> Int`
+- [ ] `CalculusDesk.Jacobian` — `Public Function Jacobian(Int x, Int y) -> Int`
+- [ ] `CalculusDesk.Hessian` — `Public Function Hessian(Int x, Int y) -> Int`
+- [ ] `CalculusDesk.NumericalDerivative` — `Public Function NumericalDerivative(Int shape, Int point, Int step) -> Int`
+- [ ] `CalculusDesk.CentralDifference` — `Public Function CentralDifference(Int shape, Int point, Int step) -> Int`
+- [ ] `CalculusDesk.ForwardDifference` — `Public Function ForwardDifference(Int shape, Int point, Int step) -> Int`
+- [ ] `CalculusDesk.BackwardDifference` — `Public Function BackwardDifference(Int shape, Int point, Int step) -> Int`
+- [ ] `CalculusDesk.Integrate` — `Public Function Integrate(Int shape) -> Int`
+- [ ] `CalculusDesk.DefiniteIntegrate` — `Public Function DefiniteIntegrate(Int shape, Int lower, Int upper) -> Int`
+- [ ] `CalculusDesk.IndefiniteIntegrate` — `Public Function IndefiniteIntegrate(Int shape, Int point) -> Int`
+- [ ] `CalculusDesk.DoubleIntegrate` — `Public Function DoubleIntegrate(Int width, Int height) -> Int`
+- [ ] `CalculusDesk.TripleIntegrate` — `Public Function TripleIntegrate(Int width, Int height, Int depth) -> Int`
+- [ ] `CalculusDesk.LineIntegrate` — `Public Function LineIntegrate(Int field, Int x, Int y, Int z) -> Int`
+- [ ] `CalculusDesk.SurfaceIntegrate` — `Public Function SurfaceIntegrate(Int field, Int width, Int height) -> Int`
+- [ ] `CalculusDesk.NumericalIntegrate` — `Public Function NumericalIntegrate(Int shape, Int lower, Int upper, Int intervals) -> Int`
+- [ ] `CalculusDesk.AdaptiveIntegrate` — `Public Function AdaptiveIntegrate(Int shape, Int lower, Int upper) -> Int`
+- [ ] `CalculusDesk.ImproperIntegrate` — `Public Function ImproperIntegrate(Int shape) -> Int`
+- [ ] `CalculusDesk.LimitAt` — `Public Function LimitAt(Int shape, Int point) -> Int`
+- [ ] `CalculusDesk.LeftLimit` — `Public Function LeftLimit(Int shape, Int point) -> Int`
+- [ ] `CalculusDesk.RightLimit` — `Public Function RightLimit(Int shape, Int point) -> Int`
+- [ ] `CalculusDesk.LimitAtInfinity` — `Public Function LimitAtInfinity(Int shape) -> Int`
+- [ ] `CalculusDesk.IsContinuous` — `Public Function IsContinuous(Int shape, Int point) -> Int`
+- [ ] `CalculusDesk.IsDifferentiable` — `Public Function IsDifferentiable(Int shape, Int point) -> Int`
+- [ ] `CalculusDesk.TaylorExpand` — `Public Function TaylorExpand(Int shape, Int point, Int seriesOrder) -> Int`
+- [ ] `CalculusDesk.MaclaurinExpand` — `Public Function MaclaurinExpand(Int shape, Int seriesOrder) -> Int`
+- [ ] `CalculusDesk.FourierExpand` — `Public Function FourierExpand(Int shape, Int period, Int terms) -> Int`
+- [ ] `CalculusDesk.EvaluateSeries` — `Public Function EvaluateSeries(Int x) -> Int`
+- [ ] `CalculusDesk.SeriesSum` — `Public Function SeriesSum(Int start, Int end) -> Int`
+- [ ] `CalculusDesk.SeriesConverges` — `Public Function SeriesConverges(Int shape) -> Int`
+- [ ] `CalculusDesk.FindRadiusOfConvergence` — `Public Function FindRadiusOfConvergence(Int shape) -> Int`
+- [ ] `CalculusDesk.FindIntervalOfConvergence` — `Public Function FindIntervalOfConvergence(Int shape) -> Int`
+- [ ] `CalculusDesk.Divergence` — `Public Function Divergence(Int field, Int x, Int y, Int z) -> Int`
+- [ ] `CalculusDesk.Curl` — `Public Function Curl(Int field, Int x, Int y, Int z) -> Int`
+- [ ] `CalculusDesk.Laplacian` — `Public Function Laplacian(Int x, Int y) -> Int`
+- [ ] `CalculusDesk.DirectionalDerivative` — `Public Function DirectionalDerivative(Int x, Int y, Int dx, Int dy) -> Int`
+- [ ] `CalculusDesk.Flux` — `Public Function Flux(Int field, Int width, Int height) -> Int`
+- [ ] `CalculusDesk.PotentialFunction` — `Public Function PotentialFunction(Int field, Int x, Int y, Int z) -> Int`
+- [ ] `CalculusDesk.IsConservative` — `Public Function IsConservative(Int field) -> Int`
+- [ ] `CalculusDesk.SolveODE` — `Public Function SolveODE(Int equation, Int initialValue, Int stepSize) -> Int`
+- [ ] `CalculusDesk.SolvePDE` — `Public Function SolvePDE(Int left, Int right) -> Int`
+- [ ] `CalculusDesk.SolveInitialValueProblem` — `Public Function SolveInitialValueProblem(Int equation, Int initialValue, Int stepSize) -> Int`
+- [ ] `CalculusDesk.SolveBoundaryValueProblem` — `Public Function SolveBoundaryValueProblem(Int left, Int right) -> Int`
+- [ ] `CalculusDesk.EulerMethod` — `Public Function EulerMethod(Int equation, Int initialValue, Int stepSize) -> Int`
+- [ ] `CalculusDesk.RungeKutta4` — `Public Function RungeKutta4(Int equation, Int initialValue, Int stepSize) -> Int`
+- [ ] `CalculusDesk.AdaptiveRungeKutta` — `Public Function AdaptiveRungeKutta(Int equation, Int initialValue, Int stepSize) -> Int`
+- [ ] `CalculusDesk.FiniteDifferenceSolve` — `Public Function FiniteDifferenceSolve(Int left, Int right) -> Int`
+- [ ] `CalculusDesk.FiniteElementSolve` — `Public Function FiniteElementSolve(Int left, Int right) -> Int`
+- [ ] `CalculusDesk.Coefficient` — `Public Function Coefficient(Int power) -> Int`
+- [ ] `CalculusDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `CalculusDesk.Divides` — `Private Function Divides(Int value, Int divisor) -> Int`
+- [ ] `CalculusDesk.Exact` — `Private Function Exact(Int value, Int divisor) -> Int`
+
+## Robix.Math.Geometry
+
+76 declarations. 70 public.
+
+- [ ] `GeometryDesk.Constructor` — `Public Constructor()`
+- [ ] `GeometryDesk.Pi` — `Public Function Pi() -> Float`
+- [ ] `GeometryDesk.Distance2` — `Public Function Distance2(Int x1, Int y1, Int x2, Int y2) -> Int`
+- [ ] `GeometryDesk.Distance3` — `Public Function Distance3(Int x1, Int y1, Int z1, Int x2, Int y2, Int z2) -> Int`
+- [ ] `GeometryDesk.Squared2` — `Public Function Squared2(Int x1, Int y1, Int x2, Int y2) -> Int`
+- [ ] `GeometryDesk.Midpoint` — `Public Function Midpoint(Int x1, Int y1, Int x2, Int y2) -> Int`
+- [ ] `GeometryDesk.Dot2` — `Public Function Dot2(Int x1, Int y1, Int x2, Int y2) -> Int`
+- [ ] `GeometryDesk.Dot3` — `Public Function Dot3(Int x1, Int y1, Int z1, Int x2, Int y2, Int z2) -> Int`
+- [ ] `GeometryDesk.Cross2` — `Public Function Cross2(Int x1, Int y1, Int x2, Int y2) -> Int`
+- [ ] `GeometryDesk.Cross3` — `Public Function Cross3(Int x1, Int y1, Int z1, Int x2, Int y2, Int z2) -> Int`
+- [ ] `GeometryDesk.Length2` — `Public Function Length2(Int x, Int y) -> Int`
+- [ ] `GeometryDesk.Normalize` — `Public Function Normalize(Int x, Int y) -> Int`
+- [ ] `GeometryDesk.UnitX` — `Public Function UnitX() -> Float`
+- [ ] `GeometryDesk.UnitY` — `Public Function UnitY() -> Float`
+- [ ] `GeometryDesk.Plus2` — `Public Function Plus2(Int x1, Int y1, Int x2, Int y2) -> Int`
+- [ ] `GeometryDesk.Minus2` — `Public Function Minus2(Int x1, Int y1, Int x2, Int y2) -> Int`
+- [ ] `GeometryDesk.Scale2` — `Public Function Scale2(Int x, Int y, Int factor) -> Int`
+- [ ] `GeometryDesk.Angle` — `Public Function Angle(Int x1, Int y1, Int x2, Int y2) -> Int`
+- [ ] `GeometryDesk.Project` — `Public Function Project(Int x1, Int y1, Int x2, Int y2) -> Int`
+- [ ] `GeometryDesk.Reflect` — `Public Function Reflect(Int x, Int y, Int nx, Int ny) -> Int`
+- [ ] `GeometryDesk.OnLine` — `Public Function OnLine(Int x, Int y, Int x1, Int y1, Int x2, Int y2) -> Int`
+- [ ] `GeometryDesk.OnSegment` — `Public Function OnSegment(Int x, Int y, Int x1, Int y1, Int x2, Int y2) -> Int`
+- [ ] `GeometryDesk.Parallel` — `Public Function Parallel(Int x1, Int y1, Int x2, Int y2) -> Int`
+- [ ] `GeometryDesk.Perpendicular` — `Public Function Perpendicular(Int x1, Int y1, Int x2, Int y2) -> Int`
+- [ ] `GeometryDesk.Intersect` — `Public Function Intersect(Int x1, Int y1, Int dx1, Int dy1, Int x2, Int y2, Int dx2, Int dy2) -> Int`
+- [ ] `GeometryDesk.LineDistance` — `Public Function LineDistance(Int x, Int y, Int x1, Int y1, Int x2, Int y2) -> Int`
+- [ ] `GeometryDesk.PlaneDistance` — `Public Function PlaneDistance(Int x, Int y, Int z, Int px0, Int py0, Int pz0, Int nx, Int ny, Int nz) -> Int`
+- [ ] `GeometryDesk.HitPlane` — `Public Function HitPlane(Int x, Int y, Int z, Int dx, Int dy, Int dz, Int px0, Int py0, Int pz0, Int nx, Int ny, Int nz) -> Int`
+- [ ] `GeometryDesk.ProjectPlane` — `Public Function ProjectPlane(Int x, Int y, Int z, Int px0, Int py0, Int pz0, Int nx, Int ny, Int nz) -> Int`
+- [ ] `GeometryDesk.RectArea` — `Public Function RectArea(Int width, Int height) -> Int`
+- [ ] `GeometryDesk.RectPerimeter` — `Public Function RectPerimeter(Int width, Int height) -> Int`
+- [ ] `GeometryDesk.SquareArea` — `Public Function SquareArea(Int side) -> Int`
+- [ ] `GeometryDesk.TriangleArea` — `Public Function TriangleArea(Int a, Int b, Int c) -> Int`
+- [ ] `GeometryDesk.TrapezoidArea` — `Public Function TrapezoidArea(Int low, Int high, Int height) -> Int`
+- [ ] `GeometryDesk.ParallelogramArea` — `Public Function ParallelogramArea(Int span, Int height) -> Int`
+- [ ] `GeometryDesk.CircleArea` — `Public Function CircleArea(Int radius) -> Float`
+- [ ] `GeometryDesk.Circumference` — `Public Function Circumference(Int radius) -> Float`
+- [ ] `GeometryDesk.EllipseArea` — `Public Function EllipseArea(Int wide, Int tall) -> Float`
+- [ ] `GeometryDesk.SectorArea` — `Public Function SectorArea(Int radius, Int degrees) -> Float`
+- [ ] `GeometryDesk.CubeVolume` — `Public Function CubeVolume(Int side) -> Int`
+- [ ] `GeometryDesk.CubeSurface` — `Public Function CubeSurface(Int side) -> Int`
+- [ ] `GeometryDesk.CuboidVolume` — `Public Function CuboidVolume(Int width, Int height, Int depth) -> Int`
+- [ ] `GeometryDesk.CuboidSurface` — `Public Function CuboidSurface(Int width, Int height, Int depth) -> Int`
+- [ ] `GeometryDesk.SphereVolume` — `Public Function SphereVolume(Int radius) -> Float`
+- [ ] `GeometryDesk.CylinderVolume` — `Public Function CylinderVolume(Int radius, Int height) -> Float`
+- [ ] `GeometryDesk.ConeVolume` — `Public Function ConeVolume(Int radius, Int height) -> Float`
+- [ ] `GeometryDesk.PyramidVolume` — `Public Function PyramidVolume(Int baseArea, Int height) -> Int`
+- [ ] `GeometryDesk.PrismVolume` — `Public Function PrismVolume(Int baseArea, Int length) -> Int`
+- [ ] `GeometryDesk.TetraVolume` — `Public Function TetraVolume(Int ax, Int ay, Int az, Int bx, Int by, Int bz, Int cx, Int cy, Int cz) -> Int`
+- [ ] `GeometryDesk.HoldsCircle` — `Public Function HoldsCircle(Int x, Int y, Int cx, Int cy, Int radius) -> Int`
+- [ ] `GeometryDesk.HoldsRect` — `Public Function HoldsRect(Int x, Int y, Int left, Int low, Int right, Int high) -> Int`
+- [ ] `GeometryDesk.OverlapRect` — `Public Function OverlapRect(Int left, Int low, Int right, Int high, Int otherLeft, Int otherLow, Int otherRight, Int otherHigh) -> Int`
+- [ ] `GeometryDesk.OverlapCircle` — `Public Function OverlapCircle(Int x1, Int y1, Int r1, Int x2, Int y2, Int r2) -> Int`
+- [ ] `GeometryDesk.Closest` — `Public Function Closest(Int x, Int y, Int x1, Int y1, Int x2, Int y2) -> Int`
+- [ ] `GeometryDesk.Place` — `Public Function Place(Int x, Int y) -> Int`
+- [ ] `GeometryDesk.Reset` — `Public Function Reset() -> Int`
+- [ ] `GeometryDesk.PolygonArea` — `Public Function PolygonArea() -> Int`
+- [ ] `GeometryDesk.Bounds` — `Public Function Bounds() -> Int`
+- [ ] `GeometryDesk.BoundHeight` — `Public Function BoundHeight() -> Int`
+- [ ] `GeometryDesk.Convex` — `Public Function Convex() -> Int`
+- [ ] `GeometryDesk.Hull` — `Public Function Hull() -> Int`
+- [ ] `GeometryDesk.HullText` — `Public Function HullText() -> String`
+- [ ] `GeometryDesk.ResultX` — `Public Function ResultX() -> Int`
+- [ ] `GeometryDesk.ResultY` — `Public Function ResultY() -> Int`
+- [ ] `GeometryDesk.ResultZ` — `Public Function ResultZ() -> Int`
+- [ ] `GeometryDesk.Translate` — `Public Function Translate(Int x, Int y, Int dx, Int dy) -> Int`
+- [ ] `GeometryDesk.Rotate` — `Public Function Rotate(Int x, Int y) -> Int`
+- [ ] `GeometryDesk.Mirror` — `Public Function Mirror(Int x, Int y, Int axis) -> Int`
+- [ ] `GeometryDesk.Convert` — `Public Function Convert(Int x, Int y, Int sourceX, Int sourceY, Int targetX, Int targetY) -> Int`
+- [ ] `GeometryDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `GeometryDesk.Root` — `Private Function Root(Int value) -> Int`
+- [ ] `GeometryDesk.WholeSqrt` — `Private Function WholeSqrt(Int value) -> Int`
+- [ ] `GeometryDesk.Turn` — `Private Function Turn(Int ox, Int oy, Int ax, Int ay, Int bx, Int by) -> Int`
+- [ ] `GeometryDesk.Wrap` — `Private Function Wrap(Int index) -> Int`
+- [ ] `GeometryDesk.SortPoints` — `Private Function SortPoints() -> Int`
+- [ ] `GeometryDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Math.LinearAlgebra
+
+118 declarations. 104 public.
+
+- [ ] `LinearAlgebraDesk.Constructor` — `Public Constructor()`
+- [ ] `LinearAlgebraDesk.CreateVector` — `Public Function CreateVector(Int x, Int y, Int z) -> Int`
+- [ ] `LinearAlgebraDesk.CreateVector4` — `Public Function CreateVector4(Int x, Int y, Int z, Int w) -> Int`
+- [ ] `LinearAlgebraDesk.ZeroVector` — `Public Function ZeroVector(Int size) -> Int`
+- [ ] `LinearAlgebraDesk.UnitVector` — `Public Function UnitVector(Int size, Int index) -> Int`
+- [ ] `LinearAlgebraDesk.Component` — `Public Function Component(Int index) -> Int`
+- [ ] `LinearAlgebraDesk.Result` — `Public Function Result(Int index) -> Int`
+- [ ] `LinearAlgebraDesk.AddVectors` — `Public Function AddVectors(Int x1, Int y1, Int z1, Int x2, Int y2, Int z2) -> Int`
+- [ ] `LinearAlgebraDesk.SubtractVectors` — `Public Function SubtractVectors(Int x1, Int y1, Int z1, Int x2, Int y2, Int z2) -> Int`
+- [ ] `LinearAlgebraDesk.MultiplyVector` — `Public Function MultiplyVector(Int x, Int y, Int z, Int scalar) -> Int`
+- [ ] `LinearAlgebraDesk.DivideVector` — `Public Function DivideVector(Int x, Int y, Int z, Int scalar) -> Int`
+- [ ] `LinearAlgebraDesk.DotProduct` — `Public Function DotProduct(Int x1, Int y1, Int z1, Int x2, Int y2, Int z2) -> Int`
+- [ ] `LinearAlgebraDesk.CrossProduct` — `Public Function CrossProduct(Int x1, Int y1, Int z1, Int x2, Int y2, Int z2) -> Int`
+- [ ] `LinearAlgebraDesk.VectorNorm` — `Public Function VectorNorm(Int x, Int y, Int z, Int normType) -> Int`
+- [ ] `LinearAlgebraDesk.Normalize` — `Public Function Normalize(Int x, Int y, Int z) -> Int`
+- [ ] `LinearAlgebraDesk.VectorDistance` — `Public Function VectorDistance(Int x1, Int y1, Int z1, Int x2, Int y2, Int z2) -> Int`
+- [ ] `LinearAlgebraDesk.VectorAngle` — `Public Function VectorAngle(Int x1, Int y1, Int z1, Int x2, Int y2, Int z2) -> Int`
+- [ ] `LinearAlgebraDesk.ProjectVector` — `Public Function ProjectVector(Int x1, Int y1, Int z1, Int x2, Int y2, Int z2) -> Int`
+- [ ] `LinearAlgebraDesk.RejectVector` — `Public Function RejectVector(Int x1, Int y1, Int z1, Int x2, Int y2, Int z2) -> Int`
+- [ ] `LinearAlgebraDesk.HadamardProduct` — `Public Function HadamardProduct(Int x1, Int y1, Int z1, Int x2, Int y2, Int z2) -> Int`
+- [ ] `LinearAlgebraDesk.OuterProduct` — `Public Function OuterProduct(Int x1, Int y1, Int z1, Int x2, Int y2, Int z2) -> Int`
+- [ ] `LinearAlgebraDesk.IsOrthogonal` — `Public Function IsOrthogonal(Int x1, Int y1, Int z1, Int x2, Int y2, Int z2) -> Int`
+- [ ] `LinearAlgebraDesk.IsParallel` — `Public Function IsParallel(Int x1, Int y1, Int z1, Int x2, Int y2, Int z2) -> Int`
+- [ ] `LinearAlgebraDesk.Load` — `Public Function Load(Int r0c0, Int r0c1, Int r0c2, Int r1c0, Int r1c1, Int r1c2, Int r2c0, Int r2c1, Int r2c2) -> Int`
+- [ ] `LinearAlgebraDesk.CreateMatrix` — `Public Function CreateMatrix(Int rowCount, Int columnCount) -> Int`
+- [ ] `LinearAlgebraDesk.Identity` — `Public Function Identity(Int size) -> Int`
+- [ ] `LinearAlgebraDesk.Zeros` — `Public Function Zeros(Int rowCount, Int columnCount) -> Int`
+- [ ] `LinearAlgebraDesk.Ones` — `Public Function Ones(Int rowCount, Int columnCount) -> Int`
+- [ ] `LinearAlgebraDesk.Diagonal` — `Public Function Diagonal(Int d0, Int d1, Int d2) -> Int`
+- [ ] `LinearAlgebraDesk.Set` — `Public Function Set(Int row, Int column, Int value) -> Int`
+- [ ] `LinearAlgebraDesk.Get` — `Public Function Get(Int row, Int column) -> Int`
+- [ ] `LinearAlgebraDesk.FromRow` — `Public Function FromRow(Int row, Int c0, Int c1, Int c2) -> Int`
+- [ ] `LinearAlgebraDesk.FromColumn` — `Public Function FromColumn(Int column, Int r0, Int r1, Int r2) -> Int`
+- [ ] `LinearAlgebraDesk.RandomMatrix` — `Public Function RandomMatrix(Int rowCount, Int columnCount, Int generator) -> Int`
+- [ ] `LinearAlgebraDesk.SetSparse` — `Public Function SetSparse(Int index, Int row, Int column, Int value) -> Int`
+- [ ] `LinearAlgebraDesk.Sparse` — `Public Function Sparse(Int rowCount, Int columnCount) -> Int`
+- [ ] `LinearAlgebraDesk.AddMatrices` — `Public Function AddMatrices(Int r0c0, Int r0c1, Int r0c2, Int r1c0, Int r1c1, Int r1c2, Int r2c0, Int r2c1, Int r2c2) -> Int`
+- [ ] `LinearAlgebraDesk.SubtractMatrices` — `Public Function SubtractMatrices(Int r0c0, Int r0c1, Int r0c2, Int r1c0, Int r1c1, Int r1c2, Int r2c0, Int r2c1, Int r2c2) -> Int`
+- [ ] `LinearAlgebraDesk.ScaleMatrix` — `Public Function ScaleMatrix(Int scalar) -> Int`
+- [ ] `LinearAlgebraDesk.DivideMatrix` — `Public Function DivideMatrix(Int scalar) -> Int`
+- [ ] `LinearAlgebraDesk.MultiplyMatrices` — `Public Function MultiplyMatrices(Int r0c0, Int r0c1, Int r0c2, Int r1c0, Int r1c1, Int r1c2, Int r2c0, Int r2c1, Int r2c2) -> Int`
+- [ ] `LinearAlgebraDesk.MultiplyMatrixVector` — `Public Function MultiplyMatrixVector(Int x, Int y, Int z) -> Int`
+- [ ] `LinearAlgebraDesk.Transpose` — `Public Function Transpose() -> Int`
+- [ ] `LinearAlgebraDesk.Conjugate` — `Public Function Conjugate() -> Int`
+- [ ] `LinearAlgebraDesk.ConjugateTranspose` — `Public Function ConjugateTranspose() -> Int`
+- [ ] `LinearAlgebraDesk.Trace` — `Public Function Trace() -> Int`
+- [ ] `LinearAlgebraDesk.Determinant` — `Public Function Determinant() -> Int`
+- [ ] `LinearAlgebraDesk.DeterminantOf` — `Public Function DeterminantOf(Int r0c0, Int r0c1, Int r0c2, Int r1c0, Int r1c1, Int r1c2, Int r2c0, Int r2c1, Int r2c2) -> Int`
+- [ ] `LinearAlgebraDesk.Minor` — `Public Function Minor(Int row, Int column) -> Int`
+- [ ] `LinearAlgebraDesk.Cofactor` — `Public Function Cofactor(Int row, Int column) -> Int`
+- [ ] `LinearAlgebraDesk.Adjugate` — `Public Function Adjugate() -> Int`
+- [ ] `LinearAlgebraDesk.Inverse` — `Public Function Inverse() -> Int`
+- [ ] `LinearAlgebraDesk.PseudoInverse` — `Public Function PseudoInverse() -> Int`
+- [ ] `LinearAlgebraDesk.Rank` — `Public Function Rank() -> Int`
+- [ ] `LinearAlgebraDesk.Nullity` — `Public Function Nullity() -> Int`
+- [ ] `LinearAlgebraDesk.MatrixPower` — `Public Function MatrixPower(Int exponent) -> Int`
+- [ ] `LinearAlgebraDesk.MatrixExponential` — `Public Function MatrixExponential() -> Int`
+- [ ] `LinearAlgebraDesk.HadamardMatrices` — `Public Function HadamardMatrices(Int r0c0, Int r0c1, Int r0c2, Int r1c0, Int r1c1, Int r1c2, Int r2c0, Int r2c1, Int r2c2) -> Int`
+- [ ] `LinearAlgebraDesk.KroneckerProduct` — `Public Function KroneckerProduct(Int p00, Int p01, Int p10, Int p11) -> Int`
+- [ ] `LinearAlgebraDesk.KroneckerEntry` — `Public Function KroneckerEntry(Int index) -> Int`
+- [ ] `LinearAlgebraDesk.SolveLinearSystem` — `Public Function SolveLinearSystem(Int r0c0, Int r0c1, Int r0c2, Int r1c0, Int r1c1, Int r1c2, Int r2c0, Int r2c1, Int r2c2, Int e0, Int e1, Int e2) -> Int`
+- [ ] `LinearAlgebraDesk.SolveGaussian` — `Public Function SolveGaussian(Int r0c0, Int r0c1, Int r0c2, Int r1c0, Int r1c1, Int r1c2, Int r2c0, Int r2c1, Int r2c2, Int e0, Int e1, Int e2) -> Int`
+- [ ] `LinearAlgebraDesk.SolveGaussJordan` — `Public Function SolveGaussJordan(Int r0c0, Int r0c1, Int r0c2, Int r1c0, Int r1c1, Int r1c2, Int r2c0, Int r2c1, Int r2c2, Int e0, Int e1, Int e2) -> Int`
+- [ ] `LinearAlgebraDesk.SolveLU` — `Public Function SolveLU(Int r0c0, Int r0c1, Int r0c2, Int r1c0, Int r1c1, Int r1c2, Int r2c0, Int r2c1, Int r2c2, Int e0, Int e1, Int e2) -> Int`
+- [ ] `LinearAlgebraDesk.SolveQR` — `Public Function SolveQR(Int r0c0, Int r0c1, Int r0c2, Int r1c0, Int r1c1, Int r1c2, Int r2c0, Int r2c1, Int r2c2, Int e0, Int e1, Int e2) -> Int`
+- [ ] `LinearAlgebraDesk.SolveCholesky` — `Public Function SolveCholesky(Int r0c0, Int r0c1, Int r0c2, Int r1c0, Int r1c1, Int r1c2, Int r2c0, Int r2c1, Int r2c2, Int e0, Int e1, Int e2) -> Int`
+- [ ] `LinearAlgebraDesk.SolveLeastSquares` — `Public Function SolveLeastSquares(Int r0c0, Int r0c1, Int r0c2, Int r1c0, Int r1c1, Int r1c2, Int r2c0, Int r2c1, Int r2c2, Int e0, Int e1, Int e2) -> Int`
+- [ ] `LinearAlgebraDesk.SolveSparse` — `Public Function SolveSparse(Int d0, Int d1, Int d2, Int e0, Int e1, Int e2) -> Int`
+- [ ] `LinearAlgebraDesk.SolveStoredSparse` — `Public Function SolveStoredSparse(Int e0, Int e1, Int e2) -> Int`
+- [ ] `LinearAlgebraDesk.SolveIterative` — `Public Function SolveIterative(Int r0c0, Int r0c1, Int r0c2, Int r1c0, Int r1c1, Int r1c2, Int r2c0, Int r2c1, Int r2c2, Int e0, Int e1, Int e2) -> Int`
+- [ ] `LinearAlgebraDesk.ComputeResidual` — `Public Function ComputeResidual(Int x, Int y, Int z, Int e0, Int e1, Int e2) -> Int`
+- [ ] `LinearAlgebraDesk.LU` — `Public Function LU() -> Int`
+- [ ] `LinearAlgebraDesk.QR` — `Public Function QR() -> Int`
+- [ ] `LinearAlgebraDesk.Cholesky` — `Public Function Cholesky() -> Int`
+- [ ] `LinearAlgebraDesk.SVD` — `Public Function SVD() -> Int`
+- [ ] `LinearAlgebraDesk.EigenDecompose` — `Public Function EigenDecompose() -> Int`
+- [ ] `LinearAlgebraDesk.Eigenvalue` — `Public Function Eigenvalue(Int index) -> Int`
+- [ ] `LinearAlgebraDesk.Schur` — `Public Function Schur() -> Int`
+- [ ] `LinearAlgebraDesk.PolarDecomposition` — `Public Function PolarDecomposition() -> Int`
+- [ ] `LinearAlgebraDesk.Factor` — `Public Function Factor(Int side, Int row, Int column) -> Int`
+- [ ] `LinearAlgebraDesk.IsSquare` — `Public Function IsSquare() -> Int`
+- [ ] `LinearAlgebraDesk.IsSymmetric` — `Public Function IsSymmetric() -> Int`
+- [ ] `LinearAlgebraDesk.IsHermitian` — `Public Function IsHermitian() -> Int`
+- [ ] `LinearAlgebraDesk.IsDiagonal` — `Public Function IsDiagonal() -> Int`
+- [ ] `LinearAlgebraDesk.IsTriangular` — `Public Function IsTriangular() -> Int`
+- [ ] `LinearAlgebraDesk.IsOrthogonalMatrix` — `Public Function IsOrthogonalMatrix() -> Int`
+- [ ] `LinearAlgebraDesk.IsUnitary` — `Public Function IsUnitary() -> Int`
+- [ ] `LinearAlgebraDesk.IsPositiveDefinite` — `Public Function IsPositiveDefinite() -> Int`
+- [ ] `LinearAlgebraDesk.IsSingular` — `Public Function IsSingular() -> Int`
+- [ ] `LinearAlgebraDesk.IsInvertible` — `Public Function IsInvertible() -> Int`
+- [ ] `LinearAlgebraDesk.ConditionNumber` — `Public Function ConditionNumber() -> Int`
+- [ ] `LinearAlgebraDesk.MatrixNorm` — `Public Function MatrixNorm(Int normType) -> Int`
+- [ ] `LinearAlgebraDesk.FrobeniusNorm` — `Public Function FrobeniusNorm() -> Int`
+- [ ] `LinearAlgebraDesk.SetTensor` — `Public Function SetTensor(Int index, Int value) -> Int`
+- [ ] `LinearAlgebraDesk.TensorAt` — `Public Function TensorAt(Int index) -> Int`
+- [ ] `LinearAlgebraDesk.TensorShape` — `Public Function TensorShape(Int rank) -> Int`
+- [ ] `LinearAlgebraDesk.TensorSum` — `Public Function TensorSum() -> Int`
+- [ ] `LinearAlgebraDesk.SetShift` — `Public Function SetShift(Int x, Int y, Int z) -> Int`
+- [ ] `LinearAlgebraDesk.ApplyAffine` — `Public Function ApplyAffine(Int x, Int y, Int z) -> Int`
+- [ ] `LinearAlgebraDesk.RotationMatrix` — `Public Function RotationMatrix(Int quarterTurns) -> Int`
+- [ ] `LinearAlgebraDesk.LinearTransform` — `Public Function LinearTransform(Int x, Int y, Int z) -> Int`
+- [ ] `LinearAlgebraDesk.TransformationMatrix` — `Public Function TransformationMatrix(Int x, Int y, Int z) -> Int`
+- [ ] `LinearAlgebraDesk.RankOfTensor` — `Public Function RankOfTensor() -> Int`
+- [ ] `LinearAlgebraDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `LinearAlgebraDesk.Eliminate` — `Private Function Eliminate(Int jordan, Int e0, Int e1, Int e2) -> Int`
+- [ ] `LinearAlgebraDesk.ClearRow` — `Private Function ClearRow(Int value, Int pivot) -> Int`
+- [ ] `LinearAlgebraDesk.CopyToC` — `Private Function CopyToC() -> Int`
+- [ ] `LinearAlgebraDesk.CopyToB` — `Private Function CopyToB() -> Int`
+- [ ] `LinearAlgebraDesk.MultiplyB` — `Private Function MultiplyB(Int r0c0, Int r0c1, Int r0c2, Int r1c0, Int r1c1, Int r1c2, Int r2c0, Int r2c1, Int r2c2) -> Int`
+- [ ] `LinearAlgebraDesk.BDivides` — `Private Function BDivides(Int divisor) -> Int`
+- [ ] `LinearAlgebraDesk.RowSum` — `Private Function RowSum(Int row) -> Int`
+- [ ] `LinearAlgebraDesk.ColumnSum` — `Private Function ColumnSum(Int column) -> Int`
+- [ ] `LinearAlgebraDesk.Divides` — `Private Function Divides(Int value, Int divisor) -> Int`
+- [ ] `LinearAlgebraDesk.AbsInt` — `Private Function AbsInt(Int value) -> Int`
+- [ ] `LinearAlgebraDesk.SignInt` — `Private Function SignInt(Int value) -> Int`
+- [ ] `LinearAlgebraDesk.Max3` — `Private Function Max3(Int first, Int second, Int third) -> Int`
+- [ ] `LinearAlgebraDesk.Min3` — `Private Function Min3(Int first, Int second, Int third) -> Int`
+- [ ] `LinearAlgebraDesk.Root` — `Private Function Root(Int value) -> Int`
+
+## Robix.Math.Numerical
+
+69 declarations. 65 public.
+
+- [ ] `NumericalDesk.Constructor` — `Public Constructor()`
+- [ ] `NumericalDesk.Evaluate` — `Public Function Evaluate(Int shape, Int x) -> Int`
+- [ ] `NumericalDesk.SlopeOf` — `Public Function SlopeOf(Int shape, Int x) -> Int`
+- [ ] `NumericalDesk.Bisection` — `Public Function Bisection(Int shape, Int lower, Int upper) -> Int`
+- [ ] `NumericalDesk.Brent` — `Public Function Brent(Int shape, Int lower, Int upper) -> Int`
+- [ ] `NumericalDesk.NewtonRaphson` — `Public Function NewtonRaphson(Int shape, Int guess) -> Int`
+- [ ] `NumericalDesk.Secant` — `Public Function Secant(Int shape, Int first, Int second) -> Int`
+- [ ] `NumericalDesk.RegulaFalsi` — `Public Function RegulaFalsi(Int shape, Int lower, Int upper) -> Int`
+- [ ] `NumericalDesk.FixedPointIteration` — `Public Function FixedPointIteration(Int guess) -> Int`
+- [ ] `NumericalDesk.FindRoot` — `Public Function FindRoot(Int shape, Int lower, Int upper) -> Int`
+- [ ] `NumericalDesk.FindRoots` — `Public Function FindRoots(Int shape, Int lower, Int upper) -> Int`
+- [ ] `NumericalDesk.RootAt` — `Public Function RootAt(Int index) -> Int`
+- [ ] `NumericalDesk.LinearInterpolate` — `Public Function LinearInterpolate(Int x0, Int y0, Int x1, Int y1, Int x) -> Int`
+- [ ] `NumericalDesk.BilinearInterpolate` — `Public Function BilinearInterpolate(Int z00, Int z10, Int z01, Int z11, Int x, Int y, Int width, Int height) -> Int`
+- [ ] `NumericalDesk.TrilinearInterpolate` — `Public Function TrilinearInterpolate(Int near, Int far, Int depth) -> Int`
+- [ ] `NumericalDesk.SetPoint` — `Public Function SetPoint(Int index, Int x, Int y) -> Int`
+- [ ] `NumericalDesk.LagrangeInterpolate` — `Public Function LagrangeInterpolate(Int x0, Int y0, Int x1, Int y1, Int x2, Int y2, Int x) -> Int`
+- [ ] `NumericalDesk.NewtonInterpolate` — `Public Function NewtonInterpolate(Int x0, Int y0, Int x1, Int y1, Int x2, Int y2, Int x) -> Int`
+- [ ] `NumericalDesk.PolynomialInterpolate` — `Public Function PolynomialInterpolate(Int x) -> Int`
+- [ ] `NumericalDesk.CubicSplineInterpolate` — `Public Function CubicSplineInterpolate(Int x0, Int y0, Int x1, Int y1, Int x) -> Int`
+- [ ] `NumericalDesk.HermiteInterpolate` — `Public Function HermiteInterpolate(Int x0, Int y0, Int slope0, Int x1, Int y1, Int slope1, Int x) -> Int`
+- [ ] `NumericalDesk.NearestNeighborInterpolate` — `Public Function NearestNeighborInterpolate(Int x0, Int y0, Int x1, Int y1, Int x) -> Int`
+- [ ] `NumericalDesk.TrapezoidalRule` — `Public Function TrapezoidalRule(Int shape, Int lower, Int upper) -> Int`
+- [ ] `NumericalDesk.CompositeTrapezoidal` — `Public Function CompositeTrapezoidal(Int shape, Int lower, Int upper, Int intervals) -> Int`
+- [ ] `NumericalDesk.SimpsonsRule` — `Public Function SimpsonsRule(Int shape, Int lower, Int upper) -> Int`
+- [ ] `NumericalDesk.CompositeSimpsons` — `Public Function CompositeSimpsons(Int shape, Int lower, Int upper, Int intervals) -> Int`
+- [ ] `NumericalDesk.RombergIntegration` — `Public Function RombergIntegration(Int shape, Int lower, Int upper) -> Int`
+- [ ] `NumericalDesk.GaussianQuadrature` — `Public Function GaussianQuadrature(Int shape, Int lower, Int upper) -> Int`
+- [ ] `NumericalDesk.AdaptiveQuadrature` — `Public Function AdaptiveQuadrature(Int shape, Int lower, Int upper, Int limit) -> Int`
+- [ ] `NumericalDesk.FiniteDifference` — `Public Function FiniteDifference(Int shape, Int x, Int step) -> Int`
+- [ ] `NumericalDesk.ForwardDifference` — `Public Function ForwardDifference(Int shape, Int x, Int step) -> Int`
+- [ ] `NumericalDesk.BackwardDifference` — `Public Function BackwardDifference(Int shape, Int x, Int step) -> Int`
+- [ ] `NumericalDesk.CentralDifference` — `Public Function CentralDifference(Int shape, Int x, Int step) -> Int`
+- [ ] `NumericalDesk.RichardsonExtrapolation` — `Public Function RichardsonExtrapolation(Int shape, Int x, Int step) -> Int`
+- [ ] `NumericalDesk.NumericalGradient` — `Public Function NumericalGradient(Int x, Int y) -> Int`
+- [ ] `NumericalDesk.NumericalJacobian` — `Public Function NumericalJacobian(Int x, Int y) -> Int`
+- [ ] `NumericalDesk.NumericalHessian` — `Public Function NumericalHessian(Int x, Int y) -> Int`
+- [ ] `NumericalDesk.GradientY` — `Public Function GradientY() -> Int`
+- [ ] `NumericalDesk.Approximate` — `Public Function Approximate(Int value, Int precision) -> Int`
+- [ ] `NumericalDesk.ApproximatePolynomial` — `Public Function ApproximatePolynomial(Int shape, Int point) -> Int`
+- [ ] `NumericalDesk.LeastSquaresApproximation` — `Public Function LeastSquaresApproximation(Int x0, Int y0, Int x1, Int y1, Int x2, Int y2) -> Int`
+- [ ] `NumericalDesk.Intercept` — `Public Function Intercept() -> Int`
+- [ ] `NumericalDesk.ChebyshevApproximation` — `Public Function ChebyshevApproximation(Int shape, Int point) -> Int`
+- [ ] `NumericalDesk.PadeApproximation` — `Public Function PadeApproximation(Int shape, Int point) -> Int`
+- [ ] `NumericalDesk.AbsoluteError` — `Public Function AbsoluteError(Int exact, Int approximate) -> Int`
+- [ ] `NumericalDesk.RelativeError` — `Public Function RelativeError(Int exact, Int approximate) -> Int`
+- [ ] `NumericalDesk.EstimateError` — `Public Function EstimateError(Int exact, Int approximate) -> Int`
+- [ ] `NumericalDesk.ResidualError` — `Public Function ResidualError(Int shape, Int solution) -> Int`
+- [ ] `NumericalDesk.SolveNonlinearSystem` — `Public Function SolveNonlinearSystem(Int x, Int y) -> Int`
+- [ ] `NumericalDesk.SolvedY` — `Public Function SolvedY() -> Int`
+- [ ] `NumericalDesk.SolveEigenvalues` — `Public Function SolveEigenvalues(Int a, Int b) -> Int`
+- [ ] `NumericalDesk.SolveODENumerically` — `Public Function SolveODENumerically(Int initialValue, Int stepSize) -> Int`
+- [ ] `NumericalDesk.SolvePDENumerically` — `Public Function SolvePDENumerically(Int left, Int right) -> Int`
+- [ ] `NumericalDesk.IterateUntilConverged` — `Public Function IterateUntilConverged(Int guess, Int limit) -> Int`
+- [ ] `NumericalDesk.EstimateConditionNumber` — `Public Function EstimateConditionNumber(Int scale, Int point) -> Int`
+- [ ] `NumericalDesk.AnalyzeStability` — `Public Function AnalyzeStability(Int stepSize) -> Int`
+- [ ] `NumericalDesk.Record` — `Public Function Record(Int index, Int residual) -> Int`
+- [ ] `NumericalDesk.CheckConvergence` — `Public Function CheckConvergence() -> Int`
+- [ ] `NumericalDesk.EstimateConvergenceRate` — `Public Function EstimateConvergenceRate() -> Int`
+- [ ] `NumericalDesk.CompensatedSum` — `Public Function CompensatedSum(Int a, Int b, Int c, Int d) -> Int`
+- [ ] `NumericalDesk.KahanSum` — `Public Function KahanSum(Int a, Int b, Int c, Int d) -> Int`
+- [ ] `NumericalDesk.PairwiseSum` — `Public Function PairwiseSum(Int a, Int b, Int c, Int d) -> Int`
+- [ ] `NumericalDesk.StableSort` — `Public Function StableSort(Int a, Int b, Int c, Int d) -> Int`
+- [ ] `NumericalDesk.SortedAt` — `Public Function SortedAt(Int index) -> Int`
+- [ ] `NumericalDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `NumericalDesk.KahanStep` — `Private Function KahanStep(Int total, Int correction, Int value) -> Int`
+- [ ] `NumericalDesk.Divides` — `Private Function Divides(Int value, Int divisor) -> Int`
+- [ ] `NumericalDesk.Exact` — `Private Function Exact(Int value, Int divisor) -> Int`
+- [ ] `NumericalDesk.AbsInt` — `Private Function AbsInt(Int value) -> Int`
+
+## Robix.Math.Optimization
+
+93 declarations. 79 public.
+
+- [ ] `OptimizationDesk.Constructor` — `Public Constructor()`
+- [ ] `OptimizationDesk.CreateProblem` — `Public Function CreateProblem(Int shape) -> Int`
+- [ ] `OptimizationDesk.CreateMinimizationProblem` — `Public Function CreateMinimizationProblem(Int shape) -> Int`
+- [ ] `OptimizationDesk.CreateMaximizationProblem` — `Public Function CreateMaximizationProblem(Int shape) -> Int`
+- [ ] `OptimizationDesk.AddVariable` — `Public Function AddVariable(Int lower) -> Int`
+- [ ] `OptimizationDesk.AddConstraint` — `Public Function AddConstraint(Int limit) -> Int`
+- [ ] `OptimizationDesk.SetBounds` — `Public Function SetBounds(Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.SetInitialGuess` — `Public Function SetInitialGuess(Int value) -> Int`
+- [ ] `OptimizationDesk.SetObjective` — `Public Function SetObjective(Int shape) -> Int`
+- [ ] `OptimizationDesk.ValidateProblem` — `Public Function ValidateProblem(Int shape, Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.Minimize` — `Public Function Minimize(Int shape, Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.Maximize` — `Public Function Maximize(Int shape, Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.Optimize` — `Public Function Optimize(Int shape, Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.OptimizeAsync` — `Public Function OptimizeAsync(Int shape, Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.FindMinimum` — `Public Function FindMinimum(Int shape, Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.FindMaximum` — `Public Function FindMaximum(Int shape, Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.FindGlobalMinimum` — `Public Function FindGlobalMinimum(Int shape, Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.FindGlobalMaximum` — `Public Function FindGlobalMaximum(Int shape, Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.GradientDescent` — `Public Function GradientDescent(Int shape, Int start, Int learningRate) -> Int`
+- [ ] `OptimizationDesk.StochasticGradientDescent` — `Public Function StochasticGradientDescent(Int start, Int learningRate) -> Int`
+- [ ] `OptimizationDesk.MiniBatchGradientDescent` — `Public Function MiniBatchGradientDescent(Int start, Int learningRate) -> Int`
+- [ ] `OptimizationDesk.Momentum` — `Public Function Momentum(Int shape, Int start, Int learningRate) -> Int`
+- [ ] `OptimizationDesk.AdaGrad` — `Public Function AdaGrad(Int shape, Int start, Int learningRate) -> Int`
+- [ ] `OptimizationDesk.RMSProp` — `Public Function RMSProp(Int shape, Int start, Int learningRate) -> Int`
+- [ ] `OptimizationDesk.Adam` — `Public Function Adam(Int shape, Int start, Int learningRate) -> Int`
+- [ ] `OptimizationDesk.AdamW` — `Public Function AdamW(Int shape, Int start, Int learningRate) -> Int`
+- [ ] `OptimizationDesk.BFGS` — `Public Function BFGS(Int shape, Int start) -> Int`
+- [ ] `OptimizationDesk.LBFGS` — `Public Function LBFGS(Int shape, Int start) -> Int`
+- [ ] `OptimizationDesk.NewtonMethod` — `Public Function NewtonMethod(Int shape, Int start) -> Int`
+- [ ] `OptimizationDesk.ConjugateGradient` — `Public Function ConjugateGradient(Int shape, Int start) -> Int`
+- [ ] `OptimizationDesk.ComputeGradient` — `Public Function ComputeGradient(Int shape, Int point) -> Int`
+- [ ] `OptimizationDesk.ComputeHessian` — `Public Function ComputeHessian(Int shape, Int point) -> Int`
+- [ ] `OptimizationDesk.ComputeJacobian` — `Public Function ComputeJacobian(Int shape, Int point) -> Int`
+- [ ] `OptimizationDesk.LineSearch` — `Public Function LineSearch(Int shape, Int point, Int direction) -> Int`
+- [ ] `OptimizationDesk.BacktrackingLineSearch` — `Public Function BacktrackingLineSearch(Int shape, Int point, Int direction) -> Int`
+- [ ] `OptimizationDesk.GoldenSectionSearch` — `Public Function GoldenSectionSearch(Int shape, Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.BrentSearch` — `Public Function BrentSearch(Int shape, Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.CoordinateSearch` — `Public Function CoordinateSearch(Int shape, Int start) -> Int`
+- [ ] `OptimizationDesk.EstimateOptimalStepSize` — `Public Function EstimateOptimalStepSize(Int shape, Int point) -> Int`
+- [ ] `OptimizationDesk.NelderMead` — `Public Function NelderMead(Int shape, Int start) -> Int`
+- [ ] `OptimizationDesk.Powell` — `Public Function Powell(Int shape, Int start) -> Int`
+- [ ] `OptimizationDesk.SimulatedAnnealing` — `Public Function SimulatedAnnealing(Int shape, Int start) -> Int`
+- [ ] `OptimizationDesk.GeneticOptimize` — `Public Function GeneticOptimize(Int shape) -> Int`
+- [ ] `OptimizationDesk.ParticleSwarmOptimize` — `Public Function ParticleSwarmOptimize(Int shape) -> Int`
+- [ ] `OptimizationDesk.DifferentialEvolution` — `Public Function DifferentialEvolution(Int shape) -> Int`
+- [ ] `OptimizationDesk.BayesianOptimize` — `Public Function BayesianOptimize(Int shape, Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.EvolutionStrategy` — `Public Function EvolutionStrategy(Int shape) -> Int`
+- [ ] `OptimizationDesk.SolveLinearProgram` — `Public Function SolveLinearProgram(Int cx, Int cy) -> Int`
+- [ ] `OptimizationDesk.SolveQuadraticProgram` — `Public Function SolveQuadraticProgram(Int targetX, Int targetY) -> Int`
+- [ ] `OptimizationDesk.SolveIntegerProgram` — `Public Function SolveIntegerProgram(Int cx, Int cy) -> Int`
+- [ ] `OptimizationDesk.SolveMixedIntegerProgram` — `Public Function SolveMixedIntegerProgram(Int cx, Int cy) -> Int`
+- [ ] `OptimizationDesk.SolveWithConstraints` — `Public Function SolveWithConstraints(Int cx, Int cy) -> Int`
+- [ ] `OptimizationDesk.Simplex` — `Public Function Simplex(Int cx, Int cy) -> Int`
+- [ ] `OptimizationDesk.InteriorPoint` — `Public Function InteriorPoint(Int cx, Int cy) -> Int`
+- [ ] `OptimizationDesk.BranchAndBound` — `Public Function BranchAndBound(Int cx, Int cy) -> Int`
+- [ ] `OptimizationDesk.ApplyPenaltyFunction` — `Public Function ApplyPenaltyFunction(Int shape, Int weight) -> Int`
+- [ ] `OptimizationDesk.CheckConstraintSatisfaction` — `Public Function CheckConstraintSatisfaction(Int x, Int y) -> Int`
+- [ ] `OptimizationDesk.IsConverged` — `Public Function IsConverged(Int shape, Int point) -> Int`
+- [ ] `OptimizationDesk.ConvergenceHistory` — `Public Function ConvergenceHistory(Int shape, Int start, Int learningRate) -> Int`
+- [ ] `OptimizationDesk.GetOptimalValue` — `Public Function GetOptimalValue(Int shape, Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.OptimalParameter` — `Public Function OptimalParameter(Int shape, Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.IterationCount` — `Public Function IterationCount(Int shape, Int start, Int learningRate) -> Int`
+- [ ] `OptimizationDesk.GetGradientNorm` — `Public Function GetGradientNorm(Int shape, Int point) -> Int`
+- [ ] `OptimizationDesk.EstimateOptimalityGap` — `Public Function EstimateOptimalityGap(Int shape, Int point) -> Int`
+- [ ] `OptimizationDesk.CompareOptimizers` — `Public Function CompareOptimizers(Int shape, Int start) -> Int`
+- [ ] `OptimizationDesk.ParetoFront` — `Public Function ParetoFront(Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.NSGA2` — `Public Function NSGA2(Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.NSGA3` — `Public Function NSGA3(Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.Dominates` — `Public Function Dominates(Int left, Int right) -> Int`
+- [ ] `OptimizationDesk.ObjectiveVector` — `Public Function ObjectiveVector(Int point) -> Int`
+- [ ] `OptimizationDesk.MultiObjectiveOptimize` — `Public Function MultiObjectiveOptimize(Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.MinimizeRegularized` — `Public Function MinimizeRegularized(Int shape, Int weight, Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.OptimalLinearX` — `Public Function OptimalLinearX(Int cx, Int cy) -> Int`
+- [ ] `OptimizationDesk.OptimalLinearY` — `Public Function OptimalLinearY(Int cx, Int cy) -> Int`
+- [ ] `OptimizationDesk.SetLearningRate` — `Public Function SetLearningRate(Int learningRate) -> Int`
+- [ ] `OptimizationDesk.SetTolerance` — `Public Function SetTolerance(Int band) -> Int`
+- [ ] `OptimizationDesk.ConvergedWithin` — `Public Function ConvergedWithin(Int shape, Int point, Int band) -> Int`
+- [ ] `OptimizationDesk.CoordinateDescent` — `Public Function CoordinateDescent(Int shape, Int start) -> Int`
+- [ ] `OptimizationDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `OptimizationDesk.Known` — `Private Function Known(Int shape) -> Int`
+- [ ] `OptimizationDesk.Value` — `Private Function Value(Int shape, Int x) -> Int`
+- [ ] `OptimizationDesk.Slope` — `Private Function Slope(Int shape, Int x) -> Int`
+- [ ] `OptimizationDesk.Curve` — `Private Function Curve(Int shape) -> Int`
+- [ ] `OptimizationDesk.Stationary` — `Private Function Stationary(Int shape) -> Int`
+- [ ] `OptimizationDesk.Approach` — `Private Function Approach(Int target, Int start, Int learningRate) -> Int`
+- [ ] `OptimizationDesk.Walk` — `Private Function Walk(Int shape, Int start, Int learningRate) -> Int`
+- [ ] `OptimizationDesk.ArgMin` — `Private Function ArgMin(Int shape, Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.ArgMax` — `Private Function ArgMax(Int shape, Int lower, Int upper) -> Int`
+- [ ] `OptimizationDesk.PopulationBest` — `Private Function PopulationBest(Int shape) -> Int`
+- [ ] `OptimizationDesk.Feasible` — `Private Function Feasible(Int x, Int y) -> Int`
+- [ ] `OptimizationDesk.BestLinear` — `Private Function BestLinear(Int cx, Int cy) -> Int`
+- [ ] `OptimizationDesk.Penalized` — `Private Function Penalized(Int shape, Int x, Int weight) -> Int`
+- [ ] `OptimizationDesk.SquareDistance` — `Private Function SquareDistance(Int point, Int center) -> Int`
+
+## Robix.Math.Probability
+
+76 declarations. 65 public.
+
+- [ ] `ProbabilityDesk.Constructor` — `Public Constructor()`
+- [ ] `ProbabilityDesk.CalculateProbability` — `Public Function CalculateProbability(Int favorable, Int total) -> Float`
+- [ ] `ProbabilityDesk.Complement` — `Public Function Complement(Float probability) -> Float`
+- [ ] `ProbabilityDesk.JointProbability` — `Public Function JointProbability(Float first, Float second) -> Float`
+- [ ] `ProbabilityDesk.ConditionalProbability` — `Public Function ConditionalProbability(Float joint, Float condition) -> Float`
+- [ ] `ProbabilityDesk.Independent` — `Public Function Independent(Float joint, Float first, Float second) -> Int`
+- [ ] `ProbabilityDesk.MutuallyExclusive` — `Public Function MutuallyExclusive(Float joint) -> Int`
+- [ ] `ProbabilityDesk.BayesTheorem` — `Public Function BayesTheorem(Float prior, Float likelihood, Float evidence) -> Float`
+- [ ] `ProbabilityDesk.TotalProbability` — `Public Function TotalProbability(Float first, Float second, Float third) -> Float`
+- [ ] `ProbabilityDesk.Place` — `Public Function Place(Int point, Int mass) -> Int`
+- [ ] `ProbabilityDesk.ExpectedValue` — `Public Function ExpectedValue() -> Float`
+- [ ] `ProbabilityDesk.Variance` — `Public Function Variance() -> Float`
+- [ ] `ProbabilityDesk.Categorical` — `Public Function Categorical(Int index) -> Float`
+- [ ] `ProbabilityDesk.BernoulliPmf` — `Public Function BernoulliPmf(Int success, Float probability) -> Float`
+- [ ] `ProbabilityDesk.BernoulliMean` — `Public Function BernoulliMean(Float probability) -> Float`
+- [ ] `ProbabilityDesk.BernoulliVariance` — `Public Function BernoulliVariance(Float probability) -> Float`
+- [ ] `ProbabilityDesk.BinomialPmf` — `Public Function BinomialPmf(Int trials, Int successes, Float probability) -> Float`
+- [ ] `ProbabilityDesk.BinomialMean` — `Public Function BinomialMean(Int trials, Float probability) -> Float`
+- [ ] `ProbabilityDesk.BinomialVariance` — `Public Function BinomialVariance(Int trials, Float probability) -> Float`
+- [ ] `ProbabilityDesk.GeometricPmf` — `Public Function GeometricPmf(Int trials, Float probability) -> Float`
+- [ ] `ProbabilityDesk.NegativeBinomialPmf` — `Public Function NegativeBinomialPmf(Int failures, Int successes, Float probability) -> Float`
+- [ ] `ProbabilityDesk.PoissonPmf` — `Public Function PoissonPmf(Int count, Float lambda) -> Float`
+- [ ] `ProbabilityDesk.HypergeometricPmf` — `Public Function HypergeometricPmf(Int population, Int successStates, Int draws, Int observed) -> Float`
+- [ ] `ProbabilityDesk.DiscreteUniformPmf` — `Public Function DiscreteUniformPmf(Int low, Int high) -> Float`
+- [ ] `ProbabilityDesk.MultinomialPmf` — `Public Function MultinomialPmf(Int first, Int second, Float firstProbability, Float secondProbability) -> Float`
+- [ ] `ProbabilityDesk.UniformPdf` — `Public Function UniformPdf(Float low, Float high, Float point) -> Float`
+- [ ] `ProbabilityDesk.UniformCdf` — `Public Function UniformCdf(Float low, Float high, Float point) -> Float`
+- [ ] `ProbabilityDesk.InverseCdf` — `Public Function InverseCdf(Float low, Float high, Float probability) -> Float`
+- [ ] `ProbabilityDesk.NormalPdf` — `Public Function NormalPdf(Float mean, Float deviation, Float point) -> Float`
+- [ ] `ProbabilityDesk.NormalCdf` — `Public Function NormalCdf(Float mean, Float deviation, Float point) -> Float`
+- [ ] `ProbabilityDesk.StandardNormalPdf` — `Public Function StandardNormalPdf(Float point) -> Float`
+- [ ] `ProbabilityDesk.StandardNormalCdf` — `Public Function StandardNormalCdf(Float point) -> Float`
+- [ ] `ProbabilityDesk.ExponentialPdf` — `Public Function ExponentialPdf(Float rate, Float point) -> Float`
+- [ ] `ProbabilityDesk.ExponentialCdf` — `Public Function ExponentialCdf(Float rate, Float point) -> Float`
+- [ ] `ProbabilityDesk.ExponentialQuantile` — `Public Function ExponentialQuantile(Float rate, Float probability) -> Float`
+- [ ] `ProbabilityDesk.ErlangPdf` — `Public Function ErlangPdf(Int shape, Float rate, Float point) -> Float`
+- [ ] `ProbabilityDesk.BetaPdf` — `Public Function BetaPdf(Int alpha, Int beta, Float point) -> Float`
+- [ ] `ProbabilityDesk.ChiSquarePdf` — `Public Function ChiSquarePdf(Int freedom, Float point) -> Float`
+- [ ] `ProbabilityDesk.StudentTPdf` — `Public Function StudentTPdf(Int freedom, Float point) -> Float`
+- [ ] `ProbabilityDesk.FPdf` — `Public Function FPdf(Int firstFreedom, Int secondFreedom, Float point) -> Float`
+- [ ] `ProbabilityDesk.WeibullPdf` — `Public Function WeibullPdf(Float shape, Float scale, Float point) -> Float`
+- [ ] `ProbabilityDesk.LogNormalPdf` — `Public Function LogNormalPdf(Float mean, Float deviation, Float point) -> Float`
+- [ ] `ProbabilityDesk.ParetoPdf` — `Public Function ParetoPdf(Float minimum, Float alpha, Float point) -> Float`
+- [ ] `ProbabilityDesk.CauchyPdf` — `Public Function CauchyPdf(Float point) -> Float`
+- [ ] `ProbabilityDesk.LaplacePdf` — `Public Function LaplacePdf(Float point) -> Float`
+- [ ] `ProbabilityDesk.LogisticPdf` — `Public Function LogisticPdf(Float point) -> Float`
+- [ ] `ProbabilityDesk.RayleighPdf` — `Public Function RayleighPdf(Float point) -> Float`
+- [ ] `ProbabilityDesk.TriangularPdf` — `Public Function TriangularPdf(Float low, Float high, Float mode, Float point) -> Float`
+- [ ] `ProbabilityDesk.SurvivalFunction` — `Public Function SurvivalFunction(Float cdf) -> Float`
+- [ ] `ProbabilityDesk.HazardFunction` — `Public Function HazardFunction(Float pdf, Float cdf) -> Float`
+- [ ] `ProbabilityDesk.LogPmf` — `Public Function LogPmf(Float mass) -> Float`
+- [ ] `ProbabilityDesk.Observe` — `Public Function Observe(Int value) -> Int`
+- [ ] `ProbabilityDesk.MaximumLikelihoodEstimate` — `Public Function MaximumLikelihoodEstimate() -> Float`
+- [ ] `ProbabilityDesk.MaximumLikelihoodBernoulli` — `Public Function MaximumLikelihoodBernoulli(Int successes, Int trials) -> Float`
+- [ ] `ProbabilityDesk.MaximumAPosterioriEstimate` — `Public Function MaximumAPosterioriEstimate(Int successes, Int trials, Int alpha, Int beta) -> Float`
+- [ ] `ProbabilityDesk.UpdateBelief` — `Public Function UpdateBelief(Float prior, Float likelihood, Float evidence) -> Float`
+- [ ] `ProbabilityDesk.FitVariance` — `Public Function FitVariance() -> Float`
+- [ ] `ProbabilityDesk.SetChain` — `Public Function SetChain(Int remain0, Int move0, Int move1, Int remain1) -> Int`
+- [ ] `ProbabilityDesk.TransitionProbability` — `Public Function TransitionProbability(Int fromState, Int toState) -> Float`
+- [ ] `ProbabilityDesk.SteadyState` — `Public Function SteadyState() -> Float`
+- [ ] `ProbabilityDesk.SimulateMarkovChain` — `Public Function SimulateMarkovChain(Int start, Int steps) -> Int`
+- [ ] `ProbabilityDesk.SimulateProcess` — `Public Function SimulateProcess(Int start, Int steps) -> Int`
+- [ ] `ProbabilityDesk.SetSeed` — `Public Function SetSeed(Int value) -> Int`
+- [ ] `ProbabilityDesk.MonteCarloEstimate` — `Public Function MonteCarloEstimate(Int draws, Float probability) -> Float`
+- [ ] `ProbabilityDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `ProbabilityDesk.Move` — `Private Function Move(Int state) -> Int`
+- [ ] `ProbabilityDesk.Choose` — `Private Function Choose(Int n, Int k) -> Int`
+- [ ] `ProbabilityDesk.Factorial` — `Private Function Factorial(Int value) -> Int`
+- [ ] `ProbabilityDesk.Power` — `Private Function Power(Float value, Int exponent) -> Float`
+- [ ] `ProbabilityDesk.Exp` — `Private Function Exp(Float value) -> Float`
+- [ ] `ProbabilityDesk.Ln` — `Private Function Ln(Float value) -> Float`
+- [ ] `ProbabilityDesk.Erf` — `Private Function Erf(Float value) -> Float`
+- [ ] `ProbabilityDesk.Sqrt` — `Private Function Sqrt(Float value) -> Float`
+- [ ] `ProbabilityDesk.Pi` — `Private Function Pi() -> Float`
+- [ ] `ProbabilityDesk.Near` — `Private Function Near(Float value, Float target) -> Int`
+- [ ] `ProbabilityDesk.NextSeed` — `Private Function NextSeed() -> Int`
+
+## Robix.Math.Random
+
+55 declarations. 53 public.
+
+- [ ] `RandomDesk.Constructor` — `Public Constructor()`
+- [ ] `RandomDesk.CreateGenerator` — `Public Function CreateGenerator(Int value) -> Int`
+- [ ] `RandomDesk.CreateDefaultGenerator` — `Public Function CreateDefaultGenerator() -> Int`
+- [ ] `RandomDesk.CreateGeneratorFromState` — `Public Function CreateGeneratorFromState(Int value) -> Int`
+- [ ] `RandomDesk.SetSeed` — `Public Function SetSeed(Int value) -> Int`
+- [ ] `RandomDesk.GetState` — `Public Function GetState() -> Int`
+- [ ] `RandomDesk.SetState` — `Public Function SetState(Int value) -> Int`
+- [ ] `RandomDesk.ForkStream` — `Public Function ForkStream() -> Int`
+- [ ] `RandomDesk.SplitStream` — `Public Function SplitStream() -> Int`
+- [ ] `RandomDesk.ResetGenerator` — `Public Function ResetGenerator() -> Int`
+- [ ] `RandomDesk.NextInt` — `Public Function NextInt() -> Int`
+- [ ] `RandomDesk.NextInRange` — `Public Function NextInRange(Int low, Int high) -> Int`
+- [ ] `RandomDesk.NextInt64` — `Public Function NextInt64() -> Int`
+- [ ] `RandomDesk.NextUInt` — `Public Function NextUInt() -> Int`
+- [ ] `RandomDesk.NextUInt64` — `Public Function NextUInt64() -> Int`
+- [ ] `RandomDesk.NextUnit` — `Public Function NextUnit() -> Int`
+- [ ] `RandomDesk.NextBoolean` — `Public Function NextBoolean() -> Int`
+- [ ] `RandomDesk.NextByte` — `Public Function NextByte() -> Int`
+- [ ] `RandomDesk.NextBytes` — `Public Function NextBytes(Int length) -> Int`
+- [ ] `RandomDesk.DrawnAt` — `Public Function DrawnAt(Int index) -> Int`
+- [ ] `RandomDesk.Range` — `Public Function Range(Int low, Int high) -> Int`
+- [ ] `RandomDesk.RangeInclusive` — `Public Function RangeInclusive(Int low, Int high) -> Int`
+- [ ] `RandomDesk.RangeExclusive` — `Public Function RangeExclusive(Int low, Int high) -> Int`
+- [ ] `RandomDesk.SetItem` — `Public Function SetItem(Int index, Int value, Int weight) -> Int`
+- [ ] `RandomDesk.Choose` — `Public Function Choose() -> Int`
+- [ ] `RandomDesk.ChooseWeighted` — `Public Function ChooseWeighted() -> Int`
+- [ ] `RandomDesk.ChooseMultiple` — `Public Function ChooseMultiple(Int amount) -> Int`
+- [ ] `RandomDesk.Shuffle` — `Public Function Shuffle() -> Int`
+- [ ] `RandomDesk.Sample` — `Public Function Sample(Int amount) -> Int`
+- [ ] `RandomDesk.SampleWithReplacement` — `Public Function SampleWithReplacement(Int amount) -> Int`
+- [ ] `RandomDesk.SampleWithoutReplacement` — `Public Function SampleWithoutReplacement(Int amount) -> Int`
+- [ ] `RandomDesk.ReservoirSample` — `Public Function ReservoirSample(Int amount) -> Int`
+- [ ] `RandomDesk.NextNormal` — `Public Function NextNormal(Int mean, Int scale) -> Int`
+- [ ] `RandomDesk.NextExponential` — `Public Function NextExponential(Int rate) -> Int`
+- [ ] `RandomDesk.NextPoisson` — `Public Function NextPoisson(Int lambda) -> Int`
+- [ ] `RandomDesk.NextBinomial` — `Public Function NextBinomial(Int trials, Int probability) -> Int`
+- [ ] `RandomDesk.NextBernoulli` — `Public Function NextBernoulli(Int probability) -> Int`
+- [ ] `RandomDesk.NextGamma` — `Public Function NextGamma(Int shape, Int scale) -> Int`
+- [ ] `RandomDesk.NextBeta` — `Public Function NextBeta(Int alpha, Int beta) -> Int`
+- [ ] `RandomDesk.NextWeibull` — `Public Function NextWeibull(Int shape, Int scale) -> Int`
+- [ ] `RandomDesk.NextLogNormal` — `Public Function NextLogNormal(Int mean, Int scale) -> Int`
+- [ ] `RandomDesk.NextCauchy` — `Public Function NextCauchy(Int location, Int scale) -> Int`
+- [ ] `RandomDesk.NextTriangular` — `Public Function NextTriangular(Int low, Int mode, Int high) -> Int`
+- [ ] `RandomDesk.RandomIntegers` — `Public Function RandomIntegers(Int amount, Int low, Int high) -> Int`
+- [ ] `RandomDesk.RandomFloats` — `Public Function RandomFloats(Int amount, Int low, Int high) -> Int`
+- [ ] `RandomDesk.RandomBooleans` — `Public Function RandomBooleans(Int amount) -> Int`
+- [ ] `RandomDesk.RandomBytes` — `Public Function RandomBytes(Int amount) -> Int`
+- [ ] `RandomDesk.RandomPermutation` — `Public Function RandomPermutation(Int amount) -> Int`
+- [ ] `RandomDesk.RandomMatrix` — `Public Function RandomMatrix(Int rows, Int columns) -> Int`
+- [ ] `RandomDesk.RandomVector` — `Public Function RandomVector(Int size) -> Int`
+- [ ] `RandomDesk.RandomChoiceSequence` — `Public Function RandomChoiceSequence(Int amount) -> Int`
+- [ ] `RandomDesk.ItemAt` — `Public Function ItemAt(Int index) -> Int`
+- [ ] `RandomDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `RandomDesk.Step` — `Private Function Step() -> Int`
+- [ ] `RandomDesk.Exact` — `Private Function Exact(Int value, Int divisor) -> Int`
+
+## Robix.Math.SignalProcessing
+
+139 declarations. 113 public.
+
+- [ ] `SignalDesk.Constructor` — `Public Constructor()`
+- [ ] `SignalDesk.CreateSignal` — `Public Function CreateSignal(Int sampleRate) -> Int`
+- [ ] `SignalDesk.CreateSineWave` — `Public Function CreateSineWave(Int frequency, Int amplitude, Int duration, Int sampleRate) -> Int`
+- [ ] `SignalDesk.CreateCosineWave` — `Public Function CreateCosineWave(Int frequency, Int amplitude, Int duration, Int sampleRate) -> Int`
+- [ ] `SignalDesk.CreateSquareWave` — `Public Function CreateSquareWave(Int frequency, Int amplitude, Int duration, Int sampleRate) -> Int`
+- [ ] `SignalDesk.CreateTriangleWave` — `Public Function CreateTriangleWave(Int frequency, Int amplitude, Int duration, Int sampleRate) -> Int`
+- [ ] `SignalDesk.CreateSawtoothWave` — `Public Function CreateSawtoothWave(Int frequency, Int amplitude, Int duration, Int sampleRate) -> Int`
+- [ ] `SignalDesk.CreateImpulseSignal` — `Public Function CreateImpulseSignal(Int length, Int position) -> Int`
+- [ ] `SignalDesk.CreateWhiteNoise` — `Public Function CreateWhiteNoise(Int length) -> Int`
+- [ ] `SignalDesk.CreatePinkNoise` — `Public Function CreatePinkNoise(Int length) -> Int`
+- [ ] `SignalDesk.CreateBrownNoise` — `Public Function CreateBrownNoise(Int length) -> Int`
+- [ ] `SignalDesk.GenerateSignal` — `Public Function GenerateSignal(Int kind) -> Int`
+- [ ] `SignalDesk.SquareSample` — `Public Function SquareSample(Int frequency, Int amplitude, Int sampleRate, Int index) -> Int`
+- [ ] `SignalDesk.SineSample` — `Public Function SineSample(Int frequency, Int amplitude, Int sampleRate, Int index) -> Int`
+- [ ] `SignalDesk.AddSignals` — `Public Function AddSignals(Int left, Int right) -> Int`
+- [ ] `SignalDesk.SubtractSignals` — `Public Function SubtractSignals(Int left, Int right) -> Int`
+- [ ] `SignalDesk.MultiplySignals` — `Public Function MultiplySignals(Int left, Int right) -> Int`
+- [ ] `SignalDesk.ScaleSignal` — `Public Function ScaleSignal(Int factor) -> Int`
+- [ ] `SignalDesk.NormalizeSignal` — `Public Function NormalizeSignal() -> Int`
+- [ ] `SignalDesk.ReverseSignal` — `Public Function ReverseSignal() -> Int`
+- [ ] `SignalDesk.InvertSignal` — `Public Function InvertSignal() -> Int`
+- [ ] `SignalDesk.ConcatenateSignals` — `Public Function ConcatenateSignals() -> Int`
+- [ ] `SignalDesk.SliceSignal` — `Public Function SliceSignal(Int start, Int end) -> Int`
+- [ ] `SignalDesk.ShiftSignal` — `Public Function ShiftSignal(Int offset) -> Int`
+- [ ] `SignalDesk.PadSignal` — `Public Function PadSignal(Int length) -> Int`
+- [ ] `SignalDesk.TrimSignal` — `Public Function TrimSignal() -> Int`
+- [ ] `SignalDesk.ResampleSignal` — `Public Function ResampleSignal(Int targetRate) -> Int`
+- [ ] `SignalDesk.Downsample` — `Public Function Downsample(Int factor) -> Int`
+- [ ] `SignalDesk.Upsample` — `Public Function Upsample(Int factor) -> Int`
+- [ ] `SignalDesk.ApplyFilter` — `Public Function ApplyFilter(Int window) -> Int`
+- [ ] `SignalDesk.ApplyFIRFilter` — `Public Function ApplyFIRFilter(Int left, Int right, Int first, Int second) -> Int`
+- [ ] `SignalDesk.ApplyIIRFilter` — `Public Function ApplyIIRFilter() -> Int`
+- [ ] `SignalDesk.LowPass` — `Public Function LowPass(Int window) -> Int`
+- [ ] `SignalDesk.HighPass` — `Public Function HighPass(Int window) -> Int`
+- [ ] `SignalDesk.BandPass` — `Public Function BandPass(Int narrow, Int wide) -> Int`
+- [ ] `SignalDesk.BandStop` — `Public Function BandStop(Int narrow, Int wide) -> Int`
+- [ ] `SignalDesk.Notch` — `Public Function Notch() -> Int`
+- [ ] `SignalDesk.MovingAverage` — `Public Function MovingAverage(Int window) -> Int`
+- [ ] `SignalDesk.MedianFilter` — `Public Function MedianFilter(Int index) -> Int`
+- [ ] `SignalDesk.DesignButterworth` — `Public Function DesignButterworth(Int order) -> Int`
+- [ ] `SignalDesk.DesignChebyshev` — `Public Function DesignChebyshev(Int order, Int ripple) -> Int`
+- [ ] `SignalDesk.DesignElliptic` — `Public Function DesignElliptic(Int order, Int ripple, Int attenuation) -> Int`
+- [ ] `SignalDesk.ApplyZeroPhaseFilter` — `Public Function ApplyZeroPhaseFilter(Int level) -> Int`
+- [ ] `SignalDesk.ResetFilterState` — `Public Function ResetFilterState() -> Int`
+- [ ] `SignalDesk.DFT` — `Public Function DFT() -> Int`
+- [ ] `SignalDesk.IDFT` — `Public Function IDFT() -> Int`
+- [ ] `SignalDesk.FFT` — `Public Function FFT() -> Int`
+- [ ] `SignalDesk.IFFT` — `Public Function IFFT() -> Int`
+- [ ] `SignalDesk.RealFFT` — `Public Function RealFFT() -> Int`
+- [ ] `SignalDesk.InverseRealFFT` — `Public Function InverseRealFFT() -> Int`
+- [ ] `SignalDesk.STFT` — `Public Function STFT() -> Int`
+- [ ] `SignalDesk.ISTFT` — `Public Function ISTFT() -> Int`
+- [ ] `SignalDesk.DCT` — `Public Function DCT() -> Int`
+- [ ] `SignalDesk.IDCT` — `Public Function IDCT() -> Int`
+- [ ] `SignalDesk.DST` — `Public Function DST() -> Int`
+- [ ] `SignalDesk.Hilbert` — `Public Function Hilbert() -> Int`
+- [ ] `SignalDesk.WaveletTransform` — `Public Function WaveletTransform() -> Int`
+- [ ] `SignalDesk.InverseWaveletTransform` — `Public Function InverseWaveletTransform() -> Int`
+- [ ] `SignalDesk.ZTransform` — `Public Function ZTransform(Int z) -> Int`
+- [ ] `SignalDesk.InverseZTransform` — `Public Function InverseZTransform() -> Int`
+- [ ] `SignalDesk.CalculateRMS` — `Public Function CalculateRMS(Int level) -> Int`
+- [ ] `SignalDesk.CalculatePeakAmplitude` — `Public Function CalculatePeakAmplitude() -> Int`
+- [ ] `SignalDesk.CalculateMean` — `Public Function CalculateMean() -> Int`
+- [ ] `SignalDesk.CalculateVariance` — `Public Function CalculateVariance() -> Int`
+- [ ] `SignalDesk.CalculateEnergy` — `Public Function CalculateEnergy() -> Int`
+- [ ] `SignalDesk.CalculatePower` — `Public Function CalculatePower() -> Int`
+- [ ] `SignalDesk.CalculateSNR` — `Public Function CalculateSNR(Int signal, Int noise) -> Int`
+- [ ] `SignalDesk.CalculateTHD` — `Public Function CalculateTHD() -> Int`
+- [ ] `SignalDesk.CalculateTHDN` — `Public Function CalculateTHDN() -> Int`
+- [ ] `SignalDesk.CalculateCrestFactor` — `Public Function CalculateCrestFactor(Int level) -> Int`
+- [ ] `SignalDesk.CalculateAutocorrelation` — `Public Function CalculateAutocorrelation(Int lag) -> Int`
+- [ ] `SignalDesk.CalculateCrossCorrelation` — `Public Function CalculateCrossCorrelation() -> Int`
+- [ ] `SignalDesk.CalculateConvolution` — `Public Function CalculateConvolution() -> Int`
+- [ ] `SignalDesk.CalculateCrossConvolution` — `Public Function CalculateCrossConvolution() -> Int`
+- [ ] `SignalDesk.FindPeaks` — `Public Function FindPeaks() -> Int`
+- [ ] `SignalDesk.FindZeroCrossings` — `Public Function FindZeroCrossings() -> Int`
+- [ ] `SignalDesk.EstimateFrequency` — `Public Function EstimateFrequency() -> Int`
+- [ ] `SignalDesk.EstimatePhase` — `Public Function EstimatePhase() -> Int`
+- [ ] `SignalDesk.CalculateSpectrum` — `Public Function CalculateSpectrum() -> Int`
+- [ ] `SignalDesk.CalculatePowerSpectrum` — `Public Function CalculatePowerSpectrum() -> Int`
+- [ ] `SignalDesk.CalculateSpectrogram` — `Public Function CalculateSpectrogram() -> Int`
+- [ ] `SignalDesk.CalculatePSD` — `Public Function CalculatePSD() -> Int`
+- [ ] `SignalDesk.ApplyWindow` — `Public Function ApplyWindow(Int index) -> Int`
+- [ ] `SignalDesk.HammingWindow` — `Public Function HammingWindow() -> Int`
+- [ ] `SignalDesk.HannWindow` — `Public Function HannWindow() -> Int`
+- [ ] `SignalDesk.BlackmanWindow` — `Public Function BlackmanWindow() -> Int`
+- [ ] `SignalDesk.KaiserWindow` — `Public Function KaiserWindow(Int beta) -> Int`
+- [ ] `SignalDesk.GaussianWindow` — `Public Function GaussianWindow(Int sigma) -> Int`
+- [ ] `SignalDesk.RectangularWindow` — `Public Function RectangularWindow() -> Int`
+- [ ] `SignalDesk.TriangularWindow` — `Public Function TriangularWindow() -> Int`
+- [ ] `SignalDesk.WindowEnergy` — `Public Function WindowEnergy() -> Int`
+- [ ] `SignalDesk.WindowCoherentGain` — `Public Function WindowCoherentGain() -> Int`
+- [ ] `SignalDesk.AddNoise` — `Public Function AddNoise() -> Int`
+- [ ] `SignalDesk.RemoveNoise` — `Public Function RemoveNoise() -> Int`
+- [ ] `SignalDesk.ReduceNoise` — `Public Function ReduceNoise() -> Int`
+- [ ] `SignalDesk.ApplyNoiseGate` — `Public Function ApplyNoiseGate(Int threshold) -> Int`
+- [ ] `SignalDesk.CompressDynamicRange` — `Public Function CompressDynamicRange() -> Int`
+- [ ] `SignalDesk.NormalizeLoudness` — `Public Function NormalizeLoudness(Int target) -> Int`
+- [ ] `SignalDesk.RemoveDCOffset` — `Public Function RemoveDCOffset() -> Int`
+- [ ] `SignalDesk.RemoveClicks` — `Public Function RemoveClicks() -> Int`
+- [ ] `SignalDesk.RemoveClipping` — `Public Function RemoveClipping(Int limit) -> Int`
+- [ ] `SignalDesk.Convolve` — `Public Function Convolve() -> Int`
+- [ ] `SignalDesk.ConvolveFFT` — `Public Function ConvolveFFT(Int left, Int right) -> Int`
+- [ ] `SignalDesk.ConvolveCircular` — `Public Function ConvolveCircular() -> Int`
+- [ ] `SignalDesk.Correlate` — `Public Function Correlate() -> Int`
+- [ ] `SignalDesk.Autocorrelate` — `Public Function Autocorrelate(Int lag) -> Int`
+- [ ] `SignalDesk.CrossCorrelate` — `Public Function CrossCorrelate() -> Int`
+- [ ] `SignalDesk.Echo` — `Public Function Echo(Int index) -> Int`
+- [ ] `SignalDesk.Reverb` — `Public Function Reverb(Int index) -> Int`
+- [ ] `SignalDesk.SetSampleRate` — `Public Function SetSampleRate(Int sampleRate) -> Int`
+- [ ] `SignalDesk.SetChannels` — `Public Function SetChannels(Int count) -> Int`
+- [ ] `SignalDesk.Quantize` — `Public Function Quantize(Int value, Int step) -> Int`
+- [ ] `SignalDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `SignalDesk.Ready` — `Private Function Ready(Int frequency, Int amplitude, Int duration, Int sampleRate, Int index) -> Int`
+- [ ] `SignalDesk.WaveSum` — `Private Function WaveSum(Int kind, Int frequency, Int amplitude, Int duration, Int sampleRate) -> Int`
+- [ ] `SignalDesk.Tone` — `Private Function Tone(Int cosine, Int frequency, Int amplitude, Int sampleRate, Int index) -> Int`
+- [ ] `SignalDesk.TriangleSample` — `Private Function TriangleSample(Int frequency, Int amplitude, Int sampleRate, Int index) -> Int`
+- [ ] `SignalDesk.SawSample` — `Private Function SawSample(Int frequency, Int amplitude, Int sampleRate, Int index) -> Int`
+- [ ] `SignalDesk.SineUnit` — `Private Function SineUnit(Int index) -> Int`
+- [ ] `SignalDesk.FillEven` — `Private Function FillEven() -> Int`
+- [ ] `SignalDesk.FillValue` — `Private Function FillValue(Int level) -> Int`
+- [ ] `SignalDesk.FillSquare` — `Private Function FillSquare() -> Int`
+- [ ] `SignalDesk.FillAlt` — `Private Function FillAlt() -> Int`
+- [ ] `SignalDesk.FillTone` — `Private Function FillTone() -> Int`
+- [ ] `SignalDesk.FillImpulse` — `Private Function FillImpulse(Int position) -> Int`
+- [ ] `SignalDesk.FillMedian` — `Private Function FillMedian() -> Int`
+- [ ] `SignalDesk.Sum` — `Private Function Sum() -> Int`
+- [ ] `SignalDesk.Energy` — `Private Function Energy() -> Int`
+- [ ] `SignalDesk.Alternating` — `Private Function Alternating() -> Int`
+- [ ] `SignalDesk.NonZero` — `Private Function NonZero() -> Int`
+- [ ] `SignalDesk.PrefixMean` — `Private Function PrefixMean(Int window) -> Int`
+- [ ] `SignalDesk.LoadSpectrum` — `Private Function LoadSpectrum(Int width) -> Int`
+- [ ] `SignalDesk.Transform` — `Private Function Transform(Int width) -> Int`
+- [ ] `SignalDesk.Weight` — `Private Function Weight(Int kind, Int index) -> Int`
+- [ ] `SignalDesk.WindowSum` — `Private Function WindowSum(Int kind) -> Int`
+- [ ] `SignalDesk.Median3` — `Private Function Median3(Int a, Int b, Int c) -> Int`
+- [ ] `SignalDesk.Gcd` — `Private Function Gcd(Int left, Int right) -> Int`
+- [ ] `SignalDesk.Draw` — `Private Function Draw() -> Int`
+- [ ] `SignalDesk.Exact` — `Private Function Exact(Int value, Int divisor) -> Int`
+
+## Robix.Math.Statistics
+
+97 declarations. 74 public.
+
+- [ ] `StatsDesk.Constructor` — `Public Constructor()`
+- [ ] `StatsDesk.Place` — `Public Function Place(Int value) -> Int`
+- [ ] `StatsDesk.Pair` — `Public Function Pair(Int x, Int y) -> Int`
+- [ ] `StatsDesk.PlaceSecond` — `Public Function PlaceSecond(Int value) -> Int`
+- [ ] `StatsDesk.PlaceThird` — `Public Function PlaceThird(Int value) -> Int`
+- [ ] `StatsDesk.Weight` — `Public Function Weight(Int index, Int value) -> Int`
+- [ ] `StatsDesk.Reset` — `Public Function Reset() -> Int`
+- [ ] `StatsDesk.Size` — `Public Function Size() -> Int`
+- [ ] `StatsDesk.Mean` — `Public Function Mean() -> Float`
+- [ ] `StatsDesk.Weighted` — `Public Function Weighted() -> Float`
+- [ ] `StatsDesk.Median` — `Public Function Median() -> Float`
+- [ ] `StatsDesk.Mode` — `Public Function Mode() -> Int`
+- [ ] `StatsDesk.Geometric` — `Public Function Geometric() -> Float`
+- [ ] `StatsDesk.Harmonic` — `Public Function Harmonic() -> Float`
+- [ ] `StatsDesk.Trimmed` — `Public Function Trimmed(Int drop) -> Float`
+- [ ] `StatsDesk.PopVariance` — `Public Function PopVariance() -> Float`
+- [ ] `StatsDesk.SampleVariance` — `Public Function SampleVariance() -> Float`
+- [ ] `StatsDesk.PopDeviation` — `Public Function PopDeviation() -> Float`
+- [ ] `StatsDesk.SampleDeviation` — `Public Function SampleDeviation() -> Float`
+- [ ] `StatsDesk.Spread` — `Public Function Spread() -> Int`
+- [ ] `StatsDesk.Iqr` — `Public Function Iqr() -> Float`
+- [ ] `StatsDesk.MeanAbsolute` — `Public Function MeanAbsolute() -> Float`
+- [ ] `StatsDesk.MedianAbsolute` — `Public Function MedianAbsolute() -> Float`
+- [ ] `StatsDesk.Variation` — `Public Function Variation() -> Float`
+- [ ] `StatsDesk.Percent` — `Public Function Percent(Int percent) -> Float`
+- [ ] `StatsDesk.Quantile` — `Public Function Quantile(Float probability) -> Float`
+- [ ] `StatsDesk.Quartile` — `Public Function Quartile(Int which) -> Float`
+- [ ] `StatsDesk.Decile` — `Public Function Decile(Int which) -> Float`
+- [ ] `StatsDesk.Times` — `Public Function Times(Int value) -> Int`
+- [ ] `StatsDesk.Share` — `Public Function Share(Int value) -> Float`
+- [ ] `StatsDesk.Cover` — `Public Function Cover(Int value) -> Int`
+- [ ] `StatsDesk.Order` — `Public Function Order(Int value) -> Float`
+- [ ] `StatsDesk.Z` — `Public Function Z(Float value, Float center, Float deviation) -> Float`
+- [ ] `StatsDesk.ZSample` — `Public Function ZSample(Int value) -> Float`
+- [ ] `StatsDesk.LowValue` — `Public Function LowValue() -> Int`
+- [ ] `StatsDesk.HighValue` — `Public Function HighValue() -> Int`
+- [ ] `StatsDesk.Cov` — `Public Function Cov() -> Float`
+- [ ] `StatsDesk.Pearson` — `Public Function Pearson() -> Float`
+- [ ] `StatsDesk.Spearman` — `Public Function Spearman() -> Float`
+- [ ] `StatsDesk.Kendall` — `Public Function Kendall() -> Float`
+- [ ] `StatsDesk.Fit` — `Public Function Fit() -> Float`
+- [ ] `StatsDesk.Slope` — `Public Function Slope() -> Float`
+- [ ] `StatsDesk.Intercept` — `Public Function Intercept() -> Float`
+- [ ] `StatsDesk.Predict` — `Public Function Predict(Float x) -> Float`
+- [ ] `StatsDesk.Residuals` — `Public Function Residuals() -> Float`
+- [ ] `StatsDesk.Determination` — `Public Function Determination() -> Float`
+- [ ] `StatsDesk.Adjusted` — `Public Function Adjusted() -> Float`
+- [ ] `StatsDesk.FitError` — `Public Function FitError() -> Float`
+- [ ] `StatsDesk.Poly` — `Public Function Poly(Int degree) -> Float`
+- [ ] `StatsDesk.Coef` — `Public Function Coef(Int index) -> Float`
+- [ ] `StatsDesk.PolyPredict` — `Public Function PolyPredict(Float x) -> Float`
+- [ ] `StatsDesk.Systematic` — `Public Function Systematic(Int size) -> String`
+- [ ] `StatsDesk.Draw` — `Public Function Draw(Int size) -> String`
+- [ ] `StatsDesk.DrawUnique` — `Public Function DrawUnique(Int size) -> String`
+- [ ] `StatsDesk.Stratified` — `Public Function Stratified(Int size) -> String`
+- [ ] `StatsDesk.Bootstrap` — `Public Function Bootstrap(Int iterations) -> Float`
+- [ ] `StatsDesk.Level` — `Public Function Level(Float critical) -> Float`
+- [ ] `StatsDesk.BandHigh` — `Public Function BandHigh() -> Float`
+- [ ] `StatsDesk.Error` — `Public Function Error() -> Float`
+- [ ] `StatsDesk.Margin` — `Public Function Margin() -> Float`
+- [ ] `StatsDesk.CompareT` — `Public Function CompareT() -> Float`
+- [ ] `StatsDesk.PairedT` — `Public Function PairedT() -> Float`
+- [ ] `StatsDesk.ZTest` — `Public Function ZTest(Float mu) -> Float`
+- [ ] `StatsDesk.Chi` — `Public Function Chi() -> Float`
+- [ ] `StatsDesk.Anova` — `Public Function Anova() -> Float`
+- [ ] `StatsDesk.Mann` — `Public Function Mann() -> Int`
+- [ ] `StatsDesk.Wilcoxon` — `Public Function Wilcoxon() -> Int`
+- [ ] `StatsDesk.DistanceKS` — `Public Function DistanceKS() -> Float`
+- [ ] `StatsDesk.Shapiro` — `Public Function Shapiro() -> Float`
+- [ ] `StatsDesk.PValue` — `Public Function PValue(Float statistic, Int freedom) -> Float`
+- [ ] `StatsDesk.Outside` — `Public Function Outside(Int value) -> Int`
+- [ ] `StatsDesk.Kept` — `Public Function Kept() -> Int`
+- [ ] `StatsDesk.Reseed` — `Public Function Reseed(Int value) -> Int`
+- [ ] `StatsDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `StatsDesk.Total` — `Private Function Total(Array<Int> source, Int size) -> Float`
+- [ ] `StatsDesk.SquaredDeviations` — `Private Function SquaredDeviations() -> Float`
+- [ ] `StatsDesk.SampleVarianceOf` — `Private Function SampleVarianceOf(Array<Int> source, Int size) -> Float`
+- [ ] `StatsDesk.DeviationOf` — `Private Function DeviationOf(Array<Int> source, Int size) -> Float`
+- [ ] `StatsDesk.Within` — `Private Function Within(Array<Int> source, Int size) -> Float`
+- [ ] `StatsDesk.SortInto` — `Private Function SortInto(Array<Int> source, Int size) -> Int`
+- [ ] `StatsDesk.SortOrdered` — `Private Function SortOrdered() -> Int`
+- [ ] `StatsDesk.Middle` — `Private Function Middle(Int start, Int end) -> Float`
+- [ ] `StatsDesk.RankOf` — `Private Function RankOf(Array<Int> source, Int value) -> Float`
+- [ ] `StatsDesk.CombinedRank` — `Private Function CombinedRank(Int value) -> Int`
+- [ ] `StatsDesk.SignedRank` — `Private Function SignedRank(Int slot) -> Int`
+- [ ] `StatsDesk.Portion` — `Private Function Portion(Array<Int> source, Int size, Int value) -> Float`
+- [ ] `StatsDesk.ShapiroWeight` — `Private Function ShapiroWeight(Int size, Int index) -> Float`
+- [ ] `StatsDesk.Solve3` — `Private Function Solve3(Float a00, Float a01, Float a02, Float b0, Float a10, Float a11, Float a12, Float b1, Float a20, Float a21, Float a22, Float b2) -> Int`
+- [ ] `StatsDesk.Scale` — `Private Function Scale(Float value) -> Int`
+- [ ] `StatsDesk.Next` — `Private Function Next() -> Int`
+- [ ] `StatsDesk.Abs` — `Private Function Abs(Float value) -> Float`
+- [ ] `StatsDesk.Near` — `Private Function Near(Float value, Float target) -> Int`
+- [ ] `StatsDesk.Sqrt` — `Private Function Sqrt(Float value) -> Float`
+- [ ] `StatsDesk.Exp` — `Private Function Exp(Float value) -> Float`
+- [ ] `StatsDesk.Ln` — `Private Function Ln(Float value) -> Float`
+- [ ] `StatsDesk.Erf` — `Private Function Erf(Float value) -> Float`
+- [ ] `StatsDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Math.Trigonometry
+
+63 declarations. 48 public.
+
+- [ ] `TrigDesk.Constructor` — `Public Constructor()`
+- [ ] `TrigDesk.Pi` — `Public Function Pi() -> Float`
+- [ ] `TrigDesk.Sin` — `Public Function Sin(Float radians) -> Float`
+- [ ] `TrigDesk.Cos` — `Public Function Cos(Float radians) -> Float`
+- [ ] `TrigDesk.Tan` — `Public Function Tan(Float radians) -> Float`
+- [ ] `TrigDesk.Cot` — `Public Function Cot(Float radians) -> Float`
+- [ ] `TrigDesk.Sec` — `Public Function Sec(Float radians) -> Float`
+- [ ] `TrigDesk.Csc` — `Public Function Csc(Float radians) -> Float`
+- [ ] `TrigDesk.Asin` — `Public Function Asin(Float value) -> Float`
+- [ ] `TrigDesk.Acos` — `Public Function Acos(Float value) -> Float`
+- [ ] `TrigDesk.Atan` — `Public Function Atan(Float value) -> Float`
+- [ ] `TrigDesk.Atan2` — `Public Function Atan2(Float y, Float x) -> Float`
+- [ ] `TrigDesk.Acot` — `Public Function Acot(Float value) -> Float`
+- [ ] `TrigDesk.Asec` — `Public Function Asec(Float value) -> Float`
+- [ ] `TrigDesk.Acsc` — `Public Function Acsc(Float value) -> Float`
+- [ ] `TrigDesk.Sinh` — `Public Function Sinh(Float value) -> Float`
+- [ ] `TrigDesk.Cosh` — `Public Function Cosh(Float value) -> Float`
+- [ ] `TrigDesk.Tanh` — `Public Function Tanh(Float value) -> Float`
+- [ ] `TrigDesk.Coth` — `Public Function Coth(Float value) -> Float`
+- [ ] `TrigDesk.Sech` — `Public Function Sech(Float value) -> Float`
+- [ ] `TrigDesk.Csch` — `Public Function Csch(Float value) -> Float`
+- [ ] `TrigDesk.Asinh` — `Public Function Asinh(Float value) -> Float`
+- [ ] `TrigDesk.Acosh` — `Public Function Acosh(Float value) -> Float`
+- [ ] `TrigDesk.Atanh` — `Public Function Atanh(Float value) -> Float`
+- [ ] `TrigDesk.Acoth` — `Public Function Acoth(Float value) -> Float`
+- [ ] `TrigDesk.Asech` — `Public Function Asech(Float value) -> Float`
+- [ ] `TrigDesk.Acsch` — `Public Function Acsch(Float value) -> Float`
+- [ ] `TrigDesk.ToRadians` — `Public Function ToRadians(Float degrees) -> Float`
+- [ ] `TrigDesk.ToDegrees` — `Public Function ToDegrees(Float radians) -> Float`
+- [ ] `TrigDesk.ToGradians` — `Public Function ToGradians(Float degrees) -> Float`
+- [ ] `TrigDesk.ToTurns` — `Public Function ToTurns(Float degrees) -> Float`
+- [ ] `TrigDesk.NormalizeDegrees` — `Public Function NormalizeDegrees(Float degrees) -> Float`
+- [ ] `TrigDesk.NormalizeRadians` — `Public Function NormalizeRadians(Float radians) -> Float`
+- [ ] `TrigDesk.Convert` — `Public Function Convert(Float value, String source, String target) -> Float`
+- [ ] `TrigDesk.SinCos` — `Public Function SinCos(Float radians) -> Float`
+- [ ] `TrigDesk.CosValue` — `Public Function CosValue() -> Float`
+- [ ] `TrigDesk.SinPi` — `Public Function SinPi(Float turns) -> Float`
+- [ ] `TrigDesk.CosPi` — `Public Function CosPi(Float turns) -> Float`
+- [ ] `TrigDesk.TanPi` — `Public Function TanPi(Float turns) -> Float`
+- [ ] `TrigDesk.Hypot` — `Public Function Hypot(Float x, Float y) -> Float`
+- [ ] `TrigDesk.LawOfSines` — `Public Function LawOfSines(Float sideA, Float angleA, Float sideB) -> Float`
+- [ ] `TrigDesk.LawOfCosines` — `Public Function LawOfCosines(Float sideA, Float sideB, Float angle) -> Float`
+- [ ] `TrigDesk.SolveRight` — `Public Function SolveRight(Float opposite, Float adjacent) -> Float`
+- [ ] `TrigDesk.AngleA` — `Public Function AngleA() -> Float`
+- [ ] `TrigDesk.AngleB` — `Public Function AngleB() -> Float`
+- [ ] `TrigDesk.Solve` — `Public Function Solve(String kind, Float value) -> Float`
+- [ ] `TrigDesk.Identity` — `Public Function Identity(Float degrees) -> Float`
+- [ ] `TrigDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `TrigDesk.Prepare` — `Private Function Prepare(Float degrees) -> Int`
+- [ ] `TrigDesk.SinRight` — `Private Function SinRight(Float degrees) -> Float`
+- [ ] `TrigDesk.CosRight` — `Private Function CosRight(Float degrees) -> Float`
+- [ ] `TrigDesk.AsinDegrees` — `Private Function AsinDegrees(Float value) -> Float`
+- [ ] `TrigDesk.SinDegrees` — `Private Function SinDegrees(Float degrees) -> Float`
+- [ ] `TrigDesk.SinSeries` — `Private Function SinSeries(Float value) -> Float`
+- [ ] `TrigDesk.CosSeries` — `Private Function CosSeries(Float value) -> Float`
+- [ ] `TrigDesk.AtanSeries` — `Private Function AtanSeries(Float value) -> Float`
+- [ ] `TrigDesk.Exp` — `Private Function Exp(Float value) -> Float`
+- [ ] `TrigDesk.Ln` — `Private Function Ln(Float value) -> Float`
+- [ ] `TrigDesk.Sqrt` — `Private Function Sqrt(Float value) -> Float`
+- [ ] `TrigDesk.Wrap` — `Private Function Wrap(Float value) -> Float`
+- [ ] `TrigDesk.Near` — `Private Function Near(Float value, Float target) -> Int`
+- [ ] `TrigDesk.Infinity` — `Private Function Infinity() -> Float`
+- [ ] `TrigDesk.NegativeInfinity` — `Private Function NegativeInfinity() -> Float`
+
+## Robix.Memory
+
+48 declarations. 31 public.
+
+- [ ] `MemoryManager.Constructor` — `Public Constructor()`
+- [ ] `MemoryManager.Allocate` — `Public Function Allocate(Int size) -> Int`
+- [ ] `MemoryManager.AllocateZeroed` — `Public Function AllocateZeroed(Int size) -> Int`
+- [ ] `MemoryManager.AllocateAligned` — `Public Function AllocateAligned(Int size, Int alignment) -> Int`
+- [ ] `MemoryManager.Reallocate` — `Public Function Reallocate(Int slot, Int newSize) -> Int`
+- [ ] `MemoryManager.Free` — `Public Function Free(Int slot) -> Int`
+- [ ] `MemoryManager.Read` — `Public Function Read(Int slot, Int index) -> Int`
+- [ ] `MemoryManager.Write` — `Public Function Write(Int slot, Int index, Int value) -> Int`
+- [ ] `MemoryManager.Copy` — `Public Function Copy(Int source, Int destination, Int length) -> Int`
+- [ ] `MemoryManager.Move` — `Public Function Move(Int source, Int destination, Int length) -> Int`
+- [ ] `MemoryManager.Clear` — `Public Function Clear(Int slot) -> Int`
+- [ ] `MemoryManager.Fill` — `Public Function Fill(Int slot, Int value) -> Int`
+- [ ] `MemoryManager.Compare` — `Public Function Compare(Int left, Int right) -> Int`
+- [ ] `MemoryManager.Slice` — `Public Function Slice(Int slot, Int start, Int length) -> Int`
+- [ ] `MemoryManager.CreatePool` — `Public Function CreatePool(Int capacity) -> Int`
+- [ ] `MemoryManager.Rent` — `Public Function Rent() -> Int`
+- [ ] `MemoryManager.ReturnItem` — `Public Function ReturnItem(Int item) -> Int`
+- [ ] `MemoryManager.ClearPool` — `Public Function ClearPool() -> Int`
+- [ ] `MemoryManager.TrimPool` — `Public Function TrimPool() -> Int`
+- [ ] `MemoryManager.Collect` — `Public Function Collect() -> Int`
+- [ ] `MemoryManager.GetGeneration` — `Public Function GetGeneration(Int slot) -> Int`
+- [ ] `MemoryManager.AllocatedBytes` — `Public Function AllocatedBytes() -> Int`
+- [ ] `MemoryManager.HeapSize` — `Public Function HeapSize() -> Int`
+- [ ] `MemoryManager.FreeBytes` — `Public Function FreeBytes() -> Int`
+- [ ] `MemoryManager.Pressure` — `Public Function Pressure() -> String`
+- [ ] `MemoryManager.ActiveCount` — `Public Function ActiveCount() -> Int`
+- [ ] `MemoryManager.DetectLeaks` — `Public Function DetectLeaks() -> Int`
+- [ ] `MemoryManager.SuppressFinalize` — `Public Function SuppressFinalize(Int slot) -> Int`
+- [ ] `MemoryManager.ReRegisterForFinalize` — `Public Function ReRegisterForFinalize(Int slot) -> Int`
+- [ ] `MemoryManager.Size` — `Public Function Size(Int slot) -> Int`
+- [ ] `MemoryManager.Alignment` — `Public Function Alignment(Int slot) -> Int`
+- [ ] `MemoryManager.Claim` — `Private Function Claim(Int size, Int alignment, Int zeroed) -> Int`
+- [ ] `MemoryManager.CopyRange` — `Private Function CopyRange(Int source, Int sourceStart, Int destination, Int destinationStart, Int length) -> Int`
+- [ ] `MemoryManager.Sweep` — `Private Function Sweep(Int slot) -> Int`
+- [ ] `MemoryManager.PowerOfTwo` — `Private Function PowerOfTwo(Int value) -> Int`
+- [ ] `MemoryManager.ReadAt` — `Private Function ReadAt(Int slot, Int index) -> Int`
+- [ ] `MemoryManager.WriteAt` — `Private Function WriteAt(Int slot, Int index, Int value) -> Void`
+- [ ] `MemoryManager.StateOf` — `Private Function StateOf(Int slot) -> Int`
+- [ ] `MemoryManager.SetState` — `Private Function SetState(Int slot, Int value) -> Void`
+- [ ] `MemoryManager.SizeOf` — `Private Function SizeOf(Int slot) -> Int`
+- [ ] `MemoryManager.SetSize` — `Private Function SetSize(Int slot, Int value) -> Void`
+- [ ] `MemoryManager.AlignOf` — `Private Function AlignOf(Int slot) -> Int`
+- [ ] `MemoryManager.SetAlign` — `Private Function SetAlign(Int slot, Int value) -> Void`
+- [ ] `MemoryManager.SetRooted` — `Private Function SetRooted(Int slot, Int value) -> Void`
+- [ ] `MemoryManager.BlockOf` — `Private Function BlockOf(Int slot) -> Pointer<Byte>`
+- [ ] `MemoryManager.SetBlock` — `Private Function SetBlock(Int slot, Pointer<Byte> memory) -> Void`
+- [ ] `MemoryManager.PoolAt` — `Private Function PoolAt(Int index) -> Int`
+- [ ] `MemoryManager.SetPool` — `Private Function SetPool(Int index, Int value) -> Void`
+
+## Robix.Metadata
+
+37 declarations. 24 public.
+
+- [ ] `MetaStore.Constructor` — `Public Constructor()`
+- [ ] `MetaStore.Configure` — `Public Function Configure(String name) -> String`
+- [ ] `MetaStore.DefinitionCount` — `Public Function DefinitionCount() -> Int`
+- [ ] `MetaStore.Known` — `Public Function Known(String attributeName) -> Int`
+- [ ] `MetaStore.Define` — `Public Function Define(String attributeName, String usage) -> Int`
+- [ ] `MetaStore.Forget` — `Public Function Forget(String attributeName) -> Int`
+- [ ] `MetaStore.Attach` — `Public Function Attach(String target, String kind, String memberName, String attributeName) -> Int`
+- [ ] `MetaStore.AttributeList` — `Public Function AttributeList(String target, String memberName) -> String`
+- [ ] `MetaStore.HasMark` — `Public Function HasMark(String target, String memberName, String attributeName) -> Int`
+- [ ] `MetaStore.Put` — `Public Function Put(String target, String key, String value) -> Int`
+- [ ] `MetaStore.PutIn` — `Public Function PutIn(String target, String key, String value, String scope) -> Int`
+- [ ] `MetaStore.Read` — `Public Function Read(String target, String key) -> String`
+- [ ] `MetaStore.ScopeOf` — `Public Function ScopeOf(String target, String key) -> String`
+- [ ] `MetaStore.HasKey` — `Public Function HasKey(String target, String key) -> Int`
+- [ ] `MetaStore.RemoveKey` — `Public Function RemoveKey(String target, String key) -> Int`
+- [ ] `MetaStore.Entries` — `Public Function Entries(String target) -> String`
+- [ ] `MetaStore.KeysStarting` — `Public Function KeysStarting(String target, String prefix) -> String`
+- [ ] `MetaStore.CopyTo` — `Public Function CopyTo(String source, String destination) -> Int`
+- [ ] `MetaStore.MergeTo` — `Public Function MergeTo(String source, String destination) -> Int`
+- [ ] `MetaStore.Require` — `Public Function Require(String key) -> Int`
+- [ ] `MetaStore.Allow` — `Public Function Allow(String key) -> Int`
+- [ ] `MetaStore.Validate` — `Public Function Validate(String target) -> Int`
+- [ ] `MetaStore.Warning` — `Public Function Warning() -> String`
+- [ ] `MetaStore.Error` — `Public Function Error() -> String`
+- [ ] `MetaStore.Append` — `Private Function Append(String record) -> Void`
+- [ ] `MetaStore.Export` — `Private Function Export(String target) -> String`
+- [ ] `MetaStore.Import` — `Private Function Import(String target, String packed) -> Int`
+- [ ] `MetaStore.Without` — `Private Function Without(Int mode, String first, String second, String third) -> Int`
+- [ ] `MetaStore.Drops` — `Private Function Drops(String record, Int mode, String first, String second, String third) -> Int`
+- [ ] `MetaStore.Definition` — `Private Function Definition(String attributeName) -> String`
+- [ ] `MetaStore.Entry` — `Private Function Entry(String target, String key) -> String`
+- [ ] `MetaStore.CountKind` — `Private Function CountKind(String kind) -> Int`
+- [ ] `MetaStore.Pieces` — `Private Function Pieces(String packed) -> Int`
+- [ ] `MetaStore.Piece` — `Private Function Piece(String packed, Int position) -> String`
+- [ ] `MetaStore.Field` — `Private Function Field(String record, Int position) -> String`
+- [ ] `MetaStore.CharAt` — `Private Function CharAt(String text, Int index) -> String`
+- [ ] `MetaStore.Starts` — `Private Function Starts(String text, String prefix) -> Int`
+
+## Robix.Numerics
+
+51 declarations. 50 public.
+
+- [ ] `NumericsDesk.Constructor` — `Public Constructor()`
+- [ ] `NumericsDesk.Use` — `Public Function Use(Int typeCode) -> Int`
+- [ ] `NumericsDesk.GetNumericInfo` — `Public Function GetNumericInfo() -> Int`
+- [ ] `NumericsDesk.GetNumericLimits` — `Public Function GetNumericLimits() -> Int`
+- [ ] `NumericsDesk.GetNumericCategory` — `Public Function GetNumericCategory() -> Int`
+- [ ] `NumericsDesk.IsInteger` — `Public Function IsInteger() -> Int`
+- [ ] `NumericsDesk.IsFloatingPoint` — `Public Function IsFloatingPoint() -> Int`
+- [ ] `NumericsDesk.IsDecimal` — `Public Function IsDecimal() -> Int`
+- [ ] `NumericsDesk.IsSigned` — `Public Function IsSigned() -> Int`
+- [ ] `NumericsDesk.IsUnsigned` — `Public Function IsUnsigned() -> Int`
+- [ ] `NumericsDesk.IsExact` — `Public Function IsExact() -> Int`
+- [ ] `NumericsDesk.IsArbitraryPrecision` — `Public Function IsArbitraryPrecision() -> Int`
+- [ ] `NumericsDesk.Add` — `Public Function Add(Int left, Int right) -> Int`
+- [ ] `NumericsDesk.Subtract` — `Public Function Subtract(Int left, Int right) -> Int`
+- [ ] `NumericsDesk.Multiply` — `Public Function Multiply(Int left, Int right) -> Int`
+- [ ] `NumericsDesk.Divide` — `Public Function Divide(Int left, Int right) -> Int`
+- [ ] `NumericsDesk.Remainder` — `Public Function Remainder(Int left, Int right) -> Int`
+- [ ] `NumericsDesk.Negate` — `Public Function Negate(Int value) -> Int`
+- [ ] `NumericsDesk.Increment` — `Public Function Increment(Int value) -> Int`
+- [ ] `NumericsDesk.Decrement` — `Public Function Decrement(Int value) -> Int`
+- [ ] `NumericsDesk.Abs` — `Public Function Abs(Int value) -> Int`
+- [ ] `NumericsDesk.Min` — `Public Function Min(Int left, Int right) -> Int`
+- [ ] `NumericsDesk.Max` — `Public Function Max(Int left, Int right) -> Int`
+- [ ] `NumericsDesk.Clamp` — `Public Function Clamp(Int value, Int low, Int high) -> Int`
+- [ ] `NumericsDesk.Compare` — `Public Function Compare(Int left, Int right) -> Int`
+- [ ] `NumericsDesk.AddChecked` — `Public Function AddChecked(Int left, Int right) -> Int`
+- [ ] `NumericsDesk.Convert` — `Public Function Convert(Int value) -> Int`
+- [ ] `NumericsDesk.CheckedConvert` — `Public Function CheckedConvert(Int value) -> Int`
+- [ ] `NumericsDesk.ConvertSaturating` — `Public Function ConvertSaturating(Int value) -> Int`
+- [ ] `NumericsDesk.ConvertTruncating` — `Public Function ConvertTruncating(Int value) -> Int`
+- [ ] `NumericsDesk.AttemptConvert` — `Public Function AttemptConvert(Int value) -> Int`
+- [ ] `NumericsDesk.Parse` — `Public Function Parse(String text) -> Int`
+- [ ] `NumericsDesk.TryParse` — `Public Function TryParse(String text) -> Int`
+- [ ] `NumericsDesk.Format` — `Public Function Format(Int value) -> String`
+- [ ] `NumericsDesk.IsFinite` — `Public Function IsFinite(Int value) -> Int`
+- [ ] `NumericsDesk.IsInfinity` — `Public Function IsInfinity(Int value) -> Int`
+- [ ] `NumericsDesk.IsNaN` — `Public Function IsNaN(Int value) -> Int`
+- [ ] `NumericsDesk.IsZero` — `Public Function IsZero(Int value) -> Int`
+- [ ] `NumericsDesk.IsEven` — `Public Function IsEven(Int value) -> Int`
+- [ ] `NumericsDesk.IsOdd` — `Public Function IsOdd(Int value) -> Int`
+- [ ] `NumericsDesk.IsNegative` — `Public Function IsNegative(Int value) -> Int`
+- [ ] `NumericsDesk.IsPositive` — `Public Function IsPositive(Int value) -> Int`
+- [ ] `NumericsDesk.IsNormal` — `Public Function IsNormal(Int value) -> Int`
+- [ ] `NumericsDesk.IsSubnormal` — `Public Function IsSubnormal(Int value) -> Int`
+- [ ] `NumericsDesk.MinValue` — `Public Function MinValue() -> Int`
+- [ ] `NumericsDesk.MaxValue` — `Public Function MaxValue() -> Int`
+- [ ] `NumericsDesk.Epsilon` — `Public Function Epsilon() -> Int`
+- [ ] `NumericsDesk.MachinePrecision` — `Public Function MachinePrecision() -> Int`
+- [ ] `NumericsDesk.Overflowed` — `Public Function Overflowed() -> Int`
+- [ ] `NumericsDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `NumericsDesk.Digit` — `Private Function Digit(String piece) -> Int`
+
+## Robix.Reflection
+
+37 declarations. 32 public.
+
+- [ ] `RobotUnit.Constructor` — `Public Constructor()`
+- [ ] `RobotUnit.Start` — `Public Function Start() -> Int`
+- [ ] `RobotUnit.ReadPace` — `Public Function ReadPace() -> Int`
+- [ ] `RobotUnit.WritePace` — `Public Function WritePace(Int value) -> Int`
+- [ ] `RobotUnit.ReadCaption` — `Public Function ReadCaption() -> String`
+- [ ] `RobotUnit.WriteCaption` — `Public Function WriteCaption(String value) -> String`
+- [ ] `Mirror.Constructor` — `Public Constructor()`
+- [ ] `Mirror.Configure` — `Public Function Configure(String name) -> String`
+- [ ] `Mirror.Load` — `Public Function Load(String assemblyName, String version, String moduleName) -> Int`
+- [ ] `Mirror.Unload` — `Public Function Unload(String assemblyName) -> Int`
+- [ ] `Mirror.LoadedCount` — `Public Function LoadedCount() -> Int`
+- [ ] `Mirror.HasAssembly` — `Public Function HasAssembly(String assemblyName) -> Int`
+- [ ] `Mirror.AssemblyName` — `Public Function AssemblyName(Int slot) -> String`
+- [ ] `Mirror.AssemblyVersion` — `Public Function AssemblyVersion(Int slot) -> String`
+- [ ] `Mirror.AssemblyModule` — `Public Function AssemblyModule(Int slot) -> String`
+- [ ] `Mirror.RegisterType` — `Public Function RegisterType(String typeName, String parent, String interfaces, String genericName) -> Int`
+- [ ] `Mirror.HasType` — `Public Function HasType(String typeName) -> Int`
+- [ ] `Mirror.BaseType` — `Public Function BaseType(String typeName) -> String`
+- [ ] `Mirror.Interfaces` — `Public Function Interfaces(String typeName) -> String`
+- [ ] `Mirror.GenericParameter` — `Public Function GenericParameter(String typeName) -> String`
+- [ ] `Mirror.Members` — `Public Function Members(String typeName, String kind) -> String`
+- [ ] `Mirror.MemberCount` — `Public Function MemberCount(String typeName, String kind) -> Int`
+- [ ] `Mirror.Signature` — `Public Function Signature(String typeName, String memberName) -> String`
+- [ ] `Mirror.Attributes` — `Public Function Attributes(String typeName, String memberName) -> String`
+- [ ] `Mirror.HasAttribute` — `Public Function HasAttribute(String typeName, String memberName, String attributeName) -> Int`
+- [ ] `Mirror.InvokeMethod` — `Public Function InvokeMethod(String memberName) -> Int`
+- [ ] `Mirror.ReadField` — `Public Function ReadField(String memberName) -> Int`
+- [ ] `Mirror.WriteField` — `Public Function WriteField(String memberName, Int value) -> Int`
+- [ ] `Mirror.ReadProperty` — `Public Function ReadProperty(String memberName) -> String`
+- [ ] `Mirror.WriteProperty` — `Public Function WriteProperty(String memberName, String value) -> Int`
+- [ ] `Mirror.Error` — `Public Function Error() -> String`
+- [ ] `Mirror.TypeRecord` — `Private Function TypeRecord(String typeName) -> String`
+- [ ] `Mirror.MemberRecord` — `Private Function MemberRecord(String typeName, String memberName) -> String`
+- [ ] `Mirror.Field` — `Private Function Field(String record, Int position) -> String`
+- [ ] `Mirror.CharAt` — `Private Function CharAt(String text, Int index) -> String`
+- [ ] `Mirror.HasToken` — `Private Function HasToken(String text, String token) -> Int`
+- [ ] `Mirror.LoadAsync` — `Public Async Function LoadAsync(Mirror mirror, String assemblyName, String version, String moduleName) -> Task<Int>`
+
+## Robix.Results
+
+42 declarations. 41 public.
+
+- [ ] `Outcome.Constructor` — `Public Constructor()`
+- [ ] `Outcome.Ok` — `Public Function Ok(Int value) -> Int`
+- [ ] `Outcome.Err` — `Public Function Err(String message) -> Int`
+- [ ] `Outcome.Success` — `Public Function Success(Int value) -> Int`
+- [ ] `Outcome.Failure` — `Public Function Failure(String message) -> Int`
+- [ ] `Outcome.IsSuccess` — `Public Function IsSuccess() -> Int`
+- [ ] `Outcome.IsFailure` — `Public Function IsFailure() -> Int`
+- [ ] `Outcome.GetValue` — `Public Function GetValue() -> Int`
+- [ ] `Outcome.GetError` — `Public Function GetError() -> String`
+- [ ] `Outcome.GetValueOrDefault` — `Public Function GetValueOrDefault(Int fallback) -> Int`
+- [ ] `Outcome.Map` — `Public Function Map(Int code) -> Int`
+- [ ] `Outcome.MapError` — `Public Function MapError(String suffix) -> Int`
+- [ ] `Outcome.FlatMap` — `Public Function FlatMap() -> Int`
+- [ ] `Outcome.Bind` — `Public Function Bind() -> Int`
+- [ ] `Outcome.Keep` — `Public Function Keep(Int minimum) -> Int`
+- [ ] `Outcome.PushOk` — `Public Function PushOk(Int value) -> Int`
+- [ ] `Outcome.PushErr` — `Public Function PushErr(String message) -> Int`
+- [ ] `Outcome.Reset` — `Public Function Reset() -> Int`
+- [ ] `Outcome.Sequence` — `Public Function Sequence() -> Int`
+- [ ] `Outcome.Combine` — `Public Function Combine() -> String`
+- [ ] `Outcome.Traverse` — `Public Function Traverse() -> Int`
+- [ ] `Outcome.Zip` — `Public Function Zip(Int leftOk, Int left, Int rightOk, Int right, String rightError) -> Int`
+- [ ] `Outcome.Some` — `Public Function Some(Int value) -> Int`
+- [ ] `Outcome.None` — `Public Function None() -> Int`
+- [ ] `Outcome.IsSome` — `Public Function IsSome() -> Int`
+- [ ] `Outcome.IsNone` — `Public Function IsNone() -> Int`
+- [ ] `Outcome.Unwrap` — `Public Function Unwrap() -> Int`
+- [ ] `Outcome.UnwrapOr` — `Public Function UnwrapOr(Int fallback) -> Int`
+- [ ] `Outcome.MapOption` — `Public Function MapOption(Int code) -> Int`
+- [ ] `Outcome.FlatMapOption` — `Public Function FlatMapOption() -> Int`
+- [ ] `Outcome.KeepOption` — `Public Function KeepOption(Int minimum) -> Int`
+- [ ] `Outcome.OrElse` — `Public Function OrElse(Int fallback) -> Int`
+- [ ] `Outcome.Left` — `Public Function Left(Int value) -> Int`
+- [ ] `Outcome.Right` — `Public Function Right(String message) -> Int`
+- [ ] `Outcome.IsLeft` — `Public Function IsLeft() -> Int`
+- [ ] `Outcome.IsRight` — `Public Function IsRight() -> Int`
+- [ ] `Outcome.LeftValue` — `Public Function LeftValue() -> Int`
+- [ ] `Outcome.RightText` — `Public Function RightText() -> String`
+- [ ] `Outcome.Validate` — `Public Function Validate(Int value, Int low, Int high) -> Int`
+- [ ] `Outcome.TryDivide` — `Public Function TryDivide(Int left, Int right) -> Int`
+- [ ] `Outcome.IntText` — `Private Function IntText(Int value) -> String`
+- [ ] `Outcome.TryDivideAsync` — `Public Async Function TryDivideAsync(Int left, Int right) -> Task<Int>`
+
+## Robix.Runtime
+
+34 declarations. 27 public.
+
+- [ ] `RunOutcome.Constructor` — `Public Constructor(Int ok, Int value, String message)`
+- [ ] `RuntimeHost.Constructor` — `Public Constructor()`
+- [ ] `RuntimeHost.Initialize` — `Public Function Initialize(String name, String enabled) -> RunOutcome`
+- [ ] `RuntimeHost.Start` — `Public Function Start() -> RunOutcome`
+- [ ] `RuntimeHost.Stop` — `Public Function Stop() -> RunOutcome`
+- [ ] `RuntimeHost.Restart` — `Public Function Restart() -> RunOutcome`
+- [ ] `RuntimeHost.Shutdown` — `Public Function Shutdown() -> RunOutcome`
+- [ ] `RuntimeHost.Dispose` — `Public Function Dispose() -> RunOutcome`
+- [ ] `RuntimeHost.IsRunning` — `Public Function IsRunning() -> Int`
+- [ ] `RuntimeHost.GetState` — `Public Function GetState() -> String`
+- [ ] `RuntimeHost.GetVersion` — `Public Function GetVersion() -> String`
+- [ ] `RuntimeHost.GetPlatform` — `Public Function GetPlatform() -> String`
+- [ ] `RuntimeHost.GetArchitecture` — `Public Function GetArchitecture() -> String`
+- [ ] `RuntimeHost.GetConfiguration` — `Public Function GetConfiguration() -> String`
+- [ ] `RuntimeHost.GetInfo` — `Public Function GetInfo() -> String`
+- [ ] `RuntimeHost.IsFeatureSupported` — `Public Function IsFeatureSupported(String feature) -> Int`
+- [ ] `RuntimeHost.GetMetrics` — `Public Function GetMetrics() -> String`
+- [ ] `RuntimeHost.Execute` — `Public Function Execute(String program) -> RunOutcome`
+- [ ] `RuntimeHost.ExecuteAsync` — `Public Function ExecuteAsync(String program) -> RunOutcome`
+- [ ] `RuntimeHost.LoadModule` — `Public Function LoadModule(String name, String source) -> RunOutcome`
+- [ ] `RuntimeHost.FindModule` — `Public Function FindModule(String name) -> Int`
+- [ ] `RuntimeHost.LoadedCount` — `Public Function LoadedCount() -> Int`
+- [ ] `RuntimeHost.ReloadModule` — `Public Function ReloadModule(String name, String source) -> RunOutcome`
+- [ ] `RuntimeHost.UnloadModule` — `Public Function UnloadModule(String name) -> RunOutcome`
+- [ ] `RuntimeHost.ExecuteModule` — `Public Function ExecuteModule(String name) -> RunOutcome`
+- [ ] `RuntimeHost.FrameName` — `Public Function FrameName() -> String`
+- [ ] `RuntimeHost.FrameDepth` — `Public Function FrameDepth() -> Int`
+- [ ] `RuntimeHost.ResetStack` — `Private Function ResetStack() -> Void`
+- [ ] `RuntimeHost.Push` — `Private Function Push(Int value) -> Int`
+- [ ] `RuntimeHost.Pop` — `Private Function Pop() -> Int`
+- [ ] `RuntimeHost.ReadToken` — `Private Function ReadToken(String text, Int start) -> String`
+- [ ] `RuntimeHost.TokenEnd` — `Private Function TokenEnd(String text, Int start) -> Int`
+- [ ] `RuntimeHost.ParseInt` — `Private Function ParseInt(String text) -> Int`
+- [ ] `RuntimeHost.RunProgram` — `Private Function RunProgram(String program, Int moduleRun) -> RunOutcome`
+
+## Robix.Scheduling
+
+49 declarations. 37 public.
+
+- [ ] `JobDesk.Constructor` — `Public Constructor()`
+- [ ] `JobDesk.Schedule` — `Public Function Schedule(String jobName, Int whenTick, Int amount) -> Int`
+- [ ] `JobDesk.ScheduleOnce` — `Public Function ScheduleOnce(String jobName, Int whenTick, Int amount) -> Int`
+- [ ] `JobDesk.ScheduleAfter` — `Public Function ScheduleAfter(String jobName, Int delay, Int amount) -> Int`
+- [ ] `JobDesk.ScheduleEvery` — `Public Function ScheduleEvery(String jobName, Int interval, Int amount) -> Int`
+- [ ] `JobDesk.ScheduleCron` — `Public Function ScheduleCron(String jobName, String expression, Int amount) -> Int`
+- [ ] `JobDesk.ScheduleRecurring` — `Public Function ScheduleRecurring(String jobName, Int interval, Int amount) -> Int`
+- [ ] `JobDesk.ScheduleRank` — `Public Function ScheduleRank(String jobName, Int whenTick, Int amount, Int jobRank) -> Int`
+- [ ] `JobDesk.StartJob` — `Public Function StartJob(Int slot) -> Int`
+- [ ] `JobDesk.StopJob` — `Public Function StopJob(Int slot) -> Int`
+- [ ] `JobDesk.PauseJob` — `Public Function PauseJob(Int slot) -> Int`
+- [ ] `JobDesk.ResumeJob` — `Public Function ResumeJob(Int slot) -> Int`
+- [ ] `JobDesk.CancelJob` — `Public Function CancelJob(Int slot) -> Int`
+- [ ] `JobDesk.RestartJob` — `Public Function RestartJob(Int slot) -> Int`
+- [ ] `JobDesk.DeleteJob` — `Public Function DeleteJob(Int slot) -> Int`
+- [ ] `JobDesk.Start` — `Public Function Start() -> Int`
+- [ ] `JobDesk.Stop` — `Public Function Stop() -> Int`
+- [ ] `JobDesk.Pause` — `Public Function Pause() -> Int`
+- [ ] `JobDesk.Resume` — `Public Function Resume() -> Int`
+- [ ] `JobDesk.Advance` — `Public Function Advance(Int ticks) -> Int`
+- [ ] `JobDesk.Choose` — `Public Function Choose() -> Int`
+- [ ] `JobDesk.AddDependency` — `Public Function AddDependency(Int slot, Int parent) -> Int`
+- [ ] `JobDesk.RemoveDependency` — `Public Function RemoveDependency(Int slot) -> Int`
+- [ ] `JobDesk.Validate` — `Public Function Validate(String expression) -> Int`
+- [ ] `JobDesk.NextCron` — `Public Function NextCron(String expression, Int fromTick) -> Int`
+- [ ] `JobDesk.PrevCron` — `Public Function PrevCron(String expression, Int fromTick) -> Int`
+- [ ] `JobDesk.Status` — `Public Function Status(Int slot) -> String`
+- [ ] `JobDesk.KindName` — `Public Function KindName(Int slot) -> String`
+- [ ] `JobDesk.History` — `Public Function History(Int slot) -> Int`
+- [ ] `JobDesk.Outcome` — `Public Function Outcome(Int slot) -> Int`
+- [ ] `JobDesk.NextAt` — `Public Function NextAt(Int slot) -> Int`
+- [ ] `JobDesk.State` — `Public Function State() -> String`
+- [ ] `JobDesk.Jobs` — `Public Function Jobs() -> Int`
+- [ ] `JobDesk.SetMode` — `Public Function SetMode(Int nextMode) -> Int`
+- [ ] `JobDesk.Mode` — `Public Function Mode() -> String`
+- [ ] `JobDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `JobDesk.Stats` — `Public Function Stats() -> String`
+- [ ] `JobDesk.Arm` — `Private Function Arm(String jobName, Int jobKind, Int whenTick, Int amount, Int jobRank, Int jobGap) -> Int`
+- [ ] `JobDesk.Fire` — `Private Function Fire(Int slot) -> Int`
+- [ ] `JobDesk.ChooseRank` — `Private Function ChooseRank() -> Int`
+- [ ] `JobDesk.ChooseRound` — `Private Function ChooseRound() -> Int`
+- [ ] `JobDesk.ChooseFair` — `Private Function ChooseFair() -> Int`
+- [ ] `JobDesk.Due` — `Private Function Due(Int slot) -> Int`
+- [ ] `JobDesk.Ready` — `Private Function Ready(Int slot) -> Int`
+- [ ] `JobDesk.Known` — `Private Function Known(Int slot) -> Int`
+- [ ] `JobDesk.Claim` — `Private Function Claim() -> Int`
+- [ ] `JobDesk.StepOf` — `Private Function StepOf(String expression) -> Int`
+- [ ] `JobDesk.DigitValue` — `Private Function DigitValue(String piece) -> Int`
+- [ ] `JobDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Services
+
+38 declarations. 35 public.
+
+- [ ] `ServiceDesk.Constructor` — `Public Constructor()`
+- [ ] `ServiceDesk.Contract` — `Public Function Contract(String contractName) -> Int`
+- [ ] `ServiceDesk.Register` — `Public Function Register(String contractName) -> Int`
+- [ ] `ServiceDesk.ErrorName` — `Public Function ErrorName(Int code) -> String`
+- [ ] `ServiceDesk.ErrorCode` — `Public Function ErrorCode(String errorName) -> Int`
+- [ ] `ServiceDesk.Clamp` — `Public Function Clamp(Int value, Int low, Int high) -> Int`
+- [ ] `ServiceDesk.Span` — `Public Function Span(Int low, Int high) -> Int`
+- [ ] `ServiceDesk.Store` — `Public Function Store(String key, String value) -> Int`
+- [ ] `ServiceDesk.Get` — `Public Function Get(String key) -> String`
+- [ ] `ServiceDesk.Require` — `Public Function Require(String text) -> Int`
+- [ ] `ServiceDesk.InRange` — `Public Function InRange(Int value, Int low, Int high) -> Int`
+- [ ] `ServiceDesk.Pack` — `Public Function Pack(String name, String value) -> String`
+- [ ] `ServiceDesk.SetVersion` — `Public Function SetVersion(Int nextMajor, Int nextMinor, Int nextPatch) -> Int`
+- [ ] `ServiceDesk.VersionText` — `Public Function VersionText() -> String`
+- [ ] `ServiceDesk.Compare` — `Public Function Compare(Int otherMajor, Int otherMinor, Int otherPatch) -> Int`
+- [ ] `ServiceDesk.Compatible` — `Public Function Compatible(Int requiredMajor, Int requiredMinor) -> Int`
+- [ ] `ServiceDesk.SetPlatform` — `Public Function SetPlatform(String platformName, String archName) -> Int`
+- [ ] `ServiceDesk.Platform` — `Public Function Platform() -> String`
+- [ ] `ServiceDesk.Arch` — `Public Function Arch() -> String`
+- [ ] `ServiceDesk.Enable` — `Public Function Enable(String featureName) -> Int`
+- [ ] `ServiceDesk.Has` — `Public Function Has(String featureName) -> Int`
+- [ ] `ServiceDesk.Acquire` — `Public Function Acquire(String resourceName) -> Int`
+- [ ] `ServiceDesk.Release` — `Public Function Release(Int slot) -> Int`
+- [ ] `ServiceDesk.LiveCount` — `Public Function LiveCount() -> Int`
+- [ ] `ServiceDesk.Grant` — `Public Function Grant(String name, String permission) -> Int`
+- [ ] `ServiceDesk.Allowed` — `Public Function Allowed(String name, String permission) -> Int`
+- [ ] `ServiceDesk.SetLevel` — `Public Function SetLevel(Int level) -> Int`
+- [ ] `ServiceDesk.Log` — `Public Function Log(Int level, String message) -> Int`
+- [ ] `ServiceDesk.Last` — `Public Function Last() -> String`
+- [ ] `ServiceDesk.Entries` — `Public Function Entries() -> Int`
+- [ ] `ServiceDesk.Start` — `Public Function Start() -> Int`
+- [ ] `ServiceDesk.Pending` — `Public Function Pending() -> Int`
+- [ ] `ServiceDesk.Complete` — `Public Function Complete(Int value) -> Int`
+- [ ] `ServiceDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `ServiceDesk.Stats` — `Public Function Stats() -> String`
+- [ ] `ServiceDesk.FindContract` — `Private Function FindContract(String contractName) -> Int`
+- [ ] `ServiceDesk.FindConfig` — `Private Function FindConfig(String key) -> Int`
+- [ ] `ServiceDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Symbols
+
+10 declarations. 10 public.
+
+- [ ] `SymbolDesk.Constructor` — `Public Constructor()`
+- [ ] `SymbolDesk.UseAscii` — `Public Function UseAscii(Int enabled) -> Int`
+- [ ] `SymbolDesk.Glyph` — `Public Function Glyph(String name) -> String`
+- [ ] `SymbolDesk.Check` — `Public Function Check() -> String`
+- [ ] `SymbolDesk.Cross` — `Public Function Cross() -> String`
+- [ ] `SymbolDesk.Warning` — `Public Function Warning() -> String`
+- [ ] `SymbolDesk.Arrow` — `Public Function Arrow() -> String`
+- [ ] `SymbolDesk.Bullet` — `Public Function Bullet() -> String`
+- [ ] `SymbolDesk.Star` — `Public Function Star() -> String`
+- [ ] `SymbolDesk.Fault` — `Public Function Fault() -> String`
+
+## Robix.Synchronization
+
+44 declarations. 43 public.
+
+- [ ] `SyncDesk.Constructor` — `Public Constructor()`
+- [ ] `SyncDesk.Acquire` — `Public Function Acquire(Int worker) -> Int`
+- [ ] `SyncDesk.TryAcquire` — `Public Function TryAcquire(Int worker) -> Int`
+- [ ] `SyncDesk.AcquireFor` — `Public Function AcquireFor(Int worker, Int ticks) -> Int`
+- [ ] `SyncDesk.Release` — `Public Function Release(Int worker) -> Int`
+- [ ] `SyncDesk.IsLocked` — `Public Function IsLocked() -> Int`
+- [ ] `SyncDesk.Owner` — `Public Function Owner() -> Int`
+- [ ] `SyncDesk.WaitSem` — `Public Function WaitSem() -> Int`
+- [ ] `SyncDesk.TryWait` — `Public Function TryWait() -> Int`
+- [ ] `SyncDesk.ReleaseSem` — `Public Function ReleaseSem() -> Int`
+- [ ] `SyncDesk.SemCount` — `Public Function SemCount() -> Int`
+- [ ] `SyncDesk.EnterRead` — `Public Function EnterRead() -> Int`
+- [ ] `SyncDesk.ExitRead` — `Public Function ExitRead() -> Int`
+- [ ] `SyncDesk.EnterWrite` — `Public Function EnterWrite() -> Int`
+- [ ] `SyncDesk.ExitWrite` — `Public Function ExitWrite() -> Int`
+- [ ] `SyncDesk.TryRead` — `Public Function TryRead() -> Int`
+- [ ] `SyncDesk.TryWrite` — `Public Function TryWrite() -> Int`
+- [ ] `SyncDesk.Readers` — `Public Function Readers() -> Int`
+- [ ] `SyncDesk.Signal` — `Public Function Signal() -> Int`
+- [ ] `SyncDesk.SignalAndWait` — `Public Function SignalAndWait() -> Int`
+- [ ] `SyncDesk.WaitGate` — `Public Function WaitGate() -> Int`
+- [ ] `SyncDesk.Generation` — `Public Function Generation() -> Int`
+- [ ] `SyncDesk.TickDown` — `Public Function TickDown() -> Int`
+- [ ] `SyncDesk.Down` — `Public Function Down() -> Int`
+- [ ] `SyncDesk.SetEvent` — `Public Function SetEvent() -> Int`
+- [ ] `SyncDesk.ResetEvent` — `Public Function ResetEvent() -> Int`
+- [ ] `SyncDesk.WaitOne` — `Public Function WaitOne() -> Int`
+- [ ] `SyncDesk.SetAuto` — `Public Function SetAuto() -> Int`
+- [ ] `SyncDesk.WaitAuto` — `Public Function WaitAuto() -> Int`
+- [ ] `SyncDesk.WaitAll` — `Public Function WaitAll() -> Int`
+- [ ] `SyncDesk.WaitAny` — `Public Function WaitAny() -> Int`
+- [ ] `SyncDesk.WaitCond` — `Public Function WaitCond() -> Int`
+- [ ] `SyncDesk.SignalCond` — `Public Function SignalCond() -> Int`
+- [ ] `SyncDesk.Broadcast` — `Public Function Broadcast() -> Int`
+- [ ] `SyncDesk.Waiters` — `Public Function Waiters() -> Int`
+- [ ] `SyncDesk.TakeAsync` — `Public Function TakeAsync() -> Int`
+- [ ] `SyncDesk.DropAsync` — `Public Function DropAsync() -> Int`
+- [ ] `SyncDesk.EnterSpin` — `Public Function EnterSpin() -> Int`
+- [ ] `SyncDesk.ExitSpin` — `Public Function ExitSpin() -> Int`
+- [ ] `SyncDesk.SetContext` — `Public Function SetContext(String name) -> Int`
+- [ ] `SyncDesk.Context` — `Public Function Context() -> String`
+- [ ] `SyncDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `SyncDesk.Stats` — `Public Function Stats() -> String`
+- [ ] `SyncDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Tasks
+
+40 declarations. 37 public.
+
+- [ ] `TaskDesk.Constructor` — `Public Constructor()`
+- [ ] `TaskDesk.Create` — `Public Function Create(String taskName, Int taskRank, Int amount) -> Int`
+- [ ] `TaskDesk.Start` — `Public Function Start(Int slot) -> Int`
+- [ ] `TaskDesk.Run` — `Public Function Run(Int slot) -> Int`
+- [ ] `TaskDesk.Cancel` — `Public Function Cancel(Int slot) -> Int`
+- [ ] `TaskDesk.Wait` — `Public Function Wait(Int slot) -> Int`
+- [ ] `TaskDesk.WaitAll` — `Public Function WaitAll(Int left, Int right) -> Int`
+- [ ] `TaskDesk.WaitAny` — `Public Function WaitAny(Int left, Int right) -> Int`
+- [ ] `TaskDesk.ContinueWith` — `Public Function ContinueWith(Int slot) -> Int`
+- [ ] `TaskDesk.AddDependency` — `Public Function AddDependency(Int slot, Int needed) -> Int`
+- [ ] `TaskDesk.RemoveDependency` — `Public Function RemoveDependency(Int slot) -> Int`
+- [ ] `TaskDesk.CreateGroup` — `Public Function CreateGroup() -> Int`
+- [ ] `TaskDesk.JoinGroup` — `Public Function JoinGroup(Int slot, Int group) -> Int`
+- [ ] `TaskDesk.GroupSize` — `Public Function GroupSize(Int group) -> Int`
+- [ ] `TaskDesk.CreateGraph` — `Public Function CreateGraph() -> Int`
+- [ ] `TaskDesk.GraphEdges` — `Public Function GraphEdges() -> Int`
+- [ ] `TaskDesk.Schedule` — `Public Function Schedule(Int slot, Int time) -> Int`
+- [ ] `TaskDesk.ScheduleAfter` — `Public Function ScheduleAfter(Int slot, Int delay) -> Int`
+- [ ] `TaskDesk.ScheduleAt` — `Public Function ScheduleAt(Int slot, Int time) -> Int`
+- [ ] `TaskDesk.ScheduleRepeated` — `Public Function ScheduleRepeated(Int slot, Int interval) -> Int`
+- [ ] `TaskDesk.Advance` — `Public Function Advance(Int ticks) -> Int`
+- [ ] `TaskDesk.Pipe` — `Public Function Pipe(Int slot) -> Int`
+- [ ] `TaskDesk.MapValue` — `Public Function MapValue(Int slot) -> Int`
+- [ ] `TaskDesk.FlatMapValue` — `Public Function FlatMapValue(Int slot) -> Int`
+- [ ] `TaskDesk.Retry` — `Public Function Retry(Int slot) -> Int`
+- [ ] `TaskDesk.Timeout` — `Public Function Timeout(Int slot, Int ticks) -> Int`
+- [ ] `TaskDesk.Batch` — `Public Function Batch(Int left, Int right) -> Int`
+- [ ] `TaskDesk.SetPriority` — `Public Function SetPriority(Int slot, Int taskRank) -> Int`
+- [ ] `TaskDesk.Priority` — `Public Function Priority(Int slot) -> Int`
+- [ ] `TaskDesk.Status` — `Public Function Status(Int slot) -> String`
+- [ ] `TaskDesk.Result` — `Public Function Result(Int slot) -> Int`
+- [ ] `TaskDesk.Fault` — `Public Function Fault(Int slot) -> String`
+- [ ] `TaskDesk.SetWorker` — `Public Function SetWorker(String name) -> Int`
+- [ ] `TaskDesk.Worker` — `Public Function Worker() -> String`
+- [ ] `TaskDesk.SetPolicy` — `Public Function SetPolicy(Int retries, Int ticks) -> Int`
+- [ ] `TaskDesk.Clock` — `Public Function Clock() -> Int`
+- [ ] `TaskDesk.Stats` — `Public Function Stats() -> String`
+- [ ] `TaskDesk.Claim` — `Private Function Claim() -> Int`
+- [ ] `TaskDesk.Ready` — `Private Function Ready(Int slot) -> Int`
+- [ ] `TaskDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Text
+
+12 declarations. 11 public.
+
+- [ ] `TextDesk.Constructor` — `Public Constructor()`
+- [ ] `TextDesk.Measure` — `Public Function Measure(String text) -> Int`
+- [ ] `TextDesk.Center` — `Public Function Center(String text, Int width) -> String`
+- [ ] `TextDesk.AlignLeft` — `Public Function AlignLeft(String text, Int width) -> String`
+- [ ] `TextDesk.AlignRight` — `Public Function AlignRight(String text, Int width) -> String`
+- [ ] `TextDesk.Truncate` — `Public Function Truncate(String text, Int width) -> String`
+- [ ] `TextDesk.Repeat` — `Public Function Repeat(String text, Int times) -> String`
+- [ ] `TextDesk.Wrap` — `Public Function Wrap(String text, Int width) -> Int`
+- [ ] `TextDesk.FirstLine` — `Public Function FirstLine() -> String`
+- [ ] `TextDesk.NextLine` — `Public Function NextLine() -> String`
+- [ ] `TextDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `TextDesk.Spaces` — `Private Function Spaces(Int count) -> String`
+
+## Robix.Theme
+
+7 declarations. 7 public.
+
+- [ ] `ThemeDesk.Constructor` — `Public Constructor()`
+- [ ] `ThemeDesk.Apply` — `Public Function Apply(String name) -> Int`
+- [ ] `ThemeDesk.RoleRed` — `Public Function RoleRed(String role) -> Int`
+- [ ] `ThemeDesk.RoleGreen` — `Public Function RoleGreen(String role) -> Int`
+- [ ] `ThemeDesk.RoleBlue` — `Public Function RoleBlue(String role) -> Int`
+- [ ] `ThemeDesk.Active` — `Public Function Active() -> String`
+- [ ] `ThemeDesk.Fault` — `Public Function Fault() -> String`
+
+## Robix.Threading
+
+35 declarations. 34 public.
+
+- [ ] `ThreadDesk.Constructor` — `Public Constructor()`
+- [ ] `ThreadDesk.CreateThread` — `Public Function CreateThread(String threadName, Int threadKind, Int rank) -> Int`
+- [ ] `ThreadDesk.StartWith` — `Public Function StartWith(Int slot, Int amount) -> Int`
+- [ ] `ThreadDesk.StartThread` — `Public Function StartThread(Int slot) -> Int`
+- [ ] `ThreadDesk.SleepFor` — `Public Function SleepFor(Int slot, Int ticks) -> Int`
+- [ ] `ThreadDesk.JoinThread` — `Public Function JoinThread(Int slot) -> Int`
+- [ ] `ThreadDesk.JoinFor` — `Public Function JoinFor(Int slot, Int timeout) -> Int`
+- [ ] `ThreadDesk.AbortThread` — `Public Function AbortThread(Int slot) -> Int`
+- [ ] `ThreadDesk.InterruptThread` — `Public Function InterruptThread(Int slot) -> Int`
+- [ ] `ThreadDesk.YieldThread` — `Public Function YieldThread() -> Int`
+- [ ] `ThreadDesk.ThreadAlive` — `Public Function ThreadAlive(Int slot) -> Int`
+- [ ] `ThreadDesk.ThreadState` — `Public Function ThreadState(Int slot) -> String`
+- [ ] `ThreadDesk.ThreadId` — `Public Function ThreadId(Int slot) -> Int`
+- [ ] `ThreadDesk.ThreadName` — `Public Function ThreadName(Int slot) -> String`
+- [ ] `ThreadDesk.SetThreadName` — `Public Function SetThreadName(Int slot, String threadName) -> Int`
+- [ ] `ThreadDesk.ThreadPriority` — `Public Function ThreadPriority(Int slot) -> Int`
+- [ ] `ThreadDesk.SetThreadPriority` — `Public Function SetThreadPriority(Int slot, Int rank) -> Int`
+- [ ] `ThreadDesk.KindName` — `Public Function KindName(Int slot) -> String`
+- [ ] `ThreadDesk.CurrentThread` — `Public Function CurrentThread() -> Int`
+- [ ] `ThreadDesk.Clock` — `Public Function Clock() -> Int`
+- [ ] `ThreadDesk.Result` — `Public Function Result(Int slot) -> Int`
+- [ ] `ThreadDesk.SetLocal` — `Public Function SetLocal(Int slot, Int value) -> Int`
+- [ ] `ThreadDesk.GetLocal` — `Public Function GetLocal(Int slot) -> Int`
+- [ ] `ThreadDesk.ClearLocal` — `Public Function ClearLocal(Int slot) -> Int`
+- [ ] `ThreadDesk.SetMinimum` — `Public Function SetMinimum(Int count) -> Int`
+- [ ] `ThreadDesk.SetMaximum` — `Public Function SetMaximum(Int count) -> Int`
+- [ ] `ThreadDesk.Busy` — `Public Function Busy() -> Int`
+- [ ] `ThreadDesk.Available` — `Public Function Available() -> Int`
+- [ ] `ThreadDesk.QueueItem` — `Public Function QueueItem(Int amount) -> Int`
+- [ ] `ThreadDesk.Shared` — `Public Function Shared() -> Int`
+- [ ] `ThreadDesk.Completed` — `Public Function Completed() -> Int`
+- [ ] `ThreadDesk.StoreQueued` — `Public Function StoreQueued(Int produced) -> Int`
+- [ ] `ThreadDesk.Info` — `Public Function Info(Int slot) -> String`
+- [ ] `ThreadDesk.Stats` — `Public Function Stats() -> String`
+- [ ] `ThreadDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Timers
+
+38 declarations. 33 public.
+
+- [ ] `TimerDesk.Constructor` — `Public Constructor()`
+- [ ] `TimerDesk.SetTimeout` — `Public Function SetTimeout(String timerName, Int ticks) -> Int`
+- [ ] `TimerDesk.ClearTimeout` — `Public Function ClearTimeout(Int slot) -> Int`
+- [ ] `TimerDesk.SetInterval` — `Public Function SetInterval(String timerName, Int ticks) -> Int`
+- [ ] `TimerDesk.ClearInterval` — `Public Function ClearInterval(Int slot) -> Int`
+- [ ] `TimerDesk.SetDelay` — `Public Function SetDelay(String timerName, Int ticks) -> Int`
+- [ ] `TimerDesk.Create` — `Public Function Create(String timerName, Int timerKind, Int ticks) -> Int`
+- [ ] `TimerDesk.Start` — `Public Function Start(Int slot) -> Int`
+- [ ] `TimerDesk.Stop` — `Public Function Stop(Int slot) -> Int`
+- [ ] `TimerDesk.Pause` — `Public Function Pause(Int slot) -> Int`
+- [ ] `TimerDesk.Resume` — `Public Function Resume(Int slot) -> Int`
+- [ ] `TimerDesk.Restart` — `Public Function Restart(Int slot) -> Int`
+- [ ] `TimerDesk.Reset` — `Public Function Reset(Int slot) -> Int`
+- [ ] `TimerDesk.Dispose` — `Public Function Dispose(Int slot) -> Int`
+- [ ] `TimerDesk.Tick` — `Public Function Tick(Int ticks) -> Int`
+- [ ] `TimerDesk.IsRunning` — `Public Function IsRunning(Int slot) -> Int`
+- [ ] `TimerDesk.IsPaused` — `Public Function IsPaused(Int slot) -> Int`
+- [ ] `TimerDesk.Elapsed` — `Public Function Elapsed(Int slot) -> Int`
+- [ ] `TimerDesk.Remaining` — `Public Function Remaining(Int slot) -> Int`
+- [ ] `TimerDesk.Fires` — `Public Function Fires(Int slot) -> Int`
+- [ ] `TimerDesk.State` — `Public Function State(Int slot) -> String`
+- [ ] `TimerDesk.KindName` — `Public Function KindName(Int slot) -> String`
+- [ ] `TimerDesk.Precision` — `Public Function Precision() -> Int`
+- [ ] `TimerDesk.Resolution` — `Public Function Resolution() -> Int`
+- [ ] `TimerDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `TimerDesk.SwStart` — `Public Function SwStart() -> Int`
+- [ ] `TimerDesk.SwStop` — `Public Function SwStop() -> Int`
+- [ ] `TimerDesk.SwReset` — `Public Function SwReset() -> Int`
+- [ ] `TimerDesk.SwRestart` — `Public Function SwRestart() -> Int`
+- [ ] `TimerDesk.SwElapsed` — `Public Function SwElapsed() -> Int`
+- [ ] `TimerDesk.SwMillis` — `Public Function SwMillis() -> Int`
+- [ ] `TimerDesk.SwTicks` — `Public Function SwTicks() -> Int`
+- [ ] `TimerDesk.Stats` — `Public Function Stats() -> String`
+- [ ] `TimerDesk.Arm` — `Private Function Arm(String timerName, Int timerKind, Int ticks, Int initial) -> Int`
+- [ ] `TimerDesk.Halt` — `Private Function Halt(Int slot) -> Int`
+- [ ] `TimerDesk.Known` — `Private Function Known(Int slot) -> Int`
+- [ ] `TimerDesk.Claim` — `Private Function Claim() -> Int`
+- [ ] `TimerDesk.IntText` — `Private Function IntText(Int value) -> String`
+
+## Robix.Types
+
+39 declarations. 31 public.
+
+- [ ] `TypeOutcome.Constructor` — `Public Constructor(Int ok, String text)`
+- [ ] `TypeRegistry.Constructor` — `Public Constructor()`
+- [ ] `TypeRegistry.Classify` — `Public Function Classify(String sample) -> String`
+- [ ] `TypeRegistry.GetTypeName` — `Public Function GetTypeName(String sample) -> String`
+- [ ] `TypeRegistry.GetFullName` — `Public Function GetFullName(String typeName) -> String`
+- [ ] `TypeRegistry.GetNamespace` — `Public Function GetNamespace(String typeName) -> String`
+- [ ] `TypeRegistry.GetBase` — `Public Function GetBase(String typeName) -> String`
+- [ ] `TypeRegistry.GetInterfaces` — `Public Function GetInterfaces(String typeName) -> String`
+- [ ] `TypeRegistry.GetGenericArguments` — `Public Function GetGenericArguments(String typeName) -> String`
+- [ ] `TypeRegistry.GetGenericParameters` — `Public Function GetGenericParameters(String typeName) -> String`
+- [ ] `TypeRegistry.IsType` — `Public Function IsType(String sample, String typeName) -> Int`
+- [ ] `TypeRegistry.IsAssignable` — `Public Function IsAssignable(String source, String destination) -> Int`
+- [ ] `TypeRegistry.IsCompatible` — `Public Function IsCompatible(String source, String destination) -> Int`
+- [ ] `TypeRegistry.IsNullable` — `Public Function IsNullable(String typeName) -> Int`
+- [ ] `TypeRegistry.IsPrimitive` — `Public Function IsPrimitive(String typeName) -> Int`
+- [ ] `TypeRegistry.IsNumeric` — `Public Function IsNumeric(String typeName) -> Int`
+- [ ] `TypeRegistry.IsReference` — `Public Function IsReference(String typeName) -> Int`
+- [ ] `TypeRegistry.IsValue` — `Public Function IsValue(String typeName) -> Int`
+- [ ] `TypeRegistry.IsGeneric` — `Public Function IsGeneric(String typeName) -> Int`
+- [ ] `TypeRegistry.CanConvert` — `Public Function CanConvert(String source, String destination) -> Int`
+- [ ] `TypeRegistry.GetConversion` — `Public Function GetConversion(String source, String destination) -> String`
+- [ ] `TypeRegistry.Convert` — `Public Function Convert(String source, String value, String destination) -> TypeOutcome`
+- [ ] `TypeRegistry.AttemptConvert` — `Public Function AttemptConvert(String source, String value, String destination) -> TypeOutcome`
+- [ ] `TypeRegistry.Register` — `Public Function Register(String typeName, String flags, String namespaceName, String baseName) -> Int`
+- [ ] `TypeRegistry.Unregister` — `Public Function Unregister(String typeName) -> Int`
+- [ ] `TypeRegistry.Find` — `Public Function Find(String typeName) -> Int`
+- [ ] `TypeRegistry.Count` — `Public Function Count() -> Int`
+- [ ] `TypeRegistry.CreateArray` — `Public Function CreateArray(String elementType) -> String`
+- [ ] `TypeRegistry.CreateNullable` — `Public Function CreateNullable(String typeName) -> String`
+- [ ] `TypeRegistry.CreateGeneric` — `Public Function CreateGeneric(String definition, String arguments) -> String`
+- [ ] `TypeRegistry.CreateFunction` — `Public Function CreateFunction(String parameters, String returnType) -> String`
+- [ ] `TypeRegistry.Add` — `Private Function Add(String typeName, String flags, String namespaceName, String baseName, String interfaces, String arguments, String parameters) -> Void`
+- [ ] `TypeRegistry.CharAt` — `Private Function CharAt(String text, Int index) -> String`
+- [ ] `TypeRegistry.Field` — `Private Function Field(String record, Int position) -> String`
+- [ ] `TypeRegistry.FindRecord` — `Private Function FindRecord(String typeName) -> String`
+- [ ] `TypeRegistry.HasFlag` — `Private Function HasFlag(String typeName, String flag) -> Int`
+- [ ] `TypeRegistry.Assignable` — `Private Function Assignable(String source, String destination) -> Int`
+- [ ] `TypeRegistry.IntegerText` — `Private Function IntegerText(String text) -> Int`
+- [ ] `TypeRegistry.FloatText` — `Private Function FloatText(String text) -> Int`
+
+## Robix.Units
+
+55 declarations. 48 public.
+
+- [ ] `UnitsDesk.Constructor` — `Public Constructor()`
+- [ ] `UnitsDesk.Convert` — `Public Function Convert(Int value, String source, String target) -> Int`
+- [ ] `UnitsDesk.AttemptConvert` — `Public Function AttemptConvert(Int value, String source, String target) -> Int`
+- [ ] `UnitsDesk.GetConversionFactor` — `Public Function GetConversionFactor(String source, String target) -> Int`
+- [ ] `UnitsDesk.GetConversionOffset` — `Public Function GetConversionOffset(String source, String target) -> Int`
+- [ ] `UnitsDesk.ConvertTemperature` — `Public Function ConvertTemperature(Int value, String source, String target) -> Int`
+- [ ] `UnitsDesk.ConvertLength` — `Public Function ConvertLength(Int value, String source, String target) -> Int`
+- [ ] `UnitsDesk.ConvertMass` — `Public Function ConvertMass(Int value, String source, String target) -> Int`
+- [ ] `UnitsDesk.ConvertTime` — `Public Function ConvertTime(Int value, String source, String target) -> Int`
+- [ ] `UnitsDesk.ConvertVolume` — `Public Function ConvertVolume(Int value, String source, String target) -> Int`
+- [ ] `UnitsDesk.ConvertSpeed` — `Public Function ConvertSpeed(Int value, String source, String target) -> Int`
+- [ ] `UnitsDesk.ConvertPressure` — `Public Function ConvertPressure(Int value, String source, String target) -> Int`
+- [ ] `UnitsDesk.ConvertEnergy` — `Public Function ConvertEnergy(Int value, String source, String target) -> Int`
+- [ ] `UnitsDesk.AddQuantities` — `Public Function AddQuantities(Int left, String leftUnit, Int right, String rightUnit) -> Int`
+- [ ] `UnitsDesk.SubtractQuantities` — `Public Function SubtractQuantities(Int left, String leftUnit, Int right, String rightUnit) -> Int`
+- [ ] `UnitsDesk.MultiplyQuantities` — `Public Function MultiplyQuantities(Int left, String leftUnit, Int right, String rightUnit) -> Int`
+- [ ] `UnitsDesk.DivideQuantities` — `Public Function DivideQuantities(Int left, String leftUnit, Int right, String rightUnit) -> Int`
+- [ ] `UnitsDesk.ScaleQuantity` — `Public Function ScaleQuantity(Int value, String source, Int factor) -> Int`
+- [ ] `UnitsDesk.CompareQuantities` — `Public Function CompareQuantities(Int left, String leftUnit, Int right, String rightUnit) -> Int`
+- [ ] `UnitsDesk.NormalizeQuantity` — `Public Function NormalizeQuantity(Int value, String source) -> Int`
+- [ ] `UnitsDesk.GetDimension` — `Public Function GetDimension(String source) -> Int`
+- [ ] `UnitsDesk.GetUnit` — `Public Function GetUnit() -> String`
+- [ ] `UnitsDesk.GetBaseValue` — `Public Function GetBaseValue(Int value, String source) -> Int`
+- [ ] `UnitsDesk.GetDisplayValue` — `Public Function GetDisplayValue() -> Int`
+- [ ] `UnitsDesk.AreCompatible` — `Public Function AreCompatible(String left, String right) -> Int`
+- [ ] `UnitsDesk.HasSameDimension` — `Public Function HasSameDimension(String left, String right) -> Int`
+- [ ] `UnitsDesk.ValidateDimensions` — `Public Function ValidateDimensions(String left, String right) -> Int`
+- [ ] `UnitsDesk.MultiplyDimensions` — `Public Function MultiplyDimensions(Int left, Int right) -> Int`
+- [ ] `UnitsDesk.DivideDimensions` — `Public Function DivideDimensions(Int left, Int right) -> Int`
+- [ ] `UnitsDesk.PowerDimension` — `Public Function PowerDimension(Int dimension, Int exponent) -> Int`
+- [ ] `UnitsDesk.DimensionlessResult` — `Public Function DimensionlessResult(Int value) -> Int`
+- [ ] `UnitsDesk.GetSIBaseUnits` — `Public Function GetSIBaseUnits(Int dimension) -> String`
+- [ ] `UnitsDesk.RegisterUnit` — `Public Function RegisterUnit(String symbol, String name, Int dimension, Int numerator, Int denominator) -> Int`
+- [ ] `UnitsDesk.UnregisterUnit` — `Public Function UnregisterUnit(String symbol) -> Int`
+- [ ] `UnitsDesk.FindUnit` — `Public Function FindUnit(String symbol) -> Int`
+- [ ] `UnitsDesk.FindUnits` — `Public Function FindUnits(Int dimension) -> Int`
+- [ ] `UnitsDesk.FindCompatibleUnits` — `Public Function FindCompatibleUnits(String symbol) -> Int`
+- [ ] `UnitsDesk.GetUnitSymbol` — `Public Function GetUnitSymbol(String name) -> String`
+- [ ] `UnitsDesk.GetUnitName` — `Public Function GetUnitName(String symbol) -> String`
+- [ ] `UnitsDesk.GetUnitPrefix` — `Public Function GetUnitPrefix(String symbol) -> Int`
+- [ ] `UnitsDesk.CreateMeasurement` — `Public Function CreateMeasurement(Int value, String source, Int error) -> Int`
+- [ ] `UnitsDesk.ConvertMeasurement` — `Public Function ConvertMeasurement(String target) -> Int`
+- [ ] `UnitsDesk.PropagateUncertainty` — `Public Function PropagateUncertainty(Int operation, Int left, Int right) -> Int`
+- [ ] `UnitsDesk.CalculateRelativeUncertainty` — `Public Function CalculateRelativeUncertainty(Int value, Int error) -> Int`
+- [ ] `UnitsDesk.CalculateAbsoluteUncertainty` — `Public Function CalculateAbsoluteUncertainty() -> Int`
+- [ ] `UnitsDesk.SpeedOfLight` — `Public Function SpeedOfLight() -> Int`
+- [ ] `UnitsDesk.StandardGravity` — `Public Function StandardGravity() -> Int`
+- [ ] `UnitsDesk.Fault` — `Public Function Fault() -> String`
+- [ ] `UnitsDesk.Bind` — `Private Function Bind(String symbol) -> Int`
+- [ ] `UnitsDesk.SetUnit` — `Private Function SetUnit(Int dimension, Int numerator, Int denominator) -> Int`
+- [ ] `UnitsDesk.SetTemperature` — `Private Function SetTemperature(Int code) -> Int`
+- [ ] `UnitsDesk.BindCustom` — `Private Function BindCustom(String symbol) -> Int`
+- [ ] `UnitsDesk.Temperature` — `Private Function Temperature(Int value, Int from, Int to) -> Int`
+- [ ] `UnitsDesk.TemperatureFactor` — `Private Function TemperatureFactor(String target) -> Int`
+- [ ] `UnitsDesk.Exact` — `Private Function Exact(Int value, Int divisor) -> Int`
+
+Total package declarations: 3363

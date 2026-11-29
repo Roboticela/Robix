@@ -1,0 +1,23 @@
+// Prefix sums of a fixed sequence.
+Package Bench.PrefixSum
+Explain {
+    Description: "Prefix sums of a fixed sequence.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Prefix sums of a fixed sequence.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var values = List<Int>();
+    For i In 0..=511 { values.Add(i * 3 + 1); }
+    For i In 1..=511 { values[i] = values[i] + values[i - 1]; }
+    Var result = values[511];
+    Print(result);
+    Return ExitCode.Success;
+}

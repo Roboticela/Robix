@@ -33,10 +33,21 @@ Test RuntimeObject {
 
 Test FinishRun { Output: True; }
 
+Test CommandWord {
+    Case "lower command" {
+        Input: word = "help";
+        Output: "Help";
+    }
+    Case "already pascal" {
+        Input: word = "Compile";
+        Output: "Compile";
+    }
+}
+
 Test ClassifyRobixc {
     Case "help" {
         Input: args = [];
-        Output: "help";
+        Output: "Help";
     }
     Case "compile file" {
         Input: args = ["Main.rx"];
@@ -56,11 +67,11 @@ Test ClassifyRobixc {
     }
     Case "compile project" {
         Input: args = ["Compile", "Build"];
-        Output: "build";
+        Output: "Build";
     }
     Case "build project" {
         Input: args = ["Build", "App.rxp"];
-        Output: "build";
+        Output: "Build";
     }
 }
 

@@ -1,0 +1,119 @@
+// Robix.Host: text search, files, time, processes, and threads.
+// Strings are automatic. File, process, and thread slots are manual handles.
+Package Robix.Host
+Explain {
+    Description: "Text search, files, time, processes, and threads.";
+};
+
+Import Robix.Core;
+
+Private Extern Function ClockMillis() -> Int;
+
+Class HostDesk {
+    Private List<String> paths;
+    Private List<String> bodies;
+    Private List<String> commands;
+    Private List<String> threads;
+
+    Public Constructor() {
+        paths = List<String>();
+        bodies = List<String>();
+        commands = List<String>();
+        threads = List<String>();
+    }
+
+    Public Function WriteText(String path, String body) -> Int
+    Explain {
+        Description: "Store a text file.";
+        Input: path = "File path", body = "File text";
+        Processing: "Keep the automatic string under a manual file slot.";
+        Output: "One when the file is stored.";
+    } {
+        If (paths.Count() >= 8) { Return 0; }
+        paths.Add(path);
+        bodies.Add(body);
+        Return 1;
+    }
+
+    Public Function ReadText(String path) -> String
+    Explain {
+        Description: "Read a stored text file.";
+        Input: path = "File path";
+        Processing: "Return the automatic string for that path.";
+        Output: "The file text, or an empty string.";
+    } {
+        Int index = 0;
+        While (index < paths.Count()) {
+            If (paths[index] == path) { Return bodies[index]; }
+            index = index + 1;
+        }
+        Return "";
+    }
+
+    Public Function SampleRead() -> String
+    Explain {
+        Description: "Write a file and read it back.";
+        Input: none = "No input";
+        Processing: "Store hello at note.txt and read that path.";
+        Output: "hello.";
+    } {
+        This.WriteText("note.txt", "hello");
+        Return This.ReadText("note.txt");
+    }
+
+    Public Function Find(String text, String pattern) -> Int
+    Explain {
+        Description: "Find a pattern in text.";
+        Input: text = "The text", pattern = "The literal pattern";
+        Processing: "Compare the pattern at each character.";
+        Output: "The index, or -1.";
+    } {
+        If (pattern.Length() == 0) { Return 0; }
+        Int start = 0;
+        While (start + pattern.Length() <= text.Length()) {
+            Int matched = 1;
+            Int index = 0;
+            While (index < pattern.Length()) {
+                If (text.GetChar(start + index) != pattern.GetChar(index)) { matched = 0; }
+                index = index + 1;
+            }
+            If (matched == 1) { Return start; }
+            start = start + 1;
+        }
+        Return -1;
+    }
+
+    Public Function Clock() -> Int
+    Explain {
+        Description: "Read the clock.";
+        Input: none = "No input";
+        Processing: "Call the host clock.";
+        Output: "Milliseconds.";
+    } {
+        Return ClockMillis();
+    }
+
+    Public Function Run(String command) -> Int
+    Explain {
+        Description: "Record a process command.";
+        Input: command = "The command text";
+        Processing: "Store the command and return its manual slot.";
+        Output: "The slot, or -1.";
+    } {
+        If (commands.Count() >= 8) { Return -1; }
+        commands.Add(command);
+        Return commands.Count() - 1;
+    }
+
+    Public Function Start(String name) -> Int
+    Explain {
+        Description: "Record a thread.";
+        Input: name = "The thread name";
+        Processing: "Store the name and return its manual slot. The thread runs on this call.";
+        Output: "The slot, or -1.";
+    } {
+        If (threads.Count() >= 8) { Return -1; }
+        threads.Add(name);
+        Return threads.Count() - 1;
+    }
+}

@@ -22,7 +22,7 @@ A package folder is flat. It holds the source, the tests, and the compiled unit 
 
 ## Documentation
 
-`Documentation` is reserved. Leave it empty until there are documents to put in it.
+`Documentation` holds the language book. `Documentation/Documentation.md` is the plan, the checklist, and the writing rules. Lesson files are added from that plan, one at a time.
 
 ## Library
 

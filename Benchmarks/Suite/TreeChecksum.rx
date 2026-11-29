@@ -1,0 +1,30 @@
+// Recursive binary-tree node checksum without a heap.
+Package Bench.TreeChecksum
+Explain {
+    Description: "Recursive binary-tree node checksum without a heap.";
+};
+
+Import Robix.Core;
+
+Public Function Walk(Int level) -> Int
+Explain {
+    Description: "Checksum a complete tree.";
+    Input: level = "Remaining depth";
+    Processing: "Add the node to its two children.";
+    Output: "The checksum.";
+} {
+    If (level == 0) { Return 1; }
+    Return Walk(level - 1) + Walk(level - 1) + level;
+}
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Recursive binary-tree node checksum without a heap.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = Walk(18);
+    Print(result);
+    Return ExitCode.Success;
+}

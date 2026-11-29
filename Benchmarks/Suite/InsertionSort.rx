@@ -1,0 +1,45 @@
+// Insertion sort of a congruential sequence.
+Package Bench.InsertionSort
+Explain {
+    Description: "Insertion sort of a congruential sequence.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Insertion sort of a congruential sequence.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var values = List<Int>();
+    Var state = 1;
+    For i In 0..=399 {
+        state = state * 1103515245;
+        state = state + 12345;
+        state = state & 2147483647;
+        values.Add(state % 100000);
+    }
+    For i In 1..=399 {
+        Var key = values[i];
+        Var j = i - 1;
+        Var go = 1;
+        While (go == 1) {
+            If (j < 0) { go = 0; }
+            Else {
+                If (values[j] <= key) { go = 0; }
+                Else {
+                    values[j + 1] = values[j];
+                    j = j - 1;
+                }
+            }
+        }
+        values[j + 1] = key;
+    }
+    Var result = 0;
+    For i In 0..=399 { result = result + values[i] * (i + 1); }
+    Print(result);
+    Return ExitCode.Success;
+}

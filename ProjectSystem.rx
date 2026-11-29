@@ -104,16 +104,16 @@ Public Class ProjectEngine {
         This.Started = ClockMillis();
         This.ReadOptions(args);
         String command = This.CommandOf(args);
-        If (command == "help") {
+        If (command == "Help") {
             This.PrintHelp();
             Return This.Report(ExitCode.Success, "");
         }
-        If (command == "version") {
+        If (command == "Version") {
             Print("{accent}Robix{/} {muted}0.0.48{/}");
             Return This.Report(ExitCode.Success, "");
         }
         String projectPath = This.FindProject();
-        If (projectPath == "" && command == "test" && This.TestFile != "") {
+        If (projectPath == "" && command == "Test" && This.TestFile != "") {
             If (!This.RunCompanionTests(ProjectNode())) {
                 This.PrintDiagnostics();
                 Return This.Report(ExitCode.ErrorExecution, "Tests failed.");
@@ -137,18 +137,18 @@ Public Class ProjectEngine {
         If (problem != "") {
             Return This.Report(ExitCode.ErrorExecution, problem);
         }
-        If (command == "list") {
+        If (command == "List") {
             This.PrintTasks(root);
             Return This.Report(ExitCode.Success, "");
         }
-        If (command == "info") {
+        If (command == "Info") {
             This.PrintInfo(root);
             Return This.Report(ExitCode.Success, "");
         }
-        If (command == "check") {
+        If (command == "Check") {
             Return This.Report(ExitCode.Success, "Project check passed.");
         }
-        If (command == "self") {
+        If (command == "Self") {
             Bool built = This.SelfCompile(root);
             If (!built) {
                 This.PrintDiagnostics();
@@ -156,19 +156,19 @@ Public Class ProjectEngine {
             }
             Return This.Report(ExitCode.Success, "Rebuilt Robix and Robixc.");
         }
-        If (command == "test") {
+        If (command == "Test") {
             If (!This.RunCompanionTests(root)) {
                 This.PrintDiagnostics();
                 Return This.Report(ExitCode.ErrorExecution, "Tests failed.");
             }
             Return This.Report(ExitCode.Success, "Tests passed.");
         }
-        If (command == "rebuild") {
+        If (command == "Rebuild") {
             This.ExecuteTask(root, "Clean");
-            command = "build";
+            command = "Build";
         }
         If (command == "") {
-            command = "build";
+            command = "Build";
         }
         Bool ok = This.ExecuteTask(root, This.CanonicalTask(command));
         If (!ok) {
@@ -249,7 +249,7 @@ Public Class ProjectEngine {
         While (index < args.Count()) {
             String arg = args[index];
             If (!arg.StartsWith("--")) {
-                Return arg.ToLower();
+                Return This.CommandWord(arg);
             }
             If (arg == "--Configuration" || arg == "--Filter" || arg == "--File" || arg == "--Function" || arg == "--Class") {
                 index = index + 1;
@@ -259,15 +259,21 @@ Public Class ProjectEngine {
         Return "";
     }
 
+    Private Function CommandWord(String word) -> String {
+        String lower = word.ToLower();
+        If (lower.Length() == 0) { Return ""; }
+        String letters = "abcdefghijklmnopqrstuvwxyz";
+        String upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        String first = lower.Substring(0, 1);
+        Int at = letters.IndexOf(first);
+        If (at >= 0) { first = upper.Substring(at, 1); }
+        If (lower.Length() == 1) { Return first; }
+        Return first + lower.Substring(1);
+    }
+
     Private Function CanonicalTask(String command) -> String {
-        If (command == "build") { Return "Build"; }
-        If (command == "clean") { Return "Clean"; }
-        If (command == "run") { Return "Run"; }
-        If (command == "test") { Return "Test"; }
-        If (command == "restore") { Return "Restore"; }
-        If (command == "publish") { Return "Publish"; }
-        If (command == "pack") { Return "Pack"; }
-        If (command == "check") { Return "Check"; }
+        String word = This.CommandWord(command);
+        If (word == "Build" || word == "Clean" || word == "Run" || word == "Test" || word == "Restore" || word == "Publish" || word == "Pack" || word == "Check") { Return word; }
         Return command;
     }
 
@@ -413,29 +419,29 @@ Public Class ProjectEngine {
     }
 
     Private Function PrintHelp() -> Void {
-        Print("{accent}robix{/} {muted}Commands{/}");
-        Print("{accent}robix{/}                  {muted}Start the REPL{/}");
-        Print("{accent}robix Build{/}            {muted}Run the project Build task{/}");
-        Print("{blue}robixc Build{/}           {muted}Compile a native binary{/}");
-        Print("{accent}robix Clean{/}            {muted}Remove generated files{/}");
-        Print("{accent}robix Rebuild{/}          {muted}Clean and build{/}");
-        Print("{accent}robix Run{/}              {muted}Build and run the project{/}");
-        Print("{accent}robix run File.rx{/}      {muted}Run one source file{/}");
-        Print("{accent}robix Test{/}             {muted}Test every source file in the project{/}");
-        Print("{accent}robix test File.rx{/}     {muted}Test one file{/}");
-        Print("{accent}robix test File.rx Name{/}   {muted}Test one function, or one class when Name is a type{/}");
-        Print("{accent}robix test File.rx Type.Name{/}   {muted}Test one method{/}");
-        Print("{accent}robix Restore{/}          {muted}Use the project file{/}");
-        Print("{accent}robix Publish{/}          {muted}Package the output{/}");
-        Print("{accent}robix Pack{/}             {muted}Package the output{/}");
-        Print("{accent}robix Check{/}            {muted}Validate the .rxp file{/}");
-        Print("{accent}robix check File.rx{/}    {muted}Type-check one source file{/}");
-        Print("{accent}robix Tasks{/}            {muted}List tasks{/}");
-        Print("{package}robix List{/}             {muted}List packages{/}");
-        Print("{info}robix Info{/}             {muted}Show project information{/}");
-        Print("{accent}robix Help{/}             {muted}Show this help{/}");
-        Print("{accent}robix Version{/}          {muted}Show the tool version{/}");
-        Print("{debug}robix cover{/}            {muted}Parse every syntax area{/}");
+        Print("{accent}Robix{/} {muted}Commands{/}");
+        Print("{accent}Robix{/}                  {muted}Start the REPL{/}");
+        Print("{accent}Robix Build{/}            {muted}Run the project Build task{/}");
+        Print("{blue}Robixc Build{/}           {muted}Compile a native binary{/}");
+        Print("{accent}Robix Clean{/}            {muted}Remove generated files{/}");
+        Print("{accent}Robix Rebuild{/}          {muted}Clean and build{/}");
+        Print("{accent}Robix Run{/}              {muted}Build and run the project{/}");
+        Print("{accent}Robix Run File.rx{/}      {muted}Run one source file{/}");
+        Print("{accent}Robix Test{/}             {muted}Test every source file in the project{/}");
+        Print("{accent}Robix Test File.rx{/}     {muted}Test one file{/}");
+        Print("{accent}Robix Test File.rx Name{/}   {muted}Test one function, or one class when Name is a type{/}");
+        Print("{accent}Robix Test File.rx Type.Name{/}   {muted}Test one method{/}");
+        Print("{accent}Robix Restore{/}          {muted}Use the project file{/}");
+        Print("{accent}Robix Publish{/}          {muted}Package the output{/}");
+        Print("{accent}Robix Pack{/}             {muted}Package the output{/}");
+        Print("{accent}Robix Check{/}            {muted}Validate the .rxp file{/}");
+        Print("{accent}Robix Check File.rx{/}    {muted}Type-check one source file{/}");
+        Print("{accent}Robix Tasks{/}            {muted}List tasks{/}");
+        Print("{package}Robix List{/}             {muted}List packages{/}");
+        Print("{info}Robix Info{/}             {muted}Show project information{/}");
+        Print("{accent}Robix Help{/}             {muted}Show this help{/}");
+        Print("{accent}Robix Version{/}          {muted}Show the tool version{/}");
+        Print("{debug}Robix Cover{/}            {muted}Parse every syntax area{/}");
         Print("{muted}Options:{/} {info}--Configuration{/} {text}Debug|Release|Development{/} {info}--Verbose --NoCache --DryRun --Filter --File --Function --Class{/}");
     }
 
@@ -679,7 +685,7 @@ Public Class ProjectEngine {
     Private Function IsCompilerSource(String relative) -> Bool {
         If (!relative.EndsWith(".rx") || relative.EndsWith(".test.rx")) { Return False; }
         If (relative.StartsWith("Examples/") || relative.StartsWith("Packages/") || relative.StartsWith("UI/")) { Return False; }
-        If (relative.StartsWith("Bench/") || relative.StartsWith("Tools/") || relative.StartsWith("Editors/")) { Return False; }
+        If (relative.StartsWith("Benchmarks/") || relative.StartsWith("Tools/") || relative.StartsWith("Editors/")) { Return False; }
         If (relative.StartsWith("Build/") || relative.StartsWith("dist/")) { Return False; }
         If (!relative.Contains("/")) { Return True; }
         If (relative.StartsWith("Compiler/") || relative.StartsWith("Interpreter/") || relative.StartsWith("Runtime/")) { Return True; }
@@ -1058,7 +1064,7 @@ Public Class ProjectEngine {
         If (This.Parallel && files.Count() > 1) {
             String script = "";
             For relative In files {
-                script = script + "test --File " + relative + "\n";
+                script = script + "Test --File " + relative + "\n";
             }
             String output = ParallelRun(script);
             Print(output);
@@ -1174,8 +1180,8 @@ Public Class ProjectEngine {
     }
 
     Private Function BenchFile(String full, String relative) -> Bool {
-        If (full.Contains("Bench")) { Return True; }
-        If (relative.Contains("Bench")) { Return True; }
+        If (full.Contains("Benchmarks")) { Return True; }
+        If (relative.Contains("Benchmarks")) { Return True; }
         Return False;
     }
 

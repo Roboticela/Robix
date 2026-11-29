@@ -1,0 +1,23 @@
+// Sum of cubes, an integer Whetstone kernel.
+Package Bench.SumCubes
+Explain {
+    Description: "Sum of cubes, an integer Whetstone kernel.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Sum of cubes, an integer Whetstone kernel.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For i In 1..=5000 {
+        result = result + i * i * i;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

@@ -1,0 +1,44 @@
+// Mutual recursion of the odd and even predicates.
+Package Bench.MutualRec
+Explain {
+    Description: "Mutual recursion of the odd and even predicates.";
+};
+
+Import Robix.Core;
+
+Public Function IsEven(Int n) -> Int
+Explain {
+    Description: "Even predicate.";
+    Input: n = "The value";
+    Processing: "Hand the predecessor to the odd predicate.";
+    Output: "One when n is even.";
+} {
+    If (n == 0) { Return 1; }
+    Return IsOdd(n - 1);
+}
+
+Public Function IsOdd(Int n) -> Int
+Explain {
+    Description: "Odd predicate.";
+    Input: n = "The value";
+    Processing: "Hand the predecessor to the even predicate.";
+    Output: "One when n is odd.";
+} {
+    If (n == 0) { Return 0; }
+    Return IsEven(n - 1);
+}
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Mutual recursion of the odd and even predicates.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For i In 1..=5000 {
+        result = result + IsEven(i);
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

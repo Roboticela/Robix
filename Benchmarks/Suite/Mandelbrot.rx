@@ -1,0 +1,42 @@
+// Integer fixed-point Mandelbrot escape count from the language shootout.
+Package Bench.Mandelbrot
+Explain {
+    Description: "Integer fixed-point Mandelbrot escape count from the language shootout.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Integer fixed-point Mandelbrot escape count from the language shootout.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For y In 0..=40 {
+        For x In 0..=80 {
+            Var cr = (x - 50) * 40;
+            Var ci = (y - 20) * 80;
+            Var zr = 0;
+            Var zi = 0;
+            Var n = 0;
+            Var live = 1;
+            While (n < 40 && live == 1) {
+                Var rr = zr * zr / 1000;
+                Var ii = zi * zi / 1000;
+                If (rr + ii > 4000) { live = 0; }
+                Else {
+                    Var next = rr - ii + cr;
+                    zi = (2 * zr * zi) / 1000 + ci;
+                    zr = next;
+                    n = n + 1;
+                }
+            }
+            result = result + n;
+        }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

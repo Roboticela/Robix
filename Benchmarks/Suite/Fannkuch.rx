@@ -1,0 +1,77 @@
+// Fannkuch pancake flips from the Computer Language Benchmarks Game.
+Package Bench.Fannkuch
+Explain {
+    Description: "Fannkuch pancake flips from the Computer Language Benchmarks Game.";
+};
+
+Import Robix.Core;
+
+Public Function Flips(Int n) -> Int
+Explain {
+    Description: "Maximum pancake flips.";
+    Input: n = "Permutation length";
+    Processing: "Walk the counted permutations and reverse each prefix.";
+    Output: "The largest flip count.";
+} {
+    Var perm1 = List<Int>();
+    Var perm = List<Int>();
+    Var count = List<Int>();
+    For i In 0..=11 {
+        perm1.Add(0);
+        perm.Add(0);
+        count.Add(0);
+    }
+    For i In 0..=(n - 1) { perm1[i] = i; }
+    Var r = n;
+    Var maxFlips = 0;
+    Var going = 1;
+    While (going == 1) {
+        While (r != 1) {
+            count[r - 1] = r;
+            r = r - 1;
+        }
+        For i In 0..=(n - 1) { perm[i] = perm1[i]; }
+        Var flips = 0;
+        Var perm0 = perm[0];
+        While (perm0 != 0) {
+            Var k = perm0;
+            Var lo = 0;
+            Var hi = k;
+            While (lo < hi) {
+                Var tmp = perm[lo];
+                perm[lo] = perm[hi];
+                perm[hi] = tmp;
+                lo = lo + 1;
+                hi = hi - 1;
+            }
+            flips = flips + 1;
+            perm0 = perm[0];
+        }
+        If (flips > maxFlips) { maxFlips = flips; }
+        Var advanced = 0;
+        While (advanced == 0) {
+            If (r == n) { going = 0; advanced = 1; }
+            Else {
+                Var p0 = perm1[0];
+                For i In 0..=(r - 1) { perm1[i] = perm1[i + 1]; }
+                perm1[r] = p0;
+                count[r] = count[r] - 1;
+                If (count[r] > 0) { advanced = 1; }
+                Else { r = r + 1; }
+            }
+        }
+    }
+    Return maxFlips;
+}
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Fannkuch pancake flips from the Computer Language Benchmarks Game.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = Flips(8);
+    Print(result);
+    Return ExitCode.Success;
+}

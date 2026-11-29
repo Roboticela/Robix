@@ -1,0 +1,27 @@
+// Sum of proper divisors through 4000.
+Package Bench.DivisorSum
+Explain {
+    Description: "Sum of proper divisors through 4000.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Sum of proper divisors through 4000.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For n In 1..=4000 {
+        Var sum = 0;
+        For d In 1..=(n - 1) {
+            If (n % d == 0) { sum = sum + d; }
+        }
+        result = result + sum;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

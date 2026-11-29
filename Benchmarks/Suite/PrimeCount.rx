@@ -1,0 +1,29 @@
+// Trial-division prime count through 20000.
+Package Bench.PrimeCount
+Explain {
+    Description: "Trial-division prime count through 20000.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Trial-division prime count through 20000.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For n In 2..=20000 {
+        Var prime = 1;
+        Var d = 2;
+        While (d * d <= n) {
+            If (n % d == 0) { prime = 0; d = n; }
+            Else { d = d + 1; }
+        }
+        result = result + prime;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

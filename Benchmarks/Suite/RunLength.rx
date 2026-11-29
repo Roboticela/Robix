@@ -1,0 +1,27 @@
+// Run-length encoding length of a patterned buffer.
+Package Bench.RunLength
+Explain {
+    Description: "Run-length encoding length of a patterned buffer.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Run-length encoding length of a patterned buffer.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For rep In 1..=2000 {
+        Var prev = -1;
+        For i In 0..=63 {
+            Var value = (i / 4) % 7;
+            If (value != prev) { result = result + 1; prev = value; }
+        }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

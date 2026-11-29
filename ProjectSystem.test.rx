@@ -14,6 +14,17 @@ Test ResultMark { Output: True; }
 
 Test ShowFile { Output: True; }
 
+Test CommandWord {
+    Case "lower command" {
+        Input: word = "help";
+        Output: "Help";
+    }
+    Case "already pascal" {
+        Input: word = "Build";
+        Output: "Build";
+    }
+}
+
 Test CanonicalTask {
     Case "build" {
         Input: command = "build";
@@ -44,19 +55,19 @@ Test CommandOf {
     }
     Case "first non-flag" {
         Input: args = ["build", "--Verbose"];
-        Output: "build";
+        Output: "Build";
     }
     Case "skip config value" {
         Input: args = ["--Configuration", "Release", "clean"];
-        Output: "clean";
+        Output: "Clean";
     }
     Case "test file keeps the command" {
         Input: args = ["test", "File.rx", "Main"];
-        Output: "test";
+        Output: "Test";
     }
     Case "function flag is not the command" {
         Input: args = ["test", "--Function", "Main"];
-        Output: "test";
+        Output: "Test";
     }
 }
 
@@ -527,13 +538,13 @@ Test Fingerprint {
 Test CachePath {
     Case "cache file path" {
         Input:;
-        Assert: Result.Contains(".cache");
+        Assert: Result.Contains("TestsCache.txt");
     }
 }
 
 Test Cached {
     Case "uncached file" {
-        Input: relative = "main.rx";
+        Input: relative = "MissingSource.rx";
         Assert: Result == "";
     }
 }

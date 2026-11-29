@@ -1,0 +1,25 @@
+// Caesar-cipher checksum of a repeated alphabet.
+Package Bench.Caesar
+Explain {
+    Description: "Caesar-cipher checksum of a repeated alphabet.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Caesar-cipher checksum of a repeated alphabet.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For rep In 1..=20000 {
+        For i In 0..=25 {
+            result = result + ((65 + i + 3 - 65) % 26) + 65;
+        }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

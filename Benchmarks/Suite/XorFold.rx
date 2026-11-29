@@ -1,0 +1,23 @@
+// Xor of the integers through 1000000.
+Package Bench.XorFold
+Explain {
+    Description: "Xor of the integers through 1000000.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Xor of the integers through 1000000.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = 0;
+    For i In 1..=1000000 {
+        result = result ^ i;
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

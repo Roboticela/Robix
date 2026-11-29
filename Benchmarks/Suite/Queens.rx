@@ -1,0 +1,37 @@
+// N-queens counted with bit masks, the standard backtracking bench.
+Package Bench.Queens
+Explain {
+    Description: "N-queens counted with bit masks, the standard backtracking bench.";
+};
+
+Import Robix.Core;
+
+Public Function Solve(Int all, Int ld, Int rd, Int col) -> Int
+Explain {
+    Description: "Count queen placements.";
+    Input: all = "File mask", ld = "Left diagonal", rd = "Right diagonal", col = "Occupied files";
+    Processing: "Place one queen and search the open files.";
+    Output: "The number of solutions.";
+} {
+    If (col == all) { Return 1; }
+    Var count = 0;
+    Var bits = all & ((ld | rd | col) ^ -1);
+    While (bits != 0) {
+        Var bit = bits & (0 - bits);
+        bits = bits - bit;
+        count = count + Solve(all, (ld | bit) << 1, (rd | bit) >> 1, col | bit);
+    }
+    Return count;
+}
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "N-queens counted with bit masks, the standard backtracking bench.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = Solve(4095, 0, 0, 0);
+    Print(result);
+    Return ExitCode.Success;
+}

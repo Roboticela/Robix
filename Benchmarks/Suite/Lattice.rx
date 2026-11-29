@@ -1,0 +1,25 @@
+// Lattice paths across a 16 by 16 grid.
+Package Bench.Lattice
+Explain {
+    Description: "Lattice paths across a 16 by 16 grid.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Lattice paths across a 16 by 16 grid.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var row = List<Int>();
+    For i In 0..=16 { row.Add(1); }
+    For y In 1..=16 {
+        For x In 1..=16 { row[x] = row[x] + row[x - 1]; }
+    }
+    Var result = row[16];
+    Print(result);
+    Return ExitCode.Success;
+}

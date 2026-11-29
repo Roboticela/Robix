@@ -113,6 +113,10 @@ Test Select {
         Input: rxir = "function Main() -> i64\nblock entry\n  %0 = const i64 0\n  ret i64 %0\n";
         Assert: Result.IndexOf("Main:") >= 0 && Result.IndexOf("ret") >= 0 && Result.IndexOf("; skip") < 0;
     }
+    Case "closure and task" {
+        Input: rxir = "function Main() -> i64\nblock entry\n  %0 = addr Lambda0\n  %1 = const i64 16\n  %2 = call i64 @rx_alloc i64 %1\n  storefield i64 0 %2 %0\n  %3 = field i64 0 %2\n  %4 = icall i64 %3 ptr %2\n  %5 = call i64 @rx_task_wait ptr %4\n  ret i64 %5\nfunction Lambda0(env: ptr) -> i64\nblock entry\n  %0 = const i64 1\n  ret i64 %0\n";
+        Assert: Result.IndexOf("lea rax, Lambda0") >= 0 && Result.IndexOf("callreg rax") >= 0 && Result.IndexOf("rx_task_wait:") >= 0 && Result.IndexOf("rx_task_ready:") >= 0 && Result.IndexOf("; skip") < 0;
+    }
 }
 
 Test WithStart {
@@ -370,6 +374,7 @@ Test EmitPrint { Output: True; }
 Test AddBody { Output: True; }
 Test FlushFunction { Output: True; }
 Test EmitTail { Output: True; }
+Test EmitTasks { Output: True; }
 Test DataLength { Output: True; }
 Test EscapeAsm { Output: True; }
 Test ImmSize { Output: True; }
@@ -387,3 +392,12 @@ Test BaseDisp { Output: True; }
 Test BaseSize { Output: True; }
 Test ShiftRax { Output: True; }
 Test JoinLines { Output: True; }
+Test Known { Output: True; }
+Test NoteConst { Output: True; }
+Test KnownStr { Output: True; }
+Test NoteStr { Output: True; }
+Test KnownSlot { Output: True; }
+Test NoteSlot { Output: True; }
+Test TextLength { Output: True; }
+Test RewriteTail { Output: True; }
+Test Promote { Output: True; }

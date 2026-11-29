@@ -29,11 +29,11 @@ Explain {
         Return FinishRun(code, blocked);
     }
     String kind = ClassifyRobixc(args);
-    If (kind == "help") {
+    If (kind == "Help") {
         Print(CompilerHelp());
         Return FinishRun(ExitCode.Success, "Printed Robixc help.");
     }
-    If (kind == "version" || kind == "version-detail") {
+    If (kind == "Version" || kind == "version-detail") {
         String mode = "short";
         If (kind == "version-detail") { mode = "detail"; }
         Print(CompilerVersion(mode));
@@ -42,7 +42,7 @@ Explain {
     If (kind == "reject-test") {
         Return FinishRun(ExitCode.InvalidArguments, "Test files are run with Robix Test. They are not compilation entries.");
     }
-    If (kind == "targets") {
+    If (kind == "Targets") {
         Print("{blue}WindowsX64{/}  {muted}PE{/}");
         Print("{blue}LinuxX64{/}  {muted}ELF{/}");
         Print("{muted}WindowsARM64{/}  later");
@@ -50,7 +50,7 @@ Explain {
         Print("{muted}Default{/}  " + HostTarget());
         Return FinishRun(ExitCode.Success, "Targets printed.");
     }
-    If (kind == "doctor") {
+    If (kind == "Doctor") {
         Print("{blue}Robixc{/}  {muted}0.0.48{/}");
         Print("Assembler: linux-x64, windows-x64");
         Return FinishRun(ExitCode.Success, "Compiler diagnosis finished.");
@@ -70,8 +70,8 @@ Explain {
         If (lower == "--ir") { mode = "ir"; }
     }
     String requested = CompilerOutput(args);
-    Bool projectBuild = kind == "build";
-    If (kind == "analyze" && (source == "" || source.EndsWith(".rxp"))) { projectBuild = True; }
+    Bool projectBuild = kind == "Build";
+    If (kind == "Analyze" && (source == "" || source.EndsWith(".rxp"))) { projectBuild = True; }
     If (projectBuild) {
         String projectPath = source;
         If (projectPath == "" || !projectPath.EndsWith(".rxp")) { projectPath = CompilerProject(); }
@@ -103,16 +103,16 @@ Explain {
         stem = title;
     }
     String output = PlannedOutput(stem, target, requested, mode);
-    If (kind == "info") {
+    If (kind == "Info") {
         Print("{blue}Target{/}  " + target);
         Print("{blue}Output{/}  " + output);
         Return FinishRun(ExitCode.Success, "Build information printed.");
     }
-    If (kind == "cache") {
+    If (kind == "Cache") {
         Bool stats = False;
         Bool clear = False;
-        For arg In args {
-            String lower = arg.ToLower();
+        For item In args {
+            String lower = item.ToLower();
             If (lower == "clear") { clear = True; }
             If (lower == "stats") { stats = True; }
         }
@@ -125,28 +125,28 @@ Explain {
         Print(cache);
         Return FinishRun(ExitCode.Success, "Cache command finished.");
     }
-    If (kind == "toolchain") { Return ShowToolchain(); }
-    If (kind == "link") { Return ShowLink(output); }
-    If (kind == "disassemble") { Return ShowListing(output); }
-    If (kind == "symbols") { Return ShowSymbols(output); }
-    If (kind == "dependencies") { Return ShowDependencies(output); }
-    If (kind == "explain") { Return ShowExplain(); }
-    If (kind == "report") { Return ShowReport(output); }
-    If (kind == "clean" || kind == "rebuild") {
+    If (kind == "Toolchain") { Return ShowToolchain(); }
+    If (kind == "Link") { Return ShowLink(output); }
+    If (kind == "Disassemble") { Return ShowListing(output); }
+    If (kind == "Symbols") { Return ShowSymbols(output); }
+    If (kind == "Dependencies") { Return ShowDependencies(output); }
+    If (kind == "Explain") { Return ShowExplain(); }
+    If (kind == "Report") { Return ShowReport(output); }
+    If (kind == "Clean" || kind == "Rebuild") {
         String cache = CacheFile(output);
         If (Files.Exists(cache)) { Files.Delete(cache); }
         If (Files.Exists(output)) { Files.Delete(output); }
-        If (kind == "clean") { Return FinishRun(ExitCode.Success, "Build output removed."); }
+        If (kind == "Clean") { Return FinishRun(ExitCode.Success, "Build output removed."); }
     }
     If (kind == "usage") { Return FinishRun(ExitCode.InvalidArguments, "A source file or project is required."); }
     If (source == "") { Return FinishRun(ExitCode.InvalidArguments, "A source file or project is required."); }
-    If (kind == "check") { Return CheckSource(source); }
+    If (kind == "Check") { Return CheckSource(source); }
     Bool skipTests = False;
-    Bool noCache = kind == "rebuild";
+    Bool noCache = kind == "Rebuild";
     Bool optimize = True;
     Bool showStats = False;
     Bool profileBuild = False;
-    Bool analyze = kind == "analyze";
+    Bool analyze = kind == "Analyze";
     Bool parallel = False;
     Bool writeSymbols = False;
     For arg In args {
@@ -171,7 +171,7 @@ Explain {
         If (CountLines(units) <= 1) {
             String projectPath = "";
             If (source.EndsWith(".rxp")) { projectPath = source; }
-            If (projectPath == "" && (kind == "build" || kind == "rebuild")) { projectPath = CompilerProject(); }
+            If (projectPath == "" && (kind == "Build" || kind == "Rebuild")) { projectPath = CompilerProject(); }
             If (projectPath != "" && Files.Exists(projectPath)) { units = ProjectUnits(Files.ReadText(projectPath)); }
         }
         If (CountLines(units) > 1) {
@@ -187,6 +187,18 @@ Explain {
         }
     }
     Return CompileUnit(source, output, assembler, mode, skipTests, noCache, optimize, showStats, profileBuild, analyze, parallel, writeSymbols);
+}
+
+Private Function CommandWord(String word) -> String {
+    String lower = word.ToLower();
+    If (lower.Length() == 0) { Return ""; }
+    String letters = "abcdefghijklmnopqrstuvwxyz";
+    String upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    String first = lower.Substring(0, 1);
+    Int at = letters.IndexOf(first);
+    If (at >= 0) { first = upper.Substring(at, 1); }
+    If (lower.Length() == 1) { Return first; }
+    Return first + lower.Substring(1);
 }
 
 Public Function ClassifyRobixc(List<String> args) -> String
@@ -214,46 +226,46 @@ Explain {
     If (words.Count() == 0) {
         For arg In args {
             String lower = arg.ToLower();
-            If (lower == "-h" || lower == "--help") { Return "help"; }
+            If (lower == "-h" || lower == "--help") { Return "Help"; }
             If (lower == "--version") { Return "version-detail"; }
-            If (lower == "-v") { Return "version"; }
+            If (lower == "-v") { Return "Version"; }
         }
-        Return "help";
+        Return "Help";
     }
-    String first = words[0].ToLower();
-    If (first == "help") { Return "help"; }
-    If (first == "version") {
+    String first = CommandWord(words[0]);
+    If (first == "Help") { Return "Help"; }
+    If (first == "Version") {
         For arg In args {
             If (arg.ToLower() == "--version") { Return "version-detail"; }
         }
-        Return "version";
+        Return "Version";
     }
-    If (first == "targets") { Return "targets"; }
-    If (first == "doctor") { Return "doctor"; }
-    If (first == "cache") { Return "cache"; }
-    If (first == "toolchain") { Return "toolchain"; }
-    If (first == "link") { Return "link"; }
-    If (first == "disassemble") { Return "disassemble"; }
-    If (first == "symbols") { Return "symbols"; }
-    If (first == "dependencies") { Return "dependencies"; }
-    If (first == "explain") { Return "explain"; }
-    If (first == "report") { Return "report"; }
-    If (first == "info") { Return "info"; }
-    If (first == "clean") { Return "clean"; }
-    If (first == "rebuild") { Return "rebuild"; }
-    If (first == "check") { Return "check"; }
-    If (first == "analyze") { Return "analyze"; }
-    If (IsTestPath(first)) { Return "reject-test"; }
-    If (first == "build") { Return "build"; }
-    If (first == "compile") {
-        If (words.Count() < 2) { Return "build"; }
+    If (first == "Targets") { Return "Targets"; }
+    If (first == "Doctor") { Return "Doctor"; }
+    If (first == "Cache") { Return "Cache"; }
+    If (first == "Toolchain") { Return "Toolchain"; }
+    If (first == "Link") { Return "Link"; }
+    If (first == "Disassemble") { Return "Disassemble"; }
+    If (first == "Symbols") { Return "Symbols"; }
+    If (first == "Dependencies") { Return "Dependencies"; }
+    If (first == "Explain") { Return "Explain"; }
+    If (first == "Report") { Return "Report"; }
+    If (first == "Info") { Return "Info"; }
+    If (first == "Clean") { Return "Clean"; }
+    If (first == "Rebuild") { Return "Rebuild"; }
+    If (first == "Check") { Return "Check"; }
+    If (first == "Analyze") { Return "Analyze"; }
+    If (IsTestPath(words[0])) { Return "reject-test"; }
+    If (first == "Build") { Return "Build"; }
+    If (first == "Compile") {
+        If (words.Count() < 2) { Return "Build"; }
         If (IsTestPath(words[1])) { Return "reject-test"; }
-        If (words[1].EndsWith(".rxp") || words[1].ToLower() == "build") { Return "build"; }
+        If (words[1].EndsWith(".rxp") || CommandWord(words[1]) == "Build") { Return "Build"; }
         If (words[1].EndsWith(".rx")) { Return "compile-file"; }
         Return "usage";
     }
-    If (first.EndsWith(".rxp")) { Return "build"; }
-    If (first.EndsWith(".rx")) { Return "compile-file"; }
+    If (words[0].EndsWith(".rxp")) { Return "Build"; }
+    If (words[0].EndsWith(".rx")) { Return "compile-file"; }
     Return "usage";
 }
 
@@ -535,7 +547,8 @@ Explain {
             Continue;
         }
         If (arg.StartsWith("-")) { Continue; }
-        If (lower == "compile" || lower == "build" || lower == "check" || lower == "analyze" || lower == "clean" || lower == "rebuild" || lower == "info" || lower == "cache") { Continue; }
+        String word = CommandWord(arg);
+        If (word == "Compile" || word == "Build" || word == "Check" || word == "Analyze" || word == "Clean" || word == "Rebuild" || word == "Info" || word == "Cache") { Continue; }
         If (arg.EndsWith(".rx") || arg.EndsWith(".rxp")) { Return arg; }
     }
     Return "";
@@ -563,7 +576,8 @@ Explain {
             Continue;
         }
         If (arg.StartsWith("-")) { Continue; }
-        If (lower == "compile" || lower == "build" || lower == "check" || lower == "analyze" || lower == "clean" || lower == "rebuild") { Continue; }
+        String word = CommandWord(arg);
+        If (word == "Compile" || word == "Build" || word == "Check" || word == "Analyze" || word == "Clean" || word == "Rebuild") { Continue; }
         files = files + 1;
         If (files == 2 && !arg.EndsWith(".rx") && !arg.EndsWith(".rxp")) { Return arg; }
     }
@@ -610,7 +624,8 @@ Explain {
             Continue;
         }
         If (arg.StartsWith("-")) { Continue; }
-        If (lower == "compile" || lower == "build" || lower == "check" || lower == "analyze" || lower == "clean" || lower == "rebuild") { Continue; }
+        String word = CommandWord(arg);
+        If (word == "Compile" || word == "Build" || word == "Check" || word == "Analyze" || word == "Clean" || word == "Rebuild") { Continue; }
         If (arg.EndsWith(".rx") && !IsTestPath(arg)) { files = files + arg + "\n"; }
     }
     Return files;

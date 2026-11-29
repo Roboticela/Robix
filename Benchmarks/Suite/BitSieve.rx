@@ -1,0 +1,37 @@
+// Bit-packed sieve of Eratosthenes through 30000.
+Package Bench.BitSieve
+Explain {
+    Description: "Bit-packed sieve of Eratosthenes through 30000.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Bit-packed sieve of Eratosthenes through 30000.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var bits = List<Int>();
+    For i In 0..=1023 { bits.Add(0); }
+    For n In 2..=29999 {
+        Var word = n >> 5;
+        Var mask = 1 << (n & 31);
+        If ((bits[word] & mask) == 0) {
+            Var m = n + n;
+            While (m <= 29999) {
+                Var mw = m >> 5;
+                bits[mw] = bits[mw] | (1 << (m & 31));
+                m = m + n;
+            }
+        }
+    }
+    Var result = 0;
+    For n In 2..=29999 {
+        If ((bits[n >> 5] & (1 << (n & 31))) == 0) { result = result + 1; }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}

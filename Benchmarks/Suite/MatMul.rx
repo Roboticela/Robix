@@ -1,0 +1,40 @@
+// 16 by 16 integer matrix product, repeated.
+Package Bench.MatMul
+Explain {
+    Description: "16 by 16 integer matrix product, repeated.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "16 by 16 integer matrix product, repeated.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var a = List<Int>();
+    Var b = List<Int>();
+    Var c = List<Int>();
+    For i In 0..=255 {
+        a.Add((i * 3 + 1) % 97);
+        b.Add((i * 5 + 2) % 97);
+        c.Add(0);
+    }
+    For rep In 1..=30 {
+        For i In 0..=255 { c[i] = 0; }
+        For y In 0..=15 {
+            For x In 0..=15 {
+                Var sum = 0;
+                For k In 0..=15 { sum = sum + a[y * 16 + k] * b[k * 16 + x]; }
+                c[y * 16 + x] = sum;
+            }
+        }
+        For i In 0..=255 { a[i] = c[i] % 97; }
+    }
+    Var result = 0;
+    For i In 0..=255 { result = result + c[i]; }
+    Print(result);
+    Return ExitCode.Success;
+}

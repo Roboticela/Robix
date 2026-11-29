@@ -1,0 +1,30 @@
+// Towers of Hanoi move count.
+Package Bench.Hanoi
+Explain {
+    Description: "Towers of Hanoi move count.";
+};
+
+Import Robix.Core;
+
+Public Function Moves(Int n) -> Int
+Explain {
+    Description: "Count Hanoi moves.";
+    Input: n = "Disk count";
+    Processing: "Move the tower twice around one step.";
+    Output: "The move count.";
+} {
+    If (n == 0) { Return 0; }
+    Return Moves(n - 1) + 1 + Moves(n - 1);
+}
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Towers of Hanoi move count.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var result = Moves(22);
+    Print(result);
+    Return ExitCode.Success;
+}

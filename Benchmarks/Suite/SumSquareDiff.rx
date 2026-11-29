@@ -1,0 +1,26 @@
+// Project Euler 6, the square of the sum minus the sum of squares.
+Package Bench.SumSquareDiff
+Explain {
+    Description: "Project Euler 6, the square of the sum minus the sum of squares.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Project Euler 6, the square of the sum minus the sum of squares.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var sum = 0;
+    Var squares = 0;
+    For i In 1..=10000 {
+        sum = sum + i;
+        squares = squares + i * i;
+    }
+    Var result = sum * sum - squares;
+    Print(result);
+    Return ExitCode.Success;
+}

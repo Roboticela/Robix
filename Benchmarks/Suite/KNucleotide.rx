@@ -1,0 +1,30 @@
+// Count of one codon in a generated sequence.
+Package Bench.KNucleotide
+Explain {
+    Description: "Count of one codon in a generated sequence.";
+};
+
+Import Robix.Core;
+
+
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Run the benchmark.";
+    Input: none = "No input";
+    Processing: "Count of one codon in a generated sequence.";
+    Output: "Success after the checksum is printed.";
+} {
+    Var text = List<Int>();
+    Var state = 1;
+    For i In 0..=1023 {
+        state = state * 1103515245 + 12345;
+        state = state & 2147483647;
+        text.Add(state % 4);
+    }
+    Var result = 0;
+    For i In 0..=1021 {
+        If (text[i] == 2 && text[i + 1] == 2 && text[i + 2] == 3) { result = result + 1; }
+    }
+    Print(result);
+    Return ExitCode.Success;
+}
