@@ -810,7 +810,7 @@ Explain {
 Public Function ActiveScope(String key, String projectText, String userText) -> String
 Explain {
     Description: "Name the scope that supplies a setting.";
-    Input: key = "Setting name", projectText = "Project .robix/config", userText = "User config";
+    Input: key = "Setting name", projectText = "Project Build/Cache/config", userText = "User config";
     Processing: "Prefer the project file, then the user file, then the built-in default.";
     Output: "project, user, or default.";
 } {
@@ -822,7 +822,7 @@ Explain {
 Public Function ActiveValue(String key, String projectText, String userText) -> String
 Explain {
     Description: "Read a setting through the scope chain.";
-    Input: key = "Setting name", projectText = "Project .robix/config", userText = "User config";
+    Input: key = "Setting name", projectText = "Project Build/Cache/config", userText = "User config";
     Processing: "Use the project value, then the user value, then the default.";
     Output: "The active value.";
 } {
@@ -836,7 +836,7 @@ Explain {
 Public Function ConfigReport(String projectText, String userText) -> String
 Explain {
     Description: "Show every setting and the scope that supplied it.";
-    Input: projectText = "Project .robix/config", userText = "User config";
+    Input: projectText = "Project Build/Cache/config", userText = "User config";
     Processing: "List Time, ExitCode, ExitMessage, Colors, Verbose, Progress, and Unicode.";
     Output: "One Key=Value and scope per line.";
 } {
@@ -1577,7 +1577,8 @@ Explain {
 } {
     String blocked = FirstProblem(args);
     String config = "";
-    If (Files.Exists(".robix/config")) { config = Files.ReadText(".robix/config"); }
+    If (Files.Exists("Build/Cache/config")) { config = Files.ReadText("Build/Cache/config"); }
+    Else If (Files.Exists(".robix/config")) { config = Files.ReadText(".robix/config"); }
     String userText = "";
     String userPath = UserConfigPath();
     If (userPath != "" && Files.Exists(userPath)) { userText = Files.ReadText(userPath); }
@@ -1832,7 +1833,7 @@ Public Function WriteConfig(List<String> args, String config, Bool useColor) -> 
 Explain {
     Description: "Show or change Robix settings.";
     Input: args = "Config arguments", config = "The settings already read", useColor = "True when color tags should be printed";
-    Processing: "Show, reset, or replace one setting in .robix/config.";
+    Processing: "Show, reset, or replace one setting in Build/Cache/config.";
     Output: "The configuration result.";
 } {
     Var words = List<String>();
@@ -1841,23 +1842,25 @@ Explain {
     }
     If (words.Count() < 2 || words[1].ToLower() == "show") {
         String projectText = "";
-        If (Files.Exists(".robix/config")) { projectText = Files.ReadText(".robix/config"); }
+        If (Files.Exists("Build/Cache/config")) { projectText = Files.ReadText("Build/Cache/config"); }
+        Else If (Files.Exists(".robix/config")) { projectText = Files.ReadText(".robix/config"); }
         String userText = "";
         String userPath = UserConfigPath();
         If (userPath != "" && Files.Exists(userPath)) { userText = Files.ReadText(userPath); }
         Say(ConfigReport(projectText, userText), useColor);
         Return FinishShown(ExitCode.Success, "Configuration printed.", useColor);
     }
-    Directory.Create(".robix");
+    Directory.Create("Build");
+    Directory.Create("Build/Cache");
     If (words[1].ToLower() == "reset") {
-        Files.WriteText(".robix/config", DefaultConfig());
+        Files.WriteText("Build/Cache/config", DefaultConfig());
         Return FinishShown(ExitCode.Success, "Configuration restored.", useColor);
     }
     If (words.Count() < 3) { Return FinishShown(ExitCode.InvalidArguments, "Name the setting and On or Off.", useColor); }
     If (CanonicalKey(words[1]) == "" || CanonicalSwitch(words[2]) == "") {
         Return FinishShown(ExitCode.InvalidArguments, "The setting or value is not recognized.", useColor);
     }
-    Files.WriteText(".robix/config", NextConfig(config, words[1], words[2]));
+    Files.WriteText("Build/Cache/config", NextConfig(config, words[1], words[2]));
     Return FinishShown(ExitCode.Success, "Configuration saved.", useColor);
 }
 
@@ -2142,9 +2145,10 @@ Explain {
 } {
     String projectPath = FindProjectFile();
     If (kind == "cache") {
-        If (Directory.Exists(".robix/cache")) { Directory.Delete(".robix/cache"); }
-        Directory.Create(".robix");
-        Directory.Create(".robix/cache");
+        If (Directory.Exists("Build/Cache/packages")) { Directory.Delete("Build/Cache/packages"); }
+        Directory.Create("Build");
+        Directory.Create("Build/Cache");
+        Directory.Create("Build/Cache/packages");
         Return FinishShown(ExitCode.Success, "Package cache cleared.", useColor);
     }
     If (projectPath == "") { Return FinishShown(ExitCode.InvalidArguments, "A .rxp project is required.", useColor); }
@@ -2348,11 +2352,11 @@ Public Function ExplainLatest(Bool useColor) -> ExecutionResult
 Explain {
     Description: "Explain the latest saved diagnostic.";
     Input: useColor = "True when color is enabled";
-    Processing: "Read .robix/last.txt and explain a known RX code.";
+    Processing: "Read Build/Cache/last.txt and explain a known RX code.";
     Output: "The explanation result.";
 } {
     String message = "";
-    If (Files.Exists(".robix/last.txt")) { message = Files.ReadText(".robix/last.txt"); }
+    If (Files.Exists("Build/Cache/last.txt")) { message = Files.ReadText("Build/Cache/last.txt"); }
     Say(ExplainCode(message), useColor);
     Return FinishShown(ExitCode.Success, "Diagnostic explained.", useColor);
 }
@@ -2361,11 +2365,11 @@ Public Function DiagnoseLatest(Bool useColor) -> ExecutionResult
 Explain {
     Description: "Choose the next step from the latest result.";
     Input: useColor = "True when color is enabled";
-    Processing: "Read .robix/last.txt and name the next command.";
+    Processing: "Read Build/Cache/last.txt and name the next command.";
     Output: "The diagnosis result.";
 } {
     String message = "";
-    If (Files.Exists(".robix/last.txt")) { message = Files.ReadText(".robix/last.txt"); }
+    If (Files.Exists("Build/Cache/last.txt")) { message = Files.ReadText("Build/Cache/last.txt"); }
     Say(DiagnoseStep(message), useColor);
     Return FinishShown(ExitCode.Success, "Next step printed.", useColor);
 }
@@ -2525,10 +2529,11 @@ Explain {
     If (showTime && !quiet) { Say("{muted}Run{/}  {accent}" + runTime.ToString() + " ms{/}", useColor); }
     If (profile) { Say("{debug}statements{/}  " + interpreter.StatementCount().ToString(), useColor); }
     If (coverage) {
-        Directory.Create(".robix");
-        Files.WriteText(".robix/coverage.txt", interpreter.CoverageText());
+        Directory.Create("Build");
+        Directory.Create("Build/Cache");
+        Files.WriteText("Build/Cache/coverage.txt", interpreter.CoverageText());
         Say(interpreter.CoverageText(), useColor);
-        Say("{debug}coverage{/}  .robix/coverage.txt", useColor);
+        Say("{debug}coverage{/}  Build/Cache/coverage.txt", useColor);
     }
     If (exitCode != 0) { Return FinishShown(exitCode, "The module returned a non-zero code.", useColor); }
     Return FinishShown(ExitCode.Success, "Program completed successfully.", useColor);
@@ -2711,7 +2716,8 @@ Private Function FinishRun(Int code, String reason) -> ExecutionResult {
 
 Private Function FinishShown(Int code, String reason, Bool useColor) -> ExecutionResult {
     String projectText = "";
-    If (Files.Exists(".robix/config")) { projectText = Files.ReadText(".robix/config"); }
+    If (Files.Exists("Build/Cache/config")) { projectText = Files.ReadText("Build/Cache/config"); }
+    Else If (Files.Exists(".robix/config")) { projectText = Files.ReadText(".robix/config"); }
     String userText = "";
     String userPath = UserConfigPath();
     If (userPath != "" && Files.Exists(userPath)) { userText = Files.ReadText(userPath); }

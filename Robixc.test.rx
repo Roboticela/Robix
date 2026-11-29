@@ -10,6 +10,10 @@ Test Main {
         Input: args = ["User.test.rx"];
         Equal: Result.Message, "Test files are run with Robix Test. They are not compilation entries.";
     }
+    Case "rejects a tests file" {
+        Input: args = ["User.tests.rx"];
+        Equal: Result.Message, "Test files are run with Robix Test. They are not compilation entries.";
+    }
 }
 
 Test RuntimeObject {
@@ -41,6 +45,18 @@ Test ClassifyRobixc {
     Case "reject test" {
         Input: args = ["User.test.rx"];
         Output: "reject-test";
+    }
+    Case "reject tests file" {
+        Input: args = ["User.tests.rx"];
+        Output: "reject-test";
+    }
+    Case "compile verb" {
+        Input: args = ["Compile", "Main.rx"];
+        Output: "compile-file";
+    }
+    Case "compile project" {
+        Input: args = ["Compile", "Build"];
+        Output: "build";
     }
     Case "build project" {
         Input: args = ["Build", "App.rxp"];
@@ -299,16 +315,88 @@ Test OptionText {
 }
 
 Test CompileUnit { Output: True; }
+Test HostTarget {
+    Case "names an operating system" {
+        Input:;
+        Assert: Result.StartsWith("Windows") || Result.StartsWith("Linux");
+    }
+}
+
+Test IsTestPath {
+    Case "singular" {
+        Input: path = "User.test.rx";
+        Output: True;
+    }
+    Case "plural" {
+        Input: path = "User.tests.rx";
+        Output: True;
+    }
+    Case "program" {
+        Input: path = "Main.rx";
+        Output: False;
+    }
+}
+
+Test ObjectExtension {
+    Case "windows" {
+        Input: target = "WindowsX64";
+        Output: ".dll";
+    }
+    Case "linux" {
+        Input: target = "LinuxX64";
+        Output: ".o";
+    }
+}
+
+Test CacheToken {
+    Case "slashes" {
+        Input: path = "Build/Main/LinuxX64/Main";
+        Output: "Build_Main_LinuxX64_Main";
+    }
+    Case "windows path" {
+        Input: path = "Build\\Main\\WindowsX64\\Main.exe";
+        Output: "Build_Main_WindowsX64_Main.exe";
+    }
+}
+
+Test ObjectPath {
+    Case "windows import" {
+        Input: outputPath = "Build/Main/WindowsX64/Main.exe", sourcePath = "Packages/Robix.Core/Core.rx", target = "WindowsX64";
+        Output: "Build/Main/WindowsX64/Core.dll";
+    }
+    Case "linux import" {
+        Input: outputPath = "Build/Main/LinuxX64/Main", sourcePath = "Packages/Robix.Core/Core.rx", target = "LinuxX64";
+        Output: "Build/Main/LinuxX64/Core.o";
+    }
+}
+
+Test ImportList {
+    Case "core" {
+        Input: source = "Import Robix.Core;\n";
+        Output: "Packages/Robix.Core/Core.rx\n";
+    }
+}
+
+Test CompanionText {
+    Case "empty path" {
+        Input: sourcePath = "";
+        Output: "";
+    }
+}
+Test TrackTests { Output: True; }
+Test TrackImportTests { Output: True; }
+Test CompileObjects { Output: True; }
+
 Test CacheFile {
-    Case "beside the output" {
+    Case "shared cache" {
         Input: outputPath = "Build/Main/LinuxX64/Main";
-        Output: "Build/Main/LinuxX64/Cache/input.hash";
+        Output: "Build/Cache/Build_Main_LinuxX64_Main.hash";
     }
 }
 Test InfoFile {
-    Case "beside the output" {
+    Case "shared cache" {
         Input: outputPath = "Build/Main/LinuxX64/Main";
-        Output: "Build/Main/LinuxX64/BuildInfo";
+        Output: "Build/Cache/Build_Main_LinuxX64_Main.record";
     }
 }
 Test CompilerProject { Output: True; }

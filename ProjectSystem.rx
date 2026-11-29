@@ -1069,7 +1069,7 @@ Public Class ProjectEngine {
         Int failed = 0;
         Int matched = 0;
         String previousReport = "";
-        If (This.FailedOnly && Files.Exists(".robix/test-report.txt")) { previousReport = Files.ReadText(".robix/test-report.txt"); }
+        If (This.FailedOnly && Files.Exists("Build/Cache/test-report.txt")) { previousReport = Files.ReadText("Build/Cache/test-report.txt"); }
         String report = "";
         For relative In files {
             If (This.FailedOnly && previousReport != "" && !previousReport.Contains("Failed " + relative) && !previousReport.Contains("FAIL " + relative)) { Continue; }
@@ -1139,9 +1139,9 @@ Public Class ProjectEngine {
                 Int slash = snapName.IndexOf("\\");
                 snapName = snapName.Substring(0, slash) + "_" + snapName.Substring(slash + 1);
             }
-            String snapPath = ".robix/snapshots/" + snapName + ".txt";
+            String snapPath = "Build/Cache/snapshots/" + snapName + ".txt";
             If (This.UpdateSnapshots) {
-                Directory.Create(".robix/snapshots");
+                Directory.Create("Build/Cache/snapshots");
                 Files.WriteText(snapPath, shown);
             } Else If (Files.Exists(snapPath) && Files.ReadText(snapPath) != shown) {
                 Print("{warning}Snapshot Differs{/}  " + snapPath);
@@ -1166,8 +1166,9 @@ Public Class ProjectEngine {
         }
         Print("{success}Passed{/} {accent}" + passed.ToString() + "{/}  {error}Failed{/} {accent}" + failed.ToString() + "{/}");
         If (This.WriteReport) {
-            Directory.Create(".robix");
-            Files.WriteText(".robix/test-report.txt", report);
+            Directory.Create("Build");
+            Directory.Create("Build/Cache");
+            Files.WriteText("Build/Cache/test-report.txt", report);
         }
         Return failed == 0;
     }
@@ -1268,8 +1269,11 @@ Public Class ProjectEngine {
 
     Private Function ResultMark(Bool passed) -> String {
         String mode = "Automatic";
-        If (Files.Exists(".robix/config")) {
-            String text = Files.ReadText(".robix/config");
+        String configPath = "";
+        If (Files.Exists("Build/Cache/config")) { configPath = "Build/Cache/config"; }
+        Else If (Files.Exists(".robix/config")) { configPath = ".robix/config"; }
+        If (configPath != "") {
+            String text = Files.ReadText(configPath);
             Int mark = text.IndexOf("Unicode=");
             If (mark >= 0) {
                 String value = text.Substring(mark + 8);
@@ -1335,7 +1339,7 @@ Public Class ProjectEngine {
     }
 
     Private Function CachePath() -> String {
-        Return This.Join(This.ProjectDirectory, "Build/temp/robix.cache");
+        Return This.Join(This.ProjectDirectory, "Build/Cache/tests.cache");
     }
 
     Private Function Cached(String relative) -> String {

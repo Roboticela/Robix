@@ -11,6 +11,8 @@ Import Robix.Runtime;
 Private Extern Function ClockMillis() -> Int;
 Private Extern Function ToolchainPath() -> String;
 Private Extern Function ParallelRun(String script) -> String;
+Private Extern Function HostSystem() -> String;
+Private Extern Function HostArchitecture() -> String;
 
 
 Public Function Main(Args<String> args) -> ExecutionResult
@@ -41,10 +43,11 @@ Explain {
         Return FinishRun(ExitCode.InvalidArguments, "Test files are run with Robix Test. They are not compilation entries.");
     }
     If (kind == "targets") {
-        Print("{blue}WindowsX64{/}  {muted}PE, ready{/}");
-        Print("{blue}LinuxX64{/}  {muted}ELF, ready, default{/}");
+        Print("{blue}WindowsX64{/}  {muted}PE{/}");
+        Print("{blue}LinuxX64{/}  {muted}ELF{/}");
         Print("{muted}WindowsARM64{/}  later");
         Print("{muted}LinuxARM64{/}  later");
+        Print("{muted}Default{/}  " + HostTarget());
         Return FinishRun(ExitCode.Success, "Targets printed.");
     }
     If (kind == "doctor") {
@@ -56,7 +59,7 @@ Explain {
     If (OptionText(args, "--Target") != "" && target == "") {
         Return FinishRun(ExitCode.InvalidArguments, "The target is not recognized.");
     }
-    If (target == "") { target = "LinuxX64"; }
+    If (target == "") { target = HostTarget(); }
     String source = CompilerSource(args);
     String stem = "Program";
     If (source != "") { stem = OutputStem(source); }
@@ -85,7 +88,7 @@ Explain {
         }
         If (entry == "") {
             For relative In Directory.Names(".") {
-                Bool sourceFile = relative.EndsWith(".rx") && !relative.EndsWith(".test.rx");
+                Bool sourceFile = relative.EndsWith(".rx") && !IsTestPath(relative);
                 If (sourceFile && !relative.Contains("/") && !relative.Contains("\\")) {
                     If (Files.ReadText(relative).Contains("Function Main")) {
                         entry = relative;
@@ -240,12 +243,12 @@ Explain {
     If (first == "rebuild") { Return "rebuild"; }
     If (first == "check") { Return "check"; }
     If (first == "analyze") { Return "analyze"; }
-    If (first.EndsWith(".test.rx")) { Return "reject-test"; }
+    If (IsTestPath(first)) { Return "reject-test"; }
     If (first == "build") { Return "build"; }
     If (first == "compile") {
-        If (words.Count() < 2) { Return "usage"; }
-        If (words[1].EndsWith(".test.rx")) { Return "reject-test"; }
-        If (words[1].EndsWith(".rxp")) { Return "build"; }
+        If (words.Count() < 2) { Return "build"; }
+        If (IsTestPath(words[1])) { Return "reject-test"; }
+        If (words[1].EndsWith(".rxp") || words[1].ToLower() == "build") { Return "build"; }
         If (words[1].EndsWith(".rx")) { Return "compile-file"; }
         Return "usage";
     }
@@ -261,7 +264,7 @@ Explain {
     Processing: "List compile, output, and target commands in PascalCase.";
     Output: "The help text.";
 } {
-    Return "{blue}ROBIXC{/}\nNative compiler and linker\n\n{blue}USAGE{/}\n  Robixc [Command] [File] [Options]\n\n{blue}COMPILE{/}\n  Robixc Main.rx                 Compile one file and its imports\n  Robixc Compile Main.rx         Same compile\n  Robixc Build                   Compile the project entry\n  Robixc Build App.rxp           Compile that project\n  Robixc Analyze                 Print checker and optimizer findings\n  Robixc Analyze Main.rx         Analyze that file\n\n{blue}OUTPUT{/}\n  Build/Main/LinuxX64/Main\n  Build/Main/WindowsX64/Main.exe\n  --Output Name                  Extension follows the target\n  --Asm                          Write RXASM (.rxasm)\n  Robixc Toolchain               Show the toolchain directories\n  Robixc Link                    Report whether objects were linked\n  Robixc Disassemble             Print the saved .rxasm listing\n  Robixc Symbols                 Print the symbol file\n  Robixc Dependencies            Print link dependencies\n  Robixc Explain                 Read the latest diagnostic\n  Robixc Report                  Write the build report\n  Robixc Cache Stats             Count compile hits and misses\n  --Ir                           Write RXIR\n\n{blue}TARGETS{/}\n  --Target LinuxX64              Default ELF\n  --Target WindowsX64            PE\n  --Target LinuxARM64            Not encoded yet\n  --Target WindowsARM64          Not encoded yet\n\n{blue}OPTIONS{/}\n  --Debug --Release --Profile --NoOptimize --SkipTests --NoCache --Rebuild\n  --Analyze                      Print findings and skip the binary\n  --Parallel                     Compile independent files together\n  -h, --Help                     Help\n  -v, --Version                  Version\n";
+    Return "{blue}ROBIXC{/}\nNative compiler and linker\n\n{blue}USAGE{/}\n  Robixc [Command] [File] [Options]\n\n{blue}COMPILE{/}\n  Robixc Main.rx                 Compile one file and its imports\n  Robixc Compile Main.rx         Same compile\n  Robixc Build                   Compile the project entry\n  Robixc Build App.rxp           Compile that project\n  Robixc Analyze                 Print checker and optimizer findings\n  Robixc Analyze Main.rx         Analyze that file\n\n{blue}OUTPUT{/}\n  Build/Main/LinuxX64/Main\n  Build/Main/WindowsX64/Main.exe\n  --Output Name                  Extension follows the target\n  --Asm                          Write RXASM (.rxasm)\n  Robixc Toolchain               Show the toolchain directories\n  Robixc Link                    Report whether objects were linked\n  Robixc Disassemble             Print the saved .rxasm listing\n  Robixc Symbols                 Print the symbol file\n  Robixc Dependencies            Print link dependencies\n  Robixc Explain                 Read the latest diagnostic\n  Robixc Report                  Write the build report\n  Robixc Cache Stats             Count compile hits and misses\n  --Ir                           Write RXIR\n\n{blue}TARGETS{/}\n  --Target LinuxX64              ELF\n  --Target WindowsX64            PE\n  The host machine is the default target.\n  --Target LinuxARM64            Not encoded yet\n  --Target WindowsARM64          Not encoded yet\n\n{blue}OPTIONS{/}\n  --Debug --Release --Profile --NoOptimize --SkipTests --NoCache --Rebuild\n  --Analyze                      Print findings and skip the binary\n  --Parallel                     Compile independent files together\n  -h, --Help                     Help\n  -v, --Version                  Version\n";
 }
 
 Public Function CompilerVersion(String kind) -> String
@@ -271,7 +274,7 @@ Explain {
     Processing: "Print the toolchain version. Detail names the default target.";
     Output: "The version text.";
 } {
-    If (kind == "detail") { Return "Robixc 0.0.48\nDefault target: LinuxX64\n"; }
+    If (kind == "detail") { Return "Robixc 0.0.48\nDefault target: " + HostTarget() + "\n"; }
     Return "Robixc 0.0.48";
 }
 
@@ -302,6 +305,116 @@ Explain {
     Return "";
 }
 
+Public Function HostTarget() -> String
+Explain {
+    Description: "Choose the target that matches this machine.";
+    Input: None;
+    Processing: "Read the host system and architecture. Windows and Linux are ready. ARM64 is named for a later encoder.";
+    Output: "WindowsX64, WindowsARM64, LinuxX64, or LinuxARM64.";
+} {
+    String system = HostSystem();
+    String arch = HostArchitecture();
+    If (system == "Windows" && arch == "ARM64") { Return "WindowsARM64"; }
+    If (system == "Windows") { Return "WindowsX64"; }
+    If (arch == "ARM64") { Return "LinuxARM64"; }
+    Return "LinuxX64";
+}
+
+Public Function IsTestPath(String path) -> Bool
+Explain {
+    Description: "Decide whether a path is a test file.";
+    Input: path = "A command word or source path";
+    Processing: "A .test.rx file and a .tests.rx file exist to test functions. They are not compilation entries.";
+    Output: "True when the path is a test file.";
+} {
+    String lower = path.ToLower();
+    If (lower.EndsWith(".test.rx")) { Return True; }
+    If (lower.EndsWith(".tests.rx")) { Return True; }
+    Return False;
+}
+
+Public Function ObjectExtension(String target) -> String
+Explain {
+    Description: "Choose the link-file extension for a target.";
+    Input: target = "A canonical target";
+    Processing: "Windows imports are dynamic libraries. Linux imports are object files.";
+    Output: ".dll or .o.";
+} {
+    If (target.StartsWith("Windows")) { Return ".dll"; }
+    Return ".o";
+}
+
+Public Function CacheToken(String path) -> String
+Explain {
+    Description: "Turn a path into a cache file name.";
+    Input: path = "A source or output path";
+    Processing: "Replace slashes and the drive colon so the name can live in Build/Cache.";
+    Output: "The cache token.";
+} {
+    String token = path;
+    While (token.Contains("/")) {
+        Int slash = token.IndexOf("/");
+        token = token.Substring(0, slash) + "_" + token.Substring(slash + 1);
+    }
+    While (token.Contains("\\")) {
+        Int slash = token.IndexOf("\\");
+        token = token.Substring(0, slash) + "_" + token.Substring(slash + 1);
+    }
+    While (token.Contains(":")) {
+        Int slash = token.IndexOf(":");
+        token = token.Substring(0, slash) + "_" + token.Substring(slash + 1);
+    }
+    If (token == "") { Return "unit"; }
+    Return token;
+}
+
+Public Function ObjectPath(String outputPath, String sourcePath, String target) -> String
+Explain {
+    Description: "Place an imported unit beside the program.";
+    Input: outputPath = "The program path", sourcePath = "The imported source", target = "A canonical target";
+    Processing: "Keep the program directory and name the unit after its source file.";
+    Output: "The .dll or .o path.";
+} {
+    Int slash = outputPath.LastIndexOf("/");
+    Int back = outputPath.LastIndexOf("\\");
+    If (back > slash) { slash = back; }
+    String folder = "Build";
+    If (slash >= 0) { folder = outputPath.Substring(0, slash); }
+    While (folder.Contains("\\")) {
+        Int mark = folder.IndexOf("\\");
+        folder = folder.Substring(0, mark) + "/" + folder.Substring(mark + 1);
+    }
+    Return folder + "/" + OutputStem(sourcePath) + ObjectExtension(target);
+}
+
+Public Function ImportList(String source) -> String
+Explain {
+    Description: "List the source files a module imports.";
+    Input: source = "Source text";
+    Processing: "Resolve each Import line to a package file.";
+    Output: "One source path per line.";
+} {
+    String found = "";
+    Int start = 0;
+    Int index = 0;
+    While (index <= source.Length()) {
+        Bool boundary = index == source.Length();
+        If (!boundary && source.Substring(index, 1) == "\n") { boundary = True; }
+        If (boundary && index > start) {
+            String line = source.Substring(start, index - start);
+            If (line.StartsWith("Import ")) {
+                String name = line.Substring(7);
+                If (name.EndsWith(";")) { name = name.Substring(0, name.Length() - 1); }
+                String path = PackageFile(name);
+                If (path != "") { found = found + path + "\n"; }
+            }
+        }
+        If (boundary) { start = index + 1; }
+        index = index + 1;
+    }
+    Return found;
+}
+
 Public Function PlannedOutput(String stem, String target, String requested, String mode) -> String
 Explain {
     Description: "Choose the compiler output path.";
@@ -309,22 +422,22 @@ Explain {
     Processing: "Use Build/Stem/Target/Stem by default. Add .exe on Windows when the requested name has no extension. Keep an extension the user wrote.";
     Output: "The output path.";
 } {
-    String base = requested;
-    If (base == "") { base = "Build/" + stem + "/" + target + "/" + stem; }
+    String chosen = requested;
+    If (chosen == "") { chosen = "Build/" + stem + "/" + target + "/" + stem; }
     If (mode == "asm") {
-        If (base.EndsWith(".rxasm") || base.EndsWith(".rxs")) { Return base; }
-        Return base + ".rxasm";
+        If (chosen.EndsWith(".rxasm") || chosen.EndsWith(".rxs")) { Return chosen; }
+        Return chosen + ".rxasm";
     }
     If (mode == "ir") {
-        If (base.EndsWith(".rxir")) { Return base; }
-        Return base + ".rxir";
+        If (chosen.EndsWith(".rxir")) { Return chosen; }
+        Return chosen + ".rxir";
     }
-    Int slash = base.LastIndexOf("/");
-    String leaf = base;
-    If (slash >= 0) { leaf = base.Substring(slash + 1); }
-    If (leaf.IndexOf(".") >= 0) { Return base; }
-    If (target.StartsWith("Windows")) { Return base + ".exe"; }
-    Return base;
+    Int slash = chosen.LastIndexOf("/");
+    String leaf = chosen;
+    If (slash >= 0) { leaf = chosen.Substring(slash + 1); }
+    If (leaf.IndexOf(".") >= 0) { Return chosen; }
+    If (target.StartsWith("Windows")) { Return chosen + ".exe"; }
+    Return chosen;
 }
 
 Public Function CacheStatus(String saved, String current, Bool present) -> String
@@ -498,7 +611,7 @@ Explain {
         }
         If (arg.StartsWith("-")) { Continue; }
         If (lower == "compile" || lower == "build" || lower == "check" || lower == "analyze" || lower == "clean" || lower == "rebuild") { Continue; }
-        If (arg.EndsWith(".rx") && !arg.EndsWith(".test.rx")) { files = files + arg + "\n"; }
+        If (arg.EndsWith(".rx") && !IsTestPath(arg)) { files = files + arg + "\n"; }
     }
     Return files;
 }
@@ -579,7 +692,7 @@ Explain {
     If (includes == "") { includes = "**/*.rx\n"; }
     String units = "";
     For relative In Directory.Files(".") {
-        If (!relative.EndsWith(".rx") || relative.EndsWith(".test.rx")) { Continue; }
+        If (!relative.EndsWith(".rx") || IsTestPath(relative)) { Continue; }
         If (relative.StartsWith("Build/") || relative.StartsWith("Build\\")) { Continue; }
         Bool wanted = False;
         Int ruleStart = 0;
@@ -764,7 +877,7 @@ Public Function CompileUnit(String sourcePath, String outputPath, String assembl
 Explain {
     Description: "Compile one source file to the requested output.";
     Input: sourcePath = "Source file", outputPath = "Destination", assembler = "linux-x64 or windows-x64", mode = "program, asm, or ir", skipTests = "True to pass the test gate with a warning", noCache = "True to ignore the input hash", optimize = "True to run the optimizer", showStats = "True to print the duration", profileBuild = "True to label the build Profile", analyze = "True to print findings and skip the binary", parallel = "True when this file is one of a parallel build", writeSymbols = "True to write a symbol file";
-    Processing: "Reuse a matching hash. Otherwise test, lower RXIR, and assemble. Analysis stops after the optimizer. A program build also fills Bin, Libraries, Objects, and Symbols.";
+    Processing: "Test this file and each import, then assemble the program and a link file for every import. Unchanged tests and unchanged units are skipped. Cache records stay in Build/Cache.";
     Output: "The compile result.";
 } {
     If (!Files.Exists(sourcePath)) { Return FinishRun(ExitCode.InvalidArguments, "The source file was not found."); }
@@ -773,11 +886,7 @@ Explain {
     String rules = "";
     If (Files.Exists(".robixignore")) { rules = Files.ReadText(".robixignore"); }
     If (SourceIgnored(sourcePath, rules)) { Return FinishRun(ExitCode.InvalidArguments, "The source is excluded by .robixignore."); }
-    String tests = "";
-    If (sourcePath.EndsWith(".rx")) {
-        String companion = sourcePath.Substring(0, sourcePath.Length() - 3) + ".test.rx";
-        If (Files.Exists(companion)) { tests = Files.ReadText(companion); }
-    }
+    String tests = CompanionText(sourcePath);
     String profile = "Release";
     If (!optimize) { profile = "Debug"; }
     If (profileBuild) { profile = "Profile"; }
@@ -792,9 +901,19 @@ Explain {
     If (!noCache && Files.Exists(cache)) { saved = Files.ReadText(cache); }
     Bool hadOutput = Files.Exists(outputPath);
     String status = CacheStatus(saved, current, hadOutput);
+    If (!TrackTests(sourcePath, skipTests, noCache)) {
+        Print("{error}Failed{/}");
+        Return FinishRun(ExitCode.ErrorExecution, "Compilation failed.");
+    }
+    If (!TrackImportTests(source, skipTests, noCache)) {
+        Print("{error}Failed{/}");
+        Return FinishRun(ExitCode.ErrorExecution, "Compilation failed.");
+    }
+    String unitTarget = "LinuxX64";
+    If (assembler == "windows-x64") { unitTarget = "WindowsX64"; }
+    CompileObjects(source, outputPath, unitTarget, noCache);
     If (status == "Skipped") {
         NoteCache("hit");
-        Print("{info}Tests Skipped - No Relevant Changes{/}");
         Print("Skipped");
         Print("{blue}Skipped{/}  {bold}" + outputPath + "{/}");
         Return FinishRun(ExitCode.Success, "Skipped " + outputPath + ".");
@@ -812,16 +931,6 @@ Explain {
     If (!result.Succeeded) {
         Print("{error}Failed{/}");
         Return FinishRun(ExitCode.ErrorExecution, "Compilation failed.");
-    }
-    If (skipTests) {
-        Print("{warning}--SkipTests{/}  tests were not run.");
-    } Else {
-        Interpreter tester = Interpreter();
-        For line In tester.RequireTests(sourcePath, result.Module) {
-            Print(PaintLine(line));
-            Print("{error}Failed{/}");
-            Return FinishRun(ExitCode.ErrorExecution, "Compilation failed.");
-        }
     }
     String rxir = result.Rxir;
     If (optimize || profileBuild || analyze) {
@@ -875,16 +984,8 @@ Explain {
     }
     Files.WriteText(cache, current);
     Files.WriteText(InfoFile(outputPath), "Target: " + assembler + "\nProfile: " + profile + "\nOutput: " + outputPath + "\n");
-    String listingPath = outputPath + ".rxasm";
-    Files.WriteText(listingPath, rxasm);
+    Files.WriteText(outputPath + ".rxasm", rxasm);
     PlaceBuildTree(outputPath, rxasm, DeclarationLines(source, "Import "), DeclarationLines(source, "Function "), writeSymbols);
-    If (assembler == "windows-x64") {
-        PeImage binImage = PeImage();
-        Files.WriteBytes(BuildLeaf(outputPath, "Bin"), binImage.Wrap(code));
-    } Else {
-        ElfImage binImage = ElfImage();
-        Files.WriteBytes(BuildLeaf(outputPath, "Bin"), binImage.Wrap(code));
-    }
     Print(status);
     Print("Linked");
     Print("{success}Compiled{/}  {bold}" + outputPath + "{/}");
@@ -895,30 +996,144 @@ Explain {
     Return FinishRun(ExitCode.Success, "Wrote " + outputPath + ".");
 }
 
+Private Function CompanionText(String sourcePath) -> String {
+    If (sourcePath == "" || !sourcePath.EndsWith(".rx")) { Return ""; }
+    String tests = "";
+    String companion = sourcePath.Substring(0, sourcePath.Length() - 3) + ".test.rx";
+    If (Files.Exists(companion)) { tests = Files.ReadText(companion); }
+    String plural = sourcePath.Substring(0, sourcePath.Length() - 3) + ".tests.rx";
+    If (Files.Exists(plural)) { tests = tests + Files.ReadText(plural); }
+    Return tests;
+}
+
+Private Function TrackTests(String sourcePath, Bool skipTests, Bool noCache) -> Bool {
+    If (sourcePath == "" || !Files.Exists(sourcePath)) { Return True; }
+    String current = OutputHash(Files.ReadText(sourcePath) + "\n" + CompanionText(sourcePath));
+    String cache = "Build/Cache/" + CacheToken(sourcePath) + ".tests";
+    If (!noCache && Files.Exists(cache) && Files.ReadText(cache) == current) {
+        Print("{muted}Tests skipped{/}  " + sourcePath);
+        Return True;
+    }
+    If (skipTests) {
+        Print("{warning}--SkipTests{/}  " + sourcePath);
+        Return True;
+    }
+    SyntaxCompiler compiler = SyntaxCompiler();
+    CompileResult result = compiler.CompileSource(Files.ReadText(sourcePath), sourcePath, False);
+    For line In compiler.DiagnosticsOf(result) {
+        If (line.StartsWith("Error")) { Print(PaintLine(line)); }
+    }
+    If (!result.Succeeded) { Return False; }
+    Interpreter tester = Interpreter();
+    For line In tester.RequireTests(sourcePath, result.Module) {
+        Print(PaintLine(line));
+        Return False;
+    }
+    Directory.Create("Build");
+    Directory.Create("Build/Cache");
+    Files.WriteText(cache, current);
+    Print("{success}Tested{/}  " + sourcePath);
+    Return True;
+}
+
+Private Function TrackImportTests(String source, Bool skipTests, Bool noCache) -> Bool {
+    If (source == "") { Return True; }
+    String paths = ImportList(source);
+    Int start = 0;
+    Int index = 0;
+    While (index <= paths.Length()) {
+        Bool boundary = index == paths.Length();
+        If (!boundary && paths.Substring(index, 1) == "\n") { boundary = True; }
+        If (boundary && index > start) {
+            If (!TrackTests(paths.Substring(start, index - start), skipTests, noCache)) { Return False; }
+        }
+        If (boundary) { start = index + 1; }
+        index = index + 1;
+    }
+    Return True;
+}
+
+Private Function CompileObjects(String source, String outputPath, String target, Bool noCache) -> Bool {
+    If (source == "") { Return True; }
+    String assembler = AssemblerTarget(target);
+    If (assembler == "") { Return True; }
+    String link = "";
+    String paths = ImportList(source);
+    Int start = 0;
+    Int index = 0;
+    While (index <= paths.Length()) {
+        Bool boundary = index == paths.Length();
+        If (!boundary && paths.Substring(index, 1) == "\n") { boundary = True; }
+        If (boundary && index > start) {
+            String path = paths.Substring(start, index - start);
+            String objectPath = ObjectPath(outputPath, path, target);
+            String current = OutputHash(Files.ReadText(path) + "\n" + CompanionText(path) + "\n" + assembler);
+            String cache = "Build/Cache/" + CacheToken(objectPath) + ".hash";
+            If (!noCache && Files.Exists(cache) && Files.ReadText(cache) == current && Files.Exists(objectPath)) {
+                Print("{muted}Skipped{/}  " + objectPath);
+                link = link + objectPath + "\n";
+            } Else {
+                SyntaxCompiler compiler = SyntaxCompiler();
+                compiler.GateTests = False;
+                CompileResult result = compiler.CompileSource(Files.ReadText(path), path, True);
+                Bool encoded = result.Succeeded;
+                String rxasm = "";
+                Var code = List<Int>();
+                If (encoded) {
+                    RxAssembler unitAssembler = RxAssembler();
+                    unitAssembler.Target = assembler;
+                    rxasm = unitAssembler.Select(result.Rxir);
+                    If (rxasm.IndexOf("; skip") >= 0) { encoded = False; }
+                    If (encoded) {
+                        code = unitAssembler.Assemble(rxasm);
+                        If (code.Count() == 0) { encoded = False; }
+                    }
+                }
+                If (!encoded) {
+                    Print("{warning}Not encoded yet{/}  " + path);
+                } Else {
+                    EnsureFolder(objectPath);
+                    If (assembler == "windows-x64") {
+                        PeImage pe = PeImage();
+                        Files.WriteBytes(objectPath, pe.Wrap(code));
+                    } Else {
+                        ElfImage elf = ElfImage();
+                        Files.WriteBytes(objectPath, elf.Wrap(code));
+                    }
+                    Directory.Create("Build/Cache");
+                    Files.WriteText(cache, current);
+                    Print("{success}Compiled{/}  {bold}" + objectPath + "{/}");
+                    link = link + objectPath + "\n";
+                }
+            }
+        }
+        If (boundary) { start = index + 1; }
+        index = index + 1;
+    }
+    Directory.Create("Build");
+    Directory.Create("Build/Cache");
+    Files.WriteText("Build/Cache/" + CacheToken(outputPath) + ".link", link);
+    Return True;
+}
+
 Public Function CacheFile(String outputPath) -> String
 Explain {
     Description: "Locate the hash file for an output.";
     Input: outputPath = "The compiled file";
-    Processing: "Store the hash beside the output in Cache.";
+    Processing: "Store the hash in Build/Cache. The name is the output path with separators replaced.";
     Output: "The hash path.";
 } {
-    Int slash = outputPath.LastIndexOf("/");
-    String folder = ".";
-    If (slash >= 0) { folder = outputPath.Substring(0, slash); }
-    Return folder + "/Cache/input.hash";
+    Return "Build/Cache/" + CacheToken(outputPath) + ".hash";
 }
 
 Public Function InfoFile(String outputPath) -> String
 Explain {
-    Description: "Locate the build information file.";
+    Description: "Locate the build record for an output.";
     Input: outputPath = "The compiled file";
-    Processing: "Store BuildInfo next to the output.";
-    Output: "The information path.";
+    Processing: "Store the record in Build/Cache.";
+    Output: "The record path.";
 } {
-    Int slash = outputPath.LastIndexOf("/");
-    String folder = ".";
-    If (slash >= 0) { folder = outputPath.Substring(0, slash); }
-    Return folder + "/BuildInfo";
+    Return "Build/Cache/" + CacheToken(outputPath) + ".record";
 }
 
 Public Function CompilerProject() -> String
@@ -962,12 +1177,18 @@ Private Function CheckSource(String sourcePath) -> ExecutionResult {
 }
 
 Private Function EnsureFolder(String outputPath) -> Void {
-    Int slash = outputPath.LastIndexOf("/");
-    String folder = ".";
-    If (slash >= 0) { folder = outputPath.Substring(0, slash); }
     Directory.Create("Build");
-    Directory.Create(folder);
-    Directory.Create(folder + "/Cache");
+    Directory.Create("Build/Cache");
+    Int slash = outputPath.LastIndexOf("/");
+    Int back = outputPath.LastIndexOf("\\");
+    If (back > slash) { slash = back; }
+    If (slash < 0) { Return; }
+    String folder = outputPath.Substring(0, slash);
+    While (folder.Contains("\\")) {
+        Int mark = folder.IndexOf("\\");
+        folder = folder.Substring(0, mark) + "/" + folder.Substring(mark + 1);
+    }
+    If (folder != "" && folder != ".") { Directory.Create(folder); }
 }
 
 Private Function FinishRun(Int code, String reason) -> ExecutionResult {
@@ -1061,47 +1282,35 @@ Explain {
 
 Public Function PlaceBuildTree(String outputPath, String listing, String imports, String symbols, Bool writeSymbols) -> Int
 Explain {
-    Description: "Write the build folders beside a compiler output.";
+    Description: "Record symbols for a compiler output.";
     Input: outputPath = "The compiled file", listing = "RXASM or RXIR text", imports = "Import lines", symbols = "Function lines", writeSymbols = "True to write the symbol file";
-    Processing: "Create Bin, Libraries, Objects, and Symbols. Write the listing, the link list, and the symbol file when requested.";
-    Output: "1 after the folders exist.";
+    Processing: "Keep the symbol file in Build/Cache. The program and its link files stay in the output directory.";
+    Output: "1 after the cache directory exists.";
 } {
-    Int slash = outputPath.LastIndexOf("/");
-    String folder = ".";
-    String leaf = outputPath;
-    If (slash >= 0) {
-        folder = outputPath.Substring(0, slash);
-        leaf = outputPath.Substring(slash + 1);
-    }
-    If (leaf.EndsWith(".rxasm")) { leaf = leaf.Substring(0, leaf.Length() - 6); }
-    If (leaf.EndsWith(".rxir")) { leaf = leaf.Substring(0, leaf.Length() - 5); }
-    Directory.Create(folder);
-    Directory.Create(folder + "/Bin");
-    Directory.Create(folder + "/Libraries");
-    Directory.Create(folder + "/Objects");
-    Directory.Create(folder + "/Symbols");
-    Files.WriteText(folder + "/Objects/" + leaf + ".rxasm", listing);
-    Files.WriteText(folder + "/Libraries/link.txt", imports);
-    If (writeSymbols) { Files.WriteText(folder + "/Symbols/" + leaf + ".sym", symbols); }
+    Directory.Create("Build");
+    Directory.Create("Build/Cache");
+    If (writeSymbols) { Files.WriteText("Build/Cache/" + CacheToken(outputPath) + ".sym", symbols); }
+    If (listing.Length() < 0 || imports.Length() < 0) { Return 0; }
     Return 1;
 }
 
 Private Function NoteCache(String word) -> Void {
-    Directory.Create(".robix");
+    Directory.Create("Build");
+    Directory.Create("Build/Cache");
     String prior = "";
-    If (Files.Exists(".robix/compile-stats.txt")) { prior = Files.ReadText(".robix/compile-stats.txt"); }
-    Files.WriteText(".robix/compile-stats.txt", prior + word + "\n");
+    If (Files.Exists("Build/Cache/compile-stats.txt")) { prior = Files.ReadText("Build/Cache/compile-stats.txt"); }
+    Files.WriteText("Build/Cache/compile-stats.txt", prior + word + "\n");
 }
 
 Public Function CacheSummary() -> String
 Explain {
     Description: "Count compile cache hits and misses.";
     Input: None;
-    Processing: "Read .robix/compile-stats.txt. A missing file reports zero.";
+    Processing: "Read Build/Cache/compile-stats.txt. A missing file reports zero.";
     Output: "Hits, misses, and the file size in lines.";
 } {
     String text = "";
-    If (Files.Exists(".robix/compile-stats.txt")) { text = Files.ReadText(".robix/compile-stats.txt"); }
+    If (Files.Exists("Build/Cache/compile-stats.txt")) { text = Files.ReadText("Build/Cache/compile-stats.txt"); }
     Int hits = 0;
     Int misses = 0;
     Int lines = 0;
@@ -1155,13 +1364,11 @@ Public Function ShowListing(String outputPath) -> ExecutionResult
 Explain {
     Description: "Print a saved assembly listing.";
     Input: outputPath = "The compiled file";
-    Processing: "Read the .rxasm file beside the output, then Objects.";
+    Processing: "Read the .rxasm file beside the output.";
     Output: "The listing result.";
 } {
     String listing = outputPath;
     If (!listing.EndsWith(".rxasm")) { listing = outputPath + ".rxasm"; }
-    If (!Files.Exists(listing)) { listing = BuildLeaf(outputPath, "Objects"); }
-    If (!listing.EndsWith(".rxasm")) { listing = listing + ".rxasm"; }
     If (!Files.Exists(listing)) { Return FinishRun(ExitCode.InvalidArguments, "No assembly listing was saved."); }
     Print(Files.ReadText(listing));
     Return FinishRun(ExitCode.Success, "Assembly listing printed.");
@@ -1171,12 +1378,10 @@ Public Function ShowSymbols(String outputPath) -> ExecutionResult
 Explain {
     Description: "Print a saved symbol file.";
     Input: outputPath = "The compiled file";
-    Processing: "Read Symbols/name.sym beside the output.";
+    Processing: "Read the symbol file from Build/Cache.";
     Output: "The symbol result.";
 } {
-    String path = BuildLeaf(outputPath, "Symbols");
-    If (path.EndsWith(".rxasm")) { path = path.Substring(0, path.Length() - 6); }
-    If (!path.EndsWith(".sym")) { path = path + ".sym"; }
+    String path = "Build/Cache/" + CacheToken(outputPath) + ".sym";
     If (!Files.Exists(path)) { Return FinishRun(ExitCode.InvalidArguments, "No symbol file was saved. Pass --Symbols."); }
     Print(Files.ReadText(path));
     Return FinishRun(ExitCode.Success, "Symbols printed.");
@@ -1186,13 +1391,10 @@ Public Function ShowDependencies(String outputPath) -> ExecutionResult
 Explain {
     Description: "Print recorded link dependencies.";
     Input: outputPath = "The compiled file";
-    Processing: "Read Libraries/link.txt beside the output.";
+    Processing: "Read the link list from Build/Cache.";
     Output: "The dependency result.";
 } {
-    Int slash = outputPath.LastIndexOf("/");
-    String folder = ".";
-    If (slash >= 0) { folder = outputPath.Substring(0, slash); }
-    String path = folder + "/Libraries/link.txt";
+    String path = "Build/Cache/" + CacheToken(outputPath) + ".link";
     If (!Files.Exists(path)) { Return FinishRun(ExitCode.InvalidArguments, "No link dependencies were saved."); }
     Print(Files.ReadText(path));
     Return FinishRun(ExitCode.Success, "Dependencies printed.");
@@ -1202,11 +1404,11 @@ Public Function ShowExplain() -> ExecutionResult
 Explain {
     Description: "Explain the latest compiler diagnostic.";
     Input: None;
-    Processing: "Read .robix/last.txt. A missing file says there is nothing to explain.";
+    Processing: "Read Build/Cache/last.txt. A missing file says there is nothing to explain.";
     Output: "The explanation result.";
 } {
-    If (!Files.Exists(".robix/last.txt")) { Return FinishRun(ExitCode.InvalidArguments, "There is no diagnostic to explain."); }
-    String text = Files.ReadText(".robix/last.txt");
+    If (!Files.Exists("Build/Cache/last.txt")) { Return FinishRun(ExitCode.InvalidArguments, "There is no diagnostic to explain."); }
+    String text = Files.ReadText("Build/Cache/last.txt");
     Print(text);
     Return FinishRun(ExitCode.Success, "Explanation printed.");
 }
@@ -1215,15 +1417,16 @@ Public Function ShowReport(String outputPath) -> ExecutionResult
 Explain {
     Description: "Write a build report.";
     Input: outputPath = "The compiled file";
-    Processing: "Copy BuildInfo into .robix/build-report.txt.";
+    Processing: "Copy the build record into Build/Cache/build-report.txt.";
     Output: "The report result.";
 } {
     String info = "";
     String infoPath = InfoFile(outputPath);
     If (Files.Exists(infoPath)) { info = Files.ReadText(infoPath); }
     If (info == "") { info = "No build information.\n"; }
-    Directory.Create(".robix");
-    Files.WriteText(".robix/build-report.txt", info);
+    Directory.Create("Build");
+    Directory.Create("Build/Cache");
+    Files.WriteText("Build/Cache/build-report.txt", info);
     Print(info);
     Return FinishRun(ExitCode.Success, "Build report written.");
 }

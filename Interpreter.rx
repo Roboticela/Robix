@@ -330,10 +330,14 @@ Public Class Interpreter {
         This.testName = name;
         This.testsMatched = 0;
         Var errors = List<String>();
-        If (sourcePath.EndsWith(".test.rx") || !sourcePath.EndsWith(".rx")) {
+        If (sourcePath.EndsWith(".test.rx") || sourcePath.EndsWith(".tests.rx") || !sourcePath.EndsWith(".rx")) {
             Return errors;
         }
         String companion = sourcePath.Substring(0, sourcePath.Length() - 3) + ".test.rx";
+        If (!Files.Exists(companion)) {
+            String plural = sourcePath.Substring(0, sourcePath.Length() - 3) + ".tests.rx";
+            If (Files.Exists(plural)) { companion = plural; }
+        }
         If (!Files.Exists(companion)) {
             If (reportMissing) {
                 errors.Add("Error RX120 " + sourcePath + " requires " + companion + ".");
