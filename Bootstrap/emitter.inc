@@ -571,7 +571,9 @@ private:
         if (member == "StartsWith") return {MakeType(Type::Kind::Bool), object + ".StartsWith(" + values.at(0).code + ")", ""};
         if (member == "EndsWith") return {MakeType(Type::Kind::Bool), object + ".EndsWith(" + values.at(0).code + ")", ""};
         if (member == "Contains") return {MakeType(Type::Kind::Bool), object + ".Contains(" + values.at(0).code + ")", ""};
+        if (member == "IndexOf" && values.size() >= 2) return {MakeType(Type::Kind::Int), object + ".IndexOf(" + values.at(0).code + ", " + values.at(1).code + ")", ""};
         if (member == "IndexOf") return {MakeType(Type::Kind::Int), object + ".IndexOf(" + values.at(0).code + ")", ""};
+        if (member == "LastIndexOf" && values.size() >= 2) return {MakeType(Type::Kind::Int), object + ".LastIndexOf(" + values.at(0).code + ", " + values.at(1).code + ")", ""};
         if (member == "LastIndexOf") return {MakeType(Type::Kind::Int), object + ".LastIndexOf(" + values.at(0).code + ")", ""};
         if (member == "Replace") return {base.type, object + ".Replace(" + values.at(0).code + ", " + values.at(1).code + ")", ""};
         if (member == "Substring" && values.size() == 1) return {base.type, object + ".Substring(" + values[0].code + ")", ""};

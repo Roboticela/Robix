@@ -2706,6 +2706,9 @@ Public Class TypeChecker {
         If (This.HasModifier(node, "Imported")) { skip = True; }
         If (!skip && (node.Kind == AstKind.While || node.Kind == AstKind.For)) {
             Bool growth = node.Kind == AstKind.While && !This.LoopTruncates(node);
+            If (growth && This.LoopAdds(node.Body) && This.SearchRestarts(node.Body)) {
+                This.diagnostics.Warning("RX144", "This loop searches from the start on every pass and keeps every added piece. Pass the resume index to IndexOf. There is no garbage collector.", node.Line, node.Column);
+            }
             This.ReportCharacterLeak(node.Body, growth);
             This.ReportCharacterLeak(node.Condition, growth);
             This.ReportCharacterLeak(node.Left, growth);
@@ -2722,6 +2725,41 @@ Public Class TypeChecker {
         If (node.Extra != Null) { This.CheckRetained(node.Extra, skip); }
         If (node.Otherwise != Null) { This.CheckRetained(node.Otherwise, skip); }
         For parameter In node.Parameters { This.CheckRetained(parameter, skip); }
+    }
+
+    Private Function LoopAdds(AstNode? node) -> Bool {
+        If (node == Null) { Return False; }
+        If (node.Kind == AstKind.While || node.Kind == AstKind.For || node.Kind == AstKind.Function || node.Kind == AstKind.Lambda || node.Kind == AstKind.Class) { Return False; }
+        If (node.Kind == AstKind.Call && node.Left != Null && node.Left.Name == "Add") { Return True; }
+        For child In node.Children {
+            If (This.LoopAdds(child)) { Return True; }
+        }
+        If (node.Body != Null && This.LoopAdds(node.Body)) { Return True; }
+        If (node.Left != Null && This.LoopAdds(node.Left)) { Return True; }
+        If (node.Right != Null && This.LoopAdds(node.Right)) { Return True; }
+        If (node.Initializer != Null && This.LoopAdds(node.Initializer)) { Return True; }
+        Return False;
+    }
+
+    Private Function SearchRestarts(AstNode? node) -> Bool {
+        If (node == Null) { Return False; }
+        If (node.Kind == AstKind.While || node.Kind == AstKind.For || node.Kind == AstKind.Function || node.Kind == AstKind.Lambda || node.Kind == AstKind.Class) { Return False; }
+        If (node.Kind == AstKind.Assignment && node.Right != Null && This.OneArgSearch(node.Right)) { Return True; }
+        If (node.Kind == AstKind.Variable && node.Initializer != Null && This.OneArgSearch(node.Initializer)) { Return True; }
+        For child In node.Children {
+            If (This.SearchRestarts(child)) { Return True; }
+        }
+        If (node.Body != Null && This.SearchRestarts(node.Body)) { Return True; }
+        If (node.Left != Null && This.SearchRestarts(node.Left)) { Return True; }
+        If (node.Right != Null && This.SearchRestarts(node.Right)) { Return True; }
+        If (node.Initializer != Null && This.SearchRestarts(node.Initializer)) { Return True; }
+        Return False;
+    }
+
+    Private Function OneArgSearch(AstNode node) -> Bool {
+        If (node.Kind != AstKind.Call || node.Left == Null) { Return False; }
+        If (node.Left.Name != "IndexOf" && node.Left.Name != "LastIndexOf") { Return False; }
+        Return node.Parameters.Count() < 2;
     }
 
     Private Function LoopTruncates(AstNode? node) -> Bool {

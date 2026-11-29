@@ -124,15 +124,27 @@ struct String {
         return text.find(part.text) != std::string::npos;
     }
 
-    int64_t IndexOf(const String& part) const {
+    int64_t IndexOf(const String& part) const { return IndexOf(part, 0); }
+
+    int64_t IndexOf(const String& part, int64_t start) const {
         if (null || part.null) return -1;
-        auto found = text.find(part.text);
+        if (start < 0) start = 0;
+        if (static_cast<size_t>(start) > text.size()) return -1;
+        auto found = text.find(part.text, static_cast<size_t>(start));
         return found == std::string::npos ? -1 : static_cast<int64_t>(found);
     }
 
     int64_t LastIndexOf(const String& part) const {
         if (null || part.null) return -1;
         auto found = text.rfind(part.text);
+        return found == std::string::npos ? -1 : static_cast<int64_t>(found);
+    }
+
+    int64_t LastIndexOf(const String& part, int64_t start) const {
+        if (null || part.null || start < 0) return -1;
+        size_t from = static_cast<size_t>(start);
+        if (from > text.size()) from = text.size();
+        auto found = text.rfind(part.text, from);
         return found == std::string::npos ? -1 : static_cast<int64_t>(found);
     }
 

@@ -2724,7 +2724,7 @@ Public Class Interpreter {
             Int start = 0;
             While (start <= text.Length()) {
                 Int found = text.IndexOf(sep, start);
-                If (found < 0) {
+                If (found < start) {
                     parts.Elements.Add(This.MakeText(text.Substring(start)));
                     Break;
                 }

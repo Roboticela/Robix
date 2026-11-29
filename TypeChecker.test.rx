@@ -980,5 +980,8 @@ Test RunDefers {
 }
 
 Test CheckRetained { Output: True; }
+Test LoopAdds { Output: True; }
+Test SearchRestarts { Output: True; }
+Test OneArgSearch { Output: True; }
 Test LoopTruncates { Output: True; }
 Test ReportCharacterLeak { Output: True; }
