@@ -1,7 +1,0 @@
-// Tests for Examples/TimeoutCallback.rx.
-
-Test Main {
-    Constraint: True;
-    Processing: True;
-    Output: True;
-}

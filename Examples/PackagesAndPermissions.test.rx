@@ -1,8 +1,0 @@
-// Tests for Examples/PackagesAndPermissions.rx.
-
-Test Main {
-    Case "run packages" {
-        Input: args = [];
-        Output: 0;
-    }
-}

@@ -103,7 +103,7 @@ Class TreeDesk {
     Public Function InsertNode(Int parent, Int child) -> Int
     Explain {
         Description: "Confirm a parent already points at a child.";
-        Input: parent = "Parent value."; child = "Child value.";
+        Input: parent = "Parent value.", child = "Child value.";
         Processing: "Accept the link only when it is already in the sample.";
         Output: "The child value, or 0 when the link is absent.";
     } {
@@ -156,7 +156,7 @@ Class TreeDesk {
     Public Function ReplaceNode(Int oldKey, Int newKey) -> Int
     Explain {
         Description: "Replace a node with the same key.";
-        Input: oldKey = "Stored value."; newKey = "Replacement, equal to the stored value.";
+        Input: oldKey = "Stored value.", newKey = "Replacement, equal to the stored value.";
         Processing: "A different key would break the search order.";
         Output: "The key, or 0 when the replacement differs.";
     } {
@@ -786,7 +786,7 @@ Class TreeDesk {
     Public Function LowestCommonAncestor(Int left, Int right) -> Int
     Explain {
         Description: "Return the lowest common ancestor.";
-        Input: left = "First key."; right = "Second key.";
+        Input: left = "First key.", right = "Second key.";
         Processing: "Lift the deeper node until the indexes meet.";
         Output: "The ancestor key, or 0 when a key is absent.";
     } {
@@ -818,7 +818,7 @@ Class TreeDesk {
     Public Function DistanceBetweenNodes(Int left, Int right) -> Int
     Explain {
         Description: "Return the edge distance between two keys.";
-        Input: left = "First key."; right = "Second key.";
+        Input: left = "First key.", right = "Second key.";
         Processing: "Add the depths and subtract twice the ancestor depth.";
         Output: "The distance, or -1 when a key is absent.";
     } {
@@ -884,7 +884,7 @@ Class TreeDesk {
     Public Function RangeQuery(Int left, Int right) -> Int
     Explain {
         Description: "Sum the keys from left through right.";
-        Input: left = "First key."; right = "Last key.";
+        Input: left = "First key.", right = "Last key.";
         Processing: "Add every stored key inside the closed range.";
         Output: "The sum, or 0 when the range is reversed.";
     } {
@@ -898,7 +898,7 @@ Class TreeDesk {
     Public Function RangeUpdate(Int left, Int right, Int delta) -> Int
     Explain {
         Description: "Add a delta to every key in a closed range and return the new sum.";
-        Input: left = "First key."; right = "Last key."; delta = "Amount added to each key.";
+        Input: left = "First key.", right = "Last key.", delta = "Amount added to each key.";
         Processing: "The seven keys are the segment leaves.";
         Output: "The updated sum, or 0 when the range is reversed.";
     } {
@@ -934,7 +934,7 @@ Class TreeDesk {
     Public Function UpdateFenwick(Int index, Int delta) -> Int
     Explain {
         Description: "Add a delta at an index and return the new prefix.";
-        Input: index = "1 through 7."; delta = "Amount to add.";
+        Input: index = "1 through 7.", delta = "Amount to add.";
         Processing: "Update the Fenwick tree, then query it.";
         Output: "The new prefix, or 0 when the index is outside 1 through 7.";
     } {
@@ -1004,7 +1004,7 @@ Class TreeDesk {
     Public Function TreeEditDistance(Int left, Int right) -> Int
     Explain {
         Description: "Count node insertions and deletions between two left-complete sizes.";
-        Input: left = "First size, from 1 through 7."; right = "Second size, from 1 through 7.";
+        Input: left = "First size, from 1 through 7.", right = "Second size, from 1 through 7.";
         Processing: "Each size names the unique left-complete tree of that size.";
         Output: "The absolute difference, or 0 when a size is outside 1 through 7.";
     } {
@@ -1022,7 +1022,7 @@ Class TreeDesk {
     Public Function TreeIsomorphism(Int left, Int right) -> Int
     Explain {
         Description: "Report whether two left-complete sizes have the same shape.";
-        Input: left = "First size."; right = "Second size.";
+        Input: left = "First size.", right = "Second size.";
         Processing: "Equal sizes in 1 through 7 name the same shape.";
         Output: "1 when the shapes match, otherwise 0.";
     } {

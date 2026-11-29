@@ -86,7 +86,7 @@ Class GraphDesk {
     Public Function AddEdge(Int from, Int toward) -> Int
     Explain {
         Description: "Confirm a directed edge of the sample.";
-        Input: from = "Origin."; toward = "Destination.";
+        Input: from = "Origin.", toward = "Destination.";
         Processing: "Search the eight records.";
         Output: "1 when the edge exists, otherwise 0.";
     } {
@@ -97,7 +97,7 @@ Class GraphDesk {
     Public Function AddWeightedEdge(Int from, Int toward, Int cost) -> Int
     Explain {
         Description: "Confirm a directed edge and its weight.";
-        Input: from = "Origin."; toward = "Destination."; cost = "Expected weight.";
+        Input: from = "Origin.", toward = "Destination.", cost = "Expected weight.";
         Processing: "Accept the edge only when the stored weight matches.";
         Output: "The weight, or 0 when the edge or the weight does not match.";
     } {
@@ -129,7 +129,7 @@ Class GraphDesk {
     Public Function RemoveEdge(Int from, Int toward) -> Int
     Explain {
         Description: "Drop one undirected edge from the count.";
-        Input: from = "Origin."; toward = "Destination.";
+        Input: from = "Origin.", toward = "Destination.";
         Processing: "Require the directed edge, then subtract one undirected edge.";
         Output: "3, or 0 when the edge is absent.";
     } {
@@ -289,7 +289,7 @@ Class GraphDesk {
     Public Function BidirectionalBFS(Int start, Int goal) -> Int
     Explain {
         Description: "Meet in the middle by hop count.";
-        Input: start = "Source."; goal = "Target.";
+        Input: start = "Source.", goal = "Target.";
         Processing: "Expand one hop from each side until the searches touch.";
         Output: "The hop distance, or 0 when an endpoint is outside 0 through 3.";
     } {
@@ -374,7 +374,7 @@ Class GraphDesk {
     Public Function DepthLimitedSearch(Int start, Int limit) -> Int
     Explain {
         Description: "Count vertices within a hop limit.";
-        Input: start = "Source."; limit = "Greatest hop count that is still visited.";
+        Input: start = "Source.", limit = "Greatest hop count that is still visited.";
         Processing: "Stop expanding a vertex once its depth equals the limit.";
         Output: "The number of visited vertices, or 0 when the start is outside 0 through 3.";
     } {
@@ -525,7 +525,7 @@ Class GraphDesk {
     Public Function AStar(Int source, Int goal) -> Int
     Explain {
         Description: "Shortest path with a zero heuristic.";
-        Input: source = "Source."; goal = "Target.";
+        Input: source = "Source.", goal = "Target.";
         Processing: "Dijkstra settles the target.";
         Output: "The distance, or 0 when an endpoint is outside 0 through 3.";
     } {
@@ -539,7 +539,7 @@ Class GraphDesk {
     Public Function IDAStar(Int source, Int goal) -> Int
     Explain {
         Description: "Deepen the cost bound until the target is reached.";
-        Input: source = "Source."; goal = "Target.";
+        Input: source = "Source.", goal = "Target.";
         Processing: "A path may use each vertex once. The heuristic is zero.";
         Output: "The cheapest path cost, or 0 when an endpoint is outside 0 through 3.";
     } {
@@ -604,7 +604,7 @@ Class GraphDesk {
     Public Function BidirectionalDijkstra(Int source, Int goal) -> Int
     Explain {
         Description: "Shortest path searched from both ends.";
-        Input: source = "Source."; goal = "Target.";
+        Input: source = "Source.", goal = "Target.";
         Processing: "The two distance sums meet on the unique cheapest path.";
         Output: "The distance, or 0 when an endpoint is outside 0 through 3.";
     } {
@@ -657,7 +657,7 @@ Class GraphDesk {
     Public Function FindShortestPath(Int source, Int goal) -> Int
     Explain {
         Description: "Return one shortest-path distance.";
-        Input: source = "Source."; goal = "Target.";
+        Input: source = "Source.", goal = "Target.";
         Processing: "Settle vertices by Dijkstra.";
         Output: "The distance, or 0 when an endpoint is outside 0 through 3.";
     } {
@@ -671,7 +671,7 @@ Class GraphDesk {
     Public Function FindAllShortestPaths(Int source, Int goal) -> Int
     Explain {
         Description: "Count simple paths whose cost equals the shortest distance.";
-        Input: source = "Source."; goal = "Target.";
+        Input: source = "Source.", goal = "Target.";
         Processing: "Walk simple paths and keep those of minimum cost.";
         Output: "The count, or 0 when an endpoint is outside 0 through 3.";
     } {
@@ -1010,7 +1010,7 @@ Class GraphDesk {
     Public Function FordFulkerson(Int source, Int sink) -> Int
     Explain {
         Description: "Maximum flow by depth-first augmenting paths.";
-        Input: source = "Source."; sink = "Sink.";
+        Input: source = "Source.", sink = "Sink.";
         Processing: "Forward capacity is stored only on records whose origin is below the destination.";
         Output: "The flow, or 0 when an endpoint is outside 0 through 3.";
     } {
@@ -1024,7 +1024,7 @@ Class GraphDesk {
     Public Function EdmondsKarp(Int source, Int sink) -> Int
     Explain {
         Description: "Maximum flow by breadth-first augmenting paths.";
-        Input: source = "Source."; sink = "Sink.";
+        Input: source = "Source.", sink = "Sink.";
         Processing: "Each augmentation uses a shortest residual hop path.";
         Output: "The flow, or 0 when an endpoint is outside 0 through 3.";
     } {
@@ -1038,7 +1038,7 @@ Class GraphDesk {
     Public Function Dinic(Int source, Int sink) -> Int
     Explain {
         Description: "Maximum flow by blocking flows on level graphs.";
-        Input: source = "Source."; sink = "Sink.";
+        Input: source = "Source.", sink = "Sink.";
         Processing: "Advance only to the next level.";
         Output: "The flow, or 0 when an endpoint is outside 0 through 3.";
     } {
@@ -1052,7 +1052,7 @@ Class GraphDesk {
     Public Function PushRelabel(Int source, Int sink) -> Int
     Explain {
         Description: "Maximum flow by push-relabel.";
-        Input: source = "Source."; sink = "Sink.";
+        Input: source = "Source.", sink = "Sink.";
         Processing: "Saturate the source, then push excess downhill.";
         Output: "The flow, or 0 when an endpoint is outside 0 through 3.";
     } {
@@ -1066,7 +1066,7 @@ Class GraphDesk {
     Public Function MaximumFlow(Int source, Int sink) -> Int
     Explain {
         Description: "Maximum flow from source to sink.";
-        Input: source = "Source."; sink = "Sink.";
+        Input: source = "Source.", sink = "Sink.";
         Processing: "Use breadth-first augmenting paths.";
         Output: "The flow, or 0 when an endpoint is outside 0 through 3.";
     } {
@@ -1080,7 +1080,7 @@ Class GraphDesk {
     Public Function MinimumCut(Int source, Int sink) -> Int
     Explain {
         Description: "Minimum cut capacity.";
-        Input: source = "Source."; sink = "Sink.";
+        Input: source = "Source.", sink = "Sink.";
         Processing: "The minimum cut equals the maximum flow.";
         Output: "The capacity, or 0 when an endpoint is outside 0 through 3.";
     } {
@@ -1094,7 +1094,7 @@ Class GraphDesk {
     Public Function MinimumCostFlow(Int source, Int sink) -> Int
     Explain {
         Description: "Cost of a minimum-cost maximum flow.";
-        Input: source = "Source."; sink = "Sink.";
+        Input: source = "Source.", sink = "Sink.";
         Processing: "Augment along successive cheapest residual paths.";
         Output: "The cost, or 0 when an endpoint is outside 0 through 3.";
     } {
@@ -1255,10 +1255,10 @@ Class GraphDesk {
         Output: "1 when they match, otherwise 0.";
     } {
         This.Load();
-        Int base = This.DegreeOf(0);
+        Int degree = This.DegreeOf(0);
         Int vertex = 1;
         While (vertex < 4) {
-            If (This.DegreeOf(vertex) != base) { Return 0; }
+            If (This.DegreeOf(vertex) != degree) { Return 0; }
             vertex = vertex + 1;
         }
         Return 1;

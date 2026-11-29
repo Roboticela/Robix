@@ -611,14 +611,14 @@ Explain {
     If (startKind == "line" && endKind == "line") {
         Int numberStart = start.ToInt();
         Int numberEnd = end.ToInt();
-        If (numberStart < 1 || numberEnd < numberStart || numberEnd > fileLines) { Return "error The line span is outside the file."; }
+        If (numberStart < 1 || numberEnd < numberStart || numberEnd > fileLines) { Return "Error The line span is outside the file."; }
         Return numberStart.ToString() + "|" + numberEnd.ToString();
     }
-    If (startKind != "label" || endKind != "label") { Return "error A span must use line numbers or labels, not both."; }
+    If (startKind != "label" || endKind != "label") { Return "Error A span must use line numbers or labels, not both."; }
     String startEntry = MapEntry(map, start);
     String endEntry = MapEntry(map, end);
-    If (startEntry == "") { Return "error The source map has no label " + start + "."; }
-    If (endEntry == "") { Return "error The source map has no label " + end + "."; }
+    If (startEntry == "") { Return "Error The source map has no label " + start + "."; }
+    If (endEntry == "") { Return "Error The source map has no label " + end + "."; }
     Int startBar = startEntry.IndexOf("|");
     Int startBar2 = FindFrom(startEntry, startBar + 1, "|");
     Int endBar = endEntry.IndexOf("|");
@@ -632,7 +632,7 @@ Explain {
     If (start == end && startMark == "label") { endLine = LabelEnd(map, startLine, startCeiling, fileLines); }
     If (start == end && startMark == "function") { endLine = startCeiling; }
     If (start != end && endMark == "function") { endLine = endCeiling; }
-    If (startLine < 1 || endLine < startLine || endLine > fileLines) { Return "error The line span is outside the file."; }
+    If (startLine < 1 || endLine < startLine || endLine > fileLines) { Return "Error The line span is outside the file."; }
     Return startLine.ToString() + "|" + endLine.ToString();
 }
 
@@ -1647,7 +1647,7 @@ Explain {
         If (kind == "run-span") {
             If (!Files.Exists(file)) { Return FinishShown(ExitCode.InvalidArguments, "The source file was not found.", useColor); }
             String resolved = SpanLines(map, start, end, LineCount(Files.ReadText(file)));
-            If (resolved.StartsWith("error ")) {
+            If (resolved.StartsWith("Error ")) {
                 String message = resolved.Substring(6);
                 Int code = ExitCode.InvalidArguments;
                 If (message.Contains("not both")) { code = ExitCode.ErrorExecution; }
@@ -2018,7 +2018,7 @@ Explain {
         Files.WriteText(sourceDir + "/Main.rx", RoleSource(name, status));
         Files.WriteText(testDir + "/Main.test.rx", TestText(name));
     }
-    Say("{success}created{/}  {bold}" + name + "{/}", useColor);
+    Say("{success}Created{/}  {bold}" + name + "{/}", useColor);
     Return FinishShown(ExitCode.Success, "Created " + name + ".", useColor);
 }
 
@@ -2109,9 +2109,9 @@ Explain {
                 Int space = line.IndexOf(" ");
                 If (space > 0) {
                     String store = StorePath(line.Substring(0, space), line.Substring(space + 1));
-                    If (Directory.Exists(store)) { Say("{success}verified{/}  " + line, useColor); }
+                    If (Directory.Exists(store)) { Say("{success}Verified{/}  " + line, useColor); }
                     Else {
-                        Say("{error}missing{/}  " + line, useColor);
+                        Say("{error}Missing{/}  " + line, useColor);
                         missing = True;
                     }
                 }
@@ -2170,7 +2170,7 @@ Explain {
     Files.WriteText(projectPath, WithDependency(project, name, version));
     Int placed = PlacePackage(name, version, force);
     If (placed == 0) {
-        Say("{warning}reserved{/}  {bold}" + name + " " + version + "{/}. No local source or registry was found.", useColor);
+        Say("{warning}Reserved{/}  {bold}" + name + " " + version + "{/}. No local source or registry was found.", useColor);
         Return FinishShown(ExitCode.WarningExecution, "Package recorded without source.", useColor);
     }
     Say("{package}installed{/}  {bold}" + StorePath(name, version) + "{/}", useColor);
@@ -2291,12 +2291,12 @@ Explain {
     }
     For file In files {
         If (Ignored(file, rules)) {
-            Say("{muted}ignored{/}  " + file, useColor);
+            Say("{muted}Ignored{/}  " + file, useColor);
             Continue;
         }
         If (Files.Exists(file)) {
             Files.WriteText(file, FormatSource(Files.ReadText(file)));
-            Say("{success}formatted{/}  " + file, useColor);
+            Say("{success}Formatted{/}  " + file, useColor);
         }
     }
     Return FinishShown(ExitCode.Success, "Format finished.", useColor);
@@ -2434,7 +2434,7 @@ Explain {
     If (path == "") { Return FinishShown(ExitCode.InvalidArguments, "Name the file to watch.", useColor); }
     If (!Files.Exists(path)) { Return FinishShown(ExitCode.InvalidArguments, "The source file was not found.", useColor); }
     String previous = ContentMark(Files.ReadText(path));
-    Say("{info}watching{/}  " + path, useColor);
+    Say("{info}Watching{/}  " + path, useColor);
     While (True) {
         SleepMillis(400);
         String now = ContentMark(Files.ReadText(path));
@@ -2463,10 +2463,10 @@ Explain {
     Int warnings = 0;
     For line In compiler.DiagnosticsOf(result) {
         Say(PaintLine(line), useColor);
-        If (line.StartsWith("warning")) { warnings = warnings + 1; }
+        If (line.StartsWith("Warning")) { warnings = warnings + 1; }
     }
     If (showTime && !quiet) {
-        Say("{muted}compile{/}  {accent}" + compileTime.ToString() + " ms{/}  {muted}errors{/} {error}" + result.Errors.ToString() + "{/}  {muted}warnings{/} {warning}" + warnings.ToString() + "{/}", useColor);
+        Say("{muted}Compile{/}  {accent}" + compileTime.ToString() + " ms{/}  {muted}Errors{/} {error}" + result.Errors.ToString() + "{/}  {muted}Warnings{/} {warning}" + warnings.ToString() + "{/}", useColor);
     }
     If (checkOnly) {
         If (!result.Succeeded) { Return FinishShown(ExitCode.ErrorExecution, "Check failed.", useColor); }
@@ -2509,12 +2509,12 @@ Explain {
     Int exitCode = interpreter.Execute(result.Module, programArguments);
     Int liveAfter = LiveObjects();
     If (liveAfter > liveBefore + 8192) {
-        Say("{warning}leak{/}  " + (liveAfter - liveBefore).ToString() + " objects are still live after the run. Truncate the list or call Memory.Free. There is no garbage collector.", useColor);
+        Say("{warning}Leak{/}  " + (liveAfter - liveBefore).ToString() + " objects are still live after the run. Truncate the list or call Memory.Free. There is no garbage collector.", useColor);
     }
     Int runTime = ClockMillis() - runStart;
     For line In interpreter.Lines() { Print(line); }
     For line In interpreter.RuntimeErrors() { Say("{error}" + line + "{/}", useColor); }
-    If (showTime && !quiet) { Say("{muted}run{/}  {accent}" + runTime.ToString() + " ms{/}", useColor); }
+    If (showTime && !quiet) { Say("{muted}Run{/}  {accent}" + runTime.ToString() + " ms{/}", useColor); }
     If (profile) { Say("{debug}statements{/}  " + interpreter.StatementCount().ToString(), useColor); }
     If (coverage) {
         Directory.Create(".robix");
@@ -2557,14 +2557,14 @@ Explain {
             }
             If (lower == ":clearhistory") {
                 history = "";
-                Say("{muted}history cleared{/}", useColor);
+                Say("{muted}History Cleared{/}", useColor);
                 Continue;
             }
             If (lower == ":reset") {
                 kept = "";
                 pending = "";
                 scopeSymbols = "";
-                Say("{muted}reset{/}", useColor);
+                Say("{muted}Reset{/}", useColor);
                 Continue;
             }
             If (lower == ":history") {
@@ -2579,18 +2579,18 @@ Explain {
                     Say("{warning}Replace " + savePath + "? Type yes.{/}", useColor);
                     String answer = Input().ToLower();
                     If (answer != "yes" && answer != "y") {
-                        Say("{muted}save cancelled{/}", useColor);
+                        Say("{muted}Save Cancelled{/}", useColor);
                         Continue;
                     }
                 }
                 Files.WriteText(savePath, SessionProgram(kept, "Session"));
-                Say("{success}saved{/}  " + savePath, useColor);
+                Say("{success}Saved{/}  " + savePath, useColor);
                 Continue;
             }
             If (lower.StartsWith(":load ")) {
                 String loadPath = trimmed.Substring(6);
                 If (!Files.Exists(loadPath)) {
-                    Say("{error}missing{/}  " + loadPath, useColor);
+                    Say("{error}Missing{/}  " + loadPath, useColor);
                     Continue;
                 }
                 RunSource(loadPath, "", False, useColor, True, sessionTime, 0, 0, 0, False, False, False, False, True, 0, False, False);
@@ -2629,7 +2629,7 @@ Explain {
         For item In interpreter.Lines() { Print(item); }
         For item In interpreter.RuntimeErrors() { Say("{error}" + item + "{/}", useColor); }
         Int sessionRun = ClockMillis() - runStart;
-        If (sessionTime) { Say("{muted}run{/}  {accent}" + sessionRun.ToString() + " ms{/}", useColor); }
+        If (sessionTime) { Say("{muted}Run{/}  {accent}" + sessionRun.ToString() + " ms{/}", useColor); }
         If (exitCode == 0 && interpreter.RuntimeErrors().Count() == 0) {
             kept = kept + pending;
             scopeSymbols = interpreter.ScopeText();
@@ -2712,14 +2712,14 @@ Private Function FinishShown(Int code, String reason, Bool useColor) -> Executio
     Bool showCode = ActiveValue("ExitCode", projectText, userText) != "Off";
     Bool showMessage = ActiveValue("ExitMessage", projectText, userText) != "Off";
     String tone = "success";
-    String name = "success";
-    If (code == 1) { tone = "warning"; name = "warning"; }
-    If (code == 2) { tone = "error"; name = "execution error"; }
-    If (code == 3) { tone = "error"; name = "fatal error"; }
-    If (code == 4) { tone = "error"; name = "invalid arguments"; }
-    If (code == 5) { tone = "error"; name = "permission denied"; }
-    If (code == 6) { tone = "error"; name = "resource unavailable"; }
-    If (code > 6 || code < 0) { tone = "error"; name = "custom"; }
+    String name = "Success";
+    If (code == 1) { tone = "warning"; name = "Warning"; }
+    If (code == 2) { tone = "error"; name = "Execution Error"; }
+    If (code == 3) { tone = "error"; name = "Fatal Error"; }
+    If (code == 4) { tone = "error"; name = "Invalid Arguments"; }
+    If (code == 5) { tone = "error"; name = "Permission Denied"; }
+    If (code == 6) { tone = "error"; name = "Resource Unavailable"; }
+    If (code > 6 || code < 0) { tone = "error"; name = "Custom"; }
     If (showCode || showMessage) {
         String line = "";
         If (showCode) { line = "exit " + code.ToString() + "  " + name; }

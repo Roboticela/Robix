@@ -32,27 +32,27 @@ Test Bar {
 }
 
 Test Complete {
-    Constraint: WidgetDesk().Complete("ok") == "done: ok";
+    Constraint: WidgetDesk().Complete("ok") == "Done: ok";
     Processing: WidgetDesk().Complete("ok");
-    Output: "done: ok";
+    Output: "Done: ok";
 }
 
 Test Fail {
-    Constraint: WidgetDesk().Fail("bad") == "failed: bad";
+    Constraint: WidgetDesk().Fail("bad") == "Failed: bad";
     Processing: WidgetDesk().Fail("bad");
-    Output: "failed: bad";
+    Output: "Failed: bad";
 }
 
 Test Succeed {
-    Constraint: WidgetDesk().Succeed("ok") == "done: ok";
+    Constraint: WidgetDesk().Succeed("ok") == "Done: ok";
     Processing: WidgetDesk().Succeed("ok");
-    Output: "done: ok";
+    Output: "Done: ok";
 }
 
 Test Status {
-    Constraint: WidgetDesk().Status() == "idle";
+    Constraint: WidgetDesk().Status() == "Idle";
     Processing: WidgetDesk().Status();
-    Output: "idle";
+    Output: "Idle";
 }
 
 Test AddColumn {

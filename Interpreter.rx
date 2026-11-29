@@ -336,7 +336,7 @@ Public Class Interpreter {
         String companion = sourcePath.Substring(0, sourcePath.Length() - 3) + ".test.rx";
         If (!Files.Exists(companion)) {
             If (reportMissing) {
-                errors.Add("error RX120 " + sourcePath + " requires " + companion + ".");
+                errors.Add("Error RX120 " + sourcePath + " requires " + companion + ".");
             }
             Return errors;
         }
@@ -503,11 +503,11 @@ Public Class Interpreter {
         If (This.runtimeErrors.Count() > 0) {
             String message = This.runtimeErrors[0];
             This.PopScope();
-            Return "error RX121 Test " + test.Name + " failed. " + message;
+            Return "Error RX121 Test " + test.Name + " failed. " + message;
         }
         If (test.Left != Null && !This.IsTruthy(This.Evaluate(test.Left))) {
             This.PopScope();
-            Return "error RX121 Test " + test.Name + " failed. Constraint was false.";
+            Return "Error RX121 Test " + test.Name + " failed. Constraint was false.";
         }
         Value processing = This.MakeVoid();
         Bool hasProcessing = test.Right != Null;
@@ -518,7 +518,7 @@ Public Class Interpreter {
         If (This.runtimeErrors.Count() > 0) {
             String message = This.runtimeErrors[0];
             This.PopScope();
-            Return "error RX121 Test " + test.Name + " failed. " + message;
+            Return "Error RX121 Test " + test.Name + " failed. " + message;
         }
         Bool hasCheck = False;
         For child In test.Children {
@@ -526,7 +526,7 @@ Public Class Interpreter {
         }
         If (!test.FlagA && !hasOutput && !hasCheck) {
             This.PopScope();
-            Return "error RX121 Test " + This.TestTitle(test) + " must declare Output.";
+            Return "Error RX121 Test " + This.TestTitle(test) + " must declare Output.";
         }
         Bool expectFailure = This.ExpectsFailure(test);
         Value actual = This.MakeVoid();
@@ -536,7 +536,7 @@ Public Class Interpreter {
             AstNode? function = This.FindTestFunction(test.Suffix, test.Name);
             If (function == Null) {
                 This.PopScope();
-                Return "error RX121 Test " + This.TestTitle(test) + " failed. The function is not defined.";
+                Return "Error RX121 Test " + This.TestTitle(test) + " failed. The function is not defined.";
             }
             Var arguments = List<Value>();
             For parameter In function.Parameters {
@@ -553,27 +553,27 @@ Public Class Interpreter {
             If (This.runtimeErrors.Count() > 0 && !expectFailure) {
                 String message = This.runtimeErrors[0];
                 This.PopScope();
-                Return "error RX121 Test " + This.TestTitle(test) + " failed. " + message;
+                Return "Error RX121 Test " + This.TestTitle(test) + " failed. " + message;
             }
             If (This.runtimeErrors.Count() == 0 && expectFailure) {
                 This.PopScope();
-                Return "error RX121 Test " + This.TestTitle(test) + " failed. The call was expected to fail.";
+                Return "Error RX121 Test " + This.TestTitle(test) + " failed. The call was expected to fail.";
             }
             This.runtimeErrors = List<String>();
             If (!expectFailure) {
                 This.Define("Result", actual);
                 If (hasOutput && !This.Same(actual, expected)) {
                     This.PopScope();
-                    Return "error RX121 Test " + This.TestTitle(test) + " failed. Output expected " + This.Display(expected) + " but the function returned " + This.Display(actual) + ".";
+                    Return "Error RX121 Test " + This.TestTitle(test) + " failed. Output expected " + This.Display(expected) + " but the function returned " + This.Display(actual) + ".";
                 }
                 If (hasProcessing && !This.Same(actual, processing)) {
                     This.PopScope();
-                    Return "error RX121 Test " + This.TestTitle(test) + " failed. Processing expected " + This.Display(processing) + " but the function returned " + This.Display(actual) + ".";
+                    Return "Error RX121 Test " + This.TestTitle(test) + " failed. Processing expected " + This.Display(processing) + " but the function returned " + This.Display(actual) + ".";
                 }
             }
         } Else If (hasProcessing && hasOutput && !This.Same(processing, expected)) {
             This.PopScope();
-            Return "error RX121 Test " + This.TestTitle(test) + " failed. Processing returned <<" + This.Display(processing) + ">>.";
+            Return "Error RX121 Test " + This.TestTitle(test) + " failed. Processing returned <<" + This.Display(processing) + ">>.";
         }
         String checkFailure = This.RunChecks(test, actual, called);
         This.PopScope();
@@ -609,58 +609,58 @@ Public Class Interpreter {
         If (check.Left != Null) { left = This.Evaluate(check.Left); }
         If (check.Right != Null) { right = This.Evaluate(check.Right); }
         If (This.runtimeErrors.Count() > 0) {
-            Return "error RX121 Test " + This.TestTitle(test) + " failed. " + This.runtimeErrors[0];
+            Return "Error RX121 Test " + This.TestTitle(test) + " failed. " + This.runtimeErrors[0];
         }
         String label = check.Name;
         If ((label == "Assert" || label == "True") && !This.IsTruthy(left)) {
-            Return "error RX121 Test " + This.TestTitle(test) + " failed. " + label + " was false.";
+            Return "Error RX121 Test " + This.TestTitle(test) + " failed. " + label + " was false.";
         }
         If (label == "False" && This.IsTruthy(left)) {
-            Return "error RX121 Test " + This.TestTitle(test) + " failed. False was true.";
+            Return "Error RX121 Test " + This.TestTitle(test) + " failed. False was true.";
         }
         If (label == "Equal" && !This.Same(left, right)) {
-            Return "error RX121 Test " + This.TestTitle(test) + " failed. Equal expected " + This.Display(right) + " but got " + This.Display(left) + ".";
+            Return "Error RX121 Test " + This.TestTitle(test) + " failed. Equal expected " + This.Display(right) + " but got " + This.Display(left) + ".";
         }
         If (label == "NotEqual" && This.Same(left, right)) {
-            Return "error RX121 Test " + This.TestTitle(test) + " failed. NotEqual got " + This.Display(left) + ".";
+            Return "Error RX121 Test " + This.TestTitle(test) + " failed. NotEqual got " + This.Display(left) + ".";
         }
         If (label == "Greater" && This.CompareValues(left, right) <= 0) {
-            Return "error RX121 Test " + This.TestTitle(test) + " failed. Greater expected " + This.Display(left) + " > " + This.Display(right) + ".";
+            Return "Error RX121 Test " + This.TestTitle(test) + " failed. Greater expected " + This.Display(left) + " > " + This.Display(right) + ".";
         }
         If (label == "Less" && This.CompareValues(left, right) >= 0) {
-            Return "error RX121 Test " + This.TestTitle(test) + " failed. Less expected " + This.Display(left) + " < " + This.Display(right) + ".";
+            Return "Error RX121 Test " + This.TestTitle(test) + " failed. Less expected " + This.Display(left) + " < " + This.Display(right) + ".";
         }
         If (label == "GreaterEqual" && This.CompareValues(left, right) < 0) {
-            Return "error RX121 Test " + This.TestTitle(test) + " failed. GreaterEqual expected " + This.Display(left) + " >= " + This.Display(right) + ".";
+            Return "Error RX121 Test " + This.TestTitle(test) + " failed. GreaterEqual expected " + This.Display(left) + " >= " + This.Display(right) + ".";
         }
         If (label == "LessEqual" && This.CompareValues(left, right) > 0) {
-            Return "error RX121 Test " + This.TestTitle(test) + " failed. LessEqual expected " + This.Display(left) + " <= " + This.Display(right) + ".";
+            Return "Error RX121 Test " + This.TestTitle(test) + " failed. LessEqual expected " + This.Display(left) + " <= " + This.Display(right) + ".";
         }
         If (label == "Contains" && !left.Text.Contains(right.Text)) {
-            Return "error RX121 Test " + This.TestTitle(test) + " failed. Contains expected " + This.Display(right) + " in " + This.Display(left) + ".";
+            Return "Error RX121 Test " + This.TestTitle(test) + " failed. Contains expected " + This.Display(right) + " in " + This.Display(left) + ".";
         }
         If (label == "Expect") {
             If (!called) {
-                Return "error RX121 Test " + This.TestTitle(test) + " failed. Expect needs Input so the function is called.";
+                Return "Error RX121 Test " + This.TestTitle(test) + " failed. Expect needs Input so the function is called.";
             }
             If (!This.Same(actual, left)) {
-                Return "error RX121 Test " + This.TestTitle(test) + " failed. Expect expected " + This.Display(left) + " but the function returned " + This.Display(actual) + ".";
+                Return "Error RX121 Test " + This.TestTitle(test) + " failed. Expect expected " + This.Display(left) + " but the function returned " + This.Display(actual) + ".";
             }
         }
         If (label == "Empty" && !This.IsEmptyValue(left)) {
-            Return "error RX121 Test " + This.TestTitle(test) + " failed. Empty was not empty.";
+            Return "Error RX121 Test " + This.TestTitle(test) + " failed. Empty was not empty.";
         }
         If (label == "NotEmpty" && This.IsEmptyValue(left)) {
-            Return "error RX121 Test " + This.TestTitle(test) + " failed. NotEmpty was empty.";
+            Return "Error RX121 Test " + This.TestTitle(test) + " failed. NotEmpty was empty.";
         }
         If (label == "Null" && left.Kind != ValueKind.Null) {
-            Return "error RX121 Test " + This.TestTitle(test) + " failed. Null got " + This.Display(left) + ".";
+            Return "Error RX121 Test " + This.TestTitle(test) + " failed. Null got " + This.Display(left) + ".";
         }
         If (label == "NotNull" && left.Kind == ValueKind.Null) {
-            Return "error RX121 Test " + This.TestTitle(test) + " failed. NotNull got Null.";
+            Return "Error RX121 Test " + This.TestTitle(test) + " failed. NotNull got Null.";
         }
         If (label == "Show") {
-            Return "error RX121 Test " + This.TestTitle(test) + " failed. show => " + This.Describe(actual);
+            Return "Error RX121 Test " + This.TestTitle(test) + " failed. show => " + This.Describe(actual);
         }
         Return "";
     }

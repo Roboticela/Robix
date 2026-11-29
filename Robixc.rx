@@ -101,8 +101,8 @@ Explain {
     }
     String output = PlannedOutput(stem, target, requested, mode);
     If (kind == "info") {
-        Print("{blue}target{/}  " + target);
-        Print("{blue}output{/}  " + output);
+        Print("{blue}Target{/}  " + target);
+        Print("{blue}Output{/}  " + output);
         Return FinishRun(ExitCode.Success, "Build information printed.");
     }
     If (kind == "cache") {
@@ -796,7 +796,7 @@ Explain {
         NoteCache("hit");
         Print("{info}Tests Skipped - No Relevant Changes{/}");
         Print("Skipped");
-        Print("{blue}skipped{/}  {bold}" + outputPath + "{/}");
+        Print("{blue}Skipped{/}  {bold}" + outputPath + "{/}");
         Return FinishRun(ExitCode.Success, "Skipped " + outputPath + ".");
     }
     NoteCache("miss");
@@ -807,10 +807,10 @@ Explain {
     Int warnings = 0;
     For line In compiler.DiagnosticsOf(result) {
         Print(PaintLine(line));
-        If (line.StartsWith("warning")) { warnings = warnings + 1; }
+        If (line.StartsWith("Warning")) { warnings = warnings + 1; }
     }
     If (!result.Succeeded) {
-        Print("{error}failed{/}");
+        Print("{error}Failed{/}");
         Return FinishRun(ExitCode.ErrorExecution, "Compilation failed.");
     }
     If (skipTests) {
@@ -819,7 +819,7 @@ Explain {
         Interpreter tester = Interpreter();
         For line In tester.RequireTests(sourcePath, result.Module) {
             Print(PaintLine(line));
-            Print("{error}failed{/}");
+            Print("{error}Failed{/}");
             Return FinishRun(ExitCode.ErrorExecution, "Compilation failed.");
         }
     }
@@ -830,7 +830,7 @@ Explain {
     }
     If (analyze) {
         Int elapsed = ClockMillis() - compileStart;
-        Print("{muted}compile{/}  {blue}" + elapsed.ToString() + " ms{/}  {muted}warnings{/} " + warnings.ToString());
+        Print("{muted}Compile{/}  {blue}" + elapsed.ToString() + " ms{/}  {muted}Warnings{/} " + warnings.ToString());
         Print("{info}checker and optimizer{/}  findings are printed above");
         Return FinishRun(ExitCode.Success, "Analysis finished.");
     }
@@ -840,7 +840,7 @@ Explain {
         Files.WriteText(cache, current);
         PlaceBuildTree(outputPath, rxir, DeclarationLines(source, "Import "), DeclarationLines(source, "Function "), writeSymbols);
         Print(status);
-        Print("{success}compiled{/}  {bold}" + outputPath + "{/}");
+        Print("{success}Compiled{/}  {bold}" + outputPath + "{/}");
         Return FinishRun(ExitCode.Success, "Wrote " + outputPath + ".");
     }
     RxAssembler assemblerTool = RxAssembler();
@@ -854,16 +854,16 @@ Explain {
         Files.WriteText(cache, current);
         PlaceBuildTree(outputPath, rxasm, DeclarationLines(source, "Import "), DeclarationLines(source, "Function "), writeSymbols);
         Print(status);
-        Print("{success}compiled{/}  {bold}" + outputPath + "{/}");
+        Print("{success}Compiled{/}  {bold}" + outputPath + "{/}");
         Return FinishRun(ExitCode.Success, "Wrote " + outputPath + ".");
     }
     If (rxasm.IndexOf("; skip") >= 0) {
-        Print("{error}failed{/}");
+        Print("{error}Failed{/}");
         Return FinishRun(ExitCode.ErrorExecution, "The assembler does not encode this program yet.");
     }
     List<Int> code = assemblerTool.Assemble(rxasm);
     If (code.Count() == 0) {
-        Print("{error}failed{/}");
+        Print("{error}Failed{/}");
         Return FinishRun(ExitCode.ErrorExecution, "Assembly failed.");
     }
     If (assembler == "windows-x64") {
@@ -887,10 +887,10 @@ Explain {
     }
     Print(status);
     Print("Linked");
-    Print("{success}compiled{/}  {bold}" + outputPath + "{/}");
+    Print("{success}Compiled{/}  {bold}" + outputPath + "{/}");
     If (showStats || profileBuild) {
         Int elapsed = ClockMillis() - compileStart;
-        Print("{muted}compile{/}  {blue}" + elapsed.ToString() + " ms{/}  {muted}warnings{/} " + warnings.ToString());
+        Print("{muted}Compile{/}  {blue}" + elapsed.ToString() + " ms{/}  {muted}Warnings{/} " + warnings.ToString());
     }
     Return FinishRun(ExitCode.Success, "Wrote " + outputPath + ".");
 }
@@ -972,14 +972,14 @@ Private Function EnsureFolder(String outputPath) -> Void {
 
 Private Function FinishRun(Int code, String reason) -> ExecutionResult {
     String tone = "success";
-    String name = "success";
-    If (code == 1) { tone = "warning"; name = "warning"; }
-    If (code == 2) { tone = "error"; name = "execution error"; }
-    If (code == 3) { tone = "error"; name = "fatal error"; }
-    If (code == 4) { tone = "error"; name = "invalid arguments"; }
-    If (code == 5) { tone = "error"; name = "permission denied"; }
-    If (code == 6) { tone = "error"; name = "resource unavailable"; }
-    If (code > 6 || code < 0) { tone = "error"; name = "custom"; }
+    String name = "Success";
+    If (code == 1) { tone = "warning"; name = "Warning"; }
+    If (code == 2) { tone = "error"; name = "Execution Error"; }
+    If (code == 3) { tone = "error"; name = "Fatal Error"; }
+    If (code == 4) { tone = "error"; name = "Invalid Arguments"; }
+    If (code == 5) { tone = "error"; name = "Permission Denied"; }
+    If (code == 6) { tone = "error"; name = "Resource Unavailable"; }
+    If (code > 6 || code < 0) { tone = "error"; name = "Custom"; }
     Print("{muted}--------------------------------{/}");
     Print("{" + tone + "}exit " + code.ToString() + "{/}  {" + tone + "}" + name + "{/}  " + reason);
     Return ExecutionResult(code, reason);

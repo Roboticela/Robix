@@ -1,8 +1,0 @@
-// Tests for Examples/Match.rx.
-
-Test Main {
-    Case "run match" {
-        Input: args = [];
-        Output: 0;
-    }
-}

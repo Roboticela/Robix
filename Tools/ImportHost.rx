@@ -146,7 +146,7 @@ Class ImportHost {
                 If (previous != "." && !This.IsBinder(previous) && catalog.Contains(";" + token + "|") && !declared.Contains(";" + token + ";") && !reported.Contains(";" + token + ";")) {
                     String packageName = This.CatalogPackage(catalog, token);
                     If (packageName != "" && !imported.Contains(";" + packageName + ";")) {
-                        errors = errors + "error RX171 " + line.ToString() + ":" + nameColumn.ToString() + " '" + token + "' belongs to " + packageName + ". expected Import " + packageName + ", actual no import correction: Import " + packageName + " before using it.\n";
+                        errors = errors + "Error RX171 " + line.ToString() + ":" + nameColumn.ToString() + " '" + token + "' belongs to " + packageName + ". expected Import " + packageName + ", actual no import correction: Import " + packageName + " before using it.\n";
                         reported = reported + token + ";";
                     }
                 }

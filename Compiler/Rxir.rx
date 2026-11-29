@@ -465,7 +465,16 @@ Public Class RxProgram {
         Return "i64";
     }
 
-    Private Extern Function JoinText(List<String> lines) -> String;
+    Private Function JoinText(List<String> lines) -> String {
+        String text = "";
+        Int index = 0;
+        While (index < lines.Count()) {
+            If (index > 0) { text = text + "\n"; }
+            text = text + lines[index];
+            index = index + 1;
+        }
+        Return text;
+    }
 
     Private Function JoinLines() -> String {
         Return JoinText(This.Lines);

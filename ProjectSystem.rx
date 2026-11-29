@@ -413,7 +413,7 @@ Public Class ProjectEngine {
     }
 
     Private Function PrintHelp() -> Void {
-        Print("{accent}robix{/} {muted}commands{/}");
+        Print("{accent}robix{/} {muted}Commands{/}");
         Print("{accent}robix{/}                  {muted}Start the REPL{/}");
         Print("{accent}robix Build{/}            {muted}Run the project Build task{/}");
         Print("{blue}robixc Build{/}           {muted}Compile a native binary{/}");
@@ -607,7 +607,7 @@ Public Class ProjectEngine {
         String entry = This.EntryFile(project, files);
         If (This.Parallel && !This.DryRun && !This.WarningsAsErrors && files.Count() > 1) {
             Bool together = This.CompileParallel(project, files, entry);
-            Print("{success}compiled{/}  {accent}" + This.CompiledCount.ToString() + "{/} {muted}file(s), skipped{/} {accent}" + This.SkippedCount.ToString() + "{/} {muted}unchanged{/}");
+            Print("{success}Compiled{/}  {accent}" + This.CompiledCount.ToString() + "{/} {muted}file(s), Skipped{/} {accent}" + This.SkippedCount.ToString() + "{/} {muted}Unchanged{/}");
             If (together) { Directory.Delete(This.IntermediateDirectory(project)); }
             Return together;
         }
@@ -619,8 +619,8 @@ Public Class ProjectEngine {
             CompileResult result = compiler.CompileSource(Files.ReadText(full), relative, False);
             Bool failed = !result.Succeeded;
             For line In compiler.DiagnosticsOf(result) {
-                If (This.WarningsAsErrors && line.StartsWith("warning")) { failed = True; }
-                If (This.Verbose || line.StartsWith("error") || (This.WarningsAsErrors && line.StartsWith("warning"))) {
+                If (This.WarningsAsErrors && line.StartsWith("Warning")) { failed = True; }
+                If (This.Verbose || line.StartsWith("Error") || (This.WarningsAsErrors && line.StartsWith("Warning"))) {
                     Print("{muted}" + relative + "{/} {text}:{/} " + PaintLine(line));
                 }
             }
@@ -628,7 +628,7 @@ Public Class ProjectEngine {
                 This.Diagnostics.Add(relative + " failed to compile.");
                 ok = False;
             } Else {
-                Print("{info}checking{/}  {bold}" + relative + "{/}");
+                Print("{info}Checking{/}  {bold}" + relative + "{/}");
                 DiagnosticBag coverage = DiagnosticBag();
                 compiler.RequireFunctionTests(full, result.Module, coverage);
                 For item In coverage.All() {
@@ -658,7 +658,7 @@ Public Class ProjectEngine {
             If (!This.CompileOne(project, names[index], isEntry)) { ok = False; }
             index = index + 1;
         }
-        Print("{success}compiled{/}  {accent}" + This.CompiledCount.ToString() + "{/} {muted}file(s), skipped{/} {accent}" + This.SkippedCount.ToString() + "{/} {muted}unchanged{/}");
+        Print("{success}Compiled{/}  {accent}" + This.CompiledCount.ToString() + "{/} {muted}file(s), Skipped{/} {accent}" + This.SkippedCount.ToString() + "{/} {muted}Unchanged{/}");
         If (ok && !This.DryRun) {
             Directory.Delete(This.IntermediateDirectory(project));
         }
@@ -670,7 +670,7 @@ Public Class ProjectEngine {
         For relative In Directory.Files(This.ProjectDirectory) {
             If (This.IsCompilerSource(relative)) { files.Add(relative); }
         }
-        Print("{muted}self{/}  {accent}" + files.Count().ToString() + "{/} {muted}compiler sources{/}");
+        Print("{muted}Self{/}  {accent}" + files.Count().ToString() + "{/} {muted}compiler sources{/}");
         Bool interpreter = This.SelfImage(project, files, "Robixc.rx", "Build/Self/Robix.app");
         Bool compiler = This.SelfImage(project, files, "Robix.rx", "Build/Self/Robixc.app");
         Return interpreter && compiler;
@@ -708,7 +708,7 @@ Public Class ProjectEngine {
         Int rx173 = 0;
         Int shown = 0;
         For line In compiler.DiagnosticsOf(result) {
-            If (line.StartsWith("error")) {
+            If (line.StartsWith("Error")) {
                 errors = errors + 1;
                 If (line.Contains("RX103")) { rx103 = rx103 + 1; }
                 If (line.Contains("RX110")) { rx110 = rx110 + 1; }
@@ -718,9 +718,9 @@ Public Class ProjectEngine {
                     shown = shown + 1;
                 }
             }
-            If (line.StartsWith("warning")) { warnings = warnings + 1; }
+            If (line.StartsWith("Warning")) { warnings = warnings + 1; }
         }
-        Print("{error}" + errors.ToString() + "{/} {muted}errors{/}  {warning}" + warnings.ToString() + "{/} {muted}warnings{/}  {muted}RX103{/} " + rx103.ToString() + "  {muted}RX110{/} " + rx110.ToString() + "  {muted}RX173{/} " + rx173.ToString());
+        Print("{error}" + errors.ToString() + "{/} {muted}Errors{/}  {warning}" + warnings.ToString() + "{/} {muted}Warnings{/}  {muted}RX103{/} " + rx103.ToString() + "  {muted}RX110{/} " + rx110.ToString() + "  {muted}RX173{/} " + rx173.ToString());
         If (result.Rxir == "") {
             This.Diagnostics.Add(output + " failed to compile.");
             Return False;
@@ -756,7 +756,7 @@ Public Class ProjectEngine {
         Directory.Create("Build/Self");
         ElfImage elf = ElfImage();
         Files.WriteBytes(output, elf.Wrap(code));
-        Print("{success}wrote{/}  {bold}" + output + "{/}");
+        Print("{success}Wrote{/}  {bold}" + output + "{/}");
         Return True;
     }
 
@@ -998,7 +998,7 @@ Public Class ProjectEngine {
                 }
             }
         }
-        Print("{success}cleaned{/}  {muted}" + directory + "{/}");
+        Print("{success}Cleaned{/}  {muted}" + directory + "{/}");
         Return True;
     }
 
@@ -1094,7 +1094,7 @@ Public Class ProjectEngine {
             String key = source + "\n" + companion + "\n" + ImportBundle(source) + "\n" + This.SourceText + "\n0.0.48\n" + This.Configuration + "\n" + This.Filter + "\n" + This.TestTarget;
             String hash = This.Fingerprint(key);
             If (!This.NoCache && This.Cached(relative) == hash && hash != "") {
-                Print("{muted}skipped{/}  {text}no relevant changes{/}");
+                Print("{muted}Skipped{/}  {text}no relevant changes{/}");
                 This.ShowFile(True, relative);
                 report = report + This.ResultMark(True) + relative + "\n";
                 passed = passed + 1;
@@ -1133,7 +1133,7 @@ Public Class ProjectEngine {
                 Directory.Create(".robix/snapshots");
                 Files.WriteText(snapPath, shown);
             } Else If (Files.Exists(snapPath) && Files.ReadText(snapPath) != shown) {
-                Print("{warning}snapshot differs{/}  " + snapPath);
+                Print("{warning}Snapshot Differs{/}  " + snapPath);
                 This.Diagnostics.Add("The output snapshot differs. Run Robix Test --UpdateSnapshots to accept it.");
                 errors.Add("snapshot");
             }
@@ -1153,7 +1153,7 @@ Public Class ProjectEngine {
             This.Diagnostics.Add("No test matched '" + This.TestTarget + "'.");
             failed = failed + 1;
         }
-        Print("{success}passed{/} {accent}" + passed.ToString() + "{/}  {error}failed{/} {accent}" + failed.ToString() + "{/}");
+        Print("{success}Passed{/} {accent}" + passed.ToString() + "{/}  {error}Failed{/} {accent}" + failed.ToString() + "{/}");
         If (This.WriteReport) {
             Directory.Create(".robix");
             Files.WriteText(".robix/test-report.txt", report);
@@ -1189,7 +1189,7 @@ Public Class ProjectEngine {
                 failed = failed + 1;
             }
         }
-        Print("{success}passed{/} {accent}" + passed.ToString() + "{/}  {error}failed{/} {accent}" + failed.ToString() + "{/}");
+        Print("{success}Passed{/} {accent}" + passed.ToString() + "{/}  {error}Failed{/} {accent}" + failed.ToString() + "{/}");
         Return failed == 0;
     }
 
@@ -1218,8 +1218,8 @@ Public Class ProjectEngine {
     }
 
     Private Function ShowFile(Bool passed, String relative) -> Void {
-        If (passed) { Print("{success}ok{/} {bold}" + relative + "{/}"); }
-        Else { Print("{error}fail{/} {bold}" + relative + "{/}"); }
+        If (passed) { Print("{success}Ok{/} {bold}" + relative + "{/}"); }
+        Else { Print("{error}Fail{/} {bold}" + relative + "{/}"); }
     }
 
     Private Function ResultMark(Bool passed) -> String {
@@ -1237,8 +1237,8 @@ Public Class ProjectEngine {
         Bool marks = False;
         If (mode == "On") { marks = True; }
         If (mode == "Automatic" && UnicodeTerminal()) { marks = True; }
-        If (passed && marks) { Return "ok "; }
-        If (!passed && marks) { Return "fail "; }
+        If (passed && marks) { Return "Ok "; }
+        If (!passed && marks) { Return "Fail "; }
         If (passed) { Return "Passed "; }
         Return "Failed ";
     }
@@ -1276,7 +1276,7 @@ Public Class ProjectEngine {
         }
         Directory.Create(directory);
         Files.WriteText(manifest, text);
-        Print("{success}packaged{/}  {muted}" + manifest + "{/}");
+        Print("{success}Packaged{/}  {muted}" + manifest + "{/}");
         Return True;
     }
 
@@ -1391,14 +1391,14 @@ Public Class ProjectEngine {
 
     Private Function Report(Int code, String reason) -> ExecutionResult {
         String tone = "success";
-        String name = "success";
-        If (code == 1) { tone = "warning"; name = "warning"; }
-        If (code == 2) { tone = "error"; name = "execution error"; }
-        If (code == 3) { tone = "error"; name = "fatal error"; }
-        If (code == 4) { tone = "error"; name = "invalid arguments"; }
-        If (code == 5) { tone = "error"; name = "permission denied"; }
-        If (code == 6) { tone = "error"; name = "resource unavailable"; }
-        If (code > 6 || code < 0) { tone = "error"; name = "custom"; }
+        String name = "Success";
+        If (code == 1) { tone = "warning"; name = "Warning"; }
+        If (code == 2) { tone = "error"; name = "Execution Error"; }
+        If (code == 3) { tone = "error"; name = "Fatal Error"; }
+        If (code == 4) { tone = "error"; name = "Invalid Arguments"; }
+        If (code == 5) { tone = "error"; name = "Permission Denied"; }
+        If (code == 6) { tone = "error"; name = "Resource Unavailable"; }
+        If (code > 6 || code < 0) { tone = "error"; name = "Custom"; }
         Int elapsed = ClockMillis() - This.Started;
         Print("{muted}--------------------------------{/}");
         Print("{" + tone + "}exit " + code.ToString() + "{/}  {" + tone + "}" + name + "{/}  " + reason + "  {accent}" + elapsed.ToString() + " ms{/}");

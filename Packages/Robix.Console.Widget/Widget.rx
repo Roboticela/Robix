@@ -26,7 +26,7 @@ Class WidgetDesk {
         value = 0;
         total = 0;
         state = 0;
-        status = "idle";
+        status = "Idle";
         leftHeader = "";
         rightHeader = "";
         leftCells = ["", "", "", "", "", "", "", ""];
@@ -47,7 +47,7 @@ Class WidgetDesk {
         total = amount;
         value = 0;
         state = 1;
-        status = "running";
+        status = "Running";
         Return 1;
     }
 
@@ -101,7 +101,7 @@ Class WidgetDesk {
         Output: "The status line.";
     } {
         state = 2;
-        status = "done: " + message;
+        status = "Done: " + message;
         If (total > 0) { value = total; }
         Return status;
     }
@@ -114,7 +114,7 @@ Class WidgetDesk {
         Output: "The status line.";
     } {
         state = 3;
-        status = "failed: " + message;
+        status = "Failed: " + message;
         Return status;
     }
 

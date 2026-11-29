@@ -1427,7 +1427,16 @@ Public Class RxAssembler {
         Return text;
     }
 
-    Private Extern Function JoinLines(List<String> lines) -> String;
+    Private Function JoinLines(List<String> lines) -> String {
+        String text = "";
+        Int index = 0;
+        While (index < lines.Count()) {
+            If (index > 0) { text = text + "\n"; }
+            text = text + lines[index];
+            index = index + 1;
+        }
+        Return text;
+    }
 
     Private Function Join(List<String> lines) -> String {
         Return JoinLines(lines);

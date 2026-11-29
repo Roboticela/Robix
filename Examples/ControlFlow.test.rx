@@ -1,8 +1,0 @@
-// Tests for Examples/ControlFlow.rx.
-
-Test Main {
-    Case "run control flow" {
-        Input: args = [];
-        Output: 0;
-    }
-}

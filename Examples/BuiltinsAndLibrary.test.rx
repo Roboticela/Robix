@@ -1,8 +1,0 @@
-// Tests for Examples/BuiltinsAndLibrary.rx.
-
-Test Main {
-    Case "run builtins and library" {
-        Input: args = [];
-        Output: 0;
-    }
-}

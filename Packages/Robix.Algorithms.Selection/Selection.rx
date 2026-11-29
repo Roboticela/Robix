@@ -334,7 +334,7 @@ Class SelectionDesk {
     Public Function TopKBy(Int k, Int selector) -> Int
     Explain {
         Description: "Sum the k extreme samples under a selector.";
-        Input: k = "1 through 8."; selector = "0 sums the largest and 1 sums the smallest.";
+        Input: k = "1 through 8.", selector = "0 sums the largest and 1 sums the smallest.";
         Processing: "Sort, then add the chosen end.";
         Output: "The sum, or 0 when the arguments are rejected.";
     } {

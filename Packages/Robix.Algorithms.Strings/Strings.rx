@@ -25,7 +25,7 @@ Class StringDesk {
     Public Function FindSubstring(String text, String pattern) -> Int
     Explain {
         Description: "Find the first byte index of a pattern.";
-        Input: text = "Text of at most six letters."; pattern = "Pattern.";
+        Input: text = "Text of at most six letters.", pattern = "Pattern.";
         Processing: "Scan every alignment.";
         Output: "The index, or -1 when the pattern is absent.";
     } {
@@ -35,7 +35,7 @@ Class StringDesk {
     Public Function FindAllSubstrings(String text, String pattern) -> Int
     Explain {
         Description: "Count overlapping pattern hits.";
-        Input: text = "Text."; pattern = "Pattern.";
+        Input: text = "Text.", pattern = "Pattern.";
         Processing: "Advance one byte after each check.";
         Output: "The count.";
     } {
@@ -45,7 +45,7 @@ Class StringDesk {
     Public Function ContainsSubstring(String text, String pattern) -> Int
     Explain {
         Description: "Report whether the pattern occurs.";
-        Input: text = "Text."; pattern = "Pattern.";
+        Input: text = "Text.", pattern = "Pattern.";
         Processing: "Search for the first hit.";
         Output: "1 when it occurs, otherwise 0.";
     } {
@@ -56,7 +56,7 @@ Class StringDesk {
     Public Function StartsWith(String text, String prefix) -> Int
     Explain {
         Description: "Report whether the text starts with the prefix.";
-        Input: text = "Text."; prefix = "Prefix.";
+        Input: text = "Text.", prefix = "Prefix.";
         Processing: "Compare the opening bytes.";
         Output: "1 when they match, otherwise 0.";
     } {
@@ -68,7 +68,7 @@ Class StringDesk {
     Public Function EndsWith(String text, String suffix) -> Int
     Explain {
         Description: "Report whether the text ends with the suffix.";
-        Input: text = "Text."; suffix = "Suffix.";
+        Input: text = "Text.", suffix = "Suffix.";
         Processing: "Compare the closing bytes.";
         Output: "1 when they match, otherwise 0.";
     } {
@@ -80,7 +80,7 @@ Class StringDesk {
     Public Function CountOccurrences(String text, String pattern) -> Int
     Explain {
         Description: "Count pattern occurrences, including overlaps.";
-        Input: text = "Text."; pattern = "Pattern.";
+        Input: text = "Text.", pattern = "Pattern.";
         Processing: "Check every alignment.";
         Output: "The count.";
     } {
@@ -90,7 +90,7 @@ Class StringDesk {
     Public Function FindFirstOccurrence(String text, String pattern) -> Int
     Explain {
         Description: "Return the first pattern index.";
-        Input: text = "Text."; pattern = "Pattern.";
+        Input: text = "Text.", pattern = "Pattern.";
         Processing: "Scan from the left.";
         Output: "The index, or -1 when the pattern is absent.";
     } {
@@ -100,7 +100,7 @@ Class StringDesk {
     Public Function FindLastOccurrence(String text, String pattern) -> Int
     Explain {
         Description: "Return the last pattern index.";
-        Input: text = "Text."; pattern = "Pattern.";
+        Input: text = "Text.", pattern = "Pattern.";
         Processing: "Keep the rightmost alignment that matches.";
         Output: "The index, or -1 when the pattern is absent.";
     } {
@@ -110,7 +110,7 @@ Class StringDesk {
     Public Function NaiveStringSearch(String text, String pattern) -> Int
     Explain {
         Description: "Find a pattern by checking every alignment.";
-        Input: text = "Text."; pattern = "Pattern.";
+        Input: text = "Text.", pattern = "Pattern.";
         Processing: "Compare bytes from the left of each alignment.";
         Output: "The first index, or -1.";
     } {
@@ -120,7 +120,7 @@ Class StringDesk {
     Public Function KMPSearch(String text, String pattern) -> Int
     Explain {
         Description: "Find a pattern with the Knuth-Morris-Pratt prefix table.";
-        Input: text = "Text of at most six letters."; pattern = "Pattern.";
+        Input: text = "Text of at most six letters.", pattern = "Pattern.";
         Processing: "On a mismatch, resume at the matched border.";
         Output: "The first index, or -1.";
     } {
@@ -170,7 +170,7 @@ Class StringDesk {
     Public Function BoyerMooreSearch(String text, String pattern) -> Int
     Explain {
         Description: "Find a pattern by comparing each alignment from the right.";
-        Input: text = "Text."; pattern = "Pattern.";
+        Input: text = "Text.", pattern = "Pattern.";
         Processing: "Shift one byte after a mismatch. The strings are at most six bytes.";
         Output: "The first index, or -1.";
     } {
@@ -197,7 +197,7 @@ Class StringDesk {
     Public Function RabinKarpSearch(String text, String pattern) -> Int
     Explain {
         Description: "Find a pattern with a base-8 rolling hash.";
-        Input: text = "Text."; pattern = "Pattern.";
+        Input: text = "Text.", pattern = "Pattern.";
         Processing: "A hash hit is checked against the bytes. a is 1 and b is 2.";
         Output: "The first index, or -1.";
     } {
@@ -241,7 +241,7 @@ Class StringDesk {
     Public Function ZAlgorithmSearch(String text, String pattern) -> Int
     Explain {
         Description: "Find a pattern after building the Z-box of the text.";
-        Input: text = "Text."; pattern = "Pattern.";
+        Input: text = "Text.", pattern = "Pattern.";
         Processing: "A prefix match is index 0. Later boxes must cover the pattern.";
         Output: "The first index, or -1.";
     } {
@@ -268,7 +268,7 @@ Class StringDesk {
     Public Function AhoCorasickSearch(String text, String pattern) -> Int
     Explain {
         Description: "Find one pattern with a single-word automaton.";
-        Input: text = "Text."; pattern = "The only pattern.";
+        Input: text = "Text.", pattern = "The only pattern.";
         Processing: "The automaton reports the first byte index.";
         Output: "The first index, or -1.";
     } {
@@ -278,7 +278,7 @@ Class StringDesk {
     Public Function SundaySearch(String text, String pattern) -> Int
     Explain {
         Description: "Find a pattern with Sunday shifts of one byte on this short text.";
-        Input: text = "Text."; pattern = "Pattern.";
+        Input: text = "Text.", pattern = "Pattern.";
         Processing: "Check each alignment from the left.";
         Output: "The first index, or -1.";
     } {
@@ -288,7 +288,7 @@ Class StringDesk {
     Public Function HorspoolSearch(String text, String pattern) -> Int
     Explain {
         Description: "Find a pattern with Horspool shifts of one byte on this short text.";
-        Input: text = "Text."; pattern = "Pattern.";
+        Input: text = "Text.", pattern = "Pattern.";
         Processing: "Compare each alignment from the right.";
         Output: "The first index, or -1.";
     } {
@@ -298,7 +298,7 @@ Class StringDesk {
     Public Function TwoWayStringSearch(String text, String pattern) -> Int
     Explain {
         Description: "Find a pattern with the two-way scan.";
-        Input: text = "Text."; pattern = "Pattern.";
+        Input: text = "Text.", pattern = "Pattern.";
         Processing: "The critical split of a pattern no longer than six bytes still reports the first index.";
         Output: "The first index, or -1.";
     } {
@@ -378,7 +378,7 @@ Class StringDesk {
     Public Function LongestCommonPrefix(String left, String right) -> Int
     Explain {
         Description: "Count the shared opening bytes.";
-        Input: left = "First string."; right = "Second string.";
+        Input: left = "First string.", right = "Second string.";
         Processing: "Stop at the first difference.";
         Output: "The shared length.";
     } {
@@ -388,7 +388,7 @@ Class StringDesk {
     Public Function LongestCommonSuffix(String left, String right) -> Int
     Explain {
         Description: "Count the shared closing bytes.";
-        Input: left = "First string."; right = "Second string.";
+        Input: left = "First string.", right = "Second string.";
         Processing: "Stop at the first difference from the end.";
         Output: "The shared length.";
     } {
@@ -398,7 +398,7 @@ Class StringDesk {
     Public Function LevenshteinDistance(String left, String right) -> Int
     Explain {
         Description: "Return the Levenshtein distance.";
-        Input: left = "First string of at most three letters."; right = "Second string.";
+        Input: left = "First string of at most three letters.", right = "Second string.";
         Processing: "Insert, delete, or substitute one byte at a time.";
         Output: "The distance, or 0 when a string is longer than three.";
     } {
@@ -408,7 +408,7 @@ Class StringDesk {
     Public Function DamerauLevenshteinDistance(String left, String right) -> Int
     Explain {
         Description: "Return the optimal string alignment distance.";
-        Input: left = "First string of at most three letters."; right = "Second string.";
+        Input: left = "First string of at most three letters.", right = "Second string.";
         Processing: "Also allow one adjacent transposition.";
         Output: "The distance, or 0 when a string is longer than three.";
     } {
@@ -418,7 +418,7 @@ Class StringDesk {
     Public Function HammingDistance(String left, String right) -> Int
     Explain {
         Description: "Count differing bytes.";
-        Input: left = "First string."; right = "Second string of the same length.";
+        Input: left = "First string.", right = "Second string of the same length.";
         Processing: "Reject unequal lengths.";
         Output: "The count, or 0 when the lengths differ or exceed six.";
     } {
@@ -439,7 +439,7 @@ Class StringDesk {
     Public Function JaroSimilarity(String left, String right) -> Int
     Explain {
         Description: "Count Jaro character matches.";
-        Input: left = "First string."; right = "Second string.";
+        Input: left = "First string.", right = "Second string.";
         Processing: "The match window is half the longer length, minus one. The ratio is not an integer.";
         Output: "The match count, or 0 when a string is longer than six.";
     } {
@@ -449,7 +449,7 @@ Class StringDesk {
     Public Function JaroWinklerSimilarity(String left, String right) -> Int
     Explain {
         Description: "Add the common prefix length to the Jaro match count.";
-        Input: left = "First string."; right = "Second string.";
+        Input: left = "First string.", right = "Second string.";
         Processing: "The prefix bonus stops at four bytes. The scaled ratio is not an integer.";
         Output: "Matches plus the prefix length.";
     } {
@@ -463,7 +463,7 @@ Class StringDesk {
     Public Function LongestCommonSubsequence(String left, String right) -> Int
     Explain {
         Description: "Return the longest common subsequence length.";
-        Input: left = "First string of at most six letters."; right = "Second string.";
+        Input: left = "First string of at most six letters.", right = "Second string.";
         Processing: "Keep one row of the subsequence table.";
         Output: "The length, or 0 when a string is longer than six.";
     } {
@@ -473,7 +473,7 @@ Class StringDesk {
     Public Function LongestCommonSubstring(String left, String right) -> Int
     Explain {
         Description: "Return the longest contiguous common substring length.";
-        Input: left = "First string of at most six letters."; right = "Second string.";
+        Input: left = "First string of at most six letters.", right = "Second string.";
         Processing: "Reset the row when two bytes differ.";
         Output: "The length, or 0 when a string is longer than six.";
     } {
@@ -483,7 +483,7 @@ Class StringDesk {
     Public Function EditScript(String left, String right) -> Int
     Explain {
         Description: "Return the number of edits in a shortest script.";
-        Input: left = "First string of at most three letters."; right = "Second string.";
+        Input: left = "First string of at most three letters.", right = "Second string.";
         Processing: "The script length is the Levenshtein distance.";
         Output: "The distance.";
     } {
@@ -493,7 +493,7 @@ Class StringDesk {
     Public Function MinimumEditOperations(String left, String right) -> Int
     Explain {
         Description: "Return the minimum number of edit operations.";
-        Input: left = "First string of at most three letters."; right = "Second string.";
+        Input: left = "First string of at most three letters.", right = "Second string.";
         Processing: "Use the Levenshtein distance.";
         Output: "The distance.";
     } {
@@ -627,7 +627,7 @@ Class StringDesk {
     Public Function CheckAnagram(String left, String right) -> Int
     Explain {
         Description: "Report whether two strings are anagrams.";
-        Input: left = "First string."; right = "Second string.";
+        Input: left = "First string.", right = "Second string.";
         Processing: "Sort the letter codes and compare them.";
         Output: "1 when they match, otherwise 0.";
     } {
@@ -637,7 +637,7 @@ Class StringDesk {
     Public Function GroupAnagrams(String left, String right) -> Int
     Explain {
         Description: "Count anagram groups in a pair of strings.";
-        Input: left = "First string."; right = "Second string.";
+        Input: left = "First string.", right = "Second string.";
         Processing: "An anagram pair is one group.";
         Output: "1 when they are anagrams, otherwise 2.";
     } {
@@ -650,7 +650,7 @@ Class StringDesk {
     Public Function MinimumWindowSubstring(String text, String pattern) -> Int
     Explain {
         Description: "Return the shortest window that covers the pattern counts.";
-        Input: text = "Text of at most six letters."; pattern = "Pattern.";
+        Input: text = "Text of at most six letters.", pattern = "Pattern.";
         Processing: "Grow a window until every pattern byte is covered.";
         Output: "The length, or 0 when no window exists.";
     } {
@@ -706,7 +706,7 @@ Class StringDesk {
     Public Function IsRotation(String left, String right) -> Int
     Explain {
         Description: "Report whether one string is a rotation of the other.";
-        Input: left = "First string."; right = "Second string.";
+        Input: left = "First string.", right = "Second string.";
         Processing: "Try every shift.";
         Output: "1 when a shift matches, otherwise 0.";
     } {

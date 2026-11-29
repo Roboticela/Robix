@@ -183,9 +183,9 @@ Explain {
     Processing: "Combine severity, location, code, message, and type context.";
     Output: "A display line.";
 } {
-    String severity = "warning";
+    String severity = "Warning";
     If (item.Severity == DiagnosticSeverity.Error) {
-        severity = "error";
+        severity = "Error";
     }
     String line = severity + " " + item.Code + " " + item.Line.ToString() + ":" + item.Column.ToString() + " " + item.Message;
     If (item.Expected.Length() > 0 || item.Actual.Length() > 0) {
@@ -205,10 +205,11 @@ Explain {
     Output: "The line with color tags.";
 } {
     String tone = "";
-    If (line.StartsWith("error ")) { tone = "error"; }
-    If (line.StartsWith("warning ")) { tone = "warning"; }
+    String label = "";
+    If (line.StartsWith("Error ")) { tone = "error"; label = "Error"; }
+    If (line.StartsWith("Warning ")) { tone = "warning"; label = "Warning"; }
     If (tone == "") { Return line; }
-    String rest = line.Substring(tone.Length() + 1);
+    String rest = line.Substring(label.Length() + 1);
     String code = rest;
     String after = "";
     Int space = rest.IndexOf(" ");
@@ -223,5 +224,5 @@ Explain {
         place = after.Substring(0, space);
         message = after.Substring(space + 1);
     }
-    Return "{" + tone + "}" + tone + "{/} {bold}{" + tone + "}" + code + "{/} {muted}" + place + "{/} {text}" + message + "{/}";
+    Return "{" + tone + "}" + label + "{/} {bold}{" + tone + "}" + code + "{/} {muted}" + place + "{/} {text}" + message + "{/}";
 }

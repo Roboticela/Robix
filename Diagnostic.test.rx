@@ -66,21 +66,21 @@ Test DiagnosticBag.TypeError {
 Test FormatDiagnostic {
     Case "formats warning" {
         Input: item = Diagnostic(Severity: DiagnosticSeverity.Warning, Code: "RX005", Message: "Unused variable", Line: 12, Column: 4, Expected: "", Actual: "", Correction: "");
-        Output: "warning RX005 12:4 Unused variable";
+        Output: "Warning RX005 12:4 Unused variable";
     }
     Case "formats error with expected and actual" {
         Input: item = Diagnostic(Severity: DiagnosticSeverity.Error, Code: "RX010", Message: "Type mismatch", Line: 20, Column: 8, Expected: "Int", Actual: "String", Correction: "ToInt()");
-        Output: "error RX010 20:8 Type mismatch expected Int, actual String correction: ToInt()";
+        Output: "Error RX010 20:8 Type mismatch expected Int, actual String correction: ToInt()";
     }
 }
 
 Test PaintLine {
     Case "colors an error" {
-        Input: line = "error RX173 2:1 Missing description";
-        Output: "{error}error{/} {bold}{error}RX173{/} {muted}2:1{/} {text}Missing description{/}";
+        Input: line = "Error RX173 2:1 Missing description";
+        Output: "{error}Error{/} {bold}{error}RX173{/} {muted}2:1{/} {text}Missing description{/}";
     }
     Case "colors a warning" {
-        Input: line = "warning RX005 12:4 Keyword";
-        Output: "{warning}warning{/} {bold}{warning}RX005{/} {muted}12:4{/} {text}Keyword{/}";
+        Input: line = "Warning RX005 12:4 Keyword";
+        Output: "{warning}Warning{/} {bold}{warning}RX005{/} {muted}12:4{/} {text}Keyword{/}";
     }
 }

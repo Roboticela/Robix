@@ -230,11 +230,11 @@ Test SpanLines {
     }
     Case "mixed" {
         Input: map = "Start|2|6|label\n", start = "Start", end = "4", fileLines = 6;
-        Output: "error A span must use line numbers or labels, not both.";
+        Output: "Error A span must use line numbers or labels, not both.";
     }
     Case "unknown label" {
         Input: map = "", start = "Start", end = "Start", fileLines = 6;
-        Output: "error The source map has no label Start.";
+        Output: "Error The source map has no label Start.";
     }
 }
 
@@ -379,7 +379,7 @@ Test LintText {
 
 Test ExplainCode {
     Case "missing test" {
-        Input: diagnostic = "error RX120 missing";
+        Input: diagnostic = "Error RX120 missing";
         Contains: Result, "companion test";
     }
 }
