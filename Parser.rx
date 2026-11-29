@@ -299,17 +299,19 @@ Public Partial Class Parser {
 
     Private Function ParseLetVar(List<String> modifiers) -> AstNode {
         Token start = This.Advance();
-        Bool mutable = start.Kind == TokenKind.Var;
+        Bool flexible = start.Kind == TokenKind.Var;
         If (This.Check(TokenKind.OpenParen)) {
             AstNode group = This.Make(AstKind.Variable, start);
-            group.FlagA = mutable;
+            group.FlagA = True;
             group.FlagC = True;
             group.Name = "";
+            If (flexible) { group.Modifiers.Add("Var"); } Else { group.Modifiers.Add("Let"); }
             This.Advance();
             While (!This.IsAtEnd() && !This.Check(TokenKind.CloseParen)) {
                 AstNode part = This.Make(AstKind.Variable, This.Peek());
                 part.Name = This.ParseIdentifierText("Expected a name in this binding.");
-                part.FlagA = mutable;
+                part.FlagA = True;
+                If (flexible) { part.Modifiers.Add("Var"); } Else { part.Modifiers.Add("Let"); }
                 group.Children.Add(part);
                 If (!This.Match(TokenKind.Comma)) {
                     Break;
@@ -323,7 +325,8 @@ Public Partial Class Parser {
             Return group;
         }
         AstNode node = This.Make(AstKind.Variable, start);
-        node.FlagA = mutable;
+        node.FlagA = True;
+        If (flexible) { node.Modifiers.Add("Var"); } Else { node.Modifiers.Add("Let"); }
         node.Name = This.ParseIdentifierText("Expected a variable name.");
         If (This.Match(TokenKind.Colon)) {
             node.Type = This.ParseType();
@@ -418,6 +421,9 @@ Public Partial Class Parser {
             extra.FlagA = nodeMutable;
             extra.FlagB = nodeConst;
             extra.Type = extraType;
+            For modifier In node.Modifiers {
+                If (modifier == "Var" || modifier == "Let") { extra.Modifiers.Add(modifier); }
+            }
             extra.Name = This.ParseIdentifierText("Expected another variable name.");
             If (This.Match(TokenKind.Assign)) {
                 extra.Initializer = This.ParseExpression();

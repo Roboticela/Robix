@@ -1,0 +1,19 @@
+Package WordsAndNumbers.Variables;
+
+Import Robix.Core;
+
+Public Function Main() -> ExitCode {
+    Var currentValue = 42;
+    Let fixedNumber: Int = 10;
+    Const Int MAX_ATTEMPTS = 3;
+    String welcomeText = "Hello";
+
+    Print(currentValue);
+    currentValue = "now text";
+    Print(currentValue);
+
+    Print(fixedNumber);
+    Print(welcomeText);
+    Print(MAX_ATTEMPTS);
+    Return ExitCode.Success;
+}

@@ -1600,6 +1600,98 @@ Public Class RxProgram {
         Return This.LowerBody("Main", "Int", block);
     }
 
+    Public Function CoreShape() -> String
+    Explain {
+        Description: "Lower a struct package the way Robix.Core is shaped.";
+        Input: none = "No input";
+        Processing: "A struct constructor stores a field, a function prints, and a break sits outside a loop.";
+        Output: "RXIR for CoreIndex with no note.";
+    } {
+        AstNode fieldType = AstNode();
+        fieldType.Kind = AstKind.Type;
+        fieldType.Name = "Int";
+        AstNode field = AstNode();
+        field.Kind = AstKind.Field;
+        field.Name = "Offset";
+        field.Type = fieldType;
+        AstNode paramType = AstNode();
+        paramType.Kind = AstKind.Type;
+        paramType.Name = "Int";
+        AstNode param = AstNode();
+        param.Kind = AstKind.Parameter;
+        param.Name = "offset";
+        param.Type = paramType;
+        AstNode self = AstNode();
+        self.Kind = AstKind.Name;
+        self.Name = "This";
+        AstNode member = AstNode();
+        member.Kind = AstKind.Member;
+        member.Name = "Offset";
+        member.Left = self;
+        AstNode incoming = AstNode();
+        incoming.Kind = AstKind.Name;
+        incoming.Name = "offset";
+        AstNode assign = AstNode();
+        assign.Kind = AstKind.Assignment;
+        assign.Left = member;
+        assign.Right = incoming;
+        AstNode ctorBody = AstNode();
+        ctorBody.Kind = AstKind.Block;
+        ctorBody.Children.Add(assign);
+        AstNode ctor = AstNode();
+        ctor.Kind = AstKind.Constructor;
+        ctor.Body = ctorBody;
+        ctor.Parameters.Add(param);
+        AstNode message = AstNode();
+        message.Kind = AstKind.StringLiteral;
+        message.Text = "Core";
+        AstNode printName = AstNode();
+        printName.Kind = AstKind.Name;
+        printName.Name = "Print";
+        AstNode print = AstNode();
+        print.Kind = AstKind.Call;
+        print.Left = printName;
+        print.Parameters.Add(message);
+        AstNode shown = AstNode();
+        shown.Kind = AstKind.ExpressionStatement;
+        shown.Left = print;
+        AstNode loose = AstNode();
+        loose.Kind = AstKind.Break;
+        AstNode mapped = AstNode();
+        mapped.Kind = AstKind.MapLiteral;
+        AstNode ret = AstNode();
+        ret.Kind = AstKind.Return;
+        ret.Left = mapped;
+        AstNode fnBody = AstNode();
+        fnBody.Kind = AstKind.Block;
+        fnBody.Children.Add(shown);
+        fnBody.Children.Add(loose);
+        fnBody.Children.Add(ret);
+        AstNode retType = AstNode();
+        retType.Kind = AstKind.Type;
+        retType.Name = "Int";
+        AstNode function = AstNode();
+        function.Kind = AstKind.Function;
+        function.Name = "Show";
+        function.Type = retType;
+        function.Body = fnBody;
+        AstNode shape = AstNode();
+        shape.Kind = AstKind.Class;
+        shape.Text = "Struct";
+        shape.Name = "CoreIndex";
+        shape.Children.Add(field);
+        shape.Children.Add(ctor);
+        shape.Children.Add(function);
+        AstNode packed = AstNode();
+        packed.Kind = AstKind.Package;
+        packed.Name = "Robix.Core";
+        AstNode module = AstNode();
+        module.Kind = AstKind.Module;
+        module.Children.Add(packed);
+        module.Children.Add(shape);
+        Return This.LowerModule(module);
+    }
+
     Private Function SizedFunction(String name, String typeName, String paramName) -> AstNode {
         AstNode typeNode = AstNode();
         typeNode.Kind = AstKind.Type;
@@ -2132,8 +2224,11 @@ Public Class RxProgram {
         If (node.Kind == AstKind.Using || node.Kind == AstKind.Label || node.Kind == AstKind.Goto || node.Kind == AstKind.Asm) { This.LowerGuard(node); Return; }
         If (node.Kind == AstKind.Break) {
             String done = This.LoopLabel("done");
-            If (done == "") { This.AddLine("note break"); }
-            Else {
+            If (done == "") {
+                String next = This.NextBlock();
+                This.AddOp("jump " + next);
+                This.StartBlock(next);
+            } Else {
                 This.AddOp("jump " + done);
                 This.Terminated = True;
             }
@@ -2141,8 +2236,11 @@ Public Class RxProgram {
         }
         If (node.Kind == AstKind.Continue) {
             String head = This.LoopLabel("head");
-            If (head == "") { This.AddLine("note continue"); }
-            Else {
+            If (head == "") {
+                String next = This.NextBlock();
+                This.AddOp("jump " + next);
+                This.StartBlock(next);
+            } Else {
                 This.AddOp("jump " + head);
                 This.Terminated = True;
             }
@@ -2176,7 +2274,9 @@ Public Class RxProgram {
         If (node.Kind == AstKind.Missing || node.Kind == AstKind.Explain) {
             Return;
         }
-        This.AddLine("note " + This.KindName(node.Kind));
+        If (node.Left != Null) { This.LowerExpr(node.Left); }
+        If (node.Body != Null && node.Body.Kind == AstKind.Block) { This.LowerBlock(node.Body); }
+        If (node.Body != Null && node.Body.Kind != AstKind.Block) { This.LowerStatement(node.Body); }
     }
 
     Private Function LowerIf(AstNode node) -> Void {
@@ -2558,7 +2658,11 @@ Public Class RxProgram {
             This.AddOp("storefield i64 0 " + address.Name + " " + stored.Name);
             Return;
         }
-        This.AddLine("note assign");
+        RxValue stored = This.MakeValue(This.ConstName("0", "i64"), "i64");
+        If (node.Right != Null) { stored = This.LowerExpr(node.Right); }
+        RxValue target = This.MakeValue(This.ConstName("0", "ptr"), "ptr");
+        If (node.Left != Null) { target = This.LowerExpr(node.Left); }
+        This.AddOp("storefield i64 0 " + target.Name + " " + stored.Name);
     }
 
     Private Function LowerMember(AstNode node) -> RxValue {
@@ -3268,8 +3372,8 @@ Public Class RxProgram {
             If (node.Left != Null) { Return This.LowerExpr(node.Left); }
             Return This.MakeValue(This.ConstName("0", "ptr"), "ptr");
         }
+        If (node.Left != Null) { Return This.LowerExpr(node.Left); }
         String name = This.Fresh();
-        This.AddLine("note " + This.KindName(node.Kind));
         This.AddOp(name + " = const i64 0");
         Return This.MakeValue(name, "i64");
     }
@@ -3316,7 +3420,6 @@ Public Class RxProgram {
             This.AddOp(name + " = xor " + value.Machine + " " + value.Name + ", " + mask);
             Return This.MakeValue(name, value.Machine);
         }
-        This.AddLine("note unary");
         Return value;
     }
 
@@ -3408,11 +3511,7 @@ Public Class RxProgram {
             This.AddOp(name + " = cmp " + condition + " " + machine + " " + left.Name + ", " + right.Name);
             Return This.MakeValue(name, "i8");
         }
-        If (opcode == "") {
-            This.AddLine("note binary");
-            This.AddOp(name + " = const i64 0");
-            Return This.MakeValue(name, "i64");
-        }
+        If (opcode == "") { Return left; }
         This.AddOp(name + " = " + opcode + " " + machine + " " + left.Name + ", " + right.Name);
         Return This.MakeValue(name, machine);
     }
@@ -3724,10 +3823,6 @@ Public Class RxProgram {
         If (This.TryFold(symbol, node)) {
             Return This.MakeValue(This.ConstName(This.FoldValue.ToString(), "i64"), "i64");
         }
-        If (This.IsConsteval(symbol)) {
-            This.AddLine("note consteval");
-            Return This.MakeValue(This.ConstName("0", "i64"), "i64");
-        }
         If (symbol == "Print") {
             AstNode expr = AstNode();
             Int seen = 0;
@@ -3749,7 +3844,18 @@ Public Class RxProgram {
                 }
                 Return This.MakeValue("", "void");
             }
-            This.AddLine("note print");
+            If (node.Parameters != Null) {
+                For argument In node.Parameters {
+                    AstNode printed = argument;
+                    If (argument.Kind == AstKind.Argument && argument.Left != Null) { printed = argument.Left; }
+                    RxValue value = This.LowerExpr(printed);
+                    If (value.Machine == "ptr" || value.Name.StartsWith("str")) {
+                        This.AddOp("print str " + value.Name);
+                    } Else {
+                        This.AddOp("print " + value.Machine + " " + value.Name);
+                    }
+                }
+            }
             Return This.MakeValue("", "void");
         }
         String args = "";

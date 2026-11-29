@@ -387,6 +387,13 @@ Test LowerIf { Output: True; }
 Test LowerLoop { Output: True; }
 Test LowerGuard { Output: True; }
 
+Test CoreShape {
+    Case "struct package" {
+        Input: ;
+        Assert: Result.IndexOf("CoreIndex_Constructor") >= 0 && Result.IndexOf("storefield i64") >= 0 && Result.IndexOf("print str") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
 Test HasModifier { Output: True; }
 Test PrepareClasses { Output: True; }
 Test ClassText { Output: True; }

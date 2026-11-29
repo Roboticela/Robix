@@ -1,0 +1,11 @@
+Package Robotics.Comments;
+
+Import Robix.Core;
+
+// Print a greeting before the program returns.
+Public Function Main() -> ExitCode {
+    /* This text is a comment.
+       It does not appear in the console. */
+    Print("Hello");
+    Return ExitCode.Success;
+}

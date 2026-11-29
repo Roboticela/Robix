@@ -44,6 +44,8 @@ Public Class Value {
 Public Class Interpreter {
     Private List<String> names;
     Private List<Value> values;
+    Private List<String> bindingModes;
+    Private List<String> bindingTypes;
     Private List<Int> marks;
     Private List<String> lines;
     Private List<String> runtimeErrors;
@@ -93,6 +95,8 @@ Public Class Interpreter {
     Public Constructor() {
         This.names = List<String>();
         This.values = List<Value>();
+        This.bindingModes = List<String>();
+        This.bindingTypes = List<String>();
         This.marks = List<Int>();
         This.lines = List<String>();
         This.runtimeErrors = List<String>();
@@ -1376,6 +1380,7 @@ Public Class Interpreter {
                     part = value.Elements[index];
                 }
                 This.Define(child.Name, part);
+                This.NoteBinding(child, part);
                 index = index + 1;
             }
             Return value;
@@ -1388,6 +1393,7 @@ Public Class Interpreter {
             initial = This.AdaptNumeric(node.Type.Name, initial, node.Initializer);
         }
         This.Define(node.Name, initial);
+        This.NoteBinding(node, initial);
         For child In node.Children {
             This.ExecuteVariable(child);
         }
@@ -2684,7 +2690,7 @@ Public Class Interpreter {
             If (node.Left.Name == "Truncate" && arguments.Count() > 0) {
                 Return This.MakeInt(target.Elements.Truncate(arguments[0].Integer));
             }
-            If (node.Left.Name == "Sort") {
+            If (node.Left.Name == "Sort" && target.Kind == ValueKind.Array) {
                 Int i = 0;
                 While (i < target.Elements.Count() - 1) {
                     Int j = i + 1;
@@ -2700,7 +2706,7 @@ Public Class Interpreter {
                 }
                 Return This.MakeVoid();
             }
-            If (node.Left.Name == "Reverse") {
+            If (node.Left.Name == "Reverse" && target.Kind == ValueKind.Array) {
                 Int leftIdx = 0;
                 Int rightIdx = target.Elements.Count() - 1;
                 While (leftIdx < rightIdx) {
@@ -2770,8 +2776,486 @@ Public Class Interpreter {
                 }
                 Return This.MakeInt(target.Integer);
             }
+            Value method = This.ValueMethod(node.Left.Name, target, arguments);
+            If (method.Kind != ValueKind.None) { Return method; }
         }
         Return This.MakeVoid();
+    }
+
+    Private Function ValueMethod(String name, Value target, List<Value> arguments) -> Value {
+        If (name == "Type" || name == "Kind") { Return This.MakeText(This.TypeName(target)); }
+        If (name == "IsNull") { Return This.MakeBool(target.Kind == ValueKind.Null || target.Kind == ValueKind.None); }
+        If (name == "ToBool") { Return This.MakeBool(This.BoolOf(target)); }
+        If (name == "IsEmpty") {
+            If (target.Kind == ValueKind.Text) { Return This.MakeBool(target.Text.Length() == 0); }
+            If (target.Kind == ValueKind.Null || target.Kind == ValueKind.None) { Return This.MakeBool(True); }
+            If (target.Kind == ValueKind.Array) { Return This.MakeBool(target.Elements.Count() == 0); }
+            Return This.MakeBool(False);
+        }
+        If (target.Kind == ValueKind.Text) {
+            Value textMethod = This.TextMethod(name, target.Text, arguments);
+            If (textMethod.Kind != ValueKind.None) { Return textMethod; }
+        }
+        If (target.Kind == ValueKind.Integer) {
+            Value intMethod = This.IntMethod(name, target.Integer, arguments);
+            If (intMethod.Kind != ValueKind.None) { Return intMethod; }
+        }
+        If (target.Kind == ValueKind.Float && name == "Abs") {
+            If (F64Cmp(target.Integer, FloatFromInt(0)) < 0) { Return This.MakeFloatBits(F64Neg(target.Integer)); }
+            Return target;
+        }
+        If (target.Kind == ValueKind.Boolean && name == "Not") { Return This.MakeBool(!target.Boolean); }
+        If (target.Kind == ValueKind.Array) {
+            Value listMethod = This.ListMethod(name, target, arguments);
+            If (listMethod.Kind != ValueKind.None) { Return listMethod; }
+        }
+        Return Value();
+    }
+
+    Private Function TypeName(Value value) -> String {
+        If (value.Kind == ValueKind.Array && value.Text == "Map") { Return "Map"; }
+        If (value.Kind == ValueKind.Array && value.Text == "Set") { Return "Set"; }
+        If (value.Kind == ValueKind.Array) { Return "List"; }
+        Return This.ValueTypeName(value);
+    }
+
+    Private Function BoolOf(Value value) -> Bool {
+        If (value.Kind == ValueKind.Boolean) { Return value.Boolean; }
+        If (value.Kind == ValueKind.Integer) { Return value.Integer != 0; }
+        If (value.Kind == ValueKind.Float) { Return F64Cmp(value.Integer, FloatFromInt(0)) != 0; }
+        If (value.Kind == ValueKind.Text) {
+            String lower = value.Text.ToLower();
+            Return lower == "true" || lower == "yes" || lower == "1";
+        }
+        If (value.Kind == ValueKind.Null || value.Kind == ValueKind.None) { Return False; }
+        If (value.Kind == ValueKind.Array) { Return value.Elements.Count() > 0; }
+        Return True;
+    }
+
+    Private Function TextMethod(String name, String text, List<Value> arguments) -> Value {
+        If (name == "Repeat") {
+            Int times = 0;
+            If (arguments.Count() > 0) { times = arguments[0].Integer; }
+            If (times < 0) { times = 0; }
+            If (times > 10000) { times = 10000; }
+            String built = "";
+            Var count = 0;
+            While (count < times) {
+                built = built + text;
+                count = count + 1;
+            }
+            Return This.MakeText(built);
+        }
+        If (name == "Reverse") {
+            String built = "";
+            Var index = text.Length() - 1;
+            While (index >= 0) {
+                built = built + text.Substring(index, 1);
+                index = index - 1;
+            }
+            Return This.MakeText(built);
+        }
+        If (name == "PadLeft" || name == "PadRight") {
+            Int width = text.Length();
+            If (arguments.Count() > 0) { width = arguments[0].Integer; }
+            String pad = " ";
+            If (arguments.Count() > 1 && arguments[1].Text.Length() > 0) { pad = arguments[1].Text.Substring(0, 1); }
+            String built = text;
+            While (built.Length() < width && built.Length() < text.Length() + 10000) {
+                If (name == "PadLeft") { built = pad + built; } Else { built = built + pad; }
+            }
+            Return This.MakeText(built);
+        }
+        If (name == "Chars" || name == "ToList") {
+            Value chars = This.MakeArray();
+            Var index = 0;
+            While (index < text.Length()) {
+                chars.Elements.Add(This.MakeText(text.Substring(index, 1)));
+                index = index + 1;
+            }
+            Return chars;
+        }
+        If (name == "Lines") { Return This.SplitText(text, "\n", True); }
+        If (name == "Words") { Return This.WordsOf(text); }
+        Return Value();
+    }
+
+    Private Function SplitText(String text, String sep, Bool trimCarriage) -> Value {
+        Value parts = This.MakeArray();
+        Var start = 0;
+        While (start <= text.Length()) {
+            Int found = text.IndexOf(sep, start);
+            String piece = "";
+            If (found < start) {
+                piece = text.Substring(start);
+                start = text.Length() + 1;
+            } Else {
+                piece = text.Substring(start, found - start);
+                start = found + sep.Length();
+            }
+            If (trimCarriage && piece.EndsWith("\r")) { piece = piece.Substring(0, piece.Length() - 1); }
+            parts.Elements.Add(This.MakeText(piece));
+            If (found < 0) { Break; }
+        }
+        Return parts;
+    }
+
+    Private Function WordsOf(String text) -> Value {
+        Value parts = This.MakeArray();
+        String word = "";
+        Var index = 0;
+        While (index < text.Length()) {
+            String mark = text.Substring(index, 1);
+            Bool space = mark == " " || mark == "\t" || mark == "\n" || mark == "\r";
+            If (space) {
+                If (word.Length() > 0) { parts.Elements.Add(This.MakeText(word)); }
+                word = "";
+            } Else {
+                word = word + mark;
+            }
+            index = index + 1;
+        }
+        If (word.Length() > 0) { parts.Elements.Add(This.MakeText(word)); }
+        Return parts;
+    }
+
+    Private Function IntMethod(String name, Int number, List<Value> arguments) -> Value {
+        If (name == "Abs") {
+            If (number < 0) { Return This.MakeInt(0 - number); }
+            Return This.MakeInt(number);
+        }
+        If (name == "Sign") {
+            If (number < 0) { Return This.MakeInt(0 - 1); }
+            If (number > 0) { Return This.MakeInt(1); }
+            Return This.MakeInt(0);
+        }
+        If (name == "IsEven") { Return This.MakeBool(number % 2 == 0); }
+        If (name == "IsOdd") { Return This.MakeBool(number % 2 != 0); }
+        If (name == "ToHex") { Return This.MakeText(This.HexText(number)); }
+        If (name == "Clamp" && arguments.Count() >= 2) {
+            Int low = arguments[0].Integer;
+            Int high = arguments[1].Integer;
+            Int clamped = number;
+            If (clamped < low) { clamped = low; }
+            If (clamped > high) { clamped = high; }
+            Return This.MakeInt(clamped);
+        }
+        If (name == "Min" && arguments.Count() > 0) {
+            If (number < arguments[0].Integer) { Return This.MakeInt(number); }
+            Return This.MakeInt(arguments[0].Integer);
+        }
+        If (name == "Max" && arguments.Count() > 0) {
+            If (number > arguments[0].Integer) { Return This.MakeInt(number); }
+            Return This.MakeInt(arguments[0].Integer);
+        }
+        Return Value();
+    }
+
+    Private Function HexText(Int number) -> String {
+        String digits = "0123456789ABCDEF";
+        If (number == 0) { Return "0"; }
+        Bool negative = number < 0;
+        Var rest = number;
+        If (negative) { rest = 0 - number; }
+        String built = "";
+        While (rest > 0) {
+            Int digit = rest % 16;
+            built = digits.Substring(digit, 1) + built;
+            rest = rest / 16;
+        }
+        If (negative) { Return "-" + built; }
+        Return built;
+    }
+
+    Private Function ListMethod(String name, Value target, List<Value> arguments) -> Value {
+        Bool map = target.Text == "Map";
+        If (name == "Keys") { Return This.MapSide(target, True); }
+        If (name == "Values") { Return This.MapSide(target, False); }
+        If (name == "Items" || name == "Entries" || name == "ToPairs") { Return This.PairsOf(target); }
+        If (name == "ToList") { Return This.MapSide(target, False); }
+        If (name == "ToMap") { Return This.PairsToMap(target); }
+        If (name == "ToSet") {
+            Value set = This.UniqueOf(target);
+            set.Text = "Set";
+            Return set;
+        }
+        If (name == "Join") {
+            String sep = "";
+            If (arguments.Count() > 0) { sep = arguments[0].Text; }
+            Value source = target;
+            If (map) { source = This.MapSide(target, False); }
+            String built = "";
+            Var index = 0;
+            For item In source.Elements {
+                If (index > 0) { built = built + sep; }
+                built = built + This.Display(item);
+                index = index + 1;
+            }
+            Return This.MakeText(built);
+        }
+        If (name == "Unique") { Return This.UniqueOf(target); }
+        If (name == "Flatten") { Return This.FlattenOf(target); }
+        If (name == "Copy") { Return This.Copied(target); }
+        If (name == "Sorted") { Return This.SortedCopy(target); }
+        If (name == "Reversed") { Return This.ReversedCopy(target); }
+        If (name == "First") {
+            If (target.Elements.Count() == 0) { Return This.MakeNull(); }
+            Return target.Elements[0];
+        }
+        If (name == "Last") {
+            If (target.Elements.Count() == 0) { Return This.MakeNull(); }
+            Return target.Elements[target.Elements.Count() - 1];
+        }
+        If (name == "At" || name == "Get") {
+            If (arguments.Count() == 0) { Return This.MakeNull(); }
+            If (map && name == "Get") { Return This.MapGet(target, arguments[0]); }
+            Int slot = arguments[0].Integer;
+            If (slot < 0) { slot = target.Elements.Count() + slot; }
+            If (slot < 0 || slot >= target.Elements.Count()) { Return This.MakeNull(); }
+            Return target.Elements[slot];
+        }
+        If (name == "Slice") {
+            Int start = 0;
+            If (arguments.Count() > 0) { start = arguments[0].Integer; }
+            If (start < 0) { start = 0; }
+            Int length = target.Elements.Count() - start;
+            If (arguments.Count() > 1) { length = arguments[1].Integer; }
+            If (length < 0) { length = 0; }
+            Value slice = This.MakeArray();
+            slice.Text = target.Text;
+            Var index = start;
+            While (index < target.Elements.Count() && index < start + length) {
+                slice.Elements.Add(target.Elements[index]);
+                index = index + 1;
+            }
+            Return slice;
+        }
+        If (name == "IndexOf" && arguments.Count() > 0) {
+            Var index = 0;
+            If (map) {
+                While (index + 1 < target.Elements.Count()) {
+                    If (This.Same(target.Elements[index], arguments[0])) { Return This.MakeInt(index / 2); }
+                    index = index + 2;
+                }
+                Return This.MakeInt(0 - 1);
+            }
+            For item In target.Elements {
+                If (This.Same(item, arguments[0])) { Return This.MakeInt(index); }
+                index = index + 1;
+            }
+            Return This.MakeInt(0 - 1);
+        }
+        If (name == "Sum") { Return This.SumOf(target); }
+        If (name == "Min" || name == "Max") { Return This.ExtremeOf(target, name == "Min"); }
+        If (name == "Clear") {
+            target.Elements.Truncate(0);
+            Return target;
+        }
+        If (name == "RemoveAt" && arguments.Count() > 0) {
+            This.RebuildWithout(target, arguments[0].Integer);
+            Return target;
+        }
+        If (name == "Insert" && arguments.Count() >= 2) {
+            This.RebuildInsert(target, arguments[0].Integer, arguments[1]);
+            Return target;
+        }
+        Return Value();
+    }
+
+    Private Function MapSide(Value target, Bool keys) -> Value {
+        Value side = This.MakeArray();
+        If (target.Text != "Map") {
+            If (keys) {
+                Var index = 0;
+                While (index < target.Elements.Count()) {
+                    side.Elements.Add(This.MakeInt(index));
+                    index = index + 1;
+                }
+                Return side;
+            }
+            Return This.Copied(target);
+        }
+        Var index = 0;
+        If (!keys) { index = 1; }
+        While (index < target.Elements.Count()) {
+            side.Elements.Add(target.Elements[index]);
+            index = index + 2;
+        }
+        Return side;
+    }
+
+    Private Function PairsOf(Value target) -> Value {
+        Value pairs = This.MakeArray();
+        If (target.Text == "Map") {
+            Var index = 0;
+            While (index + 1 < target.Elements.Count()) {
+                Value pair = This.MakeArray();
+                pair.Elements.Add(target.Elements[index]);
+                pair.Elements.Add(target.Elements[index + 1]);
+                pairs.Elements.Add(pair);
+                index = index + 2;
+            }
+            Return pairs;
+        }
+        Var index = 0;
+        For item In target.Elements {
+            Value pair = This.MakeArray();
+            pair.Elements.Add(This.MakeInt(index));
+            pair.Elements.Add(item);
+            pairs.Elements.Add(pair);
+            index = index + 1;
+        }
+        Return pairs;
+    }
+
+    Private Function PairsToMap(Value target) -> Value {
+        Value map = This.MakeArray();
+        map.Text = "Map";
+        Bool paired = target.Elements.Count() > 0 && target.Elements[0].Kind == ValueKind.Array;
+        If (paired) {
+            For item In target.Elements {
+                If (item.Elements.Count() > 0) { map.Elements.Add(item.Elements[0]); }
+                If (item.Elements.Count() > 1) { map.Elements.Add(item.Elements[1]); }
+                If (item.Elements.Count() == 1) { map.Elements.Add(This.MakeNull()); }
+            }
+            Return map;
+        }
+        Var index = 0;
+        While (index + 1 < target.Elements.Count()) {
+            map.Elements.Add(target.Elements[index]);
+            map.Elements.Add(target.Elements[index + 1]);
+            index = index + 2;
+        }
+        Return map;
+    }
+
+    Private Function MapGet(Value target, Value key) -> Value {
+        Var index = 0;
+        While (index + 1 < target.Elements.Count()) {
+            If (This.Same(target.Elements[index], key)) { Return target.Elements[index + 1]; }
+            index = index + 2;
+        }
+        Return This.MakeNull();
+    }
+
+    Private Function Copied(Value target) -> Value {
+        Value copy = This.MakeArray();
+        copy.Text = target.Text;
+        For item In target.Elements { copy.Elements.Add(item); }
+        Return copy;
+    }
+
+    Private Function UniqueOf(Value target) -> Value {
+        Value unique = This.MakeArray();
+        unique.Text = target.Text;
+        For item In target.Elements {
+            Bool seen = False;
+            For kept In unique.Elements {
+                If (This.Same(kept, item)) { seen = True; }
+            }
+            If (!seen) { unique.Elements.Add(item); }
+        }
+        Return unique;
+    }
+
+    Private Function FlattenOf(Value target) -> Value {
+        Value flat = This.MakeArray();
+        For item In target.Elements {
+            If (item.Kind == ValueKind.Array && item.Text != "Map") {
+                For inner In item.Elements { flat.Elements.Add(inner); }
+            } Else {
+                flat.Elements.Add(item);
+            }
+        }
+        Return flat;
+    }
+
+    Private Function SortedCopy(Value target) -> Value {
+        Value copy = This.Copied(target);
+        Var i = 0;
+        While (i < copy.Elements.Count() - 1) {
+            Var j = i + 1;
+            While (j < copy.Elements.Count()) {
+                If (This.CompareValues(copy.Elements[j], copy.Elements[i]) < 0) {
+                    Value tmp = copy.Elements[i];
+                    copy.Elements[i] = copy.Elements[j];
+                    copy.Elements[j] = tmp;
+                }
+                j = j + 1;
+            }
+            i = i + 1;
+        }
+        Return copy;
+    }
+
+    Private Function ReversedCopy(Value target) -> Value {
+        Value copy = This.MakeArray();
+        copy.Text = target.Text;
+        Var index = target.Elements.Count() - 1;
+        While (index >= 0) {
+            copy.Elements.Add(target.Elements[index]);
+            index = index - 1;
+        }
+        Return copy;
+    }
+
+    Private Function SumOf(Value target) -> Value {
+        Var total = 0;
+        Var bits = FloatFromInt(0);
+        Bool sawFloat = False;
+        For item In target.Elements {
+            If (item.Kind == ValueKind.Integer) {
+                total = total + item.Integer;
+                bits = F64Add(bits, FloatFromInt(item.Integer));
+            }
+            If (item.Kind == ValueKind.Float) {
+                sawFloat = True;
+                bits = F64Add(bits, item.Integer);
+            }
+        }
+        If (sawFloat) { Return This.MakeFloatBits(bits); }
+        Return This.MakeInt(total);
+    }
+
+    Private Function ExtremeOf(Value target, Bool wantMin) -> Value {
+        Bool found = False;
+        Value best = This.MakeNull();
+        For item In target.Elements {
+            If (item.Kind == ValueKind.Integer || item.Kind == ValueKind.Float || item.Kind == ValueKind.Text) {
+                If (!found || (wantMin && This.CompareValues(item, best) < 0) || (!wantMin && This.CompareValues(item, best) > 0)) {
+                    best = item;
+                    found = True;
+                }
+            }
+        }
+        Return best;
+    }
+
+    Private Function RebuildWithout(Value target, Int slot) -> Void {
+        Value kept = This.MakeArray();
+        Var index = 0;
+        For item In target.Elements {
+            If (index != slot) { kept.Elements.Add(item); }
+            index = index + 1;
+        }
+        target.Elements.Truncate(0);
+        For item In kept.Elements { target.Elements.Add(item); }
+    }
+
+    Private Function RebuildInsert(Value target, Int slot, Value value) -> Void {
+        Var place = slot;
+        If (place < 0) { place = 0; }
+        If (place > target.Elements.Count()) { place = target.Elements.Count(); }
+        Value kept = This.MakeArray();
+        Var index = 0;
+        For item In target.Elements {
+            If (index == place) { kept.Elements.Add(value); }
+            kept.Elements.Add(item);
+            index = index + 1;
+        }
+        If (place == index) { kept.Elements.Add(value); }
+        target.Elements.Truncate(0);
+        For item In kept.Elements { target.Elements.Add(item); }
     }
 
     Private Function StringStatic(String name, List<Value> arguments) -> Value {
@@ -3053,6 +3537,8 @@ Public Class Interpreter {
         }
         This.names.Add(name);
         This.values.Add(value);
+        This.bindingModes.Add("open");
+        This.bindingTypes.Add("");
     }
 
     Private Function Assign(String name, Value value) -> Void {
@@ -3069,6 +3555,7 @@ Public Class Interpreter {
                     index = index - 1;
                     Continue;
                 }
+                If (!This.AllowBinding(index, sought, value)) { Return; }
                 This.values[index] = value;
                 Return;
             }
@@ -3899,7 +4386,76 @@ Public Class Interpreter {
         }
         This.names.Truncate(mark);
         This.values.Truncate(mark);
+        If (This.bindingModes.Count() > mark) { This.bindingModes.Truncate(mark); }
+        If (This.bindingTypes.Count() > mark) { This.bindingTypes.Truncate(mark); }
         This.marks.Truncate(This.marks.Count() - 1);
+    }
+
+    Private Function NoteBinding(AstNode node, Value value) -> Void {
+        If (node.Name.Length() == 0) { Return; }
+        Int index = This.names.Count() - 1;
+        While (index >= 0) {
+            If (This.names[index] == node.Name) {
+                String mode = "let";
+                If (node.FlagB) { mode = "const"; }
+                Else If (This.NodeModifier(node, "Var")) { mode = "var"; }
+                While (This.bindingModes.Count() <= index) { This.bindingModes.Add("open"); }
+                While (This.bindingTypes.Count() <= index) { This.bindingTypes.Add(""); }
+                This.bindingModes[index] = mode;
+                If (mode == "var") {
+                    This.bindingTypes[index] = "";
+                } Else If (value.Kind == ValueKind.Null && node.Type != Null && node.Type.Name.Length() > 0) {
+                    This.bindingTypes[index] = node.Type.Name;
+                } Else {
+                    This.bindingTypes[index] = This.ValueTypeName(value);
+                }
+                Return;
+            }
+            index = index - 1;
+        }
+    }
+
+    Private Function AllowBinding(Int index, String name, Value value) -> Bool {
+        String mode = "open";
+        String locked = "";
+        If (index >= 0 && index < This.bindingModes.Count()) { mode = This.bindingModes[index]; }
+        If (index >= 0 && index < This.bindingTypes.Count()) { locked = This.bindingTypes[index]; }
+        If (mode == "const") {
+            This.runtimeErrors.Add("Cannot assign to constant '" + name + "'.");
+            Return False;
+        }
+        If (mode == "let" && locked.Length() > 0 && !This.SameBindingType(locked, value)) {
+            This.runtimeErrors.Add("Cannot change '" + name + "' from " + locked + " to " + This.ValueTypeName(value) + ".");
+            Return False;
+        }
+        Return True;
+    }
+
+    Private Function NodeModifier(AstNode node, String name) -> Bool {
+        For modifier In node.Modifiers {
+            If (modifier == name) { Return True; }
+        }
+        Return False;
+    }
+
+    Private Function ValueTypeName(Value value) -> String {
+        If (value.Kind == ValueKind.Integer) { Return "Int"; }
+        If (value.Kind == ValueKind.Float) { Return "Float"; }
+        If (value.Kind == ValueKind.Boolean) { Return "Bool"; }
+        If (value.Kind == ValueKind.Text) { Return "String"; }
+        If (value.Kind == ValueKind.Null) { Return "Null"; }
+        If (value.Kind == ValueKind.Array) { Return "Array"; }
+        Return "Object";
+    }
+
+    Private Function SameBindingType(String locked, Value value) -> Bool {
+        String now = This.ValueTypeName(value);
+        If (locked == now) { Return True; }
+        If (now == "Int" && (locked == "Int" || locked == "Int8" || locked == "Int16" || locked == "Int32" || locked == "Int64" || locked == "UInt" || locked == "UInt64" || locked == "Byte" || locked == "Char")) { Return True; }
+        If (now == "Float" && (locked == "Float" || locked == "Float32" || locked == "Float64" || locked == "Double" || locked == "Decimal")) { Return True; }
+        If (now == "String" && locked == "Text") { Return True; }
+        If (now == "Bool" && locked == "Boolean") { Return True; }
+        Return False;
     }
 
     Private Function MakeInt(Int number) -> Value {

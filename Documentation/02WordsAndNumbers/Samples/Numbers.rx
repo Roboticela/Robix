@@ -1,0 +1,11 @@
+Package WordsAndNumbers.Numbers;
+
+Import Robix.Core;
+
+Public Function Main() -> ExitCode {
+    Int age = 12;
+    Int temperature = -5;
+    Print(age);
+    Print(temperature);
+    Return ExitCode.Success;
+}

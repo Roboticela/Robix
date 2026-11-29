@@ -291,6 +291,7 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `RxProgram.MatchValue` — `Public Function MatchValue() -> String`
 - [ ] `RxProgram.CastValue` — `Public Function CastValue() -> String`
 - [ ] `RxProgram.ControlValue` — `Public Function ControlValue() -> String`
+- [ ] `RxProgram.CoreShape` — `Public Function CoreShape() -> String`
 - [ ] `RxProgram.SizedFunction` — `Private Function SizedFunction(String name, String typeName, String paramName) -> AstNode`
 - [ ] `RxProgram.LayoutType` — `Private Function LayoutType(String text, String name) -> AstNode`
 - [ ] `RxProgram.LayoutField` — `Private Function LayoutField(String name, String typeName, Int width) -> AstNode`
@@ -1496,4 +1497,4 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `TypeChecker.SignatureOf` — `Private Function SignatureOf(String owner, String name) -> String`
 - [ ] `TypeChecker.CheckImplementations` — `Private Function CheckImplementations(AstNode node) -> Void`
 
-Total source declarations outside Packages: 1363
+Total source declarations outside Packages: 1364

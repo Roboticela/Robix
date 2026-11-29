@@ -8,7 +8,7 @@ The book is complete only when every box in this file and in the index files is 
 
 - **Syntax.** Every token in `TokenKind`, and every form the parser builds. The boxes are `10Syntax/Tokens.md` and `10Syntax/Forms.md`.
 - **Packages.** Every `Function`, `Constructor`, `Destructor`, and `Operator` under `Packages`, public and private. The boxes are `11Packages/Index.md`. There are 3,368. 2,845 of them are public.
-- **The rest of the source.** Every function outside `Packages` is in `13Compiler/Index.md`. There are 1,363. Test files are not in either function index. A `Test` is a form in `10Syntax/Forms.md`.
+- **The rest of the source.** Every function outside `Packages` is in `13Compiler/Index.md`. There are 1,364. Test files are not in either function index. A `Test` is a form in `10Syntax/Forms.md`.
 - **Messages.** Every `RX###` code in the sources is in `12Messages/Index.md`. There are 60. No `RXU###` code is in this folder.
 - **Files.** Every file kind, project word, 3D word, and UI word that this folder actually contains is in `14Files/Index.md`.
 - **Tools.** Every `Robix` command, every `Robixc` command, every flag, every target, every exit code, and every build file name is in `15Tools/Index.md`.
@@ -35,7 +35,7 @@ These rules apply to every file we add under `Documentation`.
 6. Every sample that is a program can be saved as a `.rx` file and run with `Robix`. Every sample that is a test can be run with `Robix Test`.
 7. Explain the `Exit` line the tools print. `Exit 0` means the program finished well. A higher number means something went wrong.
 8. Use PascalCase for documentation file names and for Robix keywords. `Hello.md`, not `hello.md`. `BuildReport.txt`, not `build-report.txt`.
-9. Names the programmer invents stay exactly as written. The book does not rename a student's variable to satisfy a style the language does not require.
+9. Programmer names follow the language convention: variables and parameters use camelCase, functions, types, and classes use PascalCase, and constants use UPPER_SNAKE_CASE.
 10. Keywords are PascalCase. The book never shows `function` or `if` as the spelling to type. If a wrong spelling is useful as a warning, the page shows the warning and the correct spelling beside it.
 11. One new idea per section. A page may use old ideas. It introduces only the idea in its title.
 12. Say what the reader types, what the computer prints, and what that printout means.
@@ -115,12 +115,12 @@ Sample programs that belong to a lesson live next to that lesson, in a `Samples`
 
 The reader can install nothing new if `Robix` is already on the computer. They can print one line and read the `Exit` line.
 
-- [ ] `01Start/Welcome.md` — What Robix is, in one page, with no code.
-- [ ] `01Start/Install.md` — Find `Robix` and `Robixc` on Windows and on Linux. Add `Bin` to `PATH` only if the commands are not found.
+- [x] `01Start/Welcome.md` — What Robix is, in one page, with no code.
+- [x] `01Start/Install.md` — Find `Robix` and `Robixc` on Windows and on Linux. Add `Bin` to `PATH` only if the commands are not found.
 - [ ] `01Start/Hello.md` — A program that prints `Hello`.
 - [ ] `01Start/Run.md` — `Robix Hello.rx`. Read `Exit 0` and the success line.
 - [ ] `01Start/Comments.md` — `//` notes and `/* */` notes. The computer skips them.
-- [ ] `01Start/Names.md` — Keywords are PascalCase. A name you invent stays as you typed it.
+- [ ] `01Start/Names.md` — PascalCase keywords, camelCase variables and parameters, PascalCase functions/types/classes, and UPPER_SNAKE_CASE constants.
 
 ### 02 Words and numbers
 
@@ -332,7 +332,7 @@ The master list is `11Packages/Index.md`. Write `Robix.Core` first. Then the oth
 
 ### 13 Compiler and other source
 
-- [ ] `13Compiler/Index.md` — 1,363 declarations in `.rx` files outside `Packages`. A file with no declaration still has one box that names the file.
+- [ ] `13Compiler/Index.md` — 1,364 declarations in `.rx` files outside `Packages`. A file with no declaration still has one box that names the file.
 
 ### 14 Files
 

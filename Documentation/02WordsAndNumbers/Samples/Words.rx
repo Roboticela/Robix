@@ -1,0 +1,11 @@
+Package WordsAndNumbers.Words;
+
+Import Robix.Core;
+
+Public Function Main() -> ExitCode {
+    String greeting = "Hello";
+    String name = "Maya";
+    Print(greeting);
+    Print(name);
+    Return ExitCode.Success;
+}

@@ -1367,6 +1367,36 @@ Test AdoptEntry {
     Output: True;
 }
 
+Test NoteBinding {
+    Constraint: True;
+    Processing: True;
+    Output: True;
+}
+
+Test AllowBinding {
+    Constraint: True;
+    Processing: True;
+    Output: True;
+}
+
+Test NodeModifier {
+    Constraint: True;
+    Processing: True;
+    Output: True;
+}
+
+Test ValueTypeName {
+    Constraint: True;
+    Processing: True;
+    Output: True;
+}
+
+Test SameBindingType {
+    Constraint: True;
+    Processing: True;
+    Output: True;
+}
+
 Test NoteEcho {
     Constraint: True;
     Processing: True;
@@ -1421,3 +1451,26 @@ Test FormatTrace {
         Assert: Result.IndexOf("line 12") >= 0;
     }
 }
+
+Test ValueMethod { Output: True; }
+Test TypeName { Output: True; }
+Test BoolOf { Output: True; }
+Test TextMethod { Output: True; }
+Test SplitText { Output: True; }
+Test WordsOf { Output: True; }
+Test IntMethod { Output: True; }
+Test HexText { Output: True; }
+Test ListMethod { Output: True; }
+Test MapSide { Output: True; }
+Test PairsOf { Output: True; }
+Test PairsToMap { Output: True; }
+Test MapGet { Output: True; }
+Test Copied { Output: True; }
+Test UniqueOf { Output: True; }
+Test FlattenOf { Output: True; }
+Test SortedCopy { Output: True; }
+Test ReversedCopy { Output: True; }
+Test SumOf { Output: True; }
+Test ExtremeOf { Output: True; }
+Test RebuildWithout { Output: True; }
+Test RebuildInsert { Output: True; }

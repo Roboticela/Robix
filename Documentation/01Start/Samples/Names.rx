@@ -1,0 +1,9 @@
+Package Robotics.Names;
+
+Import Robix.Core;
+
+Public Function Main() -> ExitCode {
+    String studentName = "Maya";
+    Print(studentName);
+    Return ExitCode.Success;
+}

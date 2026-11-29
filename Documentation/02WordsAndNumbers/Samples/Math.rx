@@ -1,0 +1,15 @@
+Package WordsAndNumbers.Math;
+
+Import Robix.Core;
+
+Public Function Main() -> ExitCode {
+    Int left = 10;
+    Int right = 3;
+
+    Print(left + right);
+    Print(left - right);
+    Print(left * right);
+    Print(left / right);
+    Print(left % right);
+    Return ExitCode.Success;
+}

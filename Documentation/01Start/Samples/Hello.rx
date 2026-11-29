@@ -1,0 +1,8 @@
+Package Robotics.Hello;
+
+Import Robix.Core;
+
+Public Function Main() -> ExitCode {
+    Print("Hello");
+    Return ExitCode.Success;
+}

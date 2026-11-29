@@ -973,6 +973,12 @@ Test TrimDefers {
     Output: True;
 }
 
+Test MarkFlexible {
+    Constraint: True;
+    Processing: True;
+    Output: True;
+}
+
 Test RunDefers {
     Constraint: True;
     Processing: True;

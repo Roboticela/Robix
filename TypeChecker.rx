@@ -16,6 +16,7 @@ Public Class Symbol {
     Public Bool IsFunction;
     Public Bool IsAsync;
     Public Bool IsConst;
+    Public Bool Flexible;
     Public Int Line;
     Public Int Column;
 
@@ -28,6 +29,7 @@ Public Class Symbol {
         This.IsFunction = False;
         This.IsAsync = False;
         This.IsConst = False;
+        This.Flexible = False;
         This.Line = 1;
         This.Column = 1;
     }
@@ -461,6 +463,7 @@ Public Class TypeChecker {
                     If (typeName == "" || typeName == "Unknown") { typeName = "Int"; }
                 }
                 This.Define(child.Name, typeName, child.FlagA, False, True, False, False, False, child.Line, child.Column);
+                This.MarkFlexible(child);
                 index = index + 1;
             }
             Return;
@@ -479,6 +482,9 @@ Public Class TypeChecker {
         }
         If (declared.Length() == 0) {
             declared = inferred;
+        }
+        If (declared.Length() == 0 && This.HasModifier(node, "Var")) {
+            declared = "Any";
         }
         If (declared.Length() == 0 && This.strict) {
             This.diagnostics.TypeError("RX102", "A variable needs a declared type or an initializer.", node.Line, node.Column, "a static type", "missing", "Add a type or an initializer.");
@@ -511,6 +517,7 @@ Public Class TypeChecker {
         }
         Bool nullable = declared.EndsWith("?") || declared == "Null";
         This.Define(node.Name, declared, node.FlagA && !node.FlagB, nullable, node.Initializer != Null, False, False, node.FlagB, node.Line, node.Column);
+        This.MarkFlexible(node);
         If (node.Kind == AstKind.Field && This.currentType != "") {
             String fieldOwner = This.currentType;
             This.fieldOwners.Add(fieldOwner);
@@ -518,7 +525,7 @@ Public Class TypeChecker {
             This.fieldTypes.Add(declared);
         }
         If (node.Kind != AstKind.Field && node.Initializer == Null && !node.FlagA) {
-            This.diagnostics.TypeError("RX103", "An immutable value must be initialized.", node.Line, node.Column, declared, "uninitialized", "Initialize the Let binding.");
+            This.diagnostics.TypeError("RX103", "A constant must be initialized.", node.Line, node.Column, declared, "uninitialized", "Initialize the Const binding.");
         }
     }
 
@@ -794,7 +801,7 @@ Public Class TypeChecker {
                     Symbol? symbol = This.Find(target.Name);
                     If (symbol != Null) {
                         If (!symbol.Mutable || symbol.IsConst) {
-                            This.diagnostics.TypeError("RX103", "Cannot assign to immutable '" + symbol.Name + "'.", node.Line, node.Column, "a Var binding", symbol.TypeName, "Declare it with Var.");
+                            This.diagnostics.TypeError("RX103", "Cannot assign to constant '" + symbol.Name + "'.", node.Line, node.Column, "a Let or Var binding", symbol.TypeName, "Declare it with Let or Var.");
                         }
                         symbol.Initialized = True;
                     }
@@ -808,11 +815,14 @@ Public Class TypeChecker {
                 This.Undefined(node.Left);
             } Else If (symbol != Null) {
                 If (!symbol.Mutable || symbol.IsConst) {
-                    This.diagnostics.TypeError("RX103", "Cannot assign to immutable '" + symbol.Name + "'.", node.Line, node.Column, "a Var binding", symbol.TypeName, "Declare it with Var.");
-                }
-                symbol.Initialized = True;
-                If (symbol.TypeName.Length() > 0) {
-                    This.RequireAssignable(node, symbol.TypeName, actual);
+                    This.diagnostics.TypeError("RX103", "Cannot assign to constant '" + symbol.Name + "'.", node.Line, node.Column, "a Let or Var binding", symbol.TypeName, "Declare it with Let or Var.");
+                } Else {
+                    symbol.Initialized = True;
+                    If (symbol.Flexible) {
+                        If (actual.Length() > 0 && actual != "Unknown") { symbol.TypeName = This.ResolveType(actual); }
+                    } Else If (symbol.TypeName.Length() > 0) {
+                        This.RequireAssignable(node, symbol.TypeName, actual);
+                    }
                 }
             }
         } Else If (node.Left != Null && node.Left.Kind == AstKind.Member && node.Left.Left != Null && node.Left.Left.Kind == AstKind.Name) {
@@ -1630,7 +1640,7 @@ Public Class TypeChecker {
                     Symbol? symbol = This.Find(variable);
                     If (symbol != Null) {
                         If (!symbol.Mutable || symbol.IsConst) {
-                            This.diagnostics.TypeError("RX103", "Cannot assign to immutable '" + symbol.Name + "'.", call.Line, call.Column, "a Var binding", symbol.TypeName, "Declare it with Var.");
+                            This.diagnostics.TypeError("RX103", "Cannot assign to constant '" + symbol.Name + "'.", call.Line, call.Column, "a Let or Var binding", symbol.TypeName, "Declare it with Let or Var.");
                             Return False;
                         }
                     }
@@ -1715,6 +1725,12 @@ Public Class TypeChecker {
             }
             index = index + 1;
         }
+    }
+
+    Private Function MarkFlexible(AstNode node) -> Void {
+        If (!This.HasModifier(node, "Var")) { Return; }
+        Symbol? symbol = This.Find(node.Name);
+        If (symbol != Null) { symbol.Flexible = True; }
     }
 
     Private Function Define(String name, String typeName, Bool mutable, Bool nullable, Bool initialized, Bool isFunction, Bool isAsync, Bool isConst, Int line, Int column) -> Void {
