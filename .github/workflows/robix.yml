@@ -188,7 +188,7 @@ jobs:
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             tag="${GITHUB_REF_NAME}"
           else
-            tag="latest"
+            tag="v${version}"
           fi
           title="Robix ${version}"
           shopt -s nullglob
@@ -238,12 +238,10 @@ jobs:
           EOF
           sed -i 's/^          //' "${notes}"
           if gh release view "${tag}" >/dev/null 2>&1; then
-            gh release delete "${tag}" --cleanup-tag --yes
+            echo "release ${tag} already exists; leaving it in place"
+            exit 0
           fi
-          create_args=(--target "${GITHUB_SHA}" --title "${title}" --notes-file "${notes}")
-          if [ "${tag}" = "latest" ]; then
-            create_args+=(--latest)
-          fi
+          create_args=(--target "${GITHUB_SHA}" --title "${title}" --notes-file "${notes}" --latest)
           mapfile -t archives < <(printf '%s\n' dist/robix-*.zip | sort)
           gh release create "${tag}" \
             "${archives[@]}" \

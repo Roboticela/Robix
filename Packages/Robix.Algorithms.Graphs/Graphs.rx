@@ -1538,7 +1538,7 @@ Class GraphDesk {
         Return count;
     }
 
-    Private Function Reverse(Int edge) -> Int {
+    Private Function Opposite(Int edge) -> Int {
         If (edge % 2 == 0) { Return edge + 1; }
         Return edge - 1;
     }
@@ -1743,13 +1743,14 @@ Class GraphDesk {
     }
 
     Private Function Root(Int vertex) -> Int {
+        Var place = vertex;
         Int guard = 0;
-        While (parent[vertex] != vertex && guard < 8) {
-            parent[vertex] = parent[parent[vertex]];
-            vertex = parent[vertex];
+        While (parent[place] != place && guard < 8) {
+            parent[place] = parent[parent[place]];
+            place = parent[place];
             guard = guard + 1;
         }
-        Return vertex;
+        Return place;
     }
 
     Private Function MstWeight(Int maximum) -> Int {
@@ -1909,7 +1910,7 @@ Class GraphDesk {
         guard = 0;
         While (walk != parent[7] && guard < 8) {
             Int edge = parent[walk];
-            Int rev = This.Reverse(edge);
+            Int rev = This.Opposite(edge);
             residual[edge] = residual[edge] - bottle;
             residual[rev] = residual[rev] + bottle;
             walk = origin[edge];
@@ -2096,7 +2097,7 @@ Class GraphDesk {
             If (origin[edge] == source && residual[edge] > 0) {
                 Int amount = residual[edge];
                 residual[edge] = 0;
-                residual[This.Reverse(edge)] = residual[This.Reverse(edge)] + amount;
+                residual[This.Opposite(edge)] = residual[This.Opposite(edge)] + amount;
                 seen[dest[edge]] = seen[dest[edge]] + amount;
             }
             edge = edge + 1;
@@ -2121,7 +2122,7 @@ Class GraphDesk {
                                 Int amount = seen[i];
                                 If (residual[edge] < amount) { amount = residual[edge]; }
                                 residual[edge] = residual[edge] - amount;
-                                residual[This.Reverse(edge)] = residual[This.Reverse(edge)] + amount;
+                                residual[This.Opposite(edge)] = residual[This.Opposite(edge)] + amount;
                                 seen[i] = seen[i] - amount;
                                 seen[dest[edge]] = seen[dest[edge]] + amount;
                                 moved = 1;
@@ -2304,7 +2305,7 @@ Class GraphDesk {
             While (edge < 8 && found == 0) {
                 If (origin[edge] == current && seen[edge] == 0) {
                     seen[edge] = 1;
-                    seen[This.Reverse(edge)] = 1;
+                    seen[This.Opposite(edge)] = 1;
                     current = dest[edge];
                     walked = walked + 1;
                     found = 1;
@@ -2373,7 +2374,7 @@ Class GraphDesk {
                     While (edge < 8) {
                         Int skip = 0;
                         If (edge == banned) { skip = 1; }
-                        If (edge == This.Reverse(banned)) { skip = 1; }
+                        If (edge == This.Opposite(banned)) { skip = 1; }
                         If (skip == 0 && origin[edge] == node && seen[dest[edge]] == 0) {
                             seen[dest[edge]] = 1;
                             queue[tail] = dest[edge];

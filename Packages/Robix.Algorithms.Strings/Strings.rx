@@ -1347,11 +1347,13 @@ Class StringDesk {
     }
 
     Private Function Palindrome(String text, Int left, Int right) -> Int {
+        Var start = left;
+        Var end = right;
         Int guard = 0;
-        While (left < right && guard < 8) {
-            If (This.At(text, left) != This.At(text, right)) { Return 0; }
-            left = left + 1;
-            right = right - 1;
+        While (start < end && guard < 8) {
+            If (This.At(text, start) != This.At(text, end)) { Return 0; }
+            start = start + 1;
+            end = end - 1;
             guard = guard + 1;
         }
         Return 1;

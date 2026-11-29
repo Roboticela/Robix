@@ -1114,10 +1114,11 @@ Class TreeDesk {
     }
 
     Private Function DepthAt(Int index) -> Int {
+        Var place = index;
         Int depth = 0;
         Int guard = 0;
-        While (index > 0 && guard < 8) {
-            index = This.ParentOf(index);
+        While (place > 0 && guard < 8) {
+            place = This.ParentOf(place);
             depth = depth + 1;
             guard = guard + 1;
         }
@@ -1396,11 +1397,12 @@ Class TreeDesk {
 
     Private Function Covers(Int word, Int prefix) -> Int {
         If (word == prefix) { Return 1; }
+        Var value = word;
         Int guard = 0;
-        While (word > prefix && guard < 4) {
-            word = word / 10;
+        While (value > prefix && guard < 4) {
+            value = value / 10;
             guard = guard + 1;
-            If (word == prefix) { Return 1; }
+            If (value == prefix) { Return 1; }
         }
         Return 0;
     }

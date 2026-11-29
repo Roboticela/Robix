@@ -475,7 +475,7 @@ Class SelectionDesk {
             Return 0;
         }
         problem = "none";
-        Int threshold = (probability * 8) / 100;
+        Var threshold = (probability * 8) / 100;
         If (threshold < 1) { threshold = 1; }
         Return This.WeightedAt(threshold);
     }
@@ -707,17 +707,19 @@ Class SelectionDesk {
     }
 
     Private Function QuickFrom(Int low, Int high, Int target) -> Int {
+        Var bottom = low;
+        Var top = high;
         Int guard = 0;
-        While (low < high) {
+        While (bottom < top) {
             guard = guard + 1;
             If (guard > 16) {
                 problem = "timeout";
                 Return 0;
             }
-            Int pivot = This.Partition(low, high);
-            If (pivot == target) { low = high; }
-            If (pivot > target) { high = pivot - 1; }
-            If (pivot < target) { low = pivot + 1; }
+            Int pivot = This.Partition(bottom, top);
+            If (pivot == target) { bottom = top; }
+            If (pivot > target) { top = pivot - 1; }
+            If (pivot < target) { bottom = pivot + 1; }
         }
         Return samples[target];
     }
@@ -733,11 +735,12 @@ Class SelectionDesk {
     }
 
     Private Function Sift(Int index, Int size) -> Int {
+        Var place = index;
         Int moving = 1;
         While (moving == 1) {
-            Int left = index * 2 + 1;
+            Int left = place * 2 + 1;
             Int right = left + 1;
-            Int best = index;
+            Int best = place;
             If (left < size) {
                 If (samples[left] < samples[best]) { best = left; }
             }
@@ -745,12 +748,12 @@ Class SelectionDesk {
                 If (samples[right] < samples[best]) { best = right; }
             }
             Int swap = 0;
-            If (best != index) { swap = 1; }
+            If (best != place) { swap = 1; }
             If (swap == 1) {
-                Int saved = samples[index];
-                samples[index] = samples[best];
+                Int saved = samples[place];
+                samples[place] = samples[best];
                 samples[best] = saved;
-                index = best;
+                place = best;
             }
             If (swap == 0) { moving = 0; }
         }
@@ -850,14 +853,15 @@ Class SelectionDesk {
     Private Function WeightedAt(Int threshold) -> Int {
         This.Order();
         This.FillWeights();
-        If (threshold < 1) { threshold = 1; }
+        Var limit = threshold;
+        If (limit < 1) { limit = 1; }
         Int cumulative = 0;
         Int index = 0;
         Int chosen = samples[0];
         Int moving = 1;
         While (moving == 1) {
             cumulative = cumulative + other[index];
-            If (cumulative >= threshold) {
+            If (cumulative >= limit) {
                 chosen = samples[index];
                 moving = 0;
             }

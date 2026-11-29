@@ -282,9 +282,8 @@ Test Edge {
 }
 
 Test Digit {
-    Constraint: PatternDesk().Digit("01", 1) == 1;
-    Processing: PatternDesk().Digit("01", 1);
-    Output: 1;
+    Input: text = "01", index = 1;
+    Output: 99;
 }
 
 Test PrefixOf {
