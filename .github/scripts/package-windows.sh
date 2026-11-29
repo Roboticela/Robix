@@ -45,7 +45,26 @@ if is_windows; then
     smoke="$root/dist/windows-smoke"
     rm -rf "$smoke"
     mkdir -p "$smoke"
-    cp "$root/Examples/HelloRobot.rx" "$root/Examples/HelloRobot.test.rx" "$smoke/"
+    cat > "$smoke/Hello.rx" <<'EOF'
+Import Robix.Core;
+
+Public Function Main() -> Int
+Explain {
+    Description: "Print a greeting.";
+    Processing: "Print the greeting.";
+    Output: "Zero after the greeting.";
+} {
+    Print("Hello, Robix");
+    Return 0;
+}
+EOF
+    cat > "$smoke/Hello.test.rx" <<'EOF'
+Test Main {
+    Constraint: True;
+    Processing: True;
+    Output: True;
+}
+EOF
     cat > "$smoke/Extra.rx" <<'EOF'
 Package Robotics.Extra;
 
@@ -66,17 +85,17 @@ Test Extra {
 }
 EOF
     set +e
-    run_output=$("$stage/Bin/Robix.exe" run "$smoke/HelloRobot.rx" 2>&1)
+    run_output=$("$stage/Bin/Robix.exe" run "$smoke/Hello.rx" 2>&1)
     run_status=$?
     set -e
     printf '%s\n' "$run_output"
     if [[ "$run_status" -ne 0 || "$run_output" != *"Hello, Robix"* ]]; then
-        echo "error: Robix.exe could not run HelloRobot.rx (exit ${run_status})" >&2
+        echo "error: Robix.exe could not run the packaged program (exit ${run_status})" >&2
         exit 1
     fi
     (
         cd "$smoke"
-        "$stage/Bin/Robixc.exe" "HelloRobot.rx" "Hello.exe" --target windows-x64
+        "$stage/Bin/Robixc.exe" "Hello.rx" "Hello.exe" --target windows-x64
     )
     if [[ ! -f "$smoke/Hello.exe" ]]; then
         echo "error: Robixc.exe did not write Hello.exe" >&2

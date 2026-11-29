@@ -792,12 +792,15 @@ Class StringDesk {
         Int sum = 0;
         Int index = 1;
         While (index < text.Length()) {
-            Int code = text.Substring(index, 1).GetChar(0).ToInt();
-            If (code < 48 || code > 57) {
+            Int code = text.GetChar(index).ToInt();
+            If (code >= 0 && code <= 9) {
+                sum = sum + code;
+            } Else If (code >= 48 && code <= 57) {
+                sum = sum + code - 48;
+            } Else {
                 problem = "parse";
                 Return 0;
             }
-            sum = sum + code - 48;
             index = index + 2;
         }
         problem = "none";

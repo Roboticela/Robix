@@ -575,9 +575,9 @@ Test UndirectedCount {
     Output: 4;
 }
 
-Test Reverse {
-    Constraint: GraphDesk().Reverse(0) == 1;
-    Processing: GraphDesk().Reverse(0);
+Test Opposite {
+    Constraint: GraphDesk().Opposite(0) == 1;
+    Processing: GraphDesk().Opposite(0);
     Output: 1;
 }
 

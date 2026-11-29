@@ -432,13 +432,14 @@ Class PatternDesk {
 
     Private Function At(String text, Int index) -> Int {
         If (index < 0 || index >= text.Length()) { Return -2; }
-        Int code = text.Substring(index, 1).GetChar(0).ToInt();
+        Int code = text.GetChar(index).ToInt();
         If (code == 42) { Return -1; }
         If (code == 63 || code == 46) { Return 0; }
         If (code == 124) { Return -3; }
         If (code == 40) { Return -4; }
         If (code == 41) { Return -5; }
         If (code >= 97 && code <= 122) { Return code - 96; }
+        If (code >= 0 && code <= 9) { Return code + 100; }
         If (code >= 48 && code <= 57) { Return code - 48 + 100; }
         Return -2;
     }

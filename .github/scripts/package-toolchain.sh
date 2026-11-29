@@ -10,11 +10,36 @@ bash "$root/.github/scripts/stage-layout.sh" "$stage" linux-x64 \
     "$root/Build/bootstrap/robix-run.app"
 rm -rf "$root/Build/bootstrap"
 
-hello="$root/Examples/HelloRobot.rx"
-"$stage/Bin/Robix" run "$hello" | grep -q "Hello, Robix"
-
 folder="$(mktemp -d)"
-cp "$root/Examples/HelloRobot.rx" "$root/Examples/HelloRobot.test.rx" "$folder/"
+cat > "$folder/Hello.rx" <<'EOF'
+Import Robix.Core;
+
+Public Function Main() -> Int
+Explain {
+    Description: "Print a greeting.";
+    Processing: "Print the greeting.";
+    Output: "Zero after the greeting.";
+} {
+    Print("Hello, Robix");
+    Return 0;
+}
+EOF
+cat > "$folder/Hello.test.rx" <<'EOF'
+Test Main {
+    Constraint: True;
+    Processing: True;
+    Output: True;
+}
+EOF
+set +e
+run_output=$("$stage/Bin/Robix" run "$folder/Hello.rx" 2>&1)
+run_status=$?
+set -e
+printf '%s\n' "$run_output"
+if [[ "$run_status" -ne 0 || "$run_output" != *"Hello, Robix"* ]]; then
+    echo "error: Robix could not run the packaged program (exit ${run_status})" >&2
+    exit 1
+fi
 cat > "$folder/Extra.rx" <<'EOF'
 Package Robotics.Extra;
 
@@ -36,10 +61,22 @@ Test Extra {
 EOF
 (
     cd "$folder"
-    "$stage/Bin/Robixc" HelloRobot.rx Hello --target linux-x64
+    "$stage/Bin/Robixc" Hello.rx Hello --target linux-x64
 )
+if [[ ! -f "$folder/Hello" ]]; then
+    echo "error: Robixc did not write Hello" >&2
+    exit 1
+fi
 chmod +x "$folder/Hello"
-"$folder/Hello" | grep -q "Hello, Robix"
+set +e
+compiled_output=$("$folder/Hello" 2>&1)
+compiled_status=$?
+set -e
+printf '%s\n' "$compiled_output"
+if [[ "$compiled_status" -ne 0 || "$compiled_output" != *"Hello, Robix"* ]]; then
+    echo "error: the program Robixc compiled did not run (exit ${compiled_status})" >&2
+    exit 1
+fi
 rm -rf "$folder"
 
 archive="$root/dist/robix-linux-x64.zip"
