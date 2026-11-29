@@ -108,7 +108,7 @@ Public Class PeImage {
         This.AppendU32(image, 0);
         This.AppendU32(image, 16);
         This.AppendZeros(image, 8);
-        This.AppendU32(image, importAt + 64);
+        This.AppendU32(image, importAt + 96);
         This.AppendU32(image, 40);
         This.AppendZeros(image, 112);
         This.AppendName(image, ".text");
@@ -250,13 +250,17 @@ Public Class PeImage {
 
     Private Function Imports(Int importAt) -> List<Int> {
         List<Int> names = List<Int>();
-        Int exitOffset = 104;
+        Int exitOffset = 136;
         This.AppendHint(names, "ExitProcess");
-        Int standardOffset = 104 + names.Count();
+        Int standardOffset = 136 + names.Count();
         This.AppendHint(names, "GetStdHandle");
-        Int writeOffset = 104 + names.Count();
+        Int writeOffset = 136 + names.Count();
         This.AppendHint(names, "WriteFile");
-        Int libraryOffset = 104 + names.Count();
+        Int heapOffset = 136 + names.Count();
+        This.AppendHint(names, "GetProcessHeap");
+        Int allocOffset = 136 + names.Count();
+        This.AppendHint(names, "HeapAlloc");
+        Int libraryOffset = 136 + names.Count();
         This.AppendText(names, "kernel32.dll");
         List<Int> data = List<Int>();
         This.AppendU32(data, importAt + exitOffset);
@@ -265,6 +269,10 @@ Public Class PeImage {
         This.AppendU32(data, 0);
         This.AppendU32(data, importAt + writeOffset);
         This.AppendU32(data, 0);
+        This.AppendU32(data, importAt + heapOffset);
+        This.AppendU32(data, 0);
+        This.AppendU32(data, importAt + allocOffset);
+        This.AppendU32(data, 0);
         This.AppendU32(data, 0);
         This.AppendU32(data, 0);
         This.AppendU32(data, importAt + exitOffset);
@@ -273,9 +281,13 @@ Public Class PeImage {
         This.AppendU32(data, 0);
         This.AppendU32(data, importAt + writeOffset);
         This.AppendU32(data, 0);
+        This.AppendU32(data, importAt + heapOffset);
+        This.AppendU32(data, 0);
+        This.AppendU32(data, importAt + allocOffset);
         This.AppendU32(data, 0);
         This.AppendU32(data, 0);
-        This.AppendU32(data, importAt + 32);
+        This.AppendU32(data, 0);
+        This.AppendU32(data, importAt + 48);
         This.AppendU32(data, 0);
         This.AppendU32(data, 0);
         This.AppendU32(data, importAt + libraryOffset);

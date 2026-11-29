@@ -390,13 +390,13 @@ Test CompileObjects { Output: True; }
 Test CacheFile {
     Case "shared cache" {
         Input: outputPath = "Build/Main/LinuxX64/Main";
-        Output: "Build/Cache/Build_Main_LinuxX64_Main.hash";
+        Output: "Build/Cache/Build_Main_LinuxX64_MainHash.txt";
     }
 }
 Test InfoFile {
     Case "shared cache" {
         Input: outputPath = "Build/Main/LinuxX64/Main";
-        Output: "Build/Cache/Build_Main_LinuxX64_Main.record";
+        Output: "Build/Cache/Build_Main_LinuxX64_MainRecord.txt";
     }
 }
 Test CompilerProject { Output: True; }

@@ -1009,7 +1009,7 @@ Private Function CompanionText(String sourcePath) -> String {
 Private Function TrackTests(String sourcePath, Bool skipTests, Bool noCache) -> Bool {
     If (sourcePath == "" || !Files.Exists(sourcePath)) { Return True; }
     String current = OutputHash(Files.ReadText(sourcePath) + "\n" + CompanionText(sourcePath));
-    String cache = "Build/Cache/" + CacheToken(sourcePath) + ".tests";
+    String cache = "Build/Cache/" + CacheToken(sourcePath) + "Tests.txt";
     If (!noCache && Files.Exists(cache) && Files.ReadText(cache) == current) {
         Print("{muted}Tests skipped{/}  " + sourcePath);
         Return True;
@@ -1068,10 +1068,14 @@ Private Function CompileObjects(String source, String outputPath, String target,
             String path = paths.Substring(start, index - start);
             String objectPath = ObjectPath(outputPath, path, target);
             String current = OutputHash(Files.ReadText(path) + "\n" + CompanionText(path) + "\n" + assembler);
-            String cache = "Build/Cache/" + CacheToken(objectPath) + ".hash";
-            If (!noCache && Files.Exists(cache) && Files.ReadText(cache) == current && Files.Exists(objectPath)) {
-                Print("{muted}Skipped{/}  " + objectPath);
-                link = link + objectPath + "\n";
+            String cache = "Build/Cache/" + CacheToken(objectPath) + "Hash.txt";
+            If (!noCache && Files.Exists(cache) && Files.ReadText(cache) == current) {
+                If (Files.Exists(objectPath)) {
+                    Print("{muted}Skipped{/}  " + objectPath);
+                    link = link + objectPath + "\n";
+                } Else {
+                    Print("{warning}Not encoded yet{/}  " + path);
+                }
             } Else {
                 SyntaxCompiler compiler = SyntaxCompiler();
                 compiler.GateTests = False;
@@ -1090,6 +1094,8 @@ Private Function CompileObjects(String source, String outputPath, String target,
                     }
                 }
                 If (!encoded) {
+                    Directory.Create("Build/Cache");
+                    Files.WriteText(cache, current);
                     Print("{warning}Not encoded yet{/}  " + path);
                 } Else {
                     EnsureFolder(objectPath);
@@ -1112,7 +1118,7 @@ Private Function CompileObjects(String source, String outputPath, String target,
     }
     Directory.Create("Build");
     Directory.Create("Build/Cache");
-    Files.WriteText("Build/Cache/" + CacheToken(outputPath) + ".link", link);
+    Files.WriteText("Build/Cache/" + CacheToken(outputPath) + "Link.txt", link);
     Return True;
 }
 
@@ -1123,7 +1129,7 @@ Explain {
     Processing: "Store the hash in Build/Cache. The name is the output path with separators replaced.";
     Output: "The hash path.";
 } {
-    Return "Build/Cache/" + CacheToken(outputPath) + ".hash";
+    Return "Build/Cache/" + CacheToken(outputPath) + "Hash.txt";
 }
 
 Public Function InfoFile(String outputPath) -> String
@@ -1133,7 +1139,7 @@ Explain {
     Processing: "Store the record in Build/Cache.";
     Output: "The record path.";
 } {
-    Return "Build/Cache/" + CacheToken(outputPath) + ".record";
+    Return "Build/Cache/" + CacheToken(outputPath) + "Record.txt";
 }
 
 Public Function CompilerProject() -> String
@@ -1202,7 +1208,7 @@ Private Function FinishRun(Int code, String reason) -> ExecutionResult {
     If (code == 6) { tone = "error"; name = "Resource Unavailable"; }
     If (code > 6 || code < 0) { tone = "error"; name = "Custom"; }
     Print("{muted}--------------------------------{/}");
-    Print("{" + tone + "}exit " + code.ToString() + "{/}  {" + tone + "}" + name + "{/}  " + reason);
+    Print("{" + tone + "}Exit " + code.ToString() + "{/}  {" + tone + "}" + name + "{/}  " + reason);
     Return ExecutionResult(code, reason);
 }
 
@@ -1289,7 +1295,7 @@ Explain {
 } {
     Directory.Create("Build");
     Directory.Create("Build/Cache");
-    If (writeSymbols) { Files.WriteText("Build/Cache/" + CacheToken(outputPath) + ".sym", symbols); }
+    If (writeSymbols) { Files.WriteText("Build/Cache/" + CacheToken(outputPath) + "Symbols.txt", symbols); }
     If (listing.Length() < 0 || imports.Length() < 0) { Return 0; }
     Return 1;
 }
@@ -1298,19 +1304,19 @@ Private Function NoteCache(String word) -> Void {
     Directory.Create("Build");
     Directory.Create("Build/Cache");
     String prior = "";
-    If (Files.Exists("Build/Cache/compile-stats.txt")) { prior = Files.ReadText("Build/Cache/compile-stats.txt"); }
-    Files.WriteText("Build/Cache/compile-stats.txt", prior + word + "\n");
+    If (Files.Exists("Build/Cache/CompileStats.txt")) { prior = Files.ReadText("Build/Cache/CompileStats.txt"); }
+    Files.WriteText("Build/Cache/CompileStats.txt", prior + word + "\n");
 }
 
 Public Function CacheSummary() -> String
 Explain {
     Description: "Count compile cache hits and misses.";
     Input: None;
-    Processing: "Read Build/Cache/compile-stats.txt. A missing file reports zero.";
+    Processing: "Read Build/Cache/CompileStats.txt. A missing file reports zero.";
     Output: "Hits, misses, and the file size in lines.";
 } {
     String text = "";
-    If (Files.Exists("Build/Cache/compile-stats.txt")) { text = Files.ReadText("Build/Cache/compile-stats.txt"); }
+    If (Files.Exists("Build/Cache/CompileStats.txt")) { text = Files.ReadText("Build/Cache/CompileStats.txt"); }
     Int hits = 0;
     Int misses = 0;
     Int lines = 0;
@@ -1381,7 +1387,7 @@ Explain {
     Processing: "Read the symbol file from Build/Cache.";
     Output: "The symbol result.";
 } {
-    String path = "Build/Cache/" + CacheToken(outputPath) + ".sym";
+    String path = "Build/Cache/" + CacheToken(outputPath) + "Symbols.txt";
     If (!Files.Exists(path)) { Return FinishRun(ExitCode.InvalidArguments, "No symbol file was saved. Pass --Symbols."); }
     Print(Files.ReadText(path));
     Return FinishRun(ExitCode.Success, "Symbols printed.");
@@ -1394,7 +1400,7 @@ Explain {
     Processing: "Read the link list from Build/Cache.";
     Output: "The dependency result.";
 } {
-    String path = "Build/Cache/" + CacheToken(outputPath) + ".link";
+    String path = "Build/Cache/" + CacheToken(outputPath) + "Link.txt";
     If (!Files.Exists(path)) { Return FinishRun(ExitCode.InvalidArguments, "No link dependencies were saved."); }
     Print(Files.ReadText(path));
     Return FinishRun(ExitCode.Success, "Dependencies printed.");
@@ -1404,11 +1410,11 @@ Public Function ShowExplain() -> ExecutionResult
 Explain {
     Description: "Explain the latest compiler diagnostic.";
     Input: None;
-    Processing: "Read Build/Cache/last.txt. A missing file says there is nothing to explain.";
+    Processing: "Read Build/Cache/Last.txt. A missing file says there is nothing to explain.";
     Output: "The explanation result.";
 } {
-    If (!Files.Exists("Build/Cache/last.txt")) { Return FinishRun(ExitCode.InvalidArguments, "There is no diagnostic to explain."); }
-    String text = Files.ReadText("Build/Cache/last.txt");
+    If (!Files.Exists("Build/Cache/Last.txt")) { Return FinishRun(ExitCode.InvalidArguments, "There is no diagnostic to explain."); }
+    String text = Files.ReadText("Build/Cache/Last.txt");
     Print(text);
     Return FinishRun(ExitCode.Success, "Explanation printed.");
 }
@@ -1417,7 +1423,7 @@ Public Function ShowReport(String outputPath) -> ExecutionResult
 Explain {
     Description: "Write a build report.";
     Input: outputPath = "The compiled file";
-    Processing: "Copy the build record into Build/Cache/build-report.txt.";
+    Processing: "Copy the build record into Build/Cache/BuildReport.txt.";
     Output: "The report result.";
 } {
     String info = "";
@@ -1426,7 +1432,7 @@ Explain {
     If (info == "") { info = "No build information.\n"; }
     Directory.Create("Build");
     Directory.Create("Build/Cache");
-    Files.WriteText("Build/Cache/build-report.txt", info);
+    Files.WriteText("Build/Cache/BuildReport.txt", info);
     Print(info);
     Return FinishRun(ExitCode.Success, "Build report written.");
 }

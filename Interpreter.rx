@@ -2052,6 +2052,12 @@ Public Class Interpreter {
         If (name == "ClockMillis") {
             Return This.MakeInt(ClockMillis());
         }
+        If (name == "HostSystem") {
+            Return This.MakeText(HostSystem());
+        }
+        If (name == "HostArchitecture") {
+            Return This.MakeText(HostArchitecture());
+        }
         If (name == "Input") {
             String line = "";
             If (!This.inTests) { line = ReadLine(); }
@@ -4322,6 +4328,8 @@ Private Extern Function U64Parse(String text) -> Int;
 Private Extern Function F16Parse(String text) -> Int;
 Private Extern Function ReadLine() -> String;
 Private Extern Function ClockMillis() -> Int;
+Private Extern Function HostSystem() -> String;
+Private Extern Function HostArchitecture() -> String;
 Private Extern Function ReadConsoleLine() -> String;
 Private Extern Function BitAnd(Int left, Int right) -> Int;
 Private Extern Function BitOr(Int left, Int right) -> Int;

@@ -10,16 +10,21 @@ Import Robix.Core;
 Public Class X64 {
     Public Function MovImm(String dest, Int value) -> List<Int>
     Explain {
-        Description: "Encode mov r64, imm32.";
+        Description: "Encode mov r64, imm32 or movabs r64, imm64.";
         Input: dest = "Destination register", value = "Signed immediate";
-        Processing: "Write REX, opcode C7, ModR/M, and four immediate bytes.";
+        Processing: "Write opcode C7 when the value fits in 32 bits, otherwise opcode B8 and eight immediate bytes.";
         Output: "The instruction bytes.";
     } {
         List<Int> bytes = List<Int>();
         This.Push(bytes, This.RexB(dest));
-        This.Push(bytes, 199);
-        This.Push(bytes, 192 + This.RegLow(dest));
-        This.AppendI32(bytes, value);
+        If (value >= -2147483648 && value <= 2147483647) {
+            This.Push(bytes, 199);
+            This.Push(bytes, 192 + This.RegLow(dest));
+            This.AppendI32(bytes, value);
+            Return bytes;
+        }
+        This.Push(bytes, 184 + This.RegLow(dest));
+        This.AppendI64(bytes, value);
         Return bytes;
     }
 
@@ -529,6 +534,25 @@ Public Class X64 {
         }
     }
 
+    Private Function AppendI64(List<Int> bytes, Int value) -> Void {
+        If (value < 0) {
+            Int low = value % 4294967296;
+            If (low < 0) { low = low + 4294967296; }
+            This.AppendI32(bytes, low);
+            Int high = value / 4294967296;
+            If ((value % 4294967296) != 0) { high = high - 1; }
+            This.AppendI32(bytes, high);
+            Return;
+        }
+        Int rest = value;
+        Int index = 0;
+        While (index < 8) {
+            This.Push(bytes, rest % 256);
+            rest = rest / 256;
+            index = index + 1;
+        }
+    }
+
     Private Function AluImm(Int extension, String dest, Int value) -> List<Int> {
         List<Int> bytes = List<Int>();
         This.Push(bytes, This.RexB(dest));
@@ -600,6 +624,7 @@ Public Class RxAssembler {
     Public Bool NeedString;
     Public Bool NeedRuntime;
     Public Bool NeedKernel;
+    Public Bool NeedHeap;
     Public String Target;
     Public String FnSymbol;
     Public List<String> BodyLines;
@@ -939,6 +964,7 @@ Public Class RxAssembler {
         This.NeedString = False;
         This.NeedRuntime = False;
         This.NeedKernel = False;
+        This.NeedHeap = False;
         This.FnSymbol = "";
         This.AsmLines = List<String>();
         This.BodyLines = List<String>();
@@ -1036,8 +1062,7 @@ Public Class RxAssembler {
         }
         If (tokens[0] == "store" && tokens.Count() > 3) {
             String slot = This.Bind(tokens[3]);
-            String value = This.Lookup(tokens[2]);
-            If (value == "") { value = This.Bind(tokens[2]); }
+            String value = This.Operand(tokens[2]);
             If (slot != value) {
                 This.AddBody("    mov rax, " + value);
                 This.AddBody("    mov " + slot + ", rax");
@@ -1229,8 +1254,7 @@ Public Class RxAssembler {
         Int cursor = 3;
         Int arg = 0;
         While (cursor + 1 < tokens.Count()) {
-            String phys = This.Lookup(tokens[cursor + 1]);
-            If (phys == "") { phys = This.Bind(tokens[cursor + 1]); }
+            String phys = This.Operand(tokens[cursor + 1]);
             This.AddBody("    mov " + This.ArgReg(arg) + ", " + phys);
             arg = arg + 1;
             cursor = cursor + 2;
@@ -1244,14 +1268,14 @@ Public Class RxAssembler {
         Int cursor = 5;
         Int arg = 0;
         While (cursor + 1 < tokens.Count()) {
-            String phys = This.Lookup(tokens[cursor + 1]);
-            If (phys == "") { phys = This.Bind(tokens[cursor + 1]); }
+            String phys = This.Operand(tokens[cursor + 1]);
             This.AddBody("    mov " + This.ArgReg(arg) + ", " + phys);
             arg = arg + 1;
             cursor = cursor + 2;
         }
         If (symbol == "Ownership_Allocate") { This.NeedRuntime = True; }
         If (symbol == "rx_strlen" || symbol == "rx_getchar") { This.NeedString = True; }
+        If (symbol == "rx_alloc" || symbol == "Text_Concat") { This.NeedHeap = True; This.NeedString = True; }
         This.AddBody("    call " + symbol);
         String phys = This.Bind(dest);
         If (phys != "rax") { This.AddBody("    mov " + phys + ", rax"); }
@@ -1403,7 +1427,13 @@ Public Class RxAssembler {
         If (first == "mov" && This.IsBase(tokens[1]) && This.IsReg(tokens[2])) { This.AddOp("storebase", tokens[1], tokens[2], This.BaseSize(tokens[1])); Return; }
         If (first == "mov" && tokens[1] == "al" && This.IsImm(tokens[2])) { This.AddOp("moval", "", tokens[2], 2); Return; }
         If (first == "mov" && This.IsReg(tokens[1]) && This.IsReg(tokens[2])) { This.AddOp("movreg", tokens[1], tokens[2], 3); Return; }
-        If (first == "mov" && This.IsReg(tokens[1]) && This.IsImm(tokens[2])) { This.AddOp("movimm", tokens[1], tokens[2], 7); Return; }
+        If (first == "mov" && This.IsReg(tokens[1]) && This.IsImm(tokens[2])) {
+            Int wide = 7;
+            Int immediate = ParseInteger(tokens[2]);
+            If (immediate < -2147483648 || immediate > 2147483647) { wide = 10; }
+            This.AddOp("movimm", tokens[1], tokens[2], wide);
+            Return;
+        }
         If (first == "add" && This.IsReg(tokens[1]) && This.IsReg(tokens[2])) { This.AddOp("add", tokens[1], tokens[2], 3); Return; }
         If (first == "sub" && This.IsReg(tokens[1]) && This.IsReg(tokens[2])) { This.AddOp("sub", tokens[1], tokens[2], 3); Return; }
         If (first == "add" && This.IsReg(tokens[1]) && This.IsImm(tokens[2])) { This.AddOp("addimm", tokens[1], tokens[2], This.ImmSize(tokens[2])); Return; }
@@ -1672,6 +1702,7 @@ Public Class RxAssembler {
     }
 
     Private Function EmitTail() -> Void {
+        If (This.NeedHeap) { This.EmitHeap(); }
         If (This.NeedString) {
             This.AddAsm("rx_strlen:");
             This.AddAsm("    xor rax, rax");
@@ -1788,6 +1819,131 @@ Public Class RxAssembler {
 
     Private Function MemBase(String token) -> String {
         Return token.Substring(1, token.Length() - 2);
+    }
+
+    Private Function IsData(String token) -> Bool {
+        Int index = 0;
+        While (index < This.DataNames.Count()) {
+            If (This.DataNames[index] == token) { Return True; }
+            index = index + 1;
+        }
+        Return False;
+    }
+
+    Private Function Operand(String token) -> String {
+        String phys = This.Lookup(token);
+        If (phys != "") { Return phys; }
+        If (This.IsData(token)) {
+            This.AddBody("    lea rax, " + token);
+            Return "rax";
+        }
+        Return This.Bind(token);
+    }
+
+    Private Function EmitHeap() -> Void {
+        This.AddAsm("rx_alloc:");
+        This.AddAsm("    cmp rbx, 0");
+        This.AddAsm("    jne .Lbump");
+        If (This.Target == "windows-x64") {
+            This.NeedKernel = True;
+            This.AddAsm("    sub rsp, 40");
+            This.AddAsm("    mov [rsp+32], rdi");
+            This.AddAsm("    k32 rax, 3");
+            This.AddAsm("    callreg rax");
+            This.AddAsm("    mov rcx, rax");
+            This.AddAsm("    mov rdx, 0");
+            This.AddAsm("    mov r8, 16777216");
+            This.AddAsm("    k32 rax, 4");
+            This.AddAsm("    callreg rax");
+            This.AddAsm("    mov rbx, rax");
+            This.AddAsm("    mov rdi, [rsp+32]");
+            This.AddAsm("    add rsp, 40");
+        } Else {
+            This.AddAsm("    sub rsp, 8");
+            This.AddAsm("    mov [rsp+0], rdi");
+            This.AddAsm("    xor rdi, rdi");
+            This.AddAsm("    mov rsi, 16777216");
+            This.AddAsm("    mov rdx, 3");
+            This.AddAsm("    mov r10, 34");
+            This.AddAsm("    mov r8, -1");
+            This.AddAsm("    xor r9, r9");
+            This.AddAsm("    mov rax, 9");
+            This.AddAsm("    syscall");
+            This.AddAsm("    mov rbx, rax");
+            This.AddAsm("    mov rdi, [rsp+0]");
+            This.AddAsm("    add rsp, 8");
+        }
+        This.AddAsm("    mov rax, 256");
+        This.AddAsm("    mov [rbx+0], rax");
+        This.AddAsm("    mov rax, 16777216");
+        This.AddAsm("    mov [rbx+8], rax");
+        This.AddAsm(".Lbump:");
+        This.AddAsm("    mov rdx, [rbx+0]");
+        This.AddAsm("    mov rcx, rdx");
+        This.AddAsm("    add rcx, rdi");
+        This.AddAsm("    add rcx, 15");
+        This.AddAsm("    mov r8, 15");
+        This.AddAsm("    and r8, rcx");
+        This.AddAsm("    sub rcx, r8");
+        This.AddAsm("    mov r9, [rbx+8]");
+        This.AddAsm("    cmp rcx, r9");
+        This.AddAsm("    jle .Lfitbump");
+        This.AddAsm("    xor rax, rax");
+        This.AddAsm("    ret");
+        This.AddAsm(".Lfitbump:");
+        This.AddAsm("    mov [rbx+0], rcx");
+        This.AddAsm("    mov rax, rbx");
+        This.AddAsm("    add rax, rdx");
+        This.AddAsm("    ret");
+        This.AddAsm("Text_Concat:");
+        This.AddAsm("    sub rsp, 56");
+        This.AddAsm("    mov [rsp+0], rdi");
+        This.AddAsm("    mov [rsp+8], rsi");
+        This.AddAsm("    call rx_strlen");
+        This.AddAsm("    mov [rsp+16], rax");
+        This.AddAsm("    mov rdi, [rsp+8]");
+        This.AddAsm("    call rx_strlen");
+        This.AddAsm("    mov [rsp+24], rax");
+        This.AddAsm("    mov rdi, [rsp+16]");
+        This.AddAsm("    add rdi, rax");
+        This.AddAsm("    add rdi, 2");
+        This.AddAsm("    call rx_alloc");
+        This.AddAsm("    mov [rsp+32], rax");
+        This.AddAsm("    mov rsi, rax");
+        This.AddAsm("    mov rdi, [rsp+0]");
+        This.AddAsm("    mov rcx, [rsp+16]");
+        This.AddAsm(".LcopyL:");
+        This.AddAsm("    cmp rcx, 0");
+        This.AddAsm("    je .LcopyR");
+        This.AddAsm("    xor r8, r8");
+        This.AddAsm("    ldbyte rdx, rdi+r8");
+        This.AddAsm("    mov [rsi], dl");
+        This.AddAsm("    add rdi, 1");
+        This.AddAsm("    add rsi, 1");
+        This.AddAsm("    sub rcx, 1");
+        This.AddAsm("    jmp .LcopyL");
+        This.AddAsm(".LcopyR:");
+        This.AddAsm("    mov rdi, [rsp+8]");
+        This.AddAsm("    mov rcx, [rsp+24]");
+        This.AddAsm(".LcopyS:");
+        This.AddAsm("    cmp rcx, 0");
+        This.AddAsm("    je .LcopyEnd");
+        This.AddAsm("    xor r8, r8");
+        This.AddAsm("    ldbyte rdx, rdi+r8");
+        This.AddAsm("    mov [rsi], dl");
+        This.AddAsm("    add rdi, 1");
+        This.AddAsm("    add rsi, 1");
+        This.AddAsm("    sub rcx, 1");
+        This.AddAsm("    jmp .LcopyS");
+        This.AddAsm(".LcopyEnd:");
+        This.AddAsm("    mov al, 10");
+        This.AddAsm("    mov [rsi], al");
+        This.AddAsm("    add rsi, 1");
+        This.AddAsm("    mov al, 0");
+        This.AddAsm("    mov [rsi], al");
+        This.AddAsm("    mov rax, [rsp+32]");
+        This.AddAsm("    add rsp, 56");
+        This.AddAsm("    ret");
     }
 
     Private Function EmitRuntime() -> Void {

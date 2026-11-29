@@ -778,6 +778,20 @@ Test EvaluateFloat {
     }
 }
 
+Test HostSystem {
+    Case "names the host" {
+        Input:;
+        Assert: Result == "" || Result == "Windows" || Result == "Linux";
+    }
+}
+
+Test HostArchitecture {
+    Case "names the cpu" {
+        Input:;
+        Assert: Result == "" || Result == "x64" || Result == "ARM64";
+    }
+}
+
 Test ParseF64 {
     Constraint: True;
     Processing: True;
