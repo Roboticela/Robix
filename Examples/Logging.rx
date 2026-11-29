@@ -1,4 +1,7 @@
-Package Robotics.Logging;
+Package Robotics.Logging
+Explain {
+    Description: "The Robotics.Logging package."
+};
 
 Import Robix.Logging;
 

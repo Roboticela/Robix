@@ -806,11 +806,11 @@ Explain {
     CompileResult result = compiler.CompileSource(source, sourcePath, True);
     Int warnings = 0;
     For line In compiler.DiagnosticsOf(result) {
-        Print(line);
+        Print(PaintLine(line));
         If (line.StartsWith("warning")) { warnings = warnings + 1; }
     }
     If (!result.Succeeded) {
-        Print("Failed");
+        Print("{error}failed{/}");
         Return FinishRun(ExitCode.ErrorExecution, "Compilation failed.");
     }
     If (skipTests) {
@@ -818,8 +818,8 @@ Explain {
     } Else {
         Interpreter tester = Interpreter();
         For line In tester.RequireTests(sourcePath, result.Module) {
-            Print(line);
-            Print("Failed");
+            Print(PaintLine(line));
+            Print("{error}failed{/}");
             Return FinishRun(ExitCode.ErrorExecution, "Compilation failed.");
         }
     }
@@ -858,12 +858,12 @@ Explain {
         Return FinishRun(ExitCode.Success, "Wrote " + outputPath + ".");
     }
     If (rxasm.IndexOf("; skip") >= 0) {
-        Print("Failed");
+        Print("{error}failed{/}");
         Return FinishRun(ExitCode.ErrorExecution, "The assembler does not encode this program yet.");
     }
     List<Int> code = assemblerTool.Assemble(rxasm);
     If (code.Count() == 0) {
-        Print("Failed");
+        Print("{error}failed{/}");
         Return FinishRun(ExitCode.ErrorExecution, "Assembly failed.");
     }
     If (assembler == "windows-x64") {
@@ -951,11 +951,11 @@ Private Function CheckSource(String sourcePath) -> ExecutionResult {
     String source = Files.ReadText(sourcePath);
     SyntaxCompiler compiler = SyntaxCompiler();
     CompileResult result = compiler.CompileSource(source, sourcePath, False);
-    For line In compiler.DiagnosticsOf(result) { Print(line); }
+    For line In compiler.DiagnosticsOf(result) { Print(PaintLine(line)); }
     If (!result.Succeeded) { Return FinishRun(ExitCode.ErrorExecution, "Check failed."); }
     Interpreter tester = Interpreter();
     For line In tester.RequireTests(sourcePath, result.Module) {
-        Print(line);
+        Print(PaintLine(line));
         Return FinishRun(ExitCode.ErrorExecution, "Check failed.");
     }
     Return FinishRun(ExitCode.Success, "Check passed.");

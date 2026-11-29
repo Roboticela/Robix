@@ -1,4 +1,7 @@
-Package Robotics.Input;
+Package Robotics.Input
+Explain {
+    Description: "The Robotics.Input package."
+};
 
 Import Robix.Console.Input;
 

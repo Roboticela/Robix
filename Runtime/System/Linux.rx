@@ -1,5 +1,8 @@
 // Linux syscall numbers for the Robix runtime edge.
-Package Robix.Runtime;
+Package Robix.Runtime
+Explain {
+    Description: "Linux syscall numbers for the Robix runtime edge."
+};
 
 Import Robix.Core;
 

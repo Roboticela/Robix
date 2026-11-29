@@ -1,5 +1,8 @@
 // Robix.Math.Random: deterministic generators, samples, and distributions.
-Package Robotics.Random;
+Package Robotics.Random
+Explain {
+    Description: "Robix.Math.Random: deterministic generators, samples, and distributions."
+};
 
 Import Robix.Core;
 Import Robix.Math.Random;

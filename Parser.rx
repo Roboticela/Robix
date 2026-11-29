@@ -1,5 +1,8 @@
 // Recursive-descent parser for Robix modules and declarations.
-Package Robix.Syntax;
+Package Robix.Syntax
+Explain {
+    Description: "Recursive-descent parser for Robix modules and declarations."
+};
 
 Import Robix.Core;
 

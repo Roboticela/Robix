@@ -1,5 +1,8 @@
 // RBC1 image. A register machine, not a stack machine.
-Package Robix.Runtime;
+Package Robix.Runtime
+Explain {
+    Description: "RBC1 image. A register machine, not a stack machine."
+};
 
 Import Robix.Core;
 Import Robix.Syntax;

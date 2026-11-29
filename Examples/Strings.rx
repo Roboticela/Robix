@@ -1,5 +1,8 @@
 // Robix.Algorithms.Strings: exact byte algorithms on short strings.
-Package Robotics.Strings;
+Package Robotics.Strings
+Explain {
+    Description: "Robix.Algorithms.Strings: exact byte algorithms on short strings."
+};
 
 Import Robix.Core;
 Import Robix.Algorithms.Strings;

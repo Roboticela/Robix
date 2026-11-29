@@ -1,5 +1,8 @@
 // RXIR passes. Each one rewrites text and leaves the assembler a simpler function.
-Package Robix.Syntax;
+Package Robix.Syntax
+Explain {
+    Description: "RXIR passes. Each one rewrites text and leaves the assembler a simpler function."
+};
 
 Import Robix.Core;
 

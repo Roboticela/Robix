@@ -1,4 +1,7 @@
-Package Robotics.Gradient;
+Package Robotics.Gradient
+Explain {
+    Description: "The Robotics.Gradient package."
+};
 
 Import Robix.Gradient;
 

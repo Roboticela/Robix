@@ -1,5 +1,8 @@
 // Robix.BigNumbers: base-1000 integers, powers, and factorials.
-Package Robotics.BigNumbers;
+Package Robotics.BigNumbers
+Explain {
+    Description: "Robix.BigNumbers: base-1000 integers, powers, and factorials."
+};
 
 Import Robix.Core;
 Import Robix.BigNumbers;

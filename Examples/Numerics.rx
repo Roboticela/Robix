@@ -1,5 +1,8 @@
 // Robix.Numerics: widths, limits, checked arithmetic, and numeric predicates.
-Package Robotics.Numerics;
+Package Robotics.Numerics
+Explain {
+    Description: "Robix.Numerics: widths, limits, checked arithmetic, and numeric predicates."
+};
 
 Import Robix.Core;
 Import Robix.Numerics;

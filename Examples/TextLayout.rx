@@ -1,4 +1,7 @@
-Package Robotics.Text;
+Package Robotics.Text
+Explain {
+    Description: "The Robotics.Text package."
+};
 
 Import Robix.Text;
 

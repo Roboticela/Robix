@@ -1,4 +1,7 @@
-Package Robotics.Widget;
+Package Robotics.Widget
+Explain {
+    Description: "The Robotics.Widget package."
+};
 
 Import Robix.Console.Widget;
 

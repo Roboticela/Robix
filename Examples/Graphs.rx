@@ -1,5 +1,8 @@
 // Robix.Algorithms.Graphs: exact algorithms on one four-vertex graph.
-Package Robotics.Graphs;
+Package Robotics.Graphs
+Explain {
+    Description: "Robix.Algorithms.Graphs: exact algorithms on one four-vertex graph."
+};
 
 Import Robix.Core;
 Import Robix.Algorithms.Graphs;

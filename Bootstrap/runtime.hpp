@@ -26,6 +26,9 @@ __declspec(dllimport) int __stdcall GetConsoleMode(void*, unsigned long*);
 __declspec(dllimport) int __stdcall SetConsoleMode(void*, unsigned long);
 __declspec(dllimport) unsigned long __stdcall GetModuleFileNameA(void*, char*, unsigned long);
 __declspec(dllimport) unsigned int __stdcall GetConsoleOutputCP(void);
+__declspec(dllimport) unsigned int __stdcall GetConsoleCP(void);
+__declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
+__declspec(dllimport) int __stdcall SetConsoleCP(unsigned int);
 }
 #endif
 
@@ -389,14 +392,11 @@ inline bool TerminalColor() {
     void* handle = GetStdHandle(0xFFFFFFF5u);
     unsigned long mode = 0;
     if (handle == nullptr || handle == reinterpret_cast<void*>(-1) || !GetConsoleMode(handle, &mode)) {
-        enabled = 0;
-        return false;
+        enabled = _isatty(1) ? 1 : 0;
+        return enabled == 1;
     }
     mode |= 0x0004u;
-    if (!SetConsoleMode(handle, mode)) {
-        enabled = 0;
-        return false;
-    }
+    SetConsoleMode(handle, mode);
     enabled = 1;
     return true;
 #else
@@ -413,6 +413,9 @@ inline int HexDigit(char character) {
 }
 
 inline int ColorLevel() {
+#ifdef _WIN32
+    if (TerminalColor()) return 2;
+#endif
     const char* colorterm = std::getenv("COLORTERM");
     if (colorterm != nullptr) {
         std::string value(colorterm);
@@ -673,15 +676,44 @@ inline String UserConfigPath() {
     return String::Lit(std::string(home) + "/.robix/config");
 }
 
-inline bool UnicodeTerminal() {
-    const char* language = std::getenv("LANG");
-    if (language != nullptr && std::string(language).find("UTF") != std::string::npos) return true;
-    const char* session = std::getenv("WT_SESSION");
-    if (session != nullptr && session[0] != '\0') return true;
 #ifdef _WIN32
-    if (GetConsoleOutputCP() == 65001) return true;
+struct ConsoleEncoding {
+    unsigned int output = 0;
+    unsigned int input = 0;
+    bool changed = false;
+
+    ConsoleEncoding() {
+        if (!_isatty(1)) return;
+        output = GetConsoleOutputCP();
+        input = GetConsoleCP();
+        if (output == 65001) return;
+        if (SetConsoleOutputCP(65001)) {
+            SetConsoleCP(65001);
+            changed = true;
+        }
+    }
+
+    ~ConsoleEncoding() {
+        if (!changed) return;
+        SetConsoleOutputCP(output);
+        SetConsoleCP(input);
+    }
+};
+
+inline ConsoleEncoding& PrepareConsole() {
+    static ConsoleEncoding encoding;
+    return encoding;
+}
 #endif
-    return false;
+
+inline bool UnicodeTerminal() {
+#ifdef _WIN32
+    PrepareConsole();
+    return GetConsoleOutputCP() == 65001;
+#else
+    const char* language = std::getenv("LANG");
+    return language != nullptr && std::string(language).find("UTF") != std::string::npos;
+#endif
 }
 
 inline std::string ExecutablePath() {

@@ -1,5 +1,8 @@
 // A list header stays put. Growing the items allocates a new bump range and updates the header.
-Package Robix.Runtime;
+Package Robix.Runtime
+Explain {
+    Description: "A list header stays put. Growing the items allocates a new bump range and updates the header."
+};
 
 Import Robix.Core;
 

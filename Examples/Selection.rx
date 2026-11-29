@@ -1,5 +1,8 @@
 // Robix.Algorithms.Selection: exact order statistics on eight integers.
-Package Robotics.Selection;
+Package Robotics.Selection
+Explain {
+    Description: "Robix.Algorithms.Selection: exact order statistics on eight integers."
+};
 
 Import Robix.Core;
 Import Robix.Algorithms.Selection;

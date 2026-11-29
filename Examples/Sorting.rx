@@ -1,5 +1,8 @@
 // Robix.Algorithms.Sorting: exact sorts of an eight-sample integer buffer.
-Package Robotics.Sorting;
+Package Robotics.Sorting
+Explain {
+    Description: "Robix.Algorithms.Sorting: exact sorts of an eight-sample integer buffer."
+};
 
 Import Robix.Core;
 Import Robix.Algorithms.Sorting;

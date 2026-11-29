@@ -1,4 +1,7 @@
-Package Robotics.Screen;
+Package Robotics.Screen
+Explain {
+    Description: "The Robotics.Screen package."
+};
 
 Import Robix.Console.Screen;
 

@@ -1,4 +1,7 @@
-Package Robotics.Symbols;
+Package Robotics.Symbols
+Explain {
+    Description: "The Robotics.Symbols package."
+};
 
 Import Robix.Symbols;
 

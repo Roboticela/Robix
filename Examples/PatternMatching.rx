@@ -1,5 +1,8 @@
 // Robix.Algorithms.PatternMatching: exact and limited patterns on short strings.
-Package Robotics.PatternMatching;
+Package Robotics.PatternMatching
+Explain {
+    Description: "Robix.Algorithms.PatternMatching: exact and limited patterns on short strings."
+};
 
 Import Robix.Core;
 Import Robix.Algorithms.PatternMatching;

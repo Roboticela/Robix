@@ -2462,7 +2462,7 @@ Explain {
     Int compileTime = ClockMillis() - compileStart;
     Int warnings = 0;
     For line In compiler.DiagnosticsOf(result) {
-        Say(line, useColor);
+        Say(PaintLine(line), useColor);
         If (line.StartsWith("warning")) { warnings = warnings + 1; }
     }
     If (showTime && !quiet) {
@@ -2615,7 +2615,7 @@ Explain {
         SyntaxCompiler compiler = SyntaxCompiler();
         CompileResult result = compiler.CompileSource(program, "Session.rx", False);
         If (result.Errors > 0) {
-            For item In compiler.DiagnosticsOf(result) { Say(item, useColor); }
+            For item In compiler.DiagnosticsOf(result) { Say(PaintLine(item), useColor); }
             pending = "";
             Continue;
         }

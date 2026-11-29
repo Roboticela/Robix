@@ -1,5 +1,8 @@
 // Robix.Algorithms.Searching: exact search over eight integer samples.
-Package Robotics.Searching;
+Package Robotics.Searching
+Explain {
+    Description: "Robix.Algorithms.Searching: exact search over eight integer samples."
+};
 
 Import Robix.Core;
 Import Robix.Algorithms.Searching;

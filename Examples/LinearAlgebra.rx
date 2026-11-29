@@ -1,5 +1,8 @@
 // Robix.Math.LinearAlgebra: vectors, matrices, decompositions, and linear systems.
-Package Robotics.LinearAlgebra;
+Package Robotics.LinearAlgebra
+Explain {
+    Description: "Robix.Math.LinearAlgebra: vectors, matrices, decompositions, and linear systems."
+};
 
 Import Robix.Core;
 Import Robix.Math.LinearAlgebra;

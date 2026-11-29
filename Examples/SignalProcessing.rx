@@ -1,5 +1,8 @@
 // Robix.Math.SignalProcessing: eight-sample waves, integer filters, and Walsh-Hadamard spectra.
-Package Robotics.SignalProcessing;
+Package Robotics.SignalProcessing
+Explain {
+    Description: "Robix.Math.SignalProcessing: eight-sample waves, integer filters, and Walsh-Hadamard spectra."
+};
 
 Import Robix.Core;
 Import Robix.Math.SignalProcessing;

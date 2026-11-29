@@ -1,5 +1,8 @@
 // Robix.Math.Calculus: derivatives, integrals, series, and differential equations.
-Package Robotics.Calculus;
+Package Robotics.Calculus
+Explain {
+    Description: "Robix.Math.Calculus: derivatives, integrals, series, and differential equations."
+};
 
 Import Robix.Core;
 Import Robix.Math.Calculus;

@@ -1,4 +1,7 @@
-Package Robotics.Theme;
+Package Robotics.Theme
+Explain {
+    Description: "The Robotics.Theme package."
+};
 
 Import Robix.Theme;
 

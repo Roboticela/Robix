@@ -1,5 +1,8 @@
 // Register virtual machine for an RBC1 image.
-Package Robix.Runtime;
+Package Robix.Runtime
+Explain {
+    Description: "Register virtual machine for an RBC1 image."
+};
 
 Import Robix.Core;
 

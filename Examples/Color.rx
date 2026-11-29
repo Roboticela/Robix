@@ -1,4 +1,7 @@
-Package Robotics.Color;
+Package Robotics.Color
+Explain {
+    Description: "The Robotics.Color package."
+};
 
 Import Robix.Color;
 

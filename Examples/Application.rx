@@ -1,4 +1,7 @@
-Package Robotics.Application;
+Package Robotics.Application
+Explain {
+    Description: "The Robotics.Application package."
+};
 
 Import Robix.Console.Application;
 

@@ -56,7 +56,7 @@ Test ReadString {
     }
 }
 
-Test ReadChar {
+Test ReadCharLiteral {
     Case "read char" {
         Input:;
         Assert: True;

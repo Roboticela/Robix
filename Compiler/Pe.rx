@@ -1,5 +1,8 @@
 // PE32+ container for a Windows x86-64 program. The only import is kernel32.
-Package Robix.Syntax;
+Package Robix.Syntax
+Explain {
+    Description: "PE32+ container for a Windows x86-64 program. The only import is kernel32."
+};
 
 Import Robix.Core;
 

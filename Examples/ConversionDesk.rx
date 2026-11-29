@@ -1,5 +1,8 @@
 // Robix.Conversions: widths, text, bases, and registered converters.
-Package Robotics.ConversionDesk;
+Package Robotics.ConversionDesk
+Explain {
+    Description: "Robix.Conversions: widths, text, bases, and registered converters."
+};
 
 Import Robix.Core;
 Import Robix.Conversions;

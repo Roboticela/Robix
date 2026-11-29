@@ -1,5 +1,8 @@
 // Robix.Math.Numerical: roots, interpolation, quadrature, and stable summation.
-Package Robotics.Numerical;
+Package Robotics.Numerical
+Explain {
+    Description: "Robix.Math.Numerical: roots, interpolation, quadrature, and stable summation."
+};
 
 Import Robix.Core;
 Import Robix.Math.Numerical;

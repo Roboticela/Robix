@@ -1,5 +1,8 @@
 // Robix.Algorithms: integer execution, pipelines, and sequence utilities.
-Package Robotics.Algorithms;
+Package Robotics.Algorithms
+Explain {
+    Description: "Robix.Algorithms: integer execution, pipelines, and sequence utilities."
+};
 
 Import Robix.Core;
 Import Robix.Algorithms;

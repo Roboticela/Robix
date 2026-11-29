@@ -378,3 +378,5 @@ Test IsBase { Output: True; }
 Test BaseReg { Output: True; }
 Test BaseDisp { Output: True; }
 Test BaseSize { Output: True; }
+Test ShiftRax { Output: True; }
+Test JoinLines { Output: True; }

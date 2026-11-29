@@ -1,5 +1,8 @@
 // Length-prefixed text stored in a bump heap.
-Package Robix.Runtime;
+Package Robix.Runtime
+Explain {
+    Description: "Length-prefixed text stored in a bump heap."
+};
 
 Import Robix.Core;
 

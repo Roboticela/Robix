@@ -1,5 +1,8 @@
 // Robix.Math.Optimization: exact integer minimization, linear programs, and Pareto fronts.
-Package Robotics.Optimization;
+Package Robotics.Optimization
+Explain {
+    Description: "Robix.Math.Optimization: exact integer minimization, linear programs, and Pareto fronts."
+};
 
 Import Robix.Core;
 Import Robix.Math.Optimization;

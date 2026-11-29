@@ -2,6 +2,18 @@
 
 Test Report { Output: True; }
 
+Test SelfCompile { Output: True; }
+
+Test IsCompilerSource { Output: True; }
+
+Test SelfImage { Output: True; }
+
+Test CompileParallel { Output: True; }
+
+Test ResultMark { Output: True; }
+
+Test ShowFile { Output: True; }
+
 Test CanonicalTask {
     Case "build" {
         Input: command = "build";
@@ -610,7 +622,7 @@ Test Restore {
     }
 }
 
-Test Clean {
+Test CleanOutputs {
     Case "clean project" {
         Input: project = ProjectNode();
         Assert: Result == True;

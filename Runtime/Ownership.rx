@@ -1,5 +1,8 @@
 // Bump allocator. A scope ends by storing the watermark back. Chunks come from mmap.
-Package Robix.Runtime;
+Package Robix.Runtime
+Explain {
+    Description: "Bump allocator. A scope ends by storing the watermark back. Chunks come from mmap."
+};
 
 Import Robix.Core;
 

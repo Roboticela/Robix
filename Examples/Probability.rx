@@ -1,4 +1,7 @@
-Package Robotics.Probability;
+Package Robotics.Probability
+Explain {
+    Description: "The Robotics.Probability package."
+};
 
 Import Robix.Math.Probability;
 

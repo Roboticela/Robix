@@ -1,5 +1,8 @@
 // Integer maps and sets stored in the bump heap.
-Package Robix.Runtime;
+Package Robix.Runtime
+Explain {
+    Description: "Integer maps and sets stored in the bump heap."
+};
 
 Import Robix.Core;
 

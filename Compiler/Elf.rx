@@ -1,5 +1,8 @@
 // ELF64 container for a static Linux x86-64 program. No C library.
-Package Robix.Syntax;
+Package Robix.Syntax
+Explain {
+    Description: "ELF64 container for a static Linux x86-64 program. No C library."
+};
 
 Import Robix.Core;
 

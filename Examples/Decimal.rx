@@ -1,5 +1,8 @@
 // Robix.Decimal: scaled integers, rounding, and financial arithmetic.
-Package Robotics.Decimal;
+Package Robotics.Decimal
+Explain {
+    Description: "Robix.Decimal: scaled integers, rounding, and financial arithmetic."
+};
 
 Import Robix.Core;
 Import Robix.Decimal;

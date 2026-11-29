@@ -1,4 +1,7 @@
-Package Robix.Tools;
+Package Robix.Tools
+Explain {
+    Description: "The Robix.Tools package."
+};
 
 Import Robix.Core;
 

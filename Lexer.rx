@@ -1,5 +1,8 @@
 // Lexer for the complete Robix syntax.
-Package Robix.Syntax;
+Package Robix.Syntax
+Explain {
+    Description: "Lexer for the complete Robix syntax."
+};
 
 Import Robix.Core;
 
@@ -216,7 +219,7 @@ Public Class Lexer {
             Return;
         }
         If (character == '\'') {
-            This.ReadChar();
+            This.ReadCharLiteral();
             Return;
         }
         This.ReadOperatorOrDelimiter();
@@ -438,7 +441,7 @@ Public Class Lexer {
         This.tokens.Add(token);
     }
 
-    Private Function ReadChar() -> Void {
+    Private Function ReadCharLiteral() -> Void {
         Int startLine = This.line;
         Int startColumn = This.column;
         This.AdvanceChar();

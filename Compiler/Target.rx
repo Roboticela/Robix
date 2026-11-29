@@ -1,5 +1,8 @@
 // The operating-system record. One compiler, two containers.
-Package Robix.Syntax;
+Package Robix.Syntax
+Explain {
+    Description: "The operating-system record. One compiler, two containers."
+};
 
 Import Robix.Core;
 

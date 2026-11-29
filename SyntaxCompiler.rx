@@ -1,5 +1,8 @@
 // Front end shared by robixc and the Robix interpreter.
-Package Robix.Syntax;
+Package Robix.Syntax
+Explain {
+    Description: "Front end shared by robixc and the Robix interpreter."
+};
 
 Import Robix.Core;
 

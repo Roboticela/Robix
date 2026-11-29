@@ -3,7 +3,10 @@
 // Constants use CAPITAL_CASE.
 // Functions, types, type parameters, and filenames use PascalCase.
 // Abbreviations keep their conventional spelling.
-Package Robix.Syntax;
+Package Robix.Syntax
+Explain {
+    Description: "Naming rules for Robix variables, functions, and types."
+};
 
 Import Robix.Core;
 

@@ -1,4 +1,7 @@
-Package Robotics.Console;
+Package Robotics.Console
+Explain {
+    Description: "The Robotics.Console package."
+};
 
 Import Robix.Console;
 

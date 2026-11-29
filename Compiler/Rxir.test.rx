@@ -213,3 +213,13 @@ Test Escape {
         Assert: Result == "Hello";
     }
 }
+
+Test JoinText { Output: True; }
+Test KindName { Output: True; }
+Test NoteLabel { Output: True; }
+Test LowerMember { Output: True; }
+Test LowerIndex { Output: True; }
+Test IndexAddress { Output: True; }
+Test FieldOffset { Output: True; }
+Test EnumOrdinal { Output: True; }
+Test CharCode { Output: True; }

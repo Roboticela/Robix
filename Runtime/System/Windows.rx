@@ -1,5 +1,8 @@
 // kernel32 names used by the PE entry and by print.
-Package Robix.Runtime;
+Package Robix.Runtime
+Explain {
+    Description: "kernel32 names used by the PE entry and by print."
+};
 
 Import Robix.Core;
 

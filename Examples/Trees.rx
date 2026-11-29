@@ -1,5 +1,8 @@
 // Robix.Algorithms.Trees: exact operations on one seven-node search tree.
-Package Robotics.Trees;
+Package Robotics.Trees
+Explain {
+    Description: "Robix.Algorithms.Trees: exact operations on one seven-node search tree."
+};
 
 Import Robix.Core;
 Import Robix.Algorithms.Trees;

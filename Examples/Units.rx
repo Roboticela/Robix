@@ -1,5 +1,8 @@
 // Robix.Units: quantities, dimensions, and exact unit conversion.
-Package Robotics.Units;
+Package Robotics.Units
+Explain {
+    Description: "Robix.Units: quantities, dimensions, and exact unit conversion."
+};
 
 Import Robix.Core;
 Import Robix.Units;

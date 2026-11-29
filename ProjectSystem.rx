@@ -1,5 +1,8 @@
 // Loads a .rxp project and runs its build tasks.
-Package Robix.Build;
+Package Robix.Build
+Explain {
+    Description: "Load a .rxp project and run its build tasks."
+};
 
 Import Robix.Core;
 Import Robix.Syntax;
@@ -411,40 +414,40 @@ Public Class ProjectEngine {
 
     Private Function PrintHelp() -> Void {
         Print("{accent}robix{/} {muted}commands{/}");
-        Print("robix                  Start the REPL");
-        Print("robix Build            Run the project Build task");
-        Print("robixc Build           Compile a native binary");
-        Print("robix Clean            Remove generated files");
-        Print("robix Rebuild          Clean and build");
-        Print("robix Run              Build and run the project");
-        Print("robix run File.rx      Run one source file");
-        Print("robix Test             Test every source file in the project");
-        Print("robix test File.rx     Test one file");
-        Print("robix test File.rx Name   Test one function, or one class when Name is a type");
-        Print("robix test File.rx Type.Name   Test one method");
-        Print("robix Restore          Use the project file");
-        Print("robix Publish          Package the output");
-        Print("robix Pack             Package the output");
-        Print("robix Check            Validate the .rxp file");
-        Print("robix check File.rx    Type-check one source file");
-        Print("robix Tasks            List tasks");
-        Print("robix List             List packages");
-        Print("robix Info             Show project information");
-        Print("robix Help             Show this help");
-        Print("robix Version          Show the tool version");
-        Print("robix cover            Parse every syntax area");
-        Print("Options: --Configuration Debug|Release|Development --Verbose --NoCache --DryRun --Filter text --File path --Function name --Class name");
+        Print("{accent}robix{/}                  {muted}Start the REPL{/}");
+        Print("{accent}robix Build{/}            {muted}Run the project Build task{/}");
+        Print("{blue}robixc Build{/}           {muted}Compile a native binary{/}");
+        Print("{accent}robix Clean{/}            {muted}Remove generated files{/}");
+        Print("{accent}robix Rebuild{/}          {muted}Clean and build{/}");
+        Print("{accent}robix Run{/}              {muted}Build and run the project{/}");
+        Print("{accent}robix run File.rx{/}      {muted}Run one source file{/}");
+        Print("{accent}robix Test{/}             {muted}Test every source file in the project{/}");
+        Print("{accent}robix test File.rx{/}     {muted}Test one file{/}");
+        Print("{accent}robix test File.rx Name{/}   {muted}Test one function, or one class when Name is a type{/}");
+        Print("{accent}robix test File.rx Type.Name{/}   {muted}Test one method{/}");
+        Print("{accent}robix Restore{/}          {muted}Use the project file{/}");
+        Print("{accent}robix Publish{/}          {muted}Package the output{/}");
+        Print("{accent}robix Pack{/}             {muted}Package the output{/}");
+        Print("{accent}robix Check{/}            {muted}Validate the .rxp file{/}");
+        Print("{accent}robix check File.rx{/}    {muted}Type-check one source file{/}");
+        Print("{accent}robix Tasks{/}            {muted}List tasks{/}");
+        Print("{package}robix List{/}             {muted}List packages{/}");
+        Print("{info}robix Info{/}             {muted}Show project information{/}");
+        Print("{accent}robix Help{/}             {muted}Show this help{/}");
+        Print("{accent}robix Version{/}          {muted}Show the tool version{/}");
+        Print("{debug}robix cover{/}            {muted}Parse every syntax area{/}");
+        Print("{muted}Options:{/} {info}--Configuration{/} {text}Debug|Release|Development{/} {info}--Verbose --NoCache --DryRun --Filter --File --Function --Class{/}");
     }
 
     Private Function PrintInfo(ProjectNode root) -> Void {
         ProjectNode project = This.ProjectOf(root);
-        Print("Project: " + project.Name);
-        Print("Type: " + This.OrDefault(This.Property(project, "Type"), "Executable"));
-        Print("Version: " + This.OrDefault(This.Property(project, "Version"), "1.0.0"));
-        Print("Description: " + This.Property(project, "Description"));
-        Print("Configuration: " + This.Configuration);
-        Print("Output: " + This.OutputDirectory(project) + "/" + This.OutputName(project));
-        Print("File: " + This.ProjectPath);
+        Print("{muted}Project{/}  {bold}" + project.Name + "{/}");
+        Print("{muted}Type{/}  {info}" + This.OrDefault(This.Property(project, "Type"), "Executable") + "{/}");
+        Print("{muted}Version{/}  {accent}" + This.OrDefault(This.Property(project, "Version"), "1.0.0") + "{/}");
+        Print("{muted}Description{/}  {text}" + This.Property(project, "Description") + "{/}");
+        Print("{muted}Configuration{/}  {info}" + This.Configuration + "{/}");
+        Print("{muted}Output{/}  {bold}" + This.OutputDirectory(project) + "/" + This.OutputName(project) + "{/}");
+        Print("{muted}File{/}  {text}" + This.ProjectPath + "{/}");
     }
 
     Private Function PrintTasks(ProjectNode root) -> Void {
@@ -482,7 +485,7 @@ Public Class ProjectEngine {
             Return This.RunTask(project, task, List<String>());
         }
         If (taskName == "Build") { Return This.CompileSources(project); }
-        If (taskName == "Clean") { Return This.Clean(project); }
+        If (taskName == "Clean") { Return This.CleanOutputs(project); }
         If (taskName == "Restore") { Return This.Restore(project); }
         If (taskName == "Test") { Return This.RunDiscoveredTests(project); }
         If (taskName == "Run") {
@@ -526,7 +529,7 @@ Public Class ProjectEngine {
         }
         stack.Add(task.Name);
         If (task.Name == "Clean") {
-            Return This.Clean(project);
+            Return This.CleanOutputs(project);
         }
         If (This.Verbose) {
             Print("Task " + task.Name);
@@ -618,24 +621,24 @@ Public Class ProjectEngine {
             For line In compiler.DiagnosticsOf(result) {
                 If (This.WarningsAsErrors && line.StartsWith("warning")) { failed = True; }
                 If (This.Verbose || line.StartsWith("error") || (This.WarningsAsErrors && line.StartsWith("warning"))) {
-                    Print(relative + ": " + line);
+                    Print("{muted}" + relative + "{/} {text}:{/} " + PaintLine(line));
                 }
             }
             If (failed) {
                 This.Diagnostics.Add(relative + " failed to compile.");
                 ok = False;
             } Else {
-                Print("Checking " + relative);
+                Print("{info}checking{/}  {bold}" + relative + "{/}");
                 DiagnosticBag coverage = DiagnosticBag();
                 compiler.RequireFunctionTests(full, result.Module, coverage);
                 For item In coverage.All() {
-                    Print(FormatDiagnostic(item));
+                    Print(PaintLine(FormatDiagnostic(item)));
                     failed = True;
                 }
                 If (!failed) {
                     Interpreter tests = Interpreter();
                     For line In tests.RequireTests(full, result.Module) {
-                        Print(line);
+                        Print(PaintLine(line));
                         failed = True;
                     }
                 }
@@ -711,7 +714,7 @@ Public Class ProjectEngine {
                 If (line.Contains("RX110")) { rx110 = rx110 + 1; }
                 If (line.Contains("RX173")) { rx173 = rx173 + 1; }
                 If (shown < 12) {
-                    Print(line);
+                    Print(PaintLine(line));
                     shown = shown + 1;
                 }
             }
@@ -979,7 +982,7 @@ Public Class ProjectEngine {
         Return projectType == "Executable" || projectType == "ConsoleApplication" || projectType == "GUIApplication";
     }
 
-    Private Function Clean(ProjectNode project) -> Bool {
+    Private Function CleanOutputs(ProjectNode project) -> Bool {
         String directory = This.OutputDirectory(project);
         String temp = This.IntermediateDirectory(project);
         If (This.DryRun) {
@@ -1075,7 +1078,7 @@ Public Class ProjectEngine {
                 full = This.Join(This.ProjectDirectory, relative);
             }
             If (!Files.Exists(full)) {
-                Print(This.ResultMark(False) + relative);
+                This.ShowFile(False, relative);
                 report = report + This.ResultMark(False) + relative + "\n";
                 This.Diagnostics.Add(relative + " was not found.");
                 failed = failed + 1;
@@ -1091,8 +1094,8 @@ Public Class ProjectEngine {
             String key = source + "\n" + companion + "\n" + ImportBundle(source) + "\n" + This.SourceText + "\n0.0.48\n" + This.Configuration + "\n" + This.Filter + "\n" + This.TestTarget;
             String hash = This.Fingerprint(key);
             If (!This.NoCache && This.Cached(relative) == hash && hash != "") {
-                Print("Tests Skipped - No Relevant Changes");
-                Print(This.ResultMark(True) + relative);
+                Print("{muted}skipped{/}  {text}no relevant changes{/}");
+                This.ShowFile(True, relative);
                 report = report + This.ResultMark(True) + relative + "\n";
                 passed = passed + 1;
                 Continue;
@@ -1100,8 +1103,8 @@ Public Class ProjectEngine {
             SyntaxCompiler compiler = SyntaxCompiler();
             CompileResult result = compiler.CompileSource(source, full, False);
             If (result.Errors > 0) {
-                For line In compiler.DiagnosticsOf(result) { Print(line); }
-                Print(This.ResultMark(False) + relative);
+                For line In compiler.DiagnosticsOf(result) { Print(PaintLine(line)); }
+                This.ShowFile(False, relative);
                 report = report + This.ResultMark(False) + relative + "\n";
                 failed = failed + 1;
                 If (This.StopOnFailure) { Break; }
@@ -1113,7 +1116,7 @@ Public Class ProjectEngine {
             List<String> errors = tests.RunScopedTests(full, result.Module, scope, This.TestTarget, reportMissing);
             Int ran = tests.MatchedTests();
             matched = matched + ran;
-            For line In errors { Print(line); }
+            For line In errors { Print(PaintLine(line)); }
             String shown = "";
             For line In tests.Lines() { shown = shown + line + "\n"; }
             String snapName = relative;
@@ -1135,13 +1138,13 @@ Public Class ProjectEngine {
                 errors.Add("snapshot");
             }
             If (errors.Count() > 0) {
-                Print(This.ResultMark(False) + relative);
+                This.ShowFile(False, relative);
                 report = report + This.ResultMark(False) + relative + "\n";
                 failed = failed + 1;
                 If (This.StopOnFailure) { Break; }
             } Else If (This.TestTarget == "" || ran > 0) {
                 If (!This.NoCache) { This.Remember(relative, hash); }
-                Print(This.ResultMark(True) + relative);
+                This.ShowFile(True, relative);
                 report = report + This.ResultMark(True) + relative + "\n";
                 passed = passed + 1;
             }
@@ -1196,22 +1199,27 @@ Public Class ProjectEngine {
         SyntaxCompiler compiler = SyntaxCompiler();
         CompileResult result = compiler.CompileSource(source, relative, True);
         If (!result.Succeeded) {
-            Print(This.ResultMark(False) + relative);
+            This.ShowFile(False, relative);
             Return False;
         }
         If (!source.Contains("Function Main")) {
-            Print(This.ResultMark(True) + relative);
+            This.ShowFile(True, relative);
             Return True;
         }
         Interpreter interpreter = Interpreter();
         Int exitCode = interpreter.Execute(result.Module, List<String>());
         For line In interpreter.Lines() { Print(line); }
         If (exitCode != 0 || interpreter.RuntimeErrors().Count() > 0) {
-            Print(This.ResultMark(False) + relative);
+            This.ShowFile(False, relative);
             Return False;
         }
-        Print(This.ResultMark(True) + relative);
+        This.ShowFile(True, relative);
         Return True;
+    }
+
+    Private Function ShowFile(Bool passed, String relative) -> Void {
+        If (passed) { Print("{success}ok{/} {bold}" + relative + "{/}"); }
+        Else { Print("{error}fail{/} {bold}" + relative + "{/}"); }
     }
 
     Private Function ResultMark(Bool passed) -> String {
@@ -1229,8 +1237,8 @@ Public Class ProjectEngine {
         Bool marks = False;
         If (mode == "On") { marks = True; }
         If (mode == "Automatic" && UnicodeTerminal()) { marks = True; }
-        If (passed && marks) { Return "✓ "; }
-        If (!passed && marks) { Return "✗ "; }
+        If (passed && marks) { Return "ok "; }
+        If (!passed && marks) { Return "fail "; }
         If (passed) { Return "Passed "; }
         Return "Failed ";
     }
@@ -1246,7 +1254,7 @@ Public Class ProjectEngine {
         SyntaxCompiler compiler = SyntaxCompiler();
         CompileResult result = compiler.CompileSource(source, entry, False);
         If (result.Errors > 0) {
-            For line In compiler.DiagnosticsOf(result) { Print(line); }
+            For line In compiler.DiagnosticsOf(result) { Print(PaintLine(line)); }
             Return False;
         }
         Interpreter interpreter = Interpreter();
@@ -1399,7 +1407,7 @@ Public Class ProjectEngine {
 
     Private Function PrintDiagnostics() -> Void {
         For line In This.Diagnostics {
-            Print(line);
+            Print("{error}" + line + "{/}");
         }
     }
 

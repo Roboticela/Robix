@@ -1,5 +1,8 @@
 // RXIR to RXASM, then RXASM to x86-64 bytes.
-Package Robix.Syntax;
+Package Robix.Syntax
+Explain {
+    Description: "RXIR to RXASM, then RXASM to x86-64 bytes."
+};
 
 Import Robix.Core;
 

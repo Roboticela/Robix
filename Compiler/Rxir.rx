@@ -1,5 +1,8 @@
 // Unboxed three-address form. Integers stay integers, floats stay floats, pointers stay pointers.
-Package Robix.Syntax;
+Package Robix.Syntax
+Explain {
+    Description: "Unboxed three-address form. Integers stay integers, floats stay floats, pointers stay pointers."
+};
 
 Import Robix.Core;
 
