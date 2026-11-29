@@ -7,10 +7,20 @@ const { spawnSync } = require("child_process");
 const extensionRoot = path.resolve(__dirname, "../../Editors/vscode");
 const manifest = JSON.parse(fs.readFileSync(path.join(extensionRoot, "package.json"), "utf8"));
 const versionFile = path.resolve(__dirname, "../../VERSION");
-const tagged = process.env.GITHUB_REF_TYPE === "tag" && String(process.env.GITHUB_REF_NAME || "").startsWith("v")
-    ? process.env.GITHUB_REF_NAME.slice(1)
-    : "";
-manifest.version = process.env.ROBIX_VERSION || tagged || fs.readFileSync(versionFile, "utf8").trim();
+
+function toolchainVersion() {
+    const script = path.resolve(__dirname, "version.sh");
+    const result = spawnSync("bash", [script], { encoding: "utf8" });
+    if (result.status === 0 && result.stdout.trim()) {
+        return result.stdout.trim();
+    }
+    const tagged = process.env.GITHUB_REF_TYPE === "tag" && String(process.env.GITHUB_REF_NAME || "").startsWith("v")
+        ? process.env.GITHUB_REF_NAME.slice(1)
+        : "";
+    return process.env.ROBIX_VERSION || tagged || fs.readFileSync(versionFile, "utf8").trim();
+}
+
+manifest.version = toolchainVersion();
 const stage = path.resolve(__dirname, "../../dist/vsix");
 const output = path.resolve(__dirname, `../../dist/${manifest.publisher}.${manifest.name}.vsix`);
 

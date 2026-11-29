@@ -1082,7 +1082,7 @@ Explain {
     Processing: "Accept an optional sign and digits.";
     Output: "The integer, or zero when the text is not an integer.";
 } {
-    Return ToInt(text);
+    Return ReadInt(text);
 }
 
 Public Function ParseFloatingPoint(String text) -> Float

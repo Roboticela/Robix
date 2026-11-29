@@ -27,6 +27,8 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install the host toolchain
         run: sudo apt-get update && sudo apt-get install -y clang llvm lld zip unzip xz-utils curl
@@ -67,6 +69,8 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Package the VS Code extension
         run: node .github/scripts/package-vsix.js
@@ -85,6 +89,8 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Download the Windows language tools
         uses: actions/download-artifact@v4
@@ -143,6 +149,8 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install the host toolchain
         run: |
@@ -172,6 +180,8 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Download the packages
         uses: actions/download-artifact@v4

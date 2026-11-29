@@ -3,6 +3,8 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
+bash "$root/.github/scripts/stamp-version.sh" apply
+trap 'bash "$root/.github/scripts/stamp-version.sh" restore' EXIT
 bash "$root/.github/scripts/ensure-bootstrap.sh"
 boot="$root/Build/bootstrap/robix-run.app"
 (
