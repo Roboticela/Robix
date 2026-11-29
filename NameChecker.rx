@@ -68,24 +68,29 @@ Public Class NameChecker {
     }
 
     Private Function CheckFileName(String fileName) -> Void {
-        String base = fileName;
+        String stem = fileName;
         Int slash = fileName.LastIndexOf("/");
+        Int back = fileName.LastIndexOf("\\");
+        If (back > slash) { slash = back; }
         If (slash >= 0) {
-            base = fileName.Substring(slash + 1);
+            stem = fileName.Substring(slash + 1);
         }
-        If (base.EndsWith(".rx")) {
-            base = base.Substring(0, base.Length() - 3);
+        If (stem.EndsWith(".rx")) {
+            stem = stem.Substring(0, stem.Length() - 3);
         }
-        If (base.Length() == 0 || base == "Robix") {
+        If (stem.Length() == 0 || stem == "Robix") {
             Return;
         }
-        If (!This.IsPascalCase(base)) {
-            This.diagnostics.Warning("RX030", "File name '" + base + "' should use PascalCase.", 1, 1);
+        If (!This.IsPascalCase(stem)) {
+            This.diagnostics.Warning("RX030", "File name '" + stem + "' should use PascalCase.", 1, 1);
         }
-        This.CheckAcronyms(base, 1, 1);
+        This.CheckAcronyms(stem, 1, 1);
     }
 
     Private Function Walk(AstNode node) -> Void {
+        If (This.HasModifier(node, "Imported")) {
+            Return;
+        }
         If (node.Kind == AstKind.Variable || node.Kind == AstKind.Parameter || node.Kind == AstKind.Field) {
             If (node.FlagB || This.HasModifier(node, "Const")) {
                 This.RequireConstant(node.Name, node.Line, node.Column);

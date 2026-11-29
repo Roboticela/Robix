@@ -7,17 +7,17 @@ Explain {
 Import Robix.Core;
 
 
-Public Function Main() -> Int
+Public Function Main() -> ExitCode
 Explain {
     Description: "Accumulate a float and return whether it is positive.";
     Input: none = "No input";
     Processing: "Add 1.5 on each iteration.";
-    Output: "One when the total is positive.";
+    Output: "WarningExecution when the total is positive.";
 } {
     Var total = 0.0;
     For index In 1..=1000000 {
         total = total + 1.5;
     }
-    If (total > 0.0) { Return 1; }
-    Return 0;
+    If (total > 0.0) { Return ExitCode.WarningExecution; }
+    Return ExitCode.Success;
 }

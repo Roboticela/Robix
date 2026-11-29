@@ -1101,9 +1101,20 @@ Public Class ProjectEngine {
                 Continue;
             }
             SyntaxCompiler compiler = SyntaxCompiler();
+            Bool gate = This.BenchFile(full, relative);
+            If (gate) { compiler.CheckNames = True; }
             CompileResult result = compiler.CompileSource(source, full, False);
-            If (result.Errors > 0) {
-                For line In compiler.DiagnosticsOf(result) { Print(PaintLine(line)); }
+            Bool blocked = result.Errors > 0;
+            For line In compiler.DiagnosticsOf(result) {
+                If (line.StartsWith("Error") || (gate && line.StartsWith("Warning"))) {
+                    Print(PaintLine(line));
+                    blocked = True;
+                }
+            }
+            If (!blocked && gate && !This.ProgramEncodes(result.Module)) {
+                blocked = True;
+            }
+            If (blocked) {
                 This.ShowFile(False, relative);
                 report = report + This.ResultMark(False) + relative + "\n";
                 failed = failed + 1;
@@ -1159,6 +1170,39 @@ Public Class ProjectEngine {
             Files.WriteText(".robix/test-report.txt", report);
         }
         Return failed == 0;
+    }
+
+    Private Function BenchFile(String full, String relative) -> Bool {
+        If (full.Contains("Bench")) { Return True; }
+        If (relative.Contains("Bench")) { Return True; }
+        Return False;
+    }
+
+    Private Function ProgramEncodes(AstNode module) -> Bool
+    Explain {
+        Description: "Compile a tested program through the assembler.";
+        Input: module = "The typed module";
+        Processing: "Lower the file's own functions and assemble them. Imported packages stay out of the encoding.";
+        Output: "True when the program encodes.";
+    } {
+        RxProgram rxir = RxProgram();
+        String ir = rxir.LowerModule(module);
+        If (ir == "") { Return True; }
+        RxAssembler assembler = RxAssembler();
+        assembler.Target = "linux-x64";
+        String rxasm = assembler.WithStart(assembler.Select(ir));
+        If (rxasm.IndexOf("; skip") >= 0) {
+            Print("{error}The assembler does not encode this program yet.{/}");
+            Return False;
+        }
+        List<Int> code = assembler.Assemble(rxasm);
+        If (code.Count() == 0) {
+            String why = assembler.FailText;
+            If (why == "") { why = "assembly failed"; }
+            Print("{error}Assembly failed: " + why + "{/}");
+            Return False;
+        }
+        Return True;
     }
 
     Private Function CompanionScope(AstNode module) -> String {

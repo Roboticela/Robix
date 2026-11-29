@@ -29,9 +29,11 @@ Public Class CompileResult {
 
 Public Class SyntaxCompiler {
     Public Bool GateTests;
+    Public Bool CheckNames;
 
     Public Constructor() {
         This.GateTests = True;
+        This.CheckNames = False;
     }
 
     Public Function CompileSource(String source, String fileName, Bool compile) -> CompileResult
@@ -50,7 +52,7 @@ Public Class SyntaxCompiler {
         Var loaded = List<String>();
         This.LoadImports(module, loaded, diagnostics);
         If (diagnostics.ErrorCount() == 0) {
-            NameChecker names = NameChecker(diagnostics, compile);
+            NameChecker names = NameChecker(diagnostics, compile || This.CheckNames);
             names.Check(module, fileName);
             TypeChecker types = TypeChecker(diagnostics);
             types.Check(module);

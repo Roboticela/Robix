@@ -17,13 +17,13 @@ Explain {
     Return left * 1000 + right;
 }
 
-Public Function Main() -> Int
+Public Function Main() -> ExitCode
 Explain {
     Description: "Print the folded value.";
     Input: none = "No input";
     Processing: "Call Work with 20 and 22.";
-    Output: "Zero after the value is printed.";
+    Output: "Success after the value is printed.";
 } {
     Print(Work(20, 22));
-    Return 0;
+    Return ExitCode.Success;
 }

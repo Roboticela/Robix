@@ -1733,7 +1733,15 @@ Explain {
         Var names = List<String>();
         For arg In args {
             If (arg.StartsWith("-") || arg.ToLower() == "test") { Continue; }
-            If (arg.EndsWith(".rx")) { files.Add(arg); } Else { names.Add(arg); }
+            If (Directory.Exists(arg)) {
+                For relative In Directory.Files(arg) {
+                    If (relative.EndsWith(".rx") && !relative.EndsWith(".test.rx")) {
+                        String path = arg;
+                        If (!path.EndsWith("/") && !path.EndsWith("\\")) { path = path + "/"; }
+                        files.Add(path + relative);
+                    }
+                }
+            } Else If (arg.EndsWith(".rx")) { files.Add(arg); } Else { names.Add(arg); }
         }
         If (files.Count() == 0 && names.Count() == 0) { Return ExecuteProject(args); }
         If (files.Count() == 1 && names.Count() == 1) {

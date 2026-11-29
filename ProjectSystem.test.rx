@@ -671,6 +671,10 @@ Test RunTests {
     }
 }
 
+Test BenchFile { Output: True; }
+
+Test ProgramEncodes { Output: True; }
+
 Test RunCompanionTests { Output: True; }
 Test CompanionScope { Output: True; }
 

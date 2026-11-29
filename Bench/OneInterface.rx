@@ -29,12 +29,12 @@ Public Class OnlyWork : Work {
     }
 }
 
-Public Function Main() -> Int
+Public Function Main() -> ExitCode
 Explain {
     Description: "Call the only Work implementation one thousand times.";
     Input: none = "No input";
     Processing: "Start at zero and step.";
-    Output: "Zero after the total is printed.";
+    Output: "Success after the total is printed.";
 } {
     Var worker = OnlyWork();
     Var total = 0;
@@ -42,5 +42,5 @@ Explain {
         total = worker.Step(total);
     }
     Print(total);
-    Return 0;
+    Return ExitCode.Success;
 }

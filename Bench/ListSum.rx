@@ -7,12 +7,12 @@ Explain {
 Import Robix.Core;
 
 
-Public Function Main() -> Int
+Public Function Main() -> ExitCode
 Explain {
     Description: "Fill a list and add its items.";
     Input: none = "No input";
     Processing: "Add each index, then add the stored items.";
-    Output: "Zero after the total is printed.";
+    Output: "Success after the total is printed.";
 } {
     Var values = List<Int>();
     For index In 1..=1000 {
@@ -23,5 +23,5 @@ Explain {
         total = total + values[index];
     }
     Print(total);
-    Return 0;
+    Return ExitCode.Success;
 }

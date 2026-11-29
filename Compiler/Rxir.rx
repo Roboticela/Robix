@@ -68,6 +68,7 @@ Public Class RxProgram {
         This.RememberFunctions(module);
         If (module.Children != Null) {
             For child In module.Children {
+                If (This.Imported(child)) { Continue; }
                 If (child.Kind == AstKind.Function) { This.LowerFunction(child, ""); }
                 If (child.Kind == AstKind.Class && child.Children != Null) {
                     For member In child.Children {
@@ -478,6 +479,14 @@ Public Class RxProgram {
 
     Private Function JoinLines() -> String {
         Return JoinText(This.Lines);
+    }
+
+    Private Function Imported(AstNode node) -> Bool {
+        If (node.Modifiers == Null) { Return False; }
+        For modifier In node.Modifiers {
+            If (modifier == "Imported") { Return True; }
+        }
+        Return False;
     }
 
     Private Function LowerFunction(AstNode node, String className) -> Void {
@@ -991,6 +1000,7 @@ Public Class RxProgram {
         If (typeName == "TokenKind") { catalog = "EndOfFile;Unknown;Identifier;IntegerLiteral;FloatLiteral;StringLiteral;CharLiteral;OpenParen;CloseParen;OpenBracket;CloseBracket;OpenBrace;CloseBrace;Comma;Semicolon;Colon;Dot;At;Plus;Minus;Star;Slash;Percent;Assign;PlusAssign;MinusAssign;StarAssign;SlashAssign;PercentAssign;AmpersandAssign;PipeAssign;CaretAssign;EqualEqual;BangEqual;Less;Greater;LessEqual;GreaterEqual;Ampersand;Pipe;Caret;Tilde;LessLess;GreaterGreater;AmpAmp;PipePipe;Bang;PlusPlus;MinusMinus;Question;QuestionQuestion;QuestionDot;DotDot;DotDotEqual;DotDotDot;Arrow;FatArrow;CustomOperator;Package;Import;As;Permissions;Let;Var;Const;Function;Public;Private;Protected;Internal;Explain;Return;Async;Await;Iterator;Yield;Consteval;Params;Mut;Ref;Class;Struct;Interface;Trait;Enum;Service;Implement;Implements;Connect;Abstract;Override;Virtual;Sealed;Final;Static;Partial;Constructor;Destructor;Base;This;If;Else;Match;For;In;While;Do;Repeat;Loop;Break;Continue;Try;Catch;Finally;Throw;Defer;Using;Unsafe;Lock;Asm;Goto;Operator;Precedence;LeftAssociative;RightAssociative;And;Or;Not;Equal;Is;Where;Type;Macro;Extern;CallingConvention;True;False;Null;Void;Any;Dynamic;Int;UInt;Float;Double;Decimal;Bool;Char;String;Out;Clobber;Test"; }
         If (typeName == "ValueKind") { catalog = "None;Integer;Float;Boolean;Text;Null;Array;Function;Void;Object"; }
         If (typeName == "DiagnosticSeverity") { catalog = "Warning;Error"; }
+        If (typeName == "ExitCode") { catalog = "Success;WarningExecution;ErrorExecution;InvalidArguments;Custom"; }
         If (catalog == "") { Return -1; }
         String marked = ";" + catalog + ";";
         String needle = ";" + member + ";";
@@ -1209,6 +1219,26 @@ Public Class RxProgram {
     }
 
     Private Function LowerCall(AstNode node) -> RxValue {
+        If (node.Left != Null && node.Left.Kind == AstKind.Member && (node.Left.Name == "Length" || node.Left.Name == "GetChar")) {
+            RxValue receiver = This.MakeValue(This.ConstName("0", "ptr"), "ptr");
+            If (node.Left.Left != Null) { receiver = This.LowerExpr(node.Left.Left); }
+            If (node.Left.Name == "Length") {
+                String length = This.Fresh();
+                This.AddOp(length + " = call i64 @rx_strlen " + receiver.Machine + " " + receiver.Name);
+                Return This.MakeValue(length, "i64");
+            }
+            RxValue index = This.MakeValue(This.ConstName("0", "i64"), "i64");
+            If (node.Parameters != Null) {
+                For argument In node.Parameters {
+                    AstNode expr = argument;
+                    If (argument.Kind == AstKind.Argument && argument.Left != Null) { expr = argument.Left; }
+                    index = This.LowerExpr(expr);
+                }
+            }
+            String character = This.Fresh();
+            This.AddOp(character + " = call i64 @rx_getchar " + receiver.Machine + " " + receiver.Name + " " + index.Machine + " " + index.Name);
+            Return This.MakeValue(character, "i64");
+        }
         String symbol = "Call";
         If (node.Left != Null && node.Left.Kind == AstKind.Name) { symbol = node.Left.Name; }
         If (node.Left != Null && node.Left.Kind == AstKind.Member) {

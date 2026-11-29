@@ -232,6 +232,13 @@ Test MovStoreRsp {
     }
 }
 
+Test MovZxByte {
+    Case "movzx rax, byte [rdi+rsi]" {
+        Input: dest = "rax", base = "rdi", index = "rsi";
+        Assert: Result[0] == 72 && Result[1] == 15 && Result[2] == 182 && Result[3] == 4 && Result[4] == 55;
+    }
+}
+
 Test MovLoadBase {
     Case "rax from rbx" {
         Input: dest = "rax", base = "rbx", displacement = 0;

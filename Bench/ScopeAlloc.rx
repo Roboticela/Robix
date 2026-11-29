@@ -7,12 +7,12 @@ Explain {
 Import Robix.Core;
 
 
-Public Function Main() -> Int
+Public Function Main() -> ExitCode
 Explain {
     Description: "Allocate and drop one thousand lists.";
     Input: none = "No input";
     Processing: "Each list holds one integer and then ends.";
-    Output: "Zero after the count is printed.";
+    Output: "Success after the count is printed.";
 } {
     Var count = 0;
     For index In 1..=1000 {
@@ -21,5 +21,5 @@ Explain {
         count = count + values.Count();
     }
     Print(count);
-    Return 0;
+    Return ExitCode.Success;
 }

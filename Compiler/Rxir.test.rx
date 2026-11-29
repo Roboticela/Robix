@@ -132,6 +132,8 @@ Test JoinLines {
     Output: True;
 }
 
+Test Imported { Output: True; }
+
 Test LowerFunction {
     Output: True;
 }
