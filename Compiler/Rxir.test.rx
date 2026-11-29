@@ -271,6 +271,142 @@ Test YieldValue {
 Test NoteAuto { Output: True; }
 Test ReleaseAutos { Output: True; }
 
+Test ListIntSpec {
+    Case "native int list" {
+        Input:;
+        Assert: Result.IndexOf("function List_Int_Add") >= 0 && Result.IndexOf("call i64 @List_Int_Add") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test ListStringSpec {
+    Case "native string list" {
+        Input:;
+        Assert: Result.IndexOf("function List_String_Add") >= 0 && Result.IndexOf("rx_retain") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test ConstructPair {
+    Case "base and destructor" {
+        Input:;
+        Assert: Result.IndexOf("function Child_Constructor") >= 0 && Result.IndexOf("call void @Base_Constructor") >= 0 && Result.IndexOf("function Child_Destructor") >= 0 && Result.IndexOf("rx_release_dtor") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test VirtualSpeak {
+    Case "vtable call" {
+        Input:;
+        Assert: Result.IndexOf("function Dog_Vtable") >= 0 && Result.IndexOf("addr Dog_Speak") >= 0 && Result.IndexOf("icall i64") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test ThrowValue {
+    Case "landing pad" {
+        Input:;
+        Assert: Result.IndexOf("rx_throw") >= 0 && Result.IndexOf("rx_pad_push") >= 0 && Result.IndexOf("block pad") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test OperatorPlus {
+    Case "encoded operator" {
+        Input:;
+        Assert: Result.IndexOf("function Box_op_Plus") >= 0 && Result.IndexOf("call i64 @Box_op_Plus") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test ConstevalFold {
+    Case "folded division" {
+        Input:;
+        Assert: Result.IndexOf("const i64 4") >= 0 && Result.IndexOf("function Half") < 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test DeskArray {
+    Case "constructor and array" {
+        Input:;
+        Assert: Result.IndexOf("function Box_Constructor") >= 0 && Result.IndexOf("call i64 @Box_Read") >= 0 && Result.IndexOf("call i64 @rx_alloc") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test SizedByte {
+    Case "sized integers" {
+        Input:;
+        Assert: Result.IndexOf("value: i8") >= 0 && Result.IndexOf(": i16") >= 0 && Result.IndexOf(": i32") >= 0 && Result.IndexOf("address: ptr") >= 0 && Result.IndexOf("-> ptr") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test NativeLayout {
+    Case "c layout" {
+        Input:;
+        Assert: Result.IndexOf("1 8 0 1 4 8") >= 0 && Result.IndexOf("function Pack_ReadB") >= 0 && Result.IndexOf("function Check_ReadB") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test ManualFree {
+    Case "allocate and free" {
+        Input:;
+        Assert: Result.IndexOf("call i64 @rx_alloc_manual") >= 0 && Result.IndexOf("call i64 @rx_free") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test PointerCall {
+    Case "pointer and extern" {
+        Input:;
+        Assert: Result.IndexOf("addr ptr Target") >= 0 && Result.IndexOf("icall i64") >= 0 && Result.IndexOf("call i64 @Write") >= 0 && Result.IndexOf("call i64 @rx_alloc_manual") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test LibraryOpen {
+    Case "loader" {
+        Input:;
+        Assert: Result.IndexOf("call i64 @rx_library_open") >= 0 && Result.IndexOf("call i64 @rx_library_symbol") >= 0 && Result.IndexOf("icall i64") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test MatchValue {
+    Case "arms" {
+        Input:;
+        Assert: Result.IndexOf("cmp eq") >= 0 && Result.IndexOf("const i64 20") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test CastValue {
+    Case "int8" {
+        Input:;
+        Assert: Result.IndexOf("ret i8") >= 0 && Result.IndexOf("note") < 0;
+    }
+}
+
+Test HasModifier { Output: True; }
+Test PrepareClasses { Output: True; }
+Test ClassText { Output: True; }
+Test BaseOf { Output: True; }
+Test HasVtable { Output: True; }
+Test FillSlots { Output: True; }
+Test MethodSlot { Output: True; }
+Test EmitVtables { Output: True; }
+Test OpenConstructor { Output: True; }
+Test OpToken { Output: True; }
+Test OperatorSymbol { Output: True; }
+Test SpecOfCall { Output: True; }
+Test EnsureListSpec { Output: True; }
+Test IsConsteval { Output: True; }
+Test ContainsTry { Output: True; }
+Test LowerArray { Output: True; }
+Test LowerThrow { Output: True; }
+Test LowerTry { Output: True; }
+Test LowerVirtual { Output: True; }
+Test SizedFunction { Output: True; }
+Test LayoutType { Output: True; }
+Test LayoutField { Output: True; }
+Test LayoutRead { Output: True; }
+Test LibraryCall { Output: True; }
+Test FieldBytes { Output: True; }
+Test TypeBytes { Output: True; }
+Test AlignUp { Output: True; }
+Test FindField { Output: True; }
+Test LowerMatch { Output: True; }
+Test LowerPointerCall { Output: True; }
+
 Test AsyncValue {
     Case "ready task" {
         Input:;

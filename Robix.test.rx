@@ -99,7 +99,7 @@ Test HelpText {
 Test VersionText {
     Case "short" {
         Input: kind = "short";
-        Output: "Robix 0.0.48";
+        Output: "Robix 0.0.67";
     }
     Case "detail" {
         Input: kind = "detail";
@@ -532,6 +532,37 @@ Test SessionProgram {
     Case "keeps the statement" {
         Input: body = "Print(\"hi\");\n", name = "Session";
         Contains: Result, "Print(\"hi\")";
+    }
+    Case "uses the session package" {
+        Input: body = "Print(\"hi\");\n", name = "Session";
+        Contains: Result, "Package Robix.Session";
+    }
+}
+
+Test Prompt { Output: True; }
+
+Test SessionBanner {
+    Case "shows the version" {
+        Input:;
+        Contains: Result, "0.0.67";
+    }
+    Case "colors the name" {
+        Input:;
+        Contains: Result, "{#16A34A}R";
+    }
+}
+
+Test SessionBodyLine {
+    Case "first statement line" {
+        Input:;
+        Output: 15;
+    }
+}
+
+Test SessionDiagnostic {
+    Case "drops the location" {
+        Input: line = "Error RX017 17:5 Expected ';' after the expression.";
+        Contains: Result, "Error RX017 Expected ';' after the expression.";
     }
 }
 

@@ -8,6 +8,7 @@ Import Robix.Core;
 
 
 Public Class PeImage {
+    Public Int Machine;
     Public Function ImportRva(Int codeSize) -> Int
     Explain {
         Description: "Return the virtual address of the import address table.";
@@ -63,7 +64,9 @@ Public Class PeImage {
         This.AppendByte(image, 69);
         This.AppendByte(image, 0);
         This.AppendByte(image, 0);
-        This.AppendU16(image, 34404);
+        Int machine = 34404;
+        If (This.Machine != 0) { machine = This.Machine; }
+        This.AppendU16(image, machine);
         This.AppendU16(image, 2);
         This.AppendU32(image, 0);
         This.AppendU32(image, 0);
@@ -108,7 +111,7 @@ Public Class PeImage {
         This.AppendU32(image, 0);
         This.AppendU32(image, 16);
         This.AppendZeros(image, 8);
-        This.AppendU32(image, importAt + 96);
+        This.AppendU32(image, importAt + 128);
         This.AppendU32(image, 40);
         This.AppendZeros(image, 112);
         This.AppendName(image, ".text");
@@ -189,6 +192,22 @@ Public Class PeImage {
         Return image[132] + image[133] * 256;
     }
 
+    Public Function ArmMachine() -> Int
+    Explain {
+        Description: "Read the PE machine id for AArch64.";
+        Input: none = "No input";
+        Processing: "A set machine id replaces the AMD64 default. ARM64 is 43620.";
+        Output: "The machine id.";
+    } {
+        This.Machine = 43620;
+        List<Int> code = List<Int>();
+        code.Add(195);
+        List<Int> image = This.Wrap(code);
+        This.Machine = 0;
+        If (image.Count() < 134) { Return -1; }
+        Return image[132] + image[133] * 256;
+    }
+
     Public Function SampleEntry() -> Int
     Explain {
         Description: "Read the entry virtual address of the sample.";
@@ -230,6 +249,8 @@ Public Class PeImage {
         If (This.FindText(image, "kernel32.dll") < 0) { Return 0; }
         If (This.FindText(image, "ExitProcess") < 0) { Return 0; }
         If (This.FindText(image, "WriteFile") < 0) { Return 0; }
+        If (This.FindText(image, "LoadLibraryA") < 0) { Return 0; }
+        If (This.FindText(image, "GetProcAddress") < 0) { Return 0; }
         If (image.Count() < 513 || image[512] != 195) { Return 0; }
         Return 1;
     }
@@ -260,6 +281,10 @@ Public Class PeImage {
         This.AppendHint(names, "GetProcessHeap");
         Int allocOffset = 136 + names.Count();
         This.AppendHint(names, "HeapAlloc");
+        Int loadOffset = 136 + names.Count();
+        This.AppendHint(names, "LoadLibraryA");
+        Int procOffset = 136 + names.Count();
+        This.AppendHint(names, "GetProcAddress");
         Int libraryOffset = 136 + names.Count();
         This.AppendText(names, "kernel32.dll");
         List<Int> data = List<Int>();
@@ -273,6 +298,10 @@ Public Class PeImage {
         This.AppendU32(data, 0);
         This.AppendU32(data, importAt + allocOffset);
         This.AppendU32(data, 0);
+        This.AppendU32(data, importAt + loadOffset);
+        This.AppendU32(data, 0);
+        This.AppendU32(data, importAt + procOffset);
+        This.AppendU32(data, 0);
         This.AppendU32(data, 0);
         This.AppendU32(data, 0);
         This.AppendU32(data, importAt + exitOffset);
@@ -285,9 +314,13 @@ Public Class PeImage {
         This.AppendU32(data, 0);
         This.AppendU32(data, importAt + allocOffset);
         This.AppendU32(data, 0);
+        This.AppendU32(data, importAt + loadOffset);
+        This.AppendU32(data, 0);
+        This.AppendU32(data, importAt + procOffset);
         This.AppendU32(data, 0);
         This.AppendU32(data, 0);
-        This.AppendU32(data, importAt + 48);
+        This.AppendU32(data, 0);
+        This.AppendU32(data, importAt + 64);
         This.AppendU32(data, 0);
         This.AppendU32(data, 0);
         This.AppendU32(data, importAt + libraryOffset);

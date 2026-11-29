@@ -109,7 +109,7 @@ Public Class ProjectEngine {
             Return This.Report(ExitCode.Success, "");
         }
         If (command == "Version") {
-            Print("{accent}Robix{/} {muted}0.0.48{/}");
+            Print("{accent}Robix{/} {muted}0.0.67{/}");
             Return This.Report(ExitCode.Success, "");
         }
         String projectPath = This.FindProject();
@@ -1097,7 +1097,7 @@ Public Class ProjectEngine {
                 String companionPath = full.Substring(0, full.Length() - 3) + ".test.rx";
                 If (Files.Exists(companionPath)) { companion = Files.ReadText(companionPath); }
             }
-            String key = source + "\n" + companion + "\n" + ImportBundle(source) + "\n" + This.SourceText + "\n0.0.48\n" + This.Configuration + "\n" + This.Filter + "\n" + This.TestTarget;
+            String key = source + "\n" + companion + "\n" + ImportBundle(source) + "\n" + This.SourceText + "\n0.0.67\n" + This.Configuration + "\n" + This.Filter + "\n" + This.TestTarget;
             String hash = This.Fingerprint(key);
             If (!This.NoCache && This.Cached(relative) == hash && hash != "") {
                 Print("{muted}Skipped{/}  {text}no relevant changes{/}");

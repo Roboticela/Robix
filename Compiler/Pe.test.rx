@@ -37,6 +37,13 @@ Test SampleMachine {
     }
 }
 
+Test ArmMachine {
+    Case "arm64" {
+        Input:;
+        Assert: Result == 43620;
+    }
+}
+
 Test SampleEntry {
     Case "code address" {
         Input:;

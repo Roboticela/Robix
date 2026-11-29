@@ -31,24 +31,24 @@ Public Class TargetRecord {
     Public Function Container(String name) -> String
     Explain {
         Description: "Choose the file container for a target.";
-        Input: name = "linux-x64 or windows-x64";
-        Processing: "Linux is an ELF. Windows is a PE.";
+        Input: name = "linux-x64, windows-x64, linux-arm64, or windows-arm64";
+        Processing: "Linux is an ELF. Windows is a PE. ARM64 uses the same containers.";
         Output: "elf, pe, or an empty string.";
     } {
-        If (name == "linux-x64") { Return "elf"; }
-        If (name == "windows-x64") { Return "pe"; }
+        If (name == "linux-x64" || name == "linux-arm64") { Return "elf"; }
+        If (name == "windows-x64" || name == "windows-arm64") { Return "pe"; }
         Return "";
     }
 
     Public Function Exit(String name) -> String
     Explain {
         Description: "Choose the exit call for a target.";
-        Input: name = "linux-x64 or windows-x64";
-        Processing: "Linux uses exit_group. Windows uses ExitProcess.";
+        Input: name = "linux-x64, windows-x64, linux-arm64, or windows-arm64";
+        Processing: "Linux uses exit_group. Windows uses ExitProcess. ARM64 uses the same exits.";
         Output: "The exit symbol.";
     } {
-        If (name == "linux-x64") { Return "exit_group"; }
-        If (name == "windows-x64") { Return "ExitProcess"; }
+        If (name == "linux-x64" || name == "linux-arm64") { Return "exit_group"; }
+        If (name == "windows-x64" || name == "windows-arm64") { Return "ExitProcess"; }
         Return "";
     }
 
@@ -63,6 +63,10 @@ Public Class TargetRecord {
         If (This.Container(This.Windows()) != "pe") { Return 0; }
         If (This.Exit(This.Linux()) != "exit_group") { Return 0; }
         If (This.Exit(This.Windows()) != "ExitProcess") { Return 0; }
+        If (This.Container("linux-arm64") != "elf") { Return 0; }
+        If (This.Container("windows-arm64") != "pe") { Return 0; }
+        If (This.Exit("linux-arm64") != "exit_group") { Return 0; }
+        If (This.Exit("windows-arm64") != "ExitProcess") { Return 0; }
         Return 1;
     }
 }

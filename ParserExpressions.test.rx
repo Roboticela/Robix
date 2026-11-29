@@ -1,5 +1,19 @@
 // Tests for ParserExpressions.rx.
 
+Test CastKind {
+    Case "as type" {
+        Input: source = "1 As Int8";
+        Output: "Cast";
+    }
+    Case "blank" {
+        Input: source = "";
+        Output: "";
+    }
+}
+
+Test FindCast { Output: True; }
+Test ParseCastExpression { Output: True; }
+
 Test ParseExpressionOnly {
     Case "parse expression only at eof" {
         Input:;

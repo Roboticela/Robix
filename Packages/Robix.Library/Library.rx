@@ -1,0 +1,76 @@
+// Robix.Library: load a dynamic library and call what it exports.
+// The program names Open, Symbol, and Call. The compiler chooses the system loader.
+Package Robix.Library
+Explain {
+    Description: "Load a dynamic library and call what it exports.";
+};
+
+Import Robix.Core;
+
+Class LibraryDesk {
+    Private List<String> paths;
+    Private List<String> symbols;
+
+    Public Constructor() {
+        paths = List<String>();
+        symbols = List<String>();
+    }
+
+    Public Function Open(String path) -> Int
+    Explain {
+        Description: "Load a dynamic library.";
+        Input: path = "Library name. A suffix is added by the system when the name has none.";
+        Processing: "Remember the library. The compiled program asks the system loader and adds the suffix for this system.";
+        Output: "The library handle, or zero when the name is empty.";
+    } {
+        If (path == Null || path.Length() == 0) { Return 0; }
+        Int index = 0;
+        While (index < paths.Count()) {
+            If (paths[index] == path) { Return index + 1; }
+            index = index + 1;
+        }
+        paths.Add(path);
+        Return paths.Count();
+    }
+
+    Public Function Symbol(Int library, String name) -> Int
+    Explain {
+        Description: "Find an exported function.";
+        Input: library = "Library handle", name = "Export name";
+        Processing: "Remember the export. The compiled program asks the system loader for that name.";
+        Output: "The function handle, or zero when the library or the name is missing.";
+    } {
+        If (library < 1 || library > paths.Count() || name == Null || name.Length() == 0) { Return 0; }
+        String marked = library.ToString() + " " + name;
+        Int index = 0;
+        While (index < symbols.Count()) {
+            If (symbols[index] == marked) { Return index + 1; }
+            index = index + 1;
+        }
+        symbols.Add(marked);
+        Return symbols.Count();
+    }
+
+    Public Function Call(Int symbol, Int argument) -> Int
+    Explain {
+        Description: "Call an exported function.";
+        Input: symbol = "Function handle", argument = "The value passed to the function";
+        Processing: "The compiled program calls through the function pointer. This desk reports that the handle is live.";
+        Output: "One when the handle is live, or zero.";
+    } {
+        If (symbol < 1 || symbol > symbols.Count()) { Return 0; }
+        Return 1;
+    }
+
+    Public Function Sample() -> Int
+    Explain {
+        Description: "Open a library, find an export, and call it.";
+        Input: none = "No input";
+        Processing: "Open user32, find Message, and call it with one.";
+        Output: "One when each step returns a live handle.";
+    } {
+        Int library = This.Open("user32");
+        Int symbol = This.Symbol(library, "Message");
+        Return This.Call(symbol, 1);
+    }
+}

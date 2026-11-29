@@ -8,6 +8,88 @@ Import Robix.Core;
 
 
 Public Partial Class Parser {
+    Public Function CastKind(String source) -> String
+    Explain {
+        Description: "Parse a cast and report the tree kind.";
+        Input: source = "An expression that contains value As Type";
+        Processing: "Build a Cast node. The type sits on the node and the value sits on the left.";
+        Output: "Cast when the source has a cast, or an empty string.";
+    } {
+        If (source == Null || source == "") { Return ""; }
+        Int asAt = source.IndexOf(" As ");
+        If (asAt < 0) { asAt = source.IndexOf(" as "); }
+        If (asAt < 0) { Return ""; }
+        String numberText = source.Substring(0, asAt);
+        String typeText = source.Substring(asAt + 4);
+        List<Token> tokens = List<Token>();
+        Token number = Token();
+        number.Kind = TokenKind.IntegerLiteral;
+        number.Text = numberText;
+        Token castWord = Token();
+        castWord.Kind = TokenKind.As;
+        castWord.Text = "As";
+        Token typeName = Token();
+        typeName.Kind = TokenKind.Identifier;
+        typeName.Text = typeText;
+        Token end = Token();
+        end.Kind = TokenKind.EndOfFile;
+        tokens.Add(number);
+        tokens.Add(castWord);
+        tokens.Add(typeName);
+        tokens.Add(end);
+        This.tokens = tokens;
+        This.position = 0;
+        This.tokenCount = tokens.Count();
+        This.diagnostics = DiagnosticBag();
+        AstNode expression = This.ParseCastExpression();
+        Return This.FindCast(expression);
+    }
+
+    Public Function ParseCastExpression() -> AstNode
+    Explain {
+        Description: "Parse one expression, including a cast.";
+        Input: None;
+        Processing: "Read a value and, when As follows, a type. The cast node keeps both.";
+        Output: "The expression syntax tree.";
+    } {
+        AstNode left = This.ParseUnary();
+        Token next = This.Peek();
+        If (next.Kind == TokenKind.As || next.Text == "As" || next.Text == "as") {
+            Token op = This.Advance();
+            AstNode node = This.Make(AstKind.Cast, op);
+            node.Left = left;
+            node.Type = This.ParseType();
+            node.Line = left.Line;
+            node.Column = left.Column;
+            Return node;
+        }
+        Return left;
+    }
+
+    Private Function FindCast(AstNode node) -> String {
+        If (node == Null) { Return ""; }
+        If (node.Kind == AstKind.Cast) { Return "Cast"; }
+        String found = This.FindCast(node.Left);
+        If (found != "") { Return found; }
+        found = This.FindCast(node.Right);
+        If (found != "") { Return found; }
+        found = This.FindCast(node.Body);
+        If (found != "") { Return found; }
+        found = This.FindCast(node.Condition);
+        If (found != "") { Return found; }
+        found = This.FindCast(node.Extra);
+        If (found != "") { Return found; }
+        found = This.FindCast(node.Otherwise);
+        If (found != "") { Return found; }
+        If (node.Children != Null) {
+            For child In node.Children {
+                found = This.FindCast(child);
+                If (found != "") { Return found; }
+            }
+        }
+        Return "";
+    }
+
     Public Function ParseExpressionOnly() -> AstNode
     Explain {
         Description: "Parse one expression that fills the token list.";
@@ -71,6 +153,16 @@ Public Partial Class Parser {
                     node.Name = This.ParseIdentifierText("Expected a binding name.");
                     node.FlagA = True;
                 }
+                node.Line = left.Line;
+                node.Column = left.Column;
+                left = node;
+                Continue;
+            }
+            If (This.Check(TokenKind.As)) {
+                Token op = This.Advance();
+                AstNode node = This.Make(AstKind.Cast, op);
+                node.Left = left;
+                node.Type = This.ParseType();
                 node.Line = left.Line;
                 node.Column = left.Column;
                 left = node;
@@ -837,7 +929,7 @@ Public Partial Class Parser {
         If (token.Kind == TokenKind.Caret) { Return 25; }
         If (token.Kind == TokenKind.Ampersand) { Return 30; }
         If (token.Kind == TokenKind.EqualEqual || token.Kind == TokenKind.BangEqual || token.Kind == TokenKind.Equal) { Return 35; }
-        If (token.Kind == TokenKind.Less || token.Kind == TokenKind.Greater || token.Kind == TokenKind.LessEqual || token.Kind == TokenKind.GreaterEqual || token.Kind == TokenKind.Is) { Return 40; }
+        If (token.Kind == TokenKind.Less || token.Kind == TokenKind.Greater || token.Kind == TokenKind.LessEqual || token.Kind == TokenKind.GreaterEqual || token.Kind == TokenKind.Is || token.Kind == TokenKind.As) { Return 40; }
         If (token.Kind == TokenKind.LessLess || token.Kind == TokenKind.GreaterGreater) { Return 50; }
         If (token.Kind == TokenKind.DotDot || token.Kind == TokenKind.DotDotEqual) { Return 55; }
         If (token.Kind == TokenKind.Plus || token.Kind == TokenKind.Minus) { Return 60; }

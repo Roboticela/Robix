@@ -45,14 +45,14 @@ Explain {
     If (kind == "Targets") {
         Print("{blue}WindowsX64{/}  {muted}PE{/}");
         Print("{blue}LinuxX64{/}  {muted}ELF{/}");
-        Print("{muted}WindowsARM64{/}  later");
-        Print("{muted}LinuxARM64{/}  later");
+        Print("{blue}WindowsARM64{/}  {muted}PE{/}");
+        Print("{blue}LinuxARM64{/}  {muted}ELF{/}");
         Print("{muted}Default{/}  " + HostTarget());
         Return FinishRun(ExitCode.Success, "Targets printed.");
     }
     If (kind == "Doctor") {
-        Print("{blue}Robixc{/}  {muted}0.0.48{/}");
-        Print("Assembler: linux-x64, windows-x64");
+        Print("{blue}Robixc{/}  {muted}0.0.67{/}");
+        Print("Assembler: linux-x64, windows-x64, linux-arm64, windows-arm64");
         Return FinishRun(ExitCode.Success, "Compiler diagnosis finished.");
     }
     String target = TargetName(OptionText(args, "--Target"));
@@ -286,8 +286,8 @@ Explain {
     Processing: "Print the toolchain version. Detail names the default target.";
     Output: "The version text.";
 } {
-    If (kind == "detail") { Return "Robixc 0.0.48\nDefault target: " + HostTarget() + "\n"; }
-    Return "Robixc 0.0.48";
+    If (kind == "detail") { Return "Robixc 0.0.67\nDefault target: " + HostTarget() + "\n"; }
+    Return "Robixc 0.0.67";
 }
 
 Public Function TargetName(String name) -> String
@@ -309,11 +309,13 @@ Public Function AssemblerTarget(String target) -> String
 Explain {
     Description: "Map a canonical target to the assembler name.";
     Input: target = "LinuxX64, WindowsX64, LinuxARM64, or WindowsARM64";
-    Processing: "Return the assembler id for targets that can emit a binary.";
-    Output: "linux-x64, windows-x64, or empty.";
+    Processing: "Return the assembler id for every named target.";
+    Output: "linux-x64, windows-x64, linux-arm64, windows-arm64, or empty.";
 } {
     If (target == "LinuxX64") { Return "linux-x64"; }
     If (target == "WindowsX64") { Return "windows-x64"; }
+    If (target == "LinuxARM64") { Return "linux-arm64"; }
+    If (target == "WindowsARM64") { Return "windows-arm64"; }
     Return "";
 }
 
@@ -321,7 +323,7 @@ Public Function HostTarget() -> String
 Explain {
     Description: "Choose the target that matches this machine.";
     Input: None;
-    Processing: "Read the host system and architecture. Windows and Linux are ready. ARM64 is named for a later encoder.";
+    Processing: "Read the host system and architecture. Windows and Linux on x64 and ARM64 are ready.";
     Output: "WindowsX64, WindowsARM64, LinuxX64, or LinuxARM64.";
 } {
     String system = HostSystem();
@@ -910,7 +912,7 @@ Explain {
     If (projectPath != "" && Files.Exists(projectPath)) { projectText = Files.ReadText(projectPath); }
     String together = "single";
     If (parallel) { together = "parallel"; }
-    String current = OutputHash(source + "\n" + tests + "\n" + ImportBundle(source) + "\n" + projectText + "\n" + assembler + "\n" + mode + "\n" + profile + "\n" + together + "\n0.0.48");
+    String current = OutputHash(source + "\n" + tests + "\n" + ImportBundle(source) + "\n" + projectText + "\n" + assembler + "\n" + mode + "\n" + profile + "\n" + together + "\n0.0.67");
     String cache = CacheFile(outputPath);
     String saved = "";
     If (!noCache && Files.Exists(cache)) { saved = Files.ReadText(cache); }
@@ -1094,14 +1096,15 @@ Private Function CompileObjects(String source, String outputPath, String target,
             } Else {
                 SyntaxCompiler compiler = SyntaxCompiler();
                 compiler.GateTests = False;
-                CompileResult result = compiler.CompileSource(Files.ReadText(path), path, True);
-                Bool encoded = result.Succeeded;
+                String rxir = compiler.LowerFile(path);
+                Bool encoded = rxir != "";
                 String rxasm = "";
                 Var code = List<Int>();
+                If (encoded && rxir.IndexOf("note ") >= 0) { encoded = False; }
                 If (encoded) {
                     RxAssembler unitAssembler = RxAssembler();
                     unitAssembler.Target = assembler;
-                    rxasm = unitAssembler.Select(result.Rxir);
+                    rxasm = unitAssembler.Select(rxir);
                     If (rxasm.IndexOf("; skip") >= 0) { encoded = False; }
                     If (encoded) {
                         code = unitAssembler.Assemble(rxasm);
@@ -1114,11 +1117,13 @@ Private Function CompileObjects(String source, String outputPath, String target,
                     Print("{warning}Not encoded yet{/}  " + path);
                 } Else {
                     EnsureFolder(objectPath);
-                    If (assembler == "windows-x64") {
+                    If (assembler.StartsWith("windows")) {
                         PeImage pe = PeImage();
+                        If (assembler == "windows-arm64") { pe.Machine = 43620; }
                         Files.WriteBytes(objectPath, pe.Wrap(code));
                     } Else {
                         ElfImage elf = ElfImage();
+                        If (assembler == "linux-arm64") { elf.Machine = 183; }
                         Files.WriteBytes(objectPath, elf.Wrap(code));
                     }
                     Directory.Create("Build/Cache");

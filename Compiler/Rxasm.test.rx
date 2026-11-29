@@ -117,6 +117,10 @@ Test Select {
         Input: rxir = "function Main() -> i64\nblock entry\n  %0 = addr Lambda0\n  %1 = const i64 16\n  %2 = call i64 @rx_alloc i64 %1\n  storefield i64 0 %2 %0\n  %3 = field i64 0 %2\n  %4 = icall i64 %3 ptr %2\n  %5 = call i64 @rx_task_wait ptr %4\n  ret i64 %5\nfunction Lambda0(env: ptr) -> i64\nblock entry\n  %0 = const i64 1\n  ret i64 %0\n";
         Assert: Result.IndexOf("lea rax, Lambda0") >= 0 && Result.IndexOf("callreg rax") >= 0 && Result.IndexOf("rx_task_wait:") >= 0 && Result.IndexOf("rx_task_ready:") >= 0 && Result.IndexOf("; skip") < 0;
     }
+    Case "throw pad" {
+        Input: rxir = "function Main() -> i64\nblock entry\n  %0 = pad pad\n  %1 = const i64 4\n  call void @rx_throw ptr %1 ptr %0\nblock pad\n  %2 = call i64 @rx_caught\n  ret i64 %2\n";
+        Assert: Result.IndexOf("lea rax, .LMain_pad") >= 0 && Result.IndexOf("call rx_throw") >= 0 && Result.IndexOf("jmpreg rsi") >= 0 && Result.IndexOf("; skip") < 0;
+    }
 }
 
 Test WithStart {
@@ -138,6 +142,27 @@ Test Assemble {
     Case "greeting bytes" {
         Input: rxasm = "lea rsi, str0\nstr0:\nascii \"Hi\"\n";
         Assert: Result[1] == 141 && Result[7] == 72 && Result[8] == 105 && Result[9] == 10;
+    }
+}
+
+Test ProgramThrow {
+    Case "bytes" {
+        Input:;
+        Assert: Result > 0;
+    }
+}
+
+Test ProgramLibrary {
+    Case "bytes" {
+        Input:;
+        Assert: Result > 0;
+    }
+}
+
+Test ProgramArm {
+    Case "movz and ret" {
+        Input:;
+        Assert: Result == 1;
     }
 }
 
@@ -271,6 +296,13 @@ Test CallReg {
     }
 }
 
+Test JmpReg {
+    Case "jump rsi" {
+        Input: target = "rsi";
+        Assert: Result[0] == 255 && Result[1] == 230;
+    }
+}
+
 Test MovStoreBase {
     Case "rax into rbx plus eight" {
         Input: base = "rbx", displacement = 8, source = "rax";
@@ -352,6 +384,10 @@ Test Symbol { Output: True; }
 Test EmitCode { Output: True; }
 Test Place { Output: True; }
 Test Ingest { Output: True; }
+
+Test SelectArm { Output: True; }
+
+Test IngestArm { Output: True; }
 Test IsJcc { Output: True; }
 Test IsReg { Output: True; }
 Test IsImm { Output: True; }
@@ -365,6 +401,8 @@ Test Lookup { Output: True; }
 Test RememberCond { Output: True; }
 Test LookupCond { Output: True; }
 Test ArgReg { Output: True; }
+Test EmitIncoming { Output: True; }
+Test EmitOutgoing { Output: True; }
 Test LabelAt { Output: True; }
 Test Append { Output: True; }
 Test AluImm { Output: True; }

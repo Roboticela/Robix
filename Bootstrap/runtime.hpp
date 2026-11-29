@@ -599,6 +599,11 @@ inline std::string FormatConsole(const std::string& text) {
     std::string built;
     built.reserve(text.size());
     for (size_t index = 0; index < text.size();) {
+        if (text[index] == '{' && index + 1 < text.size() && text[index + 1] == '{') {
+            built.push_back('{');
+            index += 2;
+            continue;
+        }
         if (text[index] != '{') {
             built.push_back(text[index]);
             index++;
@@ -650,6 +655,11 @@ inline String ReadLine() {
 }
 
 inline String Input() {
+    return ReadLine();
+}
+
+inline String Prompt(const String& text) {
+    std::cout << FormatConsole(text.null ? "" : text.text) << std::flush;
     return ReadLine();
 }
 

@@ -36,6 +36,13 @@ Test SampleMachine {
     }
 }
 
+Test ArmMachine {
+    Case "aarch64" {
+        Input:;
+        Assert: Result == 183;
+    }
+}
+
 Test AppendByte { Output: True; }
 Test AppendZeros { Output: True; }
 Test AppendU16 { Output: True; }

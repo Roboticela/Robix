@@ -224,5 +224,11 @@ Explain {
         place = after.Substring(0, space);
         message = after.Substring(space + 1);
     }
-    Return "{" + tone + "}" + label + "{/} {bold}{" + tone + "}" + code + "{/} {muted}" + place + "{/} {text}" + message + "{/}";
+    If (place.IndexOf(":") < 0) {
+        message = after;
+        place = "";
+    }
+    String painted = "{" + tone + "}" + label + "{/} {bold}{" + tone + "}" + code + "{/}";
+    If (place != "") { painted = painted + " {muted}" + place + "{/}"; }
+    Return painted + " {text}" + message + "{/}";
 }

@@ -80,6 +80,10 @@ Public Class Interpreter {
     Private Bool showStack;
     Private Bool stopArmed;
     Private Bool recordCoverage;
+    Private Int echoLine;
+    Private Int echoSuppress;
+    Private Int callDepth;
+    Private Bool sessionOpen;
     Private Int statementCount;
     Private String coverageText;
     Private String callStackText;
@@ -125,6 +129,10 @@ Public Class Interpreter {
         This.showStack = False;
         This.stopArmed = True;
         This.recordCoverage = False;
+        This.echoLine = 0;
+        This.echoSuppress = 0;
+        This.callDepth = 0;
+        This.sessionOpen = False;
         This.statementCount = 0;
         This.coverageText = "\n";
         This.callStackText = "";
@@ -141,6 +149,16 @@ Public Class Interpreter {
     } {
         This.consoleEnabled = enabled;
         This.consolePort = port;
+    }
+
+    Public Function SetEcho(Int startLine) -> Void
+    Explain {
+        Description: "Show values from statements that begin at a source line.";
+        Input: startLine = "First line whose result is shown. Zero turns the display off";
+        Processing: "Store the line. Expression statements, assignments, and initialized variables at or after that line record a dim colored result. Loops and nested calls stay quiet.";
+        Output: "No return value.";
+    } {
+        This.echoLine = startLine;
     }
 
     Public Function SetCoverage(Bool enabled) -> Void
@@ -313,6 +331,69 @@ Public Class Interpreter {
         }
         This.PopScope();
         Return exitCode;
+    }
+
+    Public Function RunEntry(AstNode module, Int fromLine) -> Int
+    Explain {
+        Description: "Run the new session statements and keep earlier values.";
+        Input: module = "Parsed session program", fromLine = "First line of the new entry";
+        Processing: "Open a scope on the first entry. Later entries run only their own statements. Definitions from earlier entries stay in that scope.";
+        Output: "Zero when the entry finishes, or one when a runtime error was recorded.";
+    } {
+        If (!This.sessionOpen) {
+            This.PushScope();
+            This.sessionOpen = True;
+        }
+        This.lines = List<String>();
+        This.runtimeErrors = List<String>();
+        This.signal = "";
+        This.returnValue = This.MakeVoid();
+        AstNode? body = Null;
+        For child In module.Children {
+            If (child.Kind == AstKind.Function && child.Name == "Main" && child.Body != Null) {
+                body = child.Body;
+            }
+        }
+        If (body == Null) { Return 0; }
+        Int count = body.Children.Count();
+        Var index = 0;
+        While (index < count) {
+            AstNode statement = body.Children[index];
+            Bool trailing = index == count - 1 && statement.Kind == AstKind.Return;
+            If (!trailing && statement.Line >= fromLine) {
+                This.AdoptEntry(statement);
+            }
+            index = index + 1;
+        }
+        If (This.runtimeErrors.Count() > 0) { Return 1; }
+        Return 0;
+    }
+
+    Private Function AdoptEntry(AstNode node) -> Void {
+        If (node.Kind == AstKind.Import) {
+            This.WalkPackage(node);
+            Return;
+        }
+        If (node.Kind == AstKind.Function) {
+            This.functions.Add(node);
+            This.functionOwners.Add("");
+            This.Define(node.Name, This.MakeFunction(node));
+            Return;
+        }
+        If (node.Kind == AstKind.Macro) {
+            This.macros.Add(node);
+            Return;
+        }
+        If (node.Kind == AstKind.Class) {
+            AstNode holder = AstNode();
+            holder.Kind = AstKind.Block;
+            holder.Children = List<AstNode>();
+            holder.Children.Add(node);
+            This.CollectFunctions(holder);
+            Return;
+        }
+        This.ExecuteNode(node);
+        If (This.signal.Length() > 0) { This.signal = ""; }
     }
 
     Public Function Lines() -> List<String>
@@ -1125,11 +1206,15 @@ Public Class Interpreter {
             Return This.ExecuteBlock(node);
         }
         If (node.Kind == AstKind.Variable) {
-            Return This.ExecuteVariable(node);
+            Value declared = This.ExecuteVariable(node);
+            If (node.Initializer != Null) { This.NoteEcho(node, declared); }
+            Return declared;
         }
         If (node.Kind == AstKind.ExpressionStatement) {
             If (node.Left != Null) {
-                Return This.Evaluate(node.Left);
+                Value shown = This.Evaluate(node.Left);
+                This.NoteEcho(node, shown);
+                Return shown;
             }
             Return This.MakeVoid();
         }
@@ -1142,23 +1227,28 @@ Public Class Interpreter {
             Return This.MakeVoid();
         }
         If (node.Kind == AstKind.While) {
+            This.echoSuppress = This.echoSuppress + 1;
             While (This.signal.Length() == 0 && This.IsTruthy(This.Evaluate(node.Condition))) {
                 If (node.Body != Null) { This.ExecuteNode(node.Body); }
                 If (This.signal == "break") { This.signal = ""; Break; }
                 If (This.signal == "continue") { This.signal = ""; }
             }
+            This.echoSuppress = This.echoSuppress - 1;
             Return This.MakeVoid();
         }
         If (node.Kind == AstKind.DoWhile) {
+            This.echoSuppress = This.echoSuppress + 1;
             If (node.Body != Null) { This.ExecuteNode(node.Body); }
             While (This.signal.Length() == 0 && This.IsTruthy(This.Evaluate(node.Condition))) {
                 If (node.Body != Null) { This.ExecuteNode(node.Body); }
                 If (This.signal == "break") { This.signal = ""; Break; }
                 If (This.signal == "continue") { This.signal = ""; }
             }
+            This.echoSuppress = This.echoSuppress - 1;
             Return This.MakeVoid();
         }
         If (node.Kind == AstKind.Repeat) {
+            This.echoSuppress = This.echoSuppress + 1;
             Int count = This.Evaluate(node.Condition).Integer;
             Int index = 0;
             While (index < count && This.signal.Length() == 0) {
@@ -1167,18 +1257,24 @@ Public Class Interpreter {
                 If (This.signal == "continue") { This.signal = ""; }
                 index = index + 1;
             }
+            This.echoSuppress = This.echoSuppress - 1;
             Return This.MakeVoid();
         }
         If (node.Kind == AstKind.Loop) {
+            This.echoSuppress = This.echoSuppress + 1;
             While (This.signal.Length() == 0) {
                 If (node.Body != Null) { This.ExecuteNode(node.Body); }
                 If (This.signal == "break") { This.signal = ""; Break; }
                 If (This.signal == "continue") { This.signal = ""; }
             }
+            This.echoSuppress = This.echoSuppress - 1;
             Return This.MakeVoid();
         }
         If (node.Kind == AstKind.For) {
-            Return This.ExecuteFor(node);
+            This.echoSuppress = This.echoSuppress + 1;
+            Value looped = This.ExecuteFor(node);
+            This.echoSuppress = This.echoSuppress - 1;
+            Return looped;
         }
         If (node.Kind == AstKind.Return) {
             If (node.Left != Null) {
@@ -2864,11 +2960,16 @@ Public Class Interpreter {
         This.callStackText = function.Name + "\n" + previousStack;
         Bool previousCollect = This.collectingYields;
         This.collectingYields = iterator;
+        Bool hideEcho = This.callDepth > 0;
+        This.callDepth = This.callDepth + 1;
+        If (hideEcho) { This.echoSuppress = This.echoSuppress + 1; }
         If (function.Body != Null) {
             This.ExecuteNode(function.Body);
         } Else If (function.Left != Null) {
             This.returnValue = This.Evaluate(function.Left);
         }
+        If (hideEcho) { This.echoSuppress = This.echoSuppress - 1; }
+        This.callDepth = This.callDepth - 1;
         Value result = This.returnValue;
         If (!iterator && This.signal == "yield") {
             result = This.MakeArray();
@@ -4287,6 +4388,55 @@ Public Class Interpreter {
         }
         If (owner == "Concurrency" && method == "Workers") { Return This.MakeInt(1); }
         Return missed;
+    }
+
+    Private Function NoteEcho(AstNode node, Value value) -> Void {
+        If (This.echoLine < 1 || This.echoSuppress > 0) { Return; }
+        If (node.Line < This.echoLine) { Return; }
+        If (value.Kind == ValueKind.Void || value.Kind == ValueKind.None || value.Kind == ValueKind.Function) { Return; }
+        If (value.Kind != ValueKind.Text && This.Display(value) == "") { Return; }
+        This.lines.Add(This.EchoText(node, value));
+    }
+
+    Private Function EchoText(AstNode node, Value value) -> String {
+        String label = "";
+        AstNode shown = node;
+        If (node.Kind == AstKind.ExpressionStatement && node.Left != Null) { shown = node.Left; }
+        If (node.Kind == AstKind.Variable && node.Name != "") { label = node.Name; }
+        If (shown.Kind == AstKind.Assignment && shown.Left != Null && shown.Left.Kind == AstKind.Name) { label = shown.Left.Name; }
+        If (shown.Kind == AstKind.Name && label == "") { label = shown.Name; }
+        String painted = "{#" + This.EchoColor(value) + "}" + This.EscapeEcho(This.EchoBody(value)) + "{/}";
+        If (label != "") { Return "{muted}-> " + label + " = {/}" + painted; }
+        Return "{muted}-> {/}" + painted;
+    }
+
+    Private Function EchoBody(Value value) -> String {
+        String text = This.Display(value);
+        If (value.Kind == ValueKind.Text) { Return "\"" + text + "\""; }
+        Return text;
+    }
+
+    Private Function EchoColor(Value value) -> String {
+        If (value.Kind == ValueKind.Integer) { Return "38BDF8"; }
+        If (value.Kind == ValueKind.Float) { Return "22D3EE"; }
+        If (value.Kind == ValueKind.Boolean) {
+            If (value.Boolean) { Return "4ADE80"; }
+            Return "FB923C";
+        }
+        If (value.Kind == ValueKind.Text) { Return "C084FC"; }
+        If (value.Kind == ValueKind.Null) { Return "94A3B8"; }
+        Return "F472B6";
+    }
+
+    Private Function EscapeEcho(String text) -> String {
+        String built = "";
+        Var index = 0;
+        While (index < text.Length()) {
+            String mark = text.Substring(index, 1);
+            If (mark == "{") { built = built + "{{"; } Else { built = built + mark; }
+            index = index + 1;
+        }
+        Return built;
     }
 
     Private Function Display(Value value) -> String {

@@ -85,7 +85,7 @@ Test CompilerHelp {
 Test CompilerVersion {
     Case "short" {
         Input: kind = "short";
-        Output: "Robixc 0.0.48";
+        Output: "Robixc 0.0.67";
     }
 }
 
@@ -109,9 +109,13 @@ Test AssemblerTarget {
         Input: target = "LinuxX64";
         Output: "linux-x64";
     }
-    Case "arm is not encoded" {
+    Case "linux arm" {
         Input: target = "LinuxARM64";
-        Output: "";
+        Output: "linux-arm64";
+    }
+    Case "windows arm" {
+        Input: target = "WindowsARM64";
+        Output: "windows-arm64";
     }
 }
 

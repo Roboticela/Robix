@@ -60,6 +60,7 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `ElfImage.SampleEntry` — `Public Function SampleEntry() -> Int`
 - [ ] `ElfImage.SampleCode` — `Public Function SampleCode() -> Int`
 - [ ] `ElfImage.SampleMachine` — `Public Function SampleMachine() -> Int`
+- [ ] `ElfImage.ArmMachine` — `Public Function ArmMachine() -> Int`
 - [ ] `ElfImage.AppendByte` — `Private Function AppendByte(List<Int> bytes, Int value) -> Void`
 - [ ] `ElfImage.AppendZeros` — `Private Function AppendZeros(List<Int> bytes, Int count) -> Void`
 - [ ] `ElfImage.AppendU16` — `Private Function AppendU16(List<Int> bytes, Int value) -> Void`
@@ -112,6 +113,7 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `PeImage.Magic` — `Public Function Magic(List<Int> image) -> String`
 - [ ] `PeImage.Sample` — `Public Function Sample() -> String`
 - [ ] `PeImage.SampleMachine` — `Public Function SampleMachine() -> Int`
+- [ ] `PeImage.ArmMachine` — `Public Function ArmMachine() -> Int`
 - [ ] `PeImage.SampleEntry` — `Public Function SampleEntry() -> Int`
 - [ ] `PeImage.SampleSubsystem` — `Public Function SampleSubsystem() -> Int`
 - [ ] `PeImage.SampleImport` — `Public Function SampleImport() -> Int`
@@ -164,6 +166,7 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `X64.MovStoreBase` — `Public Function MovStoreBase(String base, Int displacement, String source) -> List<Int>`
 - [ ] `X64.MovLoadRip` — `Public Function MovLoadRip(String dest, Int displacement) -> List<Int>`
 - [ ] `X64.CallReg` — `Public Function CallReg(String target) -> List<Int>`
+- [ ] `X64.JmpReg` — `Public Function JmpReg(String target) -> List<Int>`
 - [ ] `X64.Paddd` — `Public Function Paddd(String dest, String source) -> List<Int>`
 - [ ] `X64.Alu` — `Private Function Alu(Int opcode, String dest, String source) -> List<Int>`
 - [ ] `X64.RexB` — `Private Function RexB(String dest) -> Int`
@@ -180,6 +183,8 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `X64.MovBase` — `Private Function MovBase(Int opcode, String reg, String base, Int displacement) -> List<Int>`
 - [ ] `RxAssembler.Constructor` — `Public Constructor()`
 - [ ] `RxAssembler.Select` — `Public Function Select(String rxir) -> String`
+- [ ] `RxAssembler.SelectArm` — `Private Function SelectArm(String rxir) -> String`
+- [ ] `RxAssembler.IngestArm` — `Private Function IngestArm(List<String> tokens) -> Void`
 - [ ] `RxAssembler.EnsureCallLabels` — `Public Function EnsureCallLabels(String rxasm) -> String`
 - [ ] `RxAssembler.WithStart` — `Public Function WithStart(String rxasm) -> String`
 - [ ] `RxAssembler.WithWindows` — `Public Function WithWindows(String rxasm) -> String`
@@ -189,6 +194,9 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `RxAssembler.VectorBytes` — `Public Function VectorBytes() -> Int`
 - [ ] `RxAssembler.Assemble` — `Public Function Assemble(String rxasm) -> List<Int>`
 - [ ] `RxAssembler.ProgramZero` — `Public Function ProgramZero() -> Int`
+- [ ] `RxAssembler.ProgramThrow` — `Public Function ProgramThrow() -> Int`
+- [ ] `RxAssembler.ProgramLibrary` — `Public Function ProgramLibrary() -> Int`
+- [ ] `RxAssembler.ProgramArm` — `Public Function ProgramArm() -> Int`
 - [ ] `RxAssembler.ProgramArgs` — `Public Function ProgramArgs() -> Int`
 - [ ] `RxAssembler.HelloProgram` — `Public Function HelloProgram() -> Int`
 - [ ] `RxAssembler.RuntimeProgram` — `Public Function RuntimeProgram() -> Int`
@@ -219,6 +227,8 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `RxAssembler.RememberCond` — `Private Function RememberCond(String name, String condition) -> Void`
 - [ ] `RxAssembler.LookupCond` — `Private Function LookupCond(String name) -> String`
 - [ ] `RxAssembler.ArgReg` — `Private Function ArgReg(Int index) -> String`
+- [ ] `RxAssembler.EmitIncoming` — `Private Function EmitIncoming() -> Void`
+- [ ] `RxAssembler.EmitOutgoing` — `Private Function EmitOutgoing() -> Void`
 - [ ] `RxAssembler.LabelAt` — `Private Function LabelAt(String name) -> Int`
 - [ ] `RxAssembler.Append` — `Private Function Append(List<Int> part) -> Void`
 - [ ] `RxAssembler.RegLow` — `Private Function RegLow(String name) -> Int`
@@ -265,6 +275,26 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `RxProgram.DynamicBlock` — `Public Function DynamicBlock() -> String`
 - [ ] `RxProgram.YieldValue` — `Public Function YieldValue() -> String`
 - [ ] `RxProgram.AsyncValue` — `Public Function AsyncValue() -> String`
+- [ ] `RxProgram.ListIntSpec` — `Public Function ListIntSpec() -> String`
+- [ ] `RxProgram.ListStringSpec` — `Public Function ListStringSpec() -> String`
+- [ ] `RxProgram.ConstructPair` — `Public Function ConstructPair() -> String`
+- [ ] `RxProgram.VirtualSpeak` — `Public Function VirtualSpeak() -> String`
+- [ ] `RxProgram.ThrowValue` — `Public Function ThrowValue() -> String`
+- [ ] `RxProgram.OperatorPlus` — `Public Function OperatorPlus() -> String`
+- [ ] `RxProgram.ConstevalFold` — `Public Function ConstevalFold() -> String`
+- [ ] `RxProgram.DeskArray` — `Public Function DeskArray() -> String`
+- [ ] `RxProgram.SizedByte` — `Public Function SizedByte() -> String`
+- [ ] `RxProgram.NativeLayout` — `Public Function NativeLayout() -> String`
+- [ ] `RxProgram.ManualFree` — `Public Function ManualFree() -> String`
+- [ ] `RxProgram.PointerCall` — `Public Function PointerCall() -> String`
+- [ ] `RxProgram.LibraryOpen` — `Public Function LibraryOpen() -> String`
+- [ ] `RxProgram.MatchValue` — `Public Function MatchValue() -> String`
+- [ ] `RxProgram.CastValue` — `Public Function CastValue() -> String`
+- [ ] `RxProgram.SizedFunction` — `Private Function SizedFunction(String name, String typeName, String paramName) -> AstNode`
+- [ ] `RxProgram.LayoutType` — `Private Function LayoutType(String text, String name) -> AstNode`
+- [ ] `RxProgram.LayoutField` — `Private Function LayoutField(String name, String typeName, Int width) -> AstNode`
+- [ ] `RxProgram.LayoutRead` — `Private Function LayoutRead(String name, String fieldName) -> AstNode`
+- [ ] `RxProgram.LibraryCall` — `Private Function LibraryCall(String name, AstNode argument) -> AstNode`
 - [ ] `RxProgram.LowerBody` — `Private Function LowerBody(String name, String returnType, AstNode statement) -> String`
 - [ ] `RxProgram.Reset` — `Private Function Reset() -> Void`
 - [ ] `RxProgram.AddLine` — `Private Function AddLine(String text) -> String`
@@ -280,6 +310,7 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `RxProgram.Imported` — `Private Function Imported(AstNode node) -> Bool`
 - [ ] `RxProgram.LowerFunction` — `Private Function LowerFunction(AstNode node, String className) -> Void`
 - [ ] `RxProgram.NoteAuto` — `Private Function NoteAuto(String name) -> Void`
+- [ ] `RxProgram.NoteDtor` — `Private Function NoteDtor(String name, String dtor) -> Void`
 - [ ] `RxProgram.ReleaseAutos` — `Private Function ReleaseAutos(String keep) -> Void`
 - [ ] `RxProgram.FinishValue` — `Private Function FinishValue(RxValue value) -> Void`
 - [ ] `RxProgram.AppendPending` — `Private Function AppendPending() -> Void`
@@ -303,6 +334,10 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `RxProgram.ReceiverType` — `Private Function ReceiverType(AstNode node) -> String`
 - [ ] `RxProgram.BodyAllocates` — `Private Function BodyAllocates(AstNode node) -> Bool`
 - [ ] `RxProgram.StoresOuterPointer` — `Private Function StoresOuterPointer(AstNode node) -> Bool`
+- [ ] `RxProgram.FieldBytes` — `Private Function FieldBytes(AstNode field) -> Int`
+- [ ] `RxProgram.TypeBytes` — `Private Function TypeBytes(AstNode typeNode) -> Int`
+- [ ] `RxProgram.AlignUp` — `Private Function AlignUp(Int value, Int align) -> Int`
+- [ ] `RxProgram.FindField` — `Private Function FindField(AstNode typeNode, String name) -> AstNode`
 - [ ] `RxProgram.FieldOffset` — `Private Function FieldOffset(String typeName, String name) -> Int`
 - [ ] `RxProgram.EnumOrdinal` — `Private Function EnumOrdinal(String typeName, String member) -> Int`
 - [ ] `RxProgram.CharCode` — `Private Function CharCode(String text) -> Int`
@@ -328,6 +363,27 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `RxProgram.RememberFunctions` — `Private Function RememberFunctions(AstNode module) -> Void`
 - [ ] `RxProgram.TryFold` — `Private Function TryFold(String symbol, AstNode call) -> Bool`
 - [ ] `RxProgram.EvalFold` — `Private Function EvalFold(AstNode node) -> Int`
+- [ ] `RxProgram.HasModifier` — `Private Function HasModifier(AstNode node, String name) -> Bool`
+- [ ] `RxProgram.PrepareClasses` — `Private Function PrepareClasses(AstNode module) -> Void`
+- [ ] `RxProgram.ClassText` — `Private Function ClassText(String name) -> String`
+- [ ] `RxProgram.BaseOf` — `Private Function BaseOf(String name) -> String`
+- [ ] `RxProgram.HasVtable` — `Private Function HasVtable(String name) -> Bool`
+- [ ] `RxProgram.FillSlots` — `Private Function FillSlots(String className) -> Void`
+- [ ] `RxProgram.MethodSlot` — `Private Function MethodSlot(String typeName, String method) -> Int`
+- [ ] `RxProgram.EmitVtables` — `Private Function EmitVtables() -> Void`
+- [ ] `RxProgram.OpenConstructor` — `Private Function OpenConstructor(String className, AstNode node) -> Void`
+- [ ] `RxProgram.OpToken` — `Private Function OpToken(String spelling) -> String`
+- [ ] `RxProgram.OperatorSymbol` — `Private Function OperatorSymbol(String owner, String spelling) -> String`
+- [ ] `RxProgram.SpecOfCall` — `Private Function SpecOfCall(AstNode node) -> String`
+- [ ] `RxProgram.EnsureListSpec` — `Private Function EnsureListSpec(String spec) -> Void`
+- [ ] `RxProgram.IsConsteval` — `Private Function IsConsteval(String symbol) -> Bool`
+- [ ] `RxProgram.ContainsTry` — `Private Function ContainsTry(AstNode node) -> Bool`
+- [ ] `RxProgram.LowerArray` — `Private Function LowerArray(AstNode node) -> RxValue`
+- [ ] `RxProgram.LowerThrow` — `Private Function LowerThrow(AstNode node) -> Void`
+- [ ] `RxProgram.LowerTry` — `Private Function LowerTry(AstNode node) -> Void`
+- [ ] `RxProgram.LowerVirtual` — `Private Function LowerVirtual(RxValue receiver, Int slot, AstNode node) -> RxValue`
+- [ ] `RxProgram.LowerMatch` — `Private Function LowerMatch(AstNode node) -> RxValue`
+- [ ] `RxProgram.LowerPointerCall` — `Private Function LowerPointerCall(RxValue code, AstNode node) -> RxValue`
 - [ ] `RxProgram.Escape` — `Private Function Escape(String text) -> String`
 
 ## Compiler/Target.rx
@@ -714,6 +770,9 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 
 ## ParserExpressions.rx
 
+- [ ] `Parser.CastKind` — `Public Function CastKind(String source) -> String`
+- [ ] `Parser.ParseCastExpression` — `Public Function ParseCastExpression() -> AstNode`
+- [ ] `Parser.FindCast` — `Private Function FindCast(AstNode node) -> String`
 - [ ] `Parser.ParseExpressionOnly` — `Public Function ParseExpressionOnly() -> AstNode`
 - [ ] `Parser.ParseExpression` — `Private Function ParseExpression() -> AstNode`
 - [ ] `Parser.ParsePrecedence` — `Private Function ParsePrecedence(Int minimum) -> AstNode`
@@ -1181,6 +1240,9 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `CompileResult.Constructor` — `Public Constructor()`
 - [ ] `SyntaxCompiler.Constructor` — `Public Constructor()`
 - [ ] `SyntaxCompiler.CompileSource` — `Public Function CompileSource(String source, String fileName, Bool compile) -> CompileResult`
+- [ ] `SyntaxCompiler.LowerText` — `Public Function LowerText(String source) -> String`
+- [ ] `SyntaxCompiler.LowerFile` — `Public Function LowerFile(String path) -> String`
+- [ ] `SyntaxCompiler.PackageEncode` — `Public Function PackageEncode(String path) -> String`
 - [ ] `SyntaxCompiler.CompileProgram` — `Public Function CompileProgram(List<String> sources, List<String> names, Bool compile) -> CompileResult`
 - [ ] `SyntaxCompiler.RequireFunctionTests` — `Public Function RequireFunctionTests(String fileName, AstNode module, DiagnosticBag diagnostics) -> Int`
 - [ ] `SyntaxCompiler.CollectTestCoverage` — `Private Function CollectTestCoverage(AstNode node, List<String> covered) -> Void`
@@ -1430,4 +1492,4 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `TypeChecker.SignatureOf` — `Private Function SignatureOf(String owner, String name) -> String`
 - [ ] `TypeChecker.CheckImplementations` — `Private Function CheckImplementations(AstNode node) -> Void`
 
-Total source declarations outside Packages: 1297
+Total source declarations outside Packages: 1359

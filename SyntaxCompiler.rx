@@ -75,6 +75,60 @@ Public Class SyntaxCompiler {
         Return result;
     }
 
+    Public Function LowerText(String source) -> String
+    Explain {
+        Description: "Lower source to RXIR without the type checker.";
+        Input: source = "Robix source text";
+        Processing: "Parse the text. When the syntax is clean, lower the module. Package units are linked from this form.";
+        Output: "RXIR text, or empty when the source is blank or the syntax fails.";
+    } {
+        If (source == Null || source == "") { Return ""; }
+        DiagnosticBag diagnostics = DiagnosticBag();
+        Lexer lexer = Lexer(source, diagnostics);
+        Parser parser = Parser(lexer.Tokenize(), diagnostics);
+        AstNode module = parser.Parse();
+        Bool failed = False;
+        For item In diagnostics.All() {
+            If (item.Severity == DiagnosticSeverity.Error) { failed = True; }
+        }
+        If (failed) { Return ""; }
+        RxProgram rxir = RxProgram();
+        Return rxir.LowerModule(module);
+    }
+
+    Public Function LowerFile(String path) -> String
+    Explain {
+        Description: "Lower a source file to RXIR without the type checker.";
+        Input: path = "A .rx path";
+        Processing: "Read the file and lower it as a package unit.";
+        Output: "RXIR text, or empty when the path is missing.";
+    } {
+        If (path == Null || path == "" || !Files.Exists(path)) { Return ""; }
+        Return This.LowerText(Files.ReadText(path));
+    }
+
+    Public Function PackageEncode(String path) -> String
+    Explain {
+        Description: "Lower a package and report whether the native form encodes.";
+        Input: path = "A package source path, or source text when no file has that name";
+        Processing: "Parse and lower without the type checker. A note or an unknown opcode means the unit is not linkable.";
+        Output: "encoded, note, skip, parse, or missing.";
+    } {
+        If (path == Null || path == "") { Return "missing"; }
+        String source = path;
+        If (Files.Exists(path)) { source = Files.ReadText(path); }
+        If (source == Null || source == "") { Return "missing"; }
+        String rxir = This.LowerText(source);
+        If (rxir == "") { Return "parse"; }
+        If (rxir.IndexOf("note ") >= 0) { Return "note"; }
+        RxAssembler unit = RxAssembler();
+        String rxasm = unit.Select(rxir);
+        If (rxasm.IndexOf("; skip") >= 0) { Return "skip"; }
+        List<Int> code = unit.Assemble(rxasm);
+        If (code.Count() == 0) { Return "skip"; }
+        Return "encoded";
+    }
+
     Public Function CompileProgram(List<String> sources, List<String> names, Bool compile) -> CompileResult
     Explain {
         Description: "Compile the compiler sources as one program.";

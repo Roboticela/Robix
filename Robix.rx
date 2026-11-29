@@ -10,6 +10,7 @@ Import Robix.Runtime;
 
 Private Extern Function ClockMillis() -> Int;
 Private Extern Function Input() -> String;
+Private Extern Function Prompt(String text) -> String;
 Private Extern Function SleepMillis(Int millis) -> Void;
 Private Extern Function ClearScreen() -> Void;
 Private Extern Function HostSystem() -> String;
@@ -209,8 +210,33 @@ Explain {
     Processing: "Print the toolchain version. Detail adds the host, the architecture, and the toolchain path.";
     Output: "The version text.";
 } {
-    If (kind == "detail") { Return "Robix 0.0.48\n" + HostSystem() + " " + HostArchitecture() + "\nToolchain " + ToolchainPath() + "\n"; }
-    Return "Robix 0.0.48";
+    If (kind == "detail") { Return "Robix 0.0.67\n" + HostSystem() + " " + HostArchitecture() + "\nToolchain " + ToolchainPath() + "\n"; }
+    Return "Robix 0.0.67";
+}
+
+Public Function SessionBanner() -> String
+Explain {
+    Description: "Format the colored welcome for the interactive session.";
+    Input: None;
+    Processing: "Color the name one letter at a time, then the version, the host, and the session instructions.";
+    Output: "The welcome text, one row per line.";
+} {
+    String swatch = "{#16A34A}={#06B6D4}={#3B82F6}={#A855F7}={#F97316}={#EAB308}={#EF4444}=";
+    String rule = "";
+    Var count = 0;
+    While (count < 6) {
+        rule = rule + swatch;
+        count = count + 1;
+    }
+    rule = rule + "{/}";
+    String version = VersionText("short");
+    If (version.StartsWith("Robix ")) { version = version.Substring(6); }
+    String name = "{bold}{#16A34A}R{/}{bold}{#06B6D4}o{/}{bold}{#3B82F6}b{/}{bold}{#A855F7}i{/}{bold}{#F97316}x{/}";
+    String title = "  " + name + "   {bold}{#EAB308}" + version + "{/}   {info}" + HostSystem() + " " + HostArchitecture() + "{/}";
+    String run = "  {text}Enter a statement and press Enter to run it.{/}";
+    String block = "  {muted}An open brace continues on the next line. Those lines start with{/} {bold}{package}.{/}";
+    String leave = "  {info}:Help{/} {muted}lists the session commands.{/}   {warning}:Exit{/} {muted}leaves.{/}";
+    Return rule + "\n" + title + "\n" + rule + "\n" + run + "\n" + block + "\n" + leave;
 }
 
 Public Function PascalName(String text) -> String
@@ -1410,7 +1436,48 @@ Explain {
     Processing: "Place the statements inside Main.";
     Output: "A complete Robix program.";
 } {
-    Return "Package Robotics." + name + ";\n\nImport Robix.Core;\n\nPublic Function Main(Args<String> args) -> Int\nExplain {\n    Description: \"Run the REPL session.\";\n    Input: args = \"Command arguments\";\n    Processing: \"Run the statements entered in the session.\";\n    Output: \"Zero when the statements finish.\";\n} {\n" + body + "    Return 0;\n}\n";
+    Return "Package Robix." + name + "\nExplain {\n    Description: \"Statements typed at the Robix prompt.\"\n};\n\nImport Robix.Core;\n\nPublic Function Main(Args<String> args) -> Int\nExplain {\n    Description: \"Run the statements entered in the session.\";\n    Input: args = \"Command arguments\";\n    Processing: \"Run the statements entered in the session.\";\n    Output: \"Zero when the statements finish.\";\n} {\n" + body + "    Return 0;\n}\n";
+}
+
+Public Function SessionBodyLine() -> Int
+Explain {
+    Description: "Return the source line where session statements begin.";
+    Input: None;
+    Processing: "Count lines in an empty session program up to Return.";
+    Output: "The one-based line of the first statement.";
+} {
+    String prefix = SessionProgram("", "Session");
+    Int at = prefix.IndexOf("    Return 0;");
+    Var line = 1;
+    Var index = 0;
+    While (index < at) {
+        If (prefix.Substring(index, 1) == "\n") { line = line + 1; }
+        index = index + 1;
+    }
+    Return line;
+}
+
+Public Function SessionDiagnostic(String line) -> String
+Explain {
+    Description: "Show a session diagnostic without a source location.";
+    Input: line = "Diagnostic text from the compiler";
+    Processing: "Drop the line and column. The session has no source file.";
+    Output: "The severity, the code, and the message.";
+} {
+    String label = "";
+    If (line.StartsWith("Error ")) { label = "Error"; }
+    If (line.StartsWith("Warning ")) { label = "Warning"; }
+    If (label == "") { Return line; }
+    String rest = line.Substring(label.Length() + 1);
+    Int space = rest.IndexOf(" ");
+    If (space < 1) { Return line; }
+    String code = rest.Substring(0, space);
+    String after = rest.Substring(space + 1);
+    Int next = after.IndexOf(" ");
+    If (next < 1) { Return line; }
+    String place = after.Substring(0, next);
+    If (place.IndexOf(":") < 0) { Return line; }
+    Return label + " " + code + " " + after.Substring(next + 1);
 }
 
 Public Function DoctorReport(Bool hasInterpreter, Bool hasCompiler, Bool hasPackages) -> String
@@ -2543,25 +2610,35 @@ Public Function RunSession(Bool useColor, Bool showTime) -> ExecutionResult
 Explain {
     Description: "Run the interactive Robix session.";
     Input: useColor = "True when color is enabled", showTime = "True to print durations";
-    Processing: "Read lines, keep an open block together, and execute the accumulated session.";
+    Processing: "Read lines, keep an open block together, and run only the new entry. Earlier values stay available.";
     Output: "The result of leaving the session.";
 } {
-    Say("{accent}ROBIX{/}  {muted}Write a line or a block. :Help lists session commands.{/}", useColor);
+    Say(SessionBanner(), useColor);
     String kept = "";
     String pending = "";
     String history = "";
     String scopeSymbols = "";
     Bool sessionTime = showTime;
     Bool debugNext = False;
+    Var session = Interpreter();
     While (True) {
-        String line = Input();
+        String mark = "{accent}>{/}";
+        If (pending != "") { mark = "{package}.{/}"; }
+        String line = Prompt(mark + " ");
         history = history + line + "\n";
         String trimmed = line;
         If (pending == "" && BraceDepth(kept) == 0) {
             String lower = trimmed.ToLower();
             If (lower == ":exit" || lower == ":quit") { Return FinishShown(ExitCode.Success, "Left the REPL.", useColor); }
             If (lower == ":help") {
-                Say(":Help :Exit :Quit :Clear :Reset :History :ClearHistory :Save :Load :Run :Debug :Time On :Time Off :Variables :Functions :Classes :Imports", useColor);
+                Say("  {text}Enter a statement and press Enter to run it.{/}", useColor);
+                Say("  {muted}An open brace continues. The prompt is{/} {bold}{package}.{/} {muted}until the block closes.{/}", useColor);
+                Say("  {warning}:Exit{/} {muted}and{/} {warning}:Quit{/} {muted}leave the session.{/}", useColor);
+                Say("  {info}:Clear{/} {muted}clears the screen.{/}  {info}:Reset{/} {muted}drops the accepted statements.{/}", useColor);
+                Say("  {info}:History{/} {muted}shows what you typed.{/}  {info}:ClearHistory{/} {muted}drops that record.{/}", useColor);
+                Say("  {info}:Save{/} {text}path{/} {muted}writes the session.{/}  {info}:Load{/} {text}path{/} {muted}and{/} {info}:Run{/} {text}path{/} {muted}run a file.{/}", useColor);
+                Say("  {info}:Time{/} {text}On{/} {muted}and{/} {info}:Time{/} {text}Off{/} {muted}control the run timer.{/}", useColor);
+                Say("  {debug}:Debug{/} {muted}traces the next entry.{/}  {package}:Variables :Functions :Classes :Imports{/} {muted}list symbols.{/}", useColor);
                 Continue;
             }
             If (lower == ":clear") {
@@ -2577,6 +2654,7 @@ Explain {
                 kept = "";
                 pending = "";
                 scopeSymbols = "";
+                session = Interpreter();
                 Say("{muted}Reset{/}", useColor);
                 Continue;
             }
@@ -2628,24 +2706,32 @@ Explain {
         SyntaxCompiler compiler = SyntaxCompiler();
         CompileResult result = compiler.CompileSource(program, "Session.rx", False);
         If (result.Errors > 0) {
-            For item In compiler.DiagnosticsOf(result) { Say(PaintLine(item), useColor); }
+            For item In compiler.DiagnosticsOf(result) {
+                If (item.StartsWith("Error ")) { Say(PaintLine(SessionDiagnostic(item)), useColor); }
+            }
             pending = "";
             Continue;
         }
         Int runStart = ClockMillis();
-        Interpreter interpreter = Interpreter();
+        Var echoAt = SessionBodyLine();
+        Var keptIndex = 0;
+        While (keptIndex < kept.Length()) {
+            If (kept.Substring(keptIndex, 1) == "\n") { echoAt = echoAt + 1; }
+            keptIndex = keptIndex + 1;
+        }
+        session.SetEcho(echoAt);
         If (debugNext) {
-            interpreter.SetRunGate(0, 0, 0, True);
+            session.SetRunGate(0, 0, 0, True);
             debugNext = False;
         }
-        Int exitCode = interpreter.Execute(result.Module, List<String>());
-        For item In interpreter.Lines() { Print(item); }
-        For item In interpreter.RuntimeErrors() { Say("{error}" + item + "{/}", useColor); }
+        Int exitCode = session.RunEntry(result.Module, echoAt);
+        For item In session.Lines() { Print(item); }
+        For item In session.RuntimeErrors() { Say("{error}" + item + "{/}", useColor); }
         Int sessionRun = ClockMillis() - runStart;
         If (sessionTime) { Say("{muted}Run{/}  {accent}" + sessionRun.ToString() + " ms{/}", useColor); }
-        If (exitCode == 0 && interpreter.RuntimeErrors().Count() == 0) {
+        If (exitCode == 0 && session.RuntimeErrors().Count() == 0) {
             kept = kept + pending;
-            scopeSymbols = interpreter.ScopeText();
+            scopeSymbols = session.ScopeText();
         }
         pending = "";
     }

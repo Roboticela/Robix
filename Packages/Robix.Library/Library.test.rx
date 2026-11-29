@@ -1,0 +1,33 @@
+// Tests for Library.rx.
+
+Test Open {
+    Case "named" {
+        Input: path = "user32";
+        Assert: Result == 1;
+    }
+    Case "blank" {
+        Input: path = "";
+        Assert: Result == 0;
+    }
+}
+
+Test Symbol {
+    Case "missing library" {
+        Input: library = 0, name = "Message";
+        Assert: Result == 0;
+    }
+}
+
+Test Call {
+    Case "missing symbol" {
+        Input: symbol = 0, argument = 1;
+        Assert: Result == 0;
+    }
+}
+
+Test Sample {
+    Case "loaded" {
+        Input:;
+        Assert: Result == 1;
+    }
+}

@@ -1,5 +1,26 @@
 // Tests for SyntaxCompiler.rx.
 
+Test LowerText {
+    Case "blank" {
+        Input: source = "";
+        Output: "";
+    }
+}
+
+Test LowerFile {
+    Case "missing" {
+        Input: path = "";
+        Output: "";
+    }
+}
+
+Test PackageEncode {
+    Case "missing" {
+        Input: path = "";
+        Output: "missing";
+    }
+}
+
 Test SyntaxCompiler.CompileSource {
     Case "compiles valid snippet" {
         Input: source = "Package Robotics.Sample;", fileName = "Sample.rx", compile = False;

@@ -1349,6 +1349,54 @@ Test SetCoverage {
     Output: True;
 }
 
+Test SetEcho {
+    Constraint: True;
+    Processing: True;
+    Output: True;
+}
+
+Test RunEntry {
+    Constraint: True;
+    Processing: True;
+    Output: True;
+}
+
+Test AdoptEntry {
+    Constraint: True;
+    Processing: True;
+    Output: True;
+}
+
+Test NoteEcho {
+    Constraint: True;
+    Processing: True;
+    Output: True;
+}
+
+Test EchoText {
+    Constraint: True;
+    Processing: True;
+    Output: True;
+}
+
+Test EchoBody {
+    Constraint: True;
+    Processing: True;
+    Output: True;
+}
+
+Test EchoColor {
+    Constraint: True;
+    Processing: True;
+    Output: True;
+}
+
+Test EscapeEcho {
+    Constraint: True;
+    Processing: True;
+    Output: True;
+}
+
 Test SetConsole {
     Constraint: True;
     Processing: True;

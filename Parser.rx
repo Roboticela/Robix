@@ -116,7 +116,7 @@ Public Partial Class Parser {
         If (This.Check(TokenKind.Connect)) {
             Return This.ParseConnect(modifiers);
         }
-        If (This.IsTypeDeclarationKeyword(This.Peek().Kind)) {
+        If (This.Peek().Text == "Union" || This.IsTypeDeclarationKeyword(This.Peek().Kind)) {
             Return This.ParseTypeDeclaration(modifiers);
         }
         If (This.Check(TokenKind.Extern) || This.ModifierHas(modifiers, "Extern")) {
@@ -594,7 +594,8 @@ Public Partial Class Parser {
         TokenKind kind = start.Kind;
         This.Advance();
         AstNode node = This.Make(AstKind.Class, start);
-        If (kind == TokenKind.Struct) { node.Text = "Struct"; }
+        If (start.Text == "Union") { node.Text = "Union"; }
+        Else If (kind == TokenKind.Struct) { node.Text = "Struct"; }
         Else If (kind == TokenKind.Interface) { node.Text = "Interface"; }
         Else If (kind == TokenKind.Trait) { node.Text = "Trait"; }
         Else If (kind == TokenKind.Enum) { node.Kind = AstKind.Class; node.Text = "Enum"; }
@@ -680,7 +681,7 @@ Public Partial Class Parser {
             }
             Return function;
         }
-        If (This.IsTypeDeclarationKeyword(This.Peek().Kind)) {
+        If (This.Peek().Text == "Union" || This.IsTypeDeclarationKeyword(This.Peek().Kind)) {
             Return This.ParseTypeDeclaration(modifiers);
         }
         If (This.Check(TokenKind.Type)) {
@@ -699,6 +700,10 @@ Public Partial Class Parser {
         } Else {
             field.Type = This.ParseType();
             field.Name = This.ParseIdentifierText("Expected a field name.");
+            If (This.Check(TokenKind.Colon) && This.Look(1).Kind == TokenKind.IntegerLiteral) {
+                This.Advance();
+                field.Number = ParseInteger(This.Advance().Text);
+            }
         }
         If (This.Match(TokenKind.Assign)) {
             field.Initializer = This.ParseExpression();

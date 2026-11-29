@@ -1857,6 +1857,16 @@ Test files are not in this list. A `Test` is a language form in `10Syntax/Forms.
 - [ ] `Walk.IntText` — `Private Function IntText(Int value) -> String`
 - [ ] `Walk.ReadAsync` — `Public Async Function ReadAsync(Walk source) -> Task<Int>`
 
+## Robix.Library
+
+5 declarations. 5 public.
+
+- [ ] `LibraryDesk.Constructor` — `Public Constructor()`
+- [ ] `LibraryDesk.Open` — `Public Function Open(String path) -> Int`
+- [ ] `LibraryDesk.Symbol` — `Public Function Symbol(Int library, String name) -> Int`
+- [ ] `LibraryDesk.Call` — `Public Function Call(Int symbol, Int argument) -> Int`
+- [ ] `LibraryDesk.Sample` — `Public Function Sample() -> Int`
+
 ## Robix.Logging
 
 8 declarations. 7 public.
@@ -3694,4 +3704,4 @@ Test files are not in this list. A `Test` is a language form in `10Syntax/Forms.
 - [ ] `UnitsDesk.TemperatureFactor` — `Private Function TemperatureFactor(String target) -> Int`
 - [ ] `UnitsDesk.Exact` — `Private Function Exact(Int value, Int divisor) -> Int`
 
-Total package declarations: 3363
+Total package declarations: 3368

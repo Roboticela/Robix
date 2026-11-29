@@ -7,8 +7,8 @@ The reader is a student in class 6, about 11 or 12 years old, who has not progra
 The book is complete only when every box in this file and in the index files is checked. Those indexes were taken from the compiler sources in this folder.
 
 - **Syntax.** Every token in `TokenKind`, and every form the parser builds. The boxes are `10Syntax/Tokens.md` and `10Syntax/Forms.md`.
-- **Packages.** Every `Function`, `Constructor`, `Destructor`, and `Operator` under `Packages`, public and private. The boxes are `11Packages/Index.md`. There are 3,363. 2,840 of them are public.
-- **The rest of the source.** Every function outside `Packages` is in `13Compiler/Index.md`. There are 1,297. Test files are not in either function index. A `Test` is a form in `10Syntax/Forms.md`.
+- **Packages.** Every `Function`, `Constructor`, `Destructor`, and `Operator` under `Packages`, public and private. The boxes are `11Packages/Index.md`. There are 3,368. 2,845 of them are public.
+- **The rest of the source.** Every function outside `Packages` is in `13Compiler/Index.md`. There are 1,359. Test files are not in either function index. A `Test` is a form in `10Syntax/Forms.md`.
 - **Messages.** Every `RX###` code in the sources is in `12Messages/Index.md`. There are 60. No `RXU###` code is in this folder.
 - **Files.** Every file kind, project word, 3D word, and UI word that this folder actually contains is in `14Files/Index.md`.
 - **Tools.** Every `Robix` command, every `Robixc` command, every flag, every target, every exit code, and every build file name is in `15Tools/Index.md`.
@@ -239,7 +239,7 @@ This is the complete syntax book. A new reader still starts at `01Start`. This b
 
 ### 11 Packages
 
-There are 67 packages under `Packages` and 3,363 declarations in `11Packages/Index.md`. 2,840 are public. The rest are private. Each package becomes one easy page. Each declaration on that page is its own section, in source order. Constructors and destructors are included. Test files are not.
+There are 68 packages under `Packages` and 3,368 declarations in `11Packages/Index.md`. 2,845 are public. The rest are private. Each package becomes one easy page. Each declaration on that page is its own section, in source order. Constructors and destructors are included. Test files are not.
 
 A declaration section always has these parts. For a constructor, destructor, or operator, use that keyword in place of `Function`.
 
@@ -289,6 +289,7 @@ The master list is `11Packages/Index.md`. Write `Robix.Core` first. Then the oth
 - [ ] `11Packages/Robix.Host.md` — 9 (8 public)
 - [ ] `11Packages/Robix.Interfaces.md` — 33 (31 public)
 - [ ] `11Packages/Robix.Iteration.md` — 28 (27 public)
+- [ ] `11Packages/Robix.Library.md` — 5 (5 public)
 - [ ] `11Packages/Robix.Logging.md` — 8 (7 public)
 - [ ] `11Packages/Robix.Math.md` — 88 (85 public)
 - [ ] `11Packages/Robix.Math.Algebra.md` — 54 (39 public)
@@ -323,7 +324,7 @@ The master list is `11Packages/Index.md`. Write `Robix.Core` first. Then the oth
 
 ### Function index
 
-- [ ] `11Packages/Index.md` — 3,363 open boxes. This file is the list we write against. It is already created. Its boxes start open.
+- [ ] `11Packages/Index.md` — 3,368 open boxes. This file is the list we write against. It is already created. Its boxes start open.
 
 ### 12 Messages
 
@@ -331,7 +332,7 @@ The master list is `11Packages/Index.md`. Write `Robix.Core` first. Then the oth
 
 ### 13 Compiler and other source
 
-- [ ] `13Compiler/Index.md` — 1,297 declarations in `.rx` files outside `Packages`. A file with no declaration still has one box that names the file.
+- [ ] `13Compiler/Index.md` — 1,359 declarations in `.rx` files outside `Packages`. A file with no declaration still has one box that names the file.
 
 ### 14 Files
 

@@ -8,6 +8,8 @@ Import Robix.Core;
 
 
 Public Class ElfImage {
+    Public Int Machine;
+
     Public Function Wrap(List<Int> code) -> List<Int>
     Explain {
         Description: "Wrap code bytes in a static ELF64 executable.";
@@ -29,7 +31,9 @@ Public Class ElfImage {
         This.AppendByte(image, 0);
         This.AppendZeros(image, 8);
         This.AppendU16(image, 2);
-        This.AppendU16(image, 62);
+        Int machine = 62;
+        If (This.Machine != 0) { machine = This.Machine; }
+        This.AppendU16(image, machine);
         This.AppendU32(image, 1);
         This.AppendU64(image, 4194424);
         This.AppendU64(image, 64);
@@ -119,6 +123,22 @@ Public Class ElfImage {
         List<Int> code = List<Int>();
         code.Add(195);
         List<Int> image = This.Wrap(code);
+        If (image.Count() < 19) { Return -1; }
+        Return image[18];
+    }
+
+    Public Function ArmMachine() -> Int
+    Explain {
+        Description: "Read the ELF machine id for AArch64.";
+        Input: none = "No input";
+        Processing: "A set machine id replaces the x86-64 default. AArch64 is 183.";
+        Output: "The machine id.";
+    } {
+        This.Machine = 183;
+        List<Int> code = List<Int>();
+        code.Add(195);
+        List<Int> image = This.Wrap(code);
+        This.Machine = 0;
         If (image.Count() < 19) { Return -1; }
         Return image[18];
     }
