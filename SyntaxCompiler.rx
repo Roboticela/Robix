@@ -123,36 +123,38 @@ Public Class SyntaxCompiler {
         Return result;
     }
 
-    Public Function RequireFunctionTests(String fileName, AstNode module, DiagnosticBag diagnostics) -> Void
+    Public Function RequireFunctionTests(String fileName, AstNode module, DiagnosticBag diagnostics) -> Int
     Explain {
         Description: "Require every function in a compiled file to have its own test.";
         Input: fileName = "Source path ending in .rx", module = "Parsed module", diagnostics = "Bag that receives RX120 errors";
         Processing: "The compiler reports a missing companion or a function with no matching Test. Test files are skipped. The interpreter does not call this.";
-        Output: "No return value. Errors are stored in diagnostics.";
+        Output: "How many RX120 errors were reported. The same errors are stored in diagnostics.";
     } {
         If (!fileName.EndsWith(".rx") || fileName.EndsWith(".test.rx")) {
-            Return;
+            Return 0;
         }
         String companion = fileName.Substring(0, fileName.Length() - 3) + ".test.rx";
         If (!Files.Exists(companion)) {
             diagnostics.Error("RX120", fileName + " requires " + companion + ".", 1, 1);
-            Return;
+            Return 1;
         }
         DiagnosticBag parsed = DiagnosticBag();
         Lexer lexer = Lexer(Files.ReadText(companion), parsed);
         Parser parser = Parser(lexer.Tokenize(), parsed);
         AstNode tests = parser.Parse();
         If (parsed.ErrorCount() > 0) {
+            Var reported = 0;
             For item In parsed.All() {
                 If (item.Severity == DiagnosticSeverity.Error) {
                     diagnostics.Error("RX120", companion + " " + item.Message, item.Line, item.Column);
+                    reported = reported + 1;
                 }
             }
-            Return;
+            Return reported;
         }
         Var covered = List<String>();
         This.CollectTestCoverage(tests, covered);
-        This.ReportUntestedFunctions(module, covered, companion, diagnostics);
+        Return This.ReportUntestedFunctions(module, covered, companion, diagnostics);
     }
 
     Private Function CollectTestCoverage(AstNode node, List<String> covered) -> Void {
@@ -174,23 +176,26 @@ Public Class SyntaxCompiler {
         Return False;
     }
 
-    Private Function ReportUntestedFunctions(AstNode node, List<String> covered, String companion, DiagnosticBag diagnostics) -> Void {
+    Private Function ReportUntestedFunctions(AstNode node, List<String> covered, String companion, DiagnosticBag diagnostics) -> Int {
         If (This.ImportedDeclaration(node)) {
-            Return;
+            Return 0;
         }
+        Var reported = 0;
         If (node.Kind == AstKind.Function && node.Name != "" && !This.CoverageListed(covered, node.Name)) {
             Int line = node.Line;
             Int column = node.Column;
             If (line < 1) { line = 1; }
             If (column < 1) { column = 1; }
             diagnostics.Error("RX120", companion + " has no test for '" + node.Name + "'.", line, column);
+            reported = 1;
         }
         For child In node.Children {
-            This.ReportUntestedFunctions(child, covered, companion, diagnostics);
+            reported = reported + This.ReportUntestedFunctions(child, covered, companion, diagnostics);
         }
         If (node.Body != Null) {
-            This.ReportUntestedFunctions(node.Body, covered, companion, diagnostics);
+            reported = reported + This.ReportUntestedFunctions(node.Body, covered, companion, diagnostics);
         }
+        Return reported;
     }
 
     Private Function ImportedDeclaration(AstNode node) -> Bool {
