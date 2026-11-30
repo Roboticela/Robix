@@ -841,7 +841,11 @@ Public Class Interpreter {
         If (typeName == "String") { Return This.MakeText(""); }
         If (typeName == "Bool") { Return This.MakeBool(False); }
         If (typeName == "Char") { Return This.MakeText("A"); }
-        If (typeName == "List" || typeName == "Array" || typeName == "Map" || typeName == "Set") { Return This.MakeArray(); }
+        If (typeName == "List" || typeName == "Array" || typeName == "Map" || typeName == "Set") {
+            Value collection = This.MakeArray();
+            If (typeName != "List") { collection.Text = typeName; }
+            Return collection;
+        }
         If (typeName == "Float" || typeName == "Double" || typeName == "Float64" || typeName == "Float32") {
             Return This.MakeFloatBits(FloatFromInt(0));
         }
@@ -933,7 +937,11 @@ Public Class Interpreter {
         String fieldType = "Int";
         If (field.Type != Null) { fieldType = field.Type.Name; }
         If (field.Type != Null && field.Type.FlagA) { Return This.MakeNull(); }
-        If (fieldType == "List" || fieldType == "Array" || fieldType == "Map" || fieldType == "Set") { Return This.MakeArray(); }
+        If (fieldType == "List" || fieldType == "Array" || fieldType == "Map" || fieldType == "Set") {
+            Value collection = This.MakeArray();
+            If (fieldType != "List") { collection.Text = fieldType; }
+            Return collection;
+        }
         If (fieldType == "String") { Return This.MakeText(""); }
         If (fieldType == "Bool") { Return This.MakeBool(False); }
         Return This.MakeInt(0);
@@ -1631,19 +1639,7 @@ Public Class Interpreter {
                 Value target = This.Evaluate(node.Left.Left);
                 If (target.Text == "Map") {
                     Value key = This.Evaluate(node.Left.Right);
-                    Int pair = 0;
-                    Bool found = False;
-                    While (pair + 1 < target.Elements.Count()) {
-                        If (This.Same(target.Elements[pair], key)) {
-                            target.Elements[pair + 1] = value;
-                            found = True;
-                        }
-                        pair = pair + 2;
-                    }
-                    If (!found) {
-                        target.Elements.Add(key);
-                        target.Elements.Add(value);
-                    }
+                    This.MapPut(target, key, value);
                     Return value;
                 }
                 Int slot = This.Evaluate(node.Left.Right).Integer;
@@ -2195,6 +2191,11 @@ Public Class Interpreter {
             collection.Text = name;
             Return collection;
         }
+        If (name == "List" || name == "Array" || name == "Set") {
+            Value collection = This.MakeArray();
+            collection.Text = name;
+            Return collection;
+        }
         If (name == "Map") {
             Value map = This.MakeArray();
             map.Text = "Map";
@@ -2685,9 +2686,8 @@ Public Class Interpreter {
                 If (target.Kind == ValueKind.Text) { Return This.MakeInt(target.Text.Length()); }
                 Return This.MakeInt(target.Elements.Count());
             }
-            If (node.Left.Name == "Add" && arguments.Count() > 0) {
-                target.Elements.Add(arguments[0]);
-                Return This.MakeVoid();
+            If (node.Left.Name == "Add" && target.Kind == ValueKind.Array && arguments.Count() > 0) {
+                Return This.ValueMethod("Add", target, arguments);
             }
             If (node.Left.Name == "Truncate" && arguments.Count() > 0) {
                 Return This.MakeInt(target.Elements.Truncate(arguments[0].Integer));
@@ -2831,6 +2831,7 @@ Public Class Interpreter {
     Private Function TypeName(Value value) -> String {
         If (value.Kind == ValueKind.Array && value.Text == "Map") { Return "Map"; }
         If (value.Kind == ValueKind.Array && value.Text == "Set") { Return "Set"; }
+        If (value.Kind == ValueKind.Array && value.Text == "Array") { Return "Array"; }
         If (value.Kind == ValueKind.Array) { Return "List"; }
         Return This.ValueTypeName(value);
     }
@@ -2985,6 +2986,29 @@ Public Class Interpreter {
 
     Private Function ListMethod(String name, Value target, List<Value> arguments) -> Value {
         Bool map = target.Text == "Map";
+        If (name == "Add" || name == "Put") {
+            If (map) {
+                If (arguments.Count() < 2) {
+                    This.runtimeErrors.Add("Map." + name + " requires a key and value.");
+                    Return This.MakeVoid();
+                }
+                This.MapPut(target, arguments[0], arguments[1]);
+                If (name == "Put") { Return arguments[1]; }
+                Return This.MakeVoid();
+            }
+            If (target.Text == "Set") {
+                If (arguments.Count() > 0) {
+                    Bool found = False;
+                    For item In target.Elements {
+                        If (This.Same(item, arguments[0])) { found = True; }
+                    }
+                    If (!found) { target.Elements.Add(arguments[0]); }
+                }
+                Return This.MakeVoid();
+            }
+            If (arguments.Count() > 0) { target.Elements.Add(arguments[0]); }
+            Return This.MakeVoid();
+        }
         If (name == "Keys") { Return This.MapSide(target, True); }
         If (name == "Values") { Return This.MapSide(target, False); }
         If (name == "Items" || name == "Entries" || name == "ToPairs") { Return This.PairsOf(target); }
@@ -3152,6 +3176,20 @@ Public Class Interpreter {
             index = index + 2;
         }
         Return This.MakeNull();
+    }
+
+    Private Function MapPut(Value target, Value key, Value item) -> Void {
+        Var index = 0;
+        While (index + 1 < target.Elements.Count()) {
+            If (This.Same(target.Elements[index], key)) {
+                target.Elements[index + 1] = item;
+                Return;
+            }
+            index = index + 2;
+        }
+        target.Elements.Add(key);
+        target.Elements.Add(item);
+        Return;
     }
 
     Private Function Copied(Value target) -> Value {

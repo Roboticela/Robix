@@ -892,9 +892,6 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `ProjectEngine.TaskAllows` — `Private Function TaskAllows(ProjectNode node) -> Bool`
 - [ ] `ProjectEngine.ConditionMatches` — `Private Function ConditionMatches(String expression) -> Bool`
 - [ ] `ProjectEngine.CompileSources` — `Private Function CompileSources(ProjectNode project) -> Bool`
-- [ ] `ProjectEngine.SelfCompile` — `Private Function SelfCompile(ProjectNode project) -> Bool`
-- [ ] `ProjectEngine.IsCompilerSource` — `Private Function IsCompilerSource(String relative) -> Bool`
-- [ ] `ProjectEngine.SelfImage` — `Private Function SelfImage(ProjectNode project, List<String> files, String skip, String output) -> Bool`
 - [ ] `ProjectEngine.CompileParallel` — `Private Function CompileParallel(ProjectNode project, List<String> names, String entry) -> Bool`
 - [ ] `ProjectEngine.CompileOne` — `Private Function CompileOne(ProjectNode project, String relative, Bool entry) -> Bool`
 - [ ] `ProjectEngine.SourceFiles` — `Private Function SourceFiles(ProjectNode project) -> List<String>`

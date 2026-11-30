@@ -1,5 +1,7 @@
 // Tests for Interpreter.rx.
 
+Import Robix.Core;
+
 Test CollectImportAliases { Output: True; }
 Test WalkPackage { Output: True; }
 Test PackageFunction { Output: True; }
@@ -589,6 +591,22 @@ Test EvaluateCall {
     Case "call non-existent" {
         Input: node = AstNode(Left: AstNode(Kind: AstKind.Name, Name: "noFunc"), Children: []);
         Assert: Result != Null;
+    }
+    Case "construct empty list" {
+        Input: node = AstNode(Kind: AstKind.Call, Left: AstNode(Kind: AstKind.Name, Name: "List", Children: []), Parameters: []);
+        Assert: Result.Kind == ValueKind.Array && Result.Text == "List";
+    }
+    Case "construct empty array" {
+        Input: node = AstNode(Kind: AstKind.Call, Left: AstNode(Kind: AstKind.Name, Name: "Array", Children: []), Parameters: []);
+        Assert: Result.Kind == ValueKind.Array && Result.Text == "Array";
+    }
+    Case "construct empty map" {
+        Input: node = AstNode(Kind: AstKind.Call, Left: AstNode(Kind: AstKind.Name, Name: "Map", Children: []), Parameters: []);
+        Assert: Result.Kind == ValueKind.Array && Result.Text == "Map";
+    }
+    Case "construct empty set" {
+        Input: node = AstNode(Kind: AstKind.Call, Left: AstNode(Kind: AstKind.Name, Name: "Set", Children: []), Parameters: []);
+        Assert: Result.Kind == ValueKind.Array && Result.Text == "Set";
     }
 }
 
@@ -1462,7 +1480,20 @@ Test SplitText { Output: True; }
 Test WordsOf { Output: True; }
 Test IntMethod { Output: True; }
 Test HexText { Output: True; }
-Test ListMethod { Output: True; }
+Test ListMethod {
+    Case "append to a list" {
+        Input: name = "Add", target = Value(Kind: ValueKind.Array, Elements: []), arguments = [Value(Kind: ValueKind.Integer, Integer: 7)];
+        Assert: Result.Kind == ValueKind.Void && target.Elements.Count() == 1;
+    }
+    Case "set insertion ignores duplicates" {
+        Input: name = "Add", target = Value(Kind: ValueKind.Array, Text: "Set", Elements: [Value(Kind: ValueKind.Integer, Integer: 7)]), arguments = [Value(Kind: ValueKind.Integer, Integer: 7)];
+        Assert: Result.Kind == ValueKind.Void && target.Elements.Count() == 1;
+    }
+    Case "map put updates an existing key" {
+        Input: name = "Put", target = Value(Kind: ValueKind.Array, Text: "Map", Elements: [Value(Kind: ValueKind.Text, Text: "key"), Value(Kind: ValueKind.Integer, Integer: 1)]), arguments = [Value(Kind: ValueKind.Text, Text: "key"), Value(Kind: ValueKind.Integer, Integer: 2)];
+        Assert: Result.Integer == 2 && target.Elements.Count() == 2 && target.Elements[1].Integer == 2;
+    }
+}
 Test MapSide { Output: True; }
 Test PairsOf { Output: True; }
 Test PairsToMap { Output: True; }

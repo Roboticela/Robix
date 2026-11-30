@@ -107,7 +107,7 @@ Explain {
     If (words[0].Contains(".rx:")) { Return "run-span"; }
     If (words[0].ToLower().EndsWith(".test.rx") || words[0].ToLower().EndsWith(".tests.rx")) { Return "test-file"; }
     If (words[0].ToLower().EndsWith(".rx")) { Return "run-file"; }
-    If (first == "Build" || first == "Clean" || first == "Restore" || first == "Self" || first == "Pack" || first == "Publish") { Return "project"; }
+    If (first == "Build" || first == "Clean" || first == "Restore" || first == "Pack" || first == "Publish") { Return "project"; }
     Return "unknown";
 }
 
@@ -134,7 +134,7 @@ Explain {
     Processing: "Score each command by shared leading letters and length. A weak score returns empty.";
     Output: "The PascalCase command, or empty.";
 } {
-    String names = "Help\nVersion\nRun\nTest\nDebug\nConfig\nNew\nInit\nOpen\nStructure\nValidate\nTasks\nDoctor\nEnvironment\nCompletion\nInstall\nRemove\nUpdate\nList\nSearch\nOutdated\nVerify\nLock\nCache\nFormat\nLint\nExplain\nDiagnose\nGraph\nModules\nWatch\nProfile\nCheck\nInfo\nClean\nRestore\nSelf\nPack\nPublish\nBuild\n";
+    String names = "Help\nVersion\nRun\nTest\nDebug\nConfig\nNew\nInit\nOpen\nStructure\nValidate\nTasks\nDoctor\nEnvironment\nCompletion\nInstall\nRemove\nUpdate\nList\nSearch\nOutdated\nVerify\nLock\nCache\nFormat\nLint\nExplain\nDiagnose\nGraph\nModules\nWatch\nProfile\nCheck\nInfo\nClean\nRestore\nPack\nPublish\nBuild\n";
     String best = "";
     Int bestScore = 0;
     Int start = 0;
@@ -192,7 +192,7 @@ Explain {
     String config = "{warning}CONFIG{/}\n  Robix Config                  Show the active settings\n  Robix Config Time On          Show or hide execution timing\n  Robix Config ExitCode Off     Hide the exit code line\n  Robix Config ExitMessage Off  Hide the exit message\n  Robix Config Colors Off       Plain text\n  Robix Config Reset            Restore defaults\n\n";
     String options = "{muted}OPTIONS{/}\n  -h, --Help                    Help\n  -v, --Version                 Version\n  --Verbose --Quiet --Force --NoColor\n  --Profile --Coverage --Report --Failed\n  --Configuration Debug|Release|Development\n\n";
     String tools = "{info}TOOLS{/}\n  Robix Format                  Indent sources\n  Robix Lint                    Report style findings\n  Robix Explain                 Explain the latest diagnostic\n  Robix Diagnose                Choose the next step\n  Robix Graph                   Print imports\n  Robix Modules                 List modules\n  Robix Watch File.rx           Run again when the file changes\n\n";
-    String page = usage + execution + testing + packages + projects + debug + config + tools + options + "Robix Build, Clean, Restore, Self, and Pack stay project tasks.\nNative compilation is Robixc.\n";
+    String page = usage + execution + testing + packages + projects + debug + config + tools + options + "Robix Build, Clean, Restore, and Pack stay project tasks.\nNative compilation is Robixc.\n";
     If (name == "" || name == "full" || name == "all") { Return page; }
     If (name == "run" || name == "execution" || name == "repl") { Return usage + execution; }
     If (name == "test" || name == "testing") { Return usage + testing; }

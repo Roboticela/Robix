@@ -13,7 +13,6 @@ Private Extern Function ParallelRun(String script) -> String;
 Private Extern Function ToolPath(String name) -> String;
 Private Extern Function ParallelTool(String tool, String script) -> String;
 Private Extern Function UnicodeTerminal() -> Bool;
-Private Extern Function HostSystem() -> String;
 
 
 Public Class ProjectNode {
@@ -148,18 +147,6 @@ Public Class ProjectEngine {
         }
         If (command == "Check") {
             Return This.Report(ExitCode.Success, "Project check passed.");
-        }
-        If (command == "Self") {
-            String target = This.SelfTarget(args);
-            If (target == "") {
-                Return This.Report(ExitCode.InvalidArguments, "Self supports LinuxX64 and WindowsX64 targets.");
-            }
-            Bool built = This.SelfCompile(root, target);
-            If (!built) {
-                This.PrintDiagnostics();
-                Return This.Report(ExitCode.ErrorExecution, "The compiler did not rebuild itself.");
-            }
-            Return This.Report(ExitCode.Success, "Rebuilt Robix and Robixc.");
         }
         If (command == "Test") {
             If (!This.RunCompanionTests(root)) {
@@ -674,142 +661,6 @@ Public Class ProjectEngine {
             Directory.Delete(This.IntermediateDirectory(project));
         }
         Return ok;
-    }
-
-    Private Function SelfTarget(List<String> args) -> String {
-        String target = "";
-        Bool specified = False;
-        Int index = 0;
-        While (index < args.Count()) {
-            String arg = args[index];
-            If (arg == "--Target") {
-                specified = True;
-                If (index + 1 >= args.Count()) { Return ""; }
-                index = index + 1;
-                target = args[index];
-            } Else If (arg.StartsWith("--Target=")) {
-                specified = True;
-                target = arg.Substring(9);
-            }
-            index = index + 1;
-        }
-        String lower = target.ToLower();
-        If (lower == "") {
-            If (specified) { Return ""; }
-            If (HostSystem() == "Windows") { Return "windows-x64"; }
-            Return "linux-x64";
-        }
-        If (lower == "linuxx64" || lower == "linux-x64") { Return "linux-x64"; }
-        If (lower == "windowsx64" || lower == "windows-x64") { Return "windows-x64"; }
-        Return "";
-    }
-
-    Private Function SelfCompile(ProjectNode project, String target) -> Bool {
-        Var files = List<String>();
-        For relative In Directory.Files(This.ProjectDirectory) {
-            If (This.IsCompilerSource(relative)) { files.Add(relative); }
-        }
-        Print("{muted}Self{/}  {accent}" + files.Count().ToString() + "{/} {muted}compiler sources{/}");
-        String extension = ".app";
-        If (target == "windows-x64") { extension = ".exe"; }
-        Bool interpreter = This.SelfImage(project, files, "Robixc.rx", "Build/Self/Robix" + extension, target);
-        Bool compiler = This.SelfImage(project, files, "Robix.rx", "Build/Self/Robixc" + extension, target);
-        Return interpreter && compiler;
-    }
-
-    Private Function IsCompilerSource(String relative) -> Bool {
-        If (!relative.EndsWith(".rx") || relative.EndsWith(".test.rx")) { Return False; }
-        If (relative.StartsWith("Examples/") || relative.StartsWith("Packages/") || relative.StartsWith("UI/")) { Return False; }
-        If (relative.StartsWith("Benchmarks/") || relative.StartsWith("Tools/") || relative.StartsWith("Editors/")) { Return False; }
-        If (relative.StartsWith("Build/") || relative.StartsWith("dist/")) { Return False; }
-        If (!relative.Contains("/")) { Return True; }
-        If (relative.StartsWith("Compiler/") || relative.StartsWith("Interpreter/") || relative.StartsWith("Runtime/")) { Return True; }
-        Return False;
-    }
-
-    Private Function SelfImage(ProjectNode project, List<String> files, String skip, String output, String target) -> Bool {
-        Var sources = List<String>();
-        Var names = List<String>();
-        For relative In files {
-            If (relative == skip) { Continue; }
-            String full = This.Join(This.ProjectDirectory, relative);
-            String text = Files.ReadText(full);
-            If (text.Length() == 0) { Continue; }
-            Int first = text.GetChar(0);
-            If (first < 32 && first != 9 && first != 10 && first != 13) { Continue; }
-            sources.Add(text);
-            names.Add(relative);
-        }
-        SyntaxCompiler compiler = SyntaxCompiler();
-        CompileResult result = compiler.CompileProgram(sources, names, True);
-        Int errors = 0;
-        Int warnings = 0;
-        Int rx103 = 0;
-        Int rx110 = 0;
-        Int rx173 = 0;
-        Int shown = 0;
-        For line In compiler.DiagnosticsOf(result) {
-            If (line.StartsWith("Error")) {
-                errors = errors + 1;
-                If (line.Contains("RX103")) { rx103 = rx103 + 1; }
-                If (line.Contains("RX110")) { rx110 = rx110 + 1; }
-                If (line.Contains("RX173")) { rx173 = rx173 + 1; }
-                If (shown < 12) {
-                    Print(PaintLine(line));
-                    shown = shown + 1;
-                }
-            }
-            If (line.StartsWith("Warning")) { warnings = warnings + 1; }
-        }
-        Print("{error}" + errors.ToString() + "{/} {muted}Errors{/}  {warning}" + warnings.ToString() + "{/} {muted}Warnings{/}  {muted}RX103{/} " + rx103.ToString() + "  {muted}RX110{/} " + rx110.ToString() + "  {muted}RX173{/} " + rx173.ToString());
-        If (result.Rxir == "") {
-            This.Diagnostics.Add(output + " failed to compile.");
-            Return False;
-        }
-        RxAssembler assembler = RxAssembler();
-        assembler.Target = target;
-        String selected = assembler.Select(result.Rxir);
-        String rxasm = selected;
-        If (target == "windows-x64") {
-            rxasm = assembler.WithWindows(selected);
-        } Else {
-            rxasm = assembler.WithStart(selected);
-        }
-        Int skipAt = rxasm.IndexOf("\n; skip");
-        If (skipAt < 0 && rxasm.StartsWith("; skip")) { skipAt = 0; }
-        If (skipAt >= 0) {
-            If (rxasm.GetChar(skipAt) == 10) { skipAt = skipAt + 1; }
-            Int start = skipAt;
-            While (start > 0 && rxasm.GetChar(start - 1) != 10) { start = start - 1; }
-            Int end = skipAt;
-            While (end < rxasm.Length() && rxasm.GetChar(end) != 10) { end = end + 1; }
-            Print(rxasm.Substring(start, end - start));
-            Directory.Create("Build/Self");
-            Files.WriteText("Build/Self/skipped.rxasm", rxasm);
-            This.Diagnostics.Add(output + " is not encodable yet.");
-            Return False;
-        }
-        If (!result.Succeeded) {
-            This.Diagnostics.Add(output + " failed the strict checker.");
-            Return False;
-        }
-        List<Int> code = assembler.Assemble(rxasm);
-        If (code.Count() == 0) {
-            String why = assembler.FailText;
-            If (why == "") { why = "assembly failed"; }
-            This.Diagnostics.Add(output + " failed to assemble: " + why);
-            Return False;
-        }
-        Directory.Create("Build/Self");
-        If (target == "windows-x64") {
-            PeImage pe = PeImage();
-            Files.WriteBytes(output, pe.Wrap(code));
-        } Else {
-            ElfImage elf = ElfImage();
-            Files.WriteBytes(output, elf.Wrap(code));
-        }
-        Print("{success}Wrote{/}  {bold}" + output + "{/}");
-        Return True;
     }
 
     Private Function CompileParallel(ProjectNode project, List<String> names, String entry) -> Bool {

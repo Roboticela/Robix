@@ -125,6 +125,26 @@ Test InferCall {
         Input: node = AstNode(Kind: AstKind.Call, Left: AstNode(Kind: AstKind.Name, Name: "List", Children: [AstNode(Kind: AstKind.Type, Name: "String")]), Parameters: []);
         Output: "List<String>";
     }
+    Case "typed array factory preserves element type" {
+        Input: node = AstNode(Kind: AstKind.Call, Left: AstNode(Kind: AstKind.Name, Name: "Array", Children: [AstNode(Kind: AstKind.Type, Name: "Byte")]), Parameters: []);
+        Output: "Array<Byte>";
+    }
+    Case "typed map factory preserves key and value types" {
+        Input: node = AstNode(Kind: AstKind.Call, Left: AstNode(Kind: AstKind.Name, Name: "Map", Children: [AstNode(Kind: AstKind.Type, Name: "String"), AstNode(Kind: AstKind.Type, Name: "Int")]), Parameters: []);
+        Output: "Map<String, Int>";
+    }
+    Case "typed set factory preserves element type" {
+        Input: node = AstNode(Kind: AstKind.Call, Left: AstNode(Kind: AstKind.Name, Name: "Set", Children: [AstNode(Kind: AstKind.Type, Name: "Int")]), Parameters: []);
+        Output: "Set<Int>";
+    }
+    Case "empty list factory defaults to Any" {
+        Input: node = AstNode(Kind: AstKind.Call, Left: AstNode(Kind: AstKind.Name, Name: "List", Children: []), Parameters: []);
+        Output: "List<Any>";
+    }
+    Case "empty map factory defaults to string keys" {
+        Input: node = AstNode(Kind: AstKind.Call, Left: AstNode(Kind: AstKind.Name, Name: "Map", Children: []), Parameters: []);
+        Output: "Map<String, Any>";
+    }
 }
 
 Test RequireAssignable {
@@ -977,10 +997,27 @@ Test TrimDefers {
     Output: True;
 }
 
-Test KnownValueMethod { Output: True; }
+Test KnownValueMethod {
+    Case "map put returns the inserted value" {
+        Input: name = "Put";
+        Output: "Any";
+    }
+}
 Test IsKnownName {
     Case "List is a built-in factory" {
         Input: name = "List";
+        Output: True;
+    }
+    Case "array is a built-in factory" {
+        Input: name = "Array";
+        Output: True;
+    }
+    Case "map is a built-in factory" {
+        Input: name = "Map";
+        Output: True;
+    }
+    Case "set is a built-in factory" {
+        Input: name = "Set";
         Output: True;
     }
     Case "ExecutionResult is a built-in type" {

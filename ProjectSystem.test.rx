@@ -2,12 +2,6 @@
 
 Test Report { Output: True; }
 
-Test SelfCompile { Output: True; }
-
-Test IsCompilerSource { Output: True; }
-
-Test SelfImage { Output: True; }
-
 Test CompileParallel { Output: True; }
 
 Test ResultMark { Output: True; }
@@ -68,29 +62,6 @@ Test CommandOf {
     Case "function flag is not the command" {
         Input: args = ["test", "--Function", "Main"];
         Output: "Test";
-    }
-    Case "skip self target value" {
-        Input: args = ["--Target", "WindowsX64", "self"];
-        Output: "Self";
-    }
-}
-
-Test SelfTarget {
-    Case "Windows x64" {
-        Input: args = ["Self", "--Target", "WindowsX64"];
-        Output: "windows-x64";
-    }
-    Case "Linux x64 equals form" {
-        Input: args = ["Self", "--Target=linux-x64"];
-        Output: "linux-x64";
-    }
-    Case "unsupported architecture" {
-        Input: args = ["Self", "--Target", "WindowsARM64"];
-        Output: "";
-    }
-    Case "missing target value" {
-        Input: args = ["Self", "--Target"];
-        Output: "";
     }
 }
 

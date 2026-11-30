@@ -1336,11 +1336,14 @@ Public Class TypeChecker {
                 Return "Int";
             }
         }
-        If (name == "List") {
+        If (name == "List" || name == "Array" || name == "Map" || name == "Set") {
             String arguments = "";
             If (node.Left != Null) { arguments = This.CallTypeArguments(node.Left); }
-            If (arguments == "") { arguments = "Any"; }
-            Return "List<" + arguments + ">";
+            If (arguments == "") {
+                If (name == "Map") { arguments = "String, Any"; }
+                Else { arguments = "Any"; }
+            }
+            Return name + "<" + arguments + ">";
         }
         If (name == "ExecutionResult") { Return "ExecutionResult"; }
         If (name == "Ref") { Return "Ref<" + This.ReferenceType(node) + ">"; }
@@ -1405,6 +1408,7 @@ Public Class TypeChecker {
         If (name == "ToSet") { Return "Set"; }
         If (name == "First" || name == "Last" || name == "At" || name == "Get" || name == "Sum" || name == "Min" || name == "Max" || name == "Pop" || name == "Peek" || name == "Dequeue" || name == "Reduce") { Return "Any"; }
         If (name == "Enqueue" || name == "Push" || name == "Add" || name == "Truncate" || name == "Sort" || name == "Clear" || name == "Insert" || name == "RemoveAt" || name == "Reverse") { Return "Void"; }
+        If (name == "Put") { Return "Any"; }
         If (name == "Map" || name == "Filter") { Return "List"; }
         Return "";
     }
@@ -1418,7 +1422,7 @@ Public Class TypeChecker {
     Private Function IsKnownName(String name) -> Bool {
         If (name.Length() == 0) { Return True; }
         If (This.IsTypeName(name) || This.IsDeclaredType(name) || This.IsNumeric(name)) { Return True; }
-        String libraries = " Math Files Directory Paths Date Time Net Json Log Process Environment Crypto Testing Diagnostics Library Collection Concurrency Hardware Memory Volatile Operators Reflect Task Promise Timer Scheduler Function Network Pointer Decimal RoboString Runtime Console Base ExitCode LegacyApi Core Print Assert AssertTrue AssertFalse AssertEqual AssertNear Input Some None Success Failure Error Tuple Ref List Map Queue Stack Atomic ExecutionResult AsyncLock CancellationSource RoboException TimeoutError ClockMillis HostSystem HostArchitecture StripNumericSuffix ";
+        String libraries = " Math Files Directory Paths Date Time Net Json Log Process Environment Crypto Testing Diagnostics Library Collection Concurrency Hardware Memory Volatile Operators Reflect Task Promise Timer Scheduler Function Network Pointer Decimal RoboString Runtime Console Base ExitCode LegacyApi Core Print Assert AssertTrue AssertFalse AssertEqual AssertNear Input Some None Success Failure Error Tuple Ref Array List Map Set Queue Stack Atomic ExecutionResult AsyncLock CancellationSource RoboException TimeoutError ClockMillis HostSystem HostArchitecture StripNumericSuffix ";
         Return libraries.Contains(" " + name + " ");
     }
 

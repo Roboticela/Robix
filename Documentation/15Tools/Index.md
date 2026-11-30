@@ -40,7 +40,6 @@ Taken from `Robix.rx` and `Robixc.rx`. Each box is one section.
 - [ ] `Robix Info`
 - [ ] `Robix Clean`
 - [ ] `Robix Restore`
-- [ ] `Robix Self`
 - [ ] `Robix Pack`
 - [ ] `Robix Publish`
 - [ ] `Robix Build`
