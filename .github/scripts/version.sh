@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The number in VERSION is the last recorded version. Each commit after the
-# commit that set it adds 0.0.1. A version tag and ROBIX_VERSION win.
+# commit that set it adds 0.0.01. A version tag and ROBIX_VERSION win.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -26,6 +26,7 @@ elif git -C "$root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
         extra="$(git -C "$root" rev-list --count "${baseline}..HEAD")"
         if [[ "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
             patch=$((10#${BASH_REMATCH[3]} + 10#$extra))
+            printf -v patch '%02d' "$patch"
             version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${patch}"
         fi
     fi
