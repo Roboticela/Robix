@@ -1,4 +1,7 @@
-Package Robotics.Hello;
+Package Robotics.Hello
+{
+    Explain: "This is";
+}
 
 Import Robix.Core;
 

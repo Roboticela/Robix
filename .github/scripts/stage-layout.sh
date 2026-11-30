@@ -83,7 +83,8 @@ for package_dir in "$root"/Packages/Robix.*; do
 done
 
 bash "$root/.github/scripts/install-docs.sh" "$stage"
-printf '%s\n' "$(bash "$root/.github/scripts/version.sh")" > "$stage/VERSION.txt"
+tr -d '[:space:]' < "$root/VERSION" > "$stage/VERSION.txt"
+printf '\n' >> "$stage/VERSION.txt"
 
 if [[ ! -f "$stage/Bin/Robix" && ! -f "$stage/Bin/Robix.exe" ]]; then
     echo "error: Bin is missing Robix" >&2

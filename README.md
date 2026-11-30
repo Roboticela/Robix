@@ -30,7 +30,7 @@ A `.rx` file is a program or a library. A `.rxp` file describes a project. A `.r
 
 ## Version
 
-The version of this archive is in `VERSION.txt`. It starts at 0.0.00 and increases by 0.0.01 on each commit of the Robix source. `VERSION` keeps the last recorded number. Each commit after the commit that set it adds 0.0.01.
+The version of a published archive is in `VERSION.txt`. `VERSION` keeps the last recorded number. A release adds 0.0.01 for each commit after that number was set, and that number is written only after the compiler and every package have been built.
 
 ## License
 

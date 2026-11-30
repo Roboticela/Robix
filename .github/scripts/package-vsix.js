@@ -9,15 +9,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(extensionRoot, "package.js
 const versionFile = path.resolve(__dirname, "../../VERSION");
 
 function toolchainVersion() {
-    const script = path.resolve(__dirname, "version.sh");
-    const result = spawnSync("bash", [script], { encoding: "utf8" });
-    if (result.status === 0 && result.stdout.trim()) {
-        return result.stdout.trim();
-    }
-    const tagged = process.env.GITHUB_REF_TYPE === "tag" && String(process.env.GITHUB_REF_NAME || "").startsWith("v")
-        ? process.env.GITHUB_REF_NAME.slice(1)
-        : "";
-    return process.env.ROBIX_VERSION || tagged || fs.readFileSync(versionFile, "utf8").trim();
+    return fs.readFileSync(versionFile, "utf8").trim();
 }
 
 manifest.version = toolchainVersion();
