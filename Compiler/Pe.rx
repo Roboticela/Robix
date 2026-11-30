@@ -259,7 +259,7 @@ Public Class PeImage {
     Explain {
         Description: "Find kernel32 and ExitProcess in the sample.";
         Input: none = "No input";
-        Processing: "The import section names kernel32.dll and ExitProcess.";
+        Processing: "The import section names kernel32.dll and ExitProcess, and the import directory points at kernel32.dll.";
         Output: "One when both names are present.";
     } {
         List<Int> code = List<Int>();
@@ -271,6 +271,11 @@ Public Class PeImage {
         If (This.FindText(image, "LoadLibraryA") < 0) { Return 0; }
         If (This.FindText(image, "GetProcAddress") < 0) { Return 0; }
         If (image.Count() < 513 || image[512] != 195) { Return 0; }
+        Int nameAt = 1164;
+        If (image.Count() < nameAt + 4) { Return 0; }
+        Int nameRva = image[nameAt] + image[nameAt + 1] * 256 + image[nameAt + 2] * 65536 + image[nameAt + 3] * 16777216;
+        Int nameFile = 1024 + (nameRva - 8192);
+        If (This.FindText(image, "kernel32.dll") != nameFile) { Return 0; }
         Return 1;
     }
 
@@ -290,21 +295,22 @@ Public Class PeImage {
 
     Private Function Imports(Int importAt) -> List<Int> {
         List<Int> names = List<Int>();
-        Int exitOffset = 136;
+        Int namesAt = 168;
+        Int exitOffset = namesAt;
         This.AppendHint(names, "ExitProcess");
-        Int standardOffset = 136 + names.Count();
+        Int standardOffset = namesAt + names.Count();
         This.AppendHint(names, "GetStdHandle");
-        Int writeOffset = 136 + names.Count();
+        Int writeOffset = namesAt + names.Count();
         This.AppendHint(names, "WriteFile");
-        Int heapOffset = 136 + names.Count();
+        Int heapOffset = namesAt + names.Count();
         This.AppendHint(names, "GetProcessHeap");
-        Int allocOffset = 136 + names.Count();
+        Int allocOffset = namesAt + names.Count();
         This.AppendHint(names, "HeapAlloc");
-        Int loadOffset = 136 + names.Count();
+        Int loadOffset = namesAt + names.Count();
         This.AppendHint(names, "LoadLibraryA");
-        Int procOffset = 136 + names.Count();
+        Int procOffset = namesAt + names.Count();
         This.AppendHint(names, "GetProcAddress");
-        Int libraryOffset = 136 + names.Count();
+        Int libraryOffset = namesAt + names.Count();
         This.AppendText(names, "kernel32.dll");
         List<Int> data = List<Int>();
         This.AppendU32(data, importAt + exitOffset);
