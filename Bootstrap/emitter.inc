@@ -149,8 +149,10 @@ private:
 
     std::string Shown(const Typed& value) const {
         if (value.type.kind == Type::Kind::String) return value.code;
-        if (value.type.kind == Type::Kind::Enum) return "rx::Show((" + value.code + ").ToInt())";
-        return "rx::Show(" + value.code + ")";
+        if (value.type.kind == Type::Kind::Bool) return "rx::Show(static_cast<bool>(" + value.code + "))";
+        if (value.type.kind == Type::Kind::Float) return "rx::Show(static_cast<double>(" + value.code + "))";
+        if (value.type.kind == Type::Kind::Enum) return "rx::Show(static_cast<int64_t>((" + value.code + ").ToInt()))";
+        return "rx::Show(static_cast<int64_t>(" + value.code + "))";
     }
 
     std::string ParamList(const std::vector<Param>& params) const {
@@ -335,10 +337,10 @@ private:
 
     Typed WriteExpr(const Expr& expr) {
         switch (expr.kind) {
-            case Expr::Kind::Int: return {MakeType(Type::Kind::Int), std::to_string(expr.integer) + "LL", ""};
+            case Expr::Kind::Int: return {MakeType(Type::Kind::Int), "static_cast<int64_t>(" + std::to_string(expr.integer) + "LL)", ""};
             case Expr::Kind::Float: return {MakeType(Type::Kind::Float), std::to_string(expr.number), ""};
             case Expr::Kind::String: return {MakeType(Type::Kind::String), "rx::String::Lit(\"" + Escape(expr.text) + "\")", ""};
-            case Expr::Kind::Char: return {MakeType(Type::Kind::Char), std::to_string(expr.integer) + "LL", ""};
+            case Expr::Kind::Char: return {MakeType(Type::Kind::Char), "static_cast<int64_t>(" + std::to_string(expr.integer) + "LL)", ""};
             case Expr::Kind::Bool: return {MakeType(Type::Kind::Bool), expr.integer ? "true" : "false", ""};
             case Expr::Kind::Null: return {MakeType(Type::Kind::Invalid), "", ""};
             case Expr::Kind::This: return {MakeType(Type::Kind::Object, klass_->name), "this", ""};
