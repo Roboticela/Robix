@@ -72,9 +72,9 @@ rm -rf "$stage_root"
 
 file_list=$(unzip -l "$archive" | tr '\\' '/')
 if [[ "$target" == windows-* ]]; then
-    required=('Robix/Bin/Robix.exe' 'Robix/Bin/Robixc.exe' 'Robix/Bin/RobixBootstrap.exe' 'Robix/Library/Lexer.dll' 'Robix/Packages/Builtin/Robix.Core/Robix.Core.rx' 'Robix/Documentation/')
+    required=('Robix/Bin/Robix.exe' 'Robix/Bin/Robixc.exe' 'Robix/Bin/RobixBootstrap.exe' 'Robix/Library/Lexer.dll' 'Robix/Library/Lexer.lib' 'Robix/Packages/Builtin/Robix.Core/Robix.Core.rx' 'Robix/Documentation/')
 else
-    required=('Robix/Bin/Robix' 'Robix/Bin/Robixc' 'Robix/Bin/RobixBootstrap' 'Robix/Library/Lexer.o' 'Robix/Packages/Builtin/Robix.Core/Robix.Core.rx' 'Robix/Documentation/')
+    required=('Robix/Bin/Robix' 'Robix/Bin/Robixc' 'Robix/Bin/RobixBootstrap' 'Robix/Library/Lexer.o' 'Robix/Library/Lexer.a' 'Robix/Library/Lexer.so' 'Robix/Packages/Builtin/Robix.Core/Robix.Core.rx' 'Robix/Documentation/')
 fi
 for name in "${required[@]}"; do
     if [[ "$file_list" != *"$name"* ]]; then

@@ -14,7 +14,7 @@ A package folder is flat. It holds the source, the tests, and the compiled unit 
 
 - `Robix.Core.rx`
 - `Robix.Core.tests.rx`
-- `Robix.Core.o` on Linux, or `Robix.Core.dll` on Windows
+- `Robix.Core.o`, `Robix.Core.a`, and `Robix.Core.so` on Linux, or `Robix.Core.dll` and `Robix.Core.lib` on Windows
 
 ## Shared
 
@@ -26,4 +26,4 @@ A package folder is flat. It holds the source, the tests, and the compiled unit 
 
 ## Library
 
-Every compiler source file compiles to its own unit. `Library` contains those units and not the source. `Lexer.rx` becomes `Library/Lexer.o` on Linux and `Library/Lexer.dll` on Windows. The same rule applies to every other compiler file.
+Every compiler source file compiles to its own unit. `Library` contains those units and not the source. `Lexer.rx` becomes `Library/Lexer.o`, `Library/Lexer.a`, and `Library/Lexer.so` on Linux, and `Library/Lexer.dll` and `Library/Lexer.lib` on Windows. The same rule applies to every other compiler file.

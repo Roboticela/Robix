@@ -47,6 +47,16 @@ compile_unit() {
     local destination="$2"
     local symbol="$3"
     python3 "$root/.github/scripts/unit-object.py" "$kind" "$target" "$source" "$destination" "$symbol"
+    local stem="${destination%.*}"
+    if [[ "$os" == "windows" ]]; then
+        if [[ ! -f "${stem}.lib" ]]; then
+            echo "error: ${stem}.lib was not written" >&2
+            exit 1
+        fi
+    elif [[ ! -f "${stem}.a" || ! -f "${stem}.so" ]]; then
+        echo "error: ${stem}.a or ${stem}.so was not written" >&2
+        exit 1
+    fi
 }
 
 while IFS= read -r -d '' source; do
@@ -93,6 +103,15 @@ if [[ ! -f "$stage/Packages/Builtin/Robix.Core/Robix.Core.rx" || ! -f "$stage/Pa
 fi
 if [[ ! -f "$stage/Library/Lexer.${unit}" ]]; then
     echo "error: Library/Lexer.${unit} was not staged" >&2
+    exit 1
+fi
+if [[ "$os" == "windows" ]]; then
+    if [[ ! -f "$stage/Library/Lexer.lib" || ! -f "$stage/Packages/Builtin/Robix.Core/Robix.Core.lib" ]]; then
+        echo "error: an import library was not staged" >&2
+        exit 1
+    fi
+elif [[ ! -f "$stage/Library/Lexer.a" || ! -f "$stage/Library/Lexer.so" || ! -f "$stage/Packages/Builtin/Robix.Core/Robix.Core.a" || ! -f "$stage/Packages/Builtin/Robix.Core/Robix.Core.so" ]]; then
+    echo "error: a Linux archive or shared object was not staged" >&2
     exit 1
 fi
 echo "staged $target at $stage"

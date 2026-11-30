@@ -164,7 +164,7 @@ PY
     )
 fi
 
-for required in 'Robix/README.md' 'Robix/LICENSE' 'Robix/Bin/Robix.exe' 'Robix/Bin/Robixc.exe' 'Robix/Library/Lexer.dll' 'Robix/Packages/Builtin/Robix.Core/Robix.Core.rx' 'Robix/Packages/Builtin/Robix.Core/Robix.Core.dll' 'Robix/Shared/kernel32.txt' 'Robix/Documentation/'; do
+for required in 'Robix/README.md' 'Robix/LICENSE' 'Robix/Bin/Robix.exe' 'Robix/Bin/Robixc.exe' 'Robix/Library/Lexer.dll' 'Robix/Library/Lexer.lib' 'Robix/Packages/Builtin/Robix.Core/Robix.Core.rx' 'Robix/Packages/Builtin/Robix.Core/Robix.Core.dll' 'Robix/Packages/Builtin/Robix.Core/Robix.Core.lib' 'Robix/Shared/kernel32.txt' 'Robix/Documentation/'; do
     if [[ "$file_list" != *"$required"* ]]; then
         echo "error: ${archive} is missing ${required}" >&2
         exit 1

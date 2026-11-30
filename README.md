@@ -70,10 +70,10 @@ Add `Bin` to `PATH` the same way you add any other folder.
 | `Bin/Robix` | Interpreter. On Windows the file is `Robix.exe`. |
 | `Bin/Robixc` | Compiler. On Windows the file is `Robixc.exe`. |
 | `Packages/Builtin` | One folder per built-in package, such as `Robix.Core`. |
-| `Packages/Builtin/Robix.Core` | `Robix.Core.rx`, `Robix.Core.tests.rx`, and `Robix.Core.o` or `Robix.Core.dll`. |
+| `Packages/Builtin/Robix.Core` | `Robix.Core.rx`, `Robix.Core.tests.rx`, and the native library: `Robix.Core.o`, `Robix.Core.a`, and `Robix.Core.so` on Linux, or `Robix.Core.dll` and `Robix.Core.lib` on Windows. |
 | `Packages/Installed` | Place packages you install here. |
 | `Shared` | Files that belong to this operating system, such as `kernel32` on Windows. |
-| `Library` | One compiled unit per compiler source file, such as `Lexer.o` or `Lexer.dll`. |
+| `Library` | One compiled unit per compiler source file, such as `Lexer.o`, `Lexer.a`, and `Lexer.so`, or `Lexer.dll` and `Lexer.lib`. |
 | `Documentation` | Reserved for documentation. |
 | `VERSION.txt` | The version of this archive. |
 | `LICENSE` | The Robix license. |

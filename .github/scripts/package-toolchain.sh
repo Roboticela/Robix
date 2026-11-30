@@ -86,7 +86,7 @@ rm -f "$archive"
     zip -r "robix-linux-x64.zip" Robix
 )
 file_list=$(unzip -l "$archive" | tr '\\' '/')
-for required in 'Robix/README.md' 'Robix/LICENSE' 'Robix/Bin/Robix' 'Robix/Bin/Robixc' 'Robix/Library/Lexer.o' 'Robix/Packages/Builtin/Robix.Core/Robix.Core.rx' 'Robix/Packages/Builtin/Robix.Core/Robix.Core.o' 'Robix/Documentation/'; do
+for required in 'Robix/README.md' 'Robix/LICENSE' 'Robix/Bin/Robix' 'Robix/Bin/Robixc' 'Robix/Library/Lexer.o' 'Robix/Library/Lexer.a' 'Robix/Library/Lexer.so' 'Robix/Packages/Builtin/Robix.Core/Robix.Core.rx' 'Robix/Packages/Builtin/Robix.Core/Robix.Core.o' 'Robix/Packages/Builtin/Robix.Core/Robix.Core.a' 'Robix/Packages/Builtin/Robix.Core/Robix.Core.so' 'Robix/Documentation/'; do
     if [[ "$file_list" != *"$required"* ]]; then
         echo "error: ${archive} is missing ${required}" >&2
         exit 1
