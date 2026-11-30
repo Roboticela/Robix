@@ -1,11 +1,17 @@
 Package Robotics.Hello
-{
-    Explain: "This is";
-}
+Explain {
+    Description: "A sample program that prints a greeting.";
+};
 
 Import Robix.Core;
 
-Public Function Main() -> ExitCode {
+Public Function Main() -> ExitCode
+Explain {
+    Description: "Print a greeting.";
+    Input: none = "No input";
+    Processing: "Print Hello.";
+    Output: "Success after the greeting.";
+} {
     Print("Hello");
     Return ExitCode.Success;
 }

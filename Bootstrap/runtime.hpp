@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <mutex>
 #include <sstream>
 #include <future>
 #include <thread>
@@ -254,6 +255,16 @@ inline int64_t& ObjectLedger() {
 
 inline int64_t LiveObjects() { return ObjectLedger(); }
 
+inline std::size_t& PoolCachedBytes() {
+    static std::size_t bytes = 0;
+    return bytes;
+}
+
+inline std::mutex& PoolCacheMutex() {
+    static std::mutex mutex;
+    return mutex;
+}
+
 inline std::vector<void*>& RecycleBin(std::size_t bytes) {
     static std::vector<std::vector<void*>> bins(8192);
     static std::vector<void*> unused;
@@ -261,20 +272,28 @@ inline std::vector<void*>& RecycleBin(std::size_t bytes) {
     return bins[bytes];
 }
 
+// Bound reuse so a long-lived tool does not retain its peak allocation.
 template <typename T>
 struct PoolAlloc {
     using value_type = T;
+    static constexpr std::size_t MaxCachedBytes = 4 * 1024 * 1024;
+    static constexpr std::size_t MaxCachedBlocksPerSize = 64;
+
     PoolAlloc() = default;
     template <typename U>
     PoolAlloc(const PoolAlloc<U>&) {}
 
     T* allocate(std::size_t count) {
         std::size_t bytes = sizeof(T) * count;
-        std::vector<void*>& bin = RecycleBin(bytes);
-        if (bytes < 8192 && !bin.empty()) {
-            void* memory = bin.back();
-            bin.pop_back();
-            return static_cast<T*>(memory);
+        if (bytes > 0 && bytes < 8192) {
+            std::lock_guard<std::mutex> lock(PoolCacheMutex());
+            std::vector<void*>& bin = RecycleBin(bytes);
+            if (!bin.empty()) {
+                void* memory = bin.back();
+                bin.pop_back();
+                PoolCachedBytes() -= bytes;
+                return static_cast<T*>(memory);
+            }
         }
         return static_cast<T*>(::operator new(bytes));
     }
@@ -286,7 +305,18 @@ struct PoolAlloc {
             ::operator delete(pointer);
             return;
         }
-        RecycleBin(bytes).push_back(pointer);
+        bool cached = false;
+        {
+            std::lock_guard<std::mutex> lock(PoolCacheMutex());
+            std::vector<void*>& bin = RecycleBin(bytes);
+            if (bin.size() < MaxCachedBlocksPerSize &&
+                bytes <= MaxCachedBytes - PoolCachedBytes()) {
+                bin.push_back(pointer);
+                PoolCachedBytes() += bytes;
+                cached = true;
+            }
+        }
+        if (!cached) ::operator delete(pointer);
     }
 };
 
