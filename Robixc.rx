@@ -139,7 +139,7 @@ Explain {
         If (kind == "Clean") { Return FinishRun(ExitCode.Success, "Build output removed."); }
     }
     If (kind == "usage") { Return FinishRun(ExitCode.InvalidArguments, "A source file or project is required."); }
-    If (source == "") { Return FinishRun(ExitCode.InvalidArguments, "A source file or project is required."); }
+    If (kind != "Library" && source == "") { Return FinishRun(ExitCode.InvalidArguments, "A source file or project is required."); }
     If (kind == "Check") { Return CheckSource(source); }
     Bool skipTests = False;
     Bool noCache = kind == "Rebuild";
@@ -162,6 +162,16 @@ Explain {
         If (lower == "--symbols") { writeSymbols = True; }
         If (lower == "--nosymbols") { writeSymbols = False; }
     }
+    If (kind == "Library") {
+        String library = LibraryName(args);
+        If (library == "") { Return FinishRun(ExitCode.InvalidArguments, "A package name is required."); }
+        String written = CompileLibrary(library, target, noCache);
+        If (written == "missing") { Return FinishRun(ExitCode.InvalidArguments, "The package was not found."); }
+        If (written == "note") { Return FinishRun(ExitCode.ErrorExecution, "The package is not encoded yet."); }
+        Print("{success}Compiled{/}  {bold}" + written + "{/}");
+        Return FinishRun(ExitCode.Success, "Wrote " + written + ".");
+    }
+    If (source == "") { Return FinishRun(ExitCode.InvalidArguments, "A source file or project is required."); }
     String assembler = AssemblerTarget(target);
     If (assembler == "" && !analyze) {
         Return FinishRun(ExitCode.ErrorExecution, "The assembler does not encode " + target + " yet.");
@@ -223,6 +233,10 @@ Explain {
         }
         If (!arg.StartsWith("-")) { words.Add(arg); }
     }
+    For arg In args {
+        String lower = arg.ToLower();
+        If (lower == "--library" || lower.StartsWith("--library=")) { Return "Library"; }
+    }
     If (words.Count() == 0) {
         For arg In args {
             String lower = arg.ToLower();
@@ -245,6 +259,10 @@ Explain {
     If (first == "Cache") { Return "Cache"; }
     If (first == "Toolchain") { Return "Toolchain"; }
     If (first == "Link") { Return "Link"; }
+    If (first == "Library") {
+        If (words.Count() > 1 && IsTestPath(words[1])) { Return "reject-test"; }
+        Return "Library";
+    }
     If (first == "Disassemble") { Return "Disassemble"; }
     If (first == "Symbols") { Return "Symbols"; }
     If (first == "Dependencies") { Return "Dependencies"; }
@@ -276,7 +294,7 @@ Explain {
     Processing: "List compile, output, and target commands in PascalCase.";
     Output: "The help text.";
 } {
-    Return "{blue}ROBIXC{/}\nNative compiler and linker\n\n{blue}USAGE{/}\n  Robixc [Command] [File] [Options]\n\n{blue}COMPILE{/}\n  Robixc Main.rx                 Compile one file and its imports\n  Robixc Compile Main.rx         Same compile\n  Robixc Build                   Compile the project entry\n  Robixc Build App.rxp           Compile that project\n  Robixc Analyze                 Print checker and optimizer findings\n  Robixc Analyze Main.rx         Analyze that file\n\n{blue}OUTPUT{/}\n  Build/Main/LinuxX64/Main\n  Build/Main/WindowsX64/Main.exe\n  --Output Name                  Extension follows the target\n  --Asm                          Write RXASM (.rxasm)\n  Robixc Toolchain               Show the toolchain directories\n  Robixc Link                    Report whether objects were linked\n  Robixc Disassemble             Print the saved .rxasm listing\n  Robixc Symbols                 Print the symbol file\n  Robixc Dependencies            Print link dependencies\n  Robixc Explain                 Read the latest diagnostic\n  Robixc Report                  Write the build report\n  Robixc Cache Stats             Count compile hits and misses\n  --Ir                           Write RXIR\n\n{blue}TARGETS{/}\n  --Target LinuxX64              ELF\n  --Target WindowsX64            PE\n  The host machine is the default target.\n  --Target LinuxARM64            Not encoded yet\n  --Target WindowsARM64          Not encoded yet\n\n{blue}OPTIONS{/}\n  --Debug --Release --Profile --NoOptimize --SkipTests --NoCache --Rebuild\n  --Analyze                      Print findings and skip the binary\n  --Parallel                     Compile independent files together\n  -h, --Help                     Help\n  -v, --Version                  Version\n";
+    Return "{blue}ROBIXC{/}\nNative compiler and linker\n\n{blue}USAGE{/}\n  Robixc [Command] [File] [Options]\n\n{blue}COMPILE{/}\n  Robixc Main.rx                 Compile one file and its imports\n  Robixc Compile Main.rx         Same compile\n  Robixc Library Robix.Core      Compile that package to a .dll or a .o\n  Robixc --Library Robix.Core    Same library compile\n  Robixc Build                   Compile the project entry\n  Robixc Build App.rxp           Compile that project\n  Robixc Analyze                 Print checker and optimizer findings\n  Robixc Analyze Main.rx         Analyze that file\n\n{blue}OUTPUT{/}\n  Build/Main/LinuxX64/Main\n  Build/Main/WindowsX64/Main.exe\n  Build/Test/WindowsX64/Test.exe and Robix.Core.dll sit together\n  Build/Robix.Core/WindowsX64/Robix.Core.dll is the package library\n  An Import copies each package beside the executable. Linux uses .o.\n  LibraryDesk().Open(\"Robix.Core\") loads it. Symbol finds an export. Call runs it.\n  --Output Name                  Extension follows the target\n  --Asm                          Write RXASM (.rxasm)\n  Robixc Toolchain               Show the toolchain directories\n  Robixc Link                    Report whether objects were linked\n  Robixc Disassemble             Print the saved .rxasm listing\n  Robixc Symbols                 Print the symbol file\n  Robixc Dependencies            Print link dependencies\n  Robixc Explain                 Read the latest diagnostic\n  Robixc Report                  Write the build report\n  Robixc Cache Stats             Count compile hits and misses\n  --Ir                           Write RXIR\n\n{blue}TARGETS{/}\n  --Target LinuxX64              ELF\n  --Target WindowsX64            PE\n  The host machine is the default target.\n  --Target LinuxARM64            Not encoded yet\n  --Target WindowsARM64          Not encoded yet\n\n{blue}OPTIONS{/}\n  --Debug --Release --Profile --NoOptimize --SkipTests --NoCache --Rebuild\n  --Analyze                      Print findings and skip the binary\n  --Parallel                     Compile independent files together\n  -h, --Help                     Help\n  -v, --Version                  Version\n";
 }
 
 Public Function CompilerVersion(String kind) -> String
@@ -382,11 +400,33 @@ Explain {
     Return token;
 }
 
+Public Function PackageObjectName(String sourcePath) -> String
+Explain {
+    Description: "Name a package library after its package.";
+    Input: sourcePath = "A package source path";
+    Processing: "Use the package directory. A loose source file keeps its file stem.";
+    Output: "Robix.Core for Packages/Robix.Core/Core.rx.";
+} {
+    String path = sourcePath;
+    While (path.Contains("\\")) {
+        Int mark = path.IndexOf("\\");
+        path = path.Substring(0, mark) + "/" + path.Substring(mark + 1);
+    }
+    Int slash = path.LastIndexOf("/");
+    If (slash < 0) { Return OutputStem(path); }
+    String parent = path.Substring(0, slash);
+    Int parentSlash = parent.LastIndexOf("/");
+    String folder = parent;
+    If (parentSlash >= 0) { folder = parent.Substring(parentSlash + 1); }
+    If (folder == "" || folder == "Packages" || folder == "Builtin" || folder == "Installed") { Return OutputStem(path); }
+    Return folder;
+}
+
 Public Function ObjectPath(String outputPath, String sourcePath, String target) -> String
 Explain {
     Description: "Place an imported unit beside the program.";
     Input: outputPath = "The program path", sourcePath = "The imported source", target = "A canonical target";
-    Processing: "Keep the program directory and name the unit after its source file.";
+    Processing: "Keep the program directory and name the unit after its package.";
     Output: "The .dll or .o path.";
 } {
     Int slash = outputPath.LastIndexOf("/");
@@ -398,7 +438,55 @@ Explain {
         Int mark = folder.IndexOf("\\");
         folder = folder.Substring(0, mark) + "/" + folder.Substring(mark + 1);
     }
-    Return folder + "/" + OutputStem(sourcePath) + ObjectExtension(target);
+    Return folder + "/" + PackageObjectName(sourcePath) + ObjectExtension(target);
+}
+
+Public Function LibraryOutput(String packageName, String target) -> String
+Explain {
+    Description: "Place one package library in the build tree.";
+    Input: packageName = "A package name", target = "A canonical target";
+    Processing: "Windows writes a .dll. Linux writes a .o. The directory is Build, the package, then the target.";
+    Output: "The package library path.";
+} {
+    Return "Build/" + packageName + "/" + target + "/" + packageName + ObjectExtension(target);
+}
+
+Public Function LibraryName(List<String> args) -> String
+Explain {
+    Description: "Read the package named by a library compile.";
+    Input: args = "Compiler arguments";
+    Processing: "Accept --Library and the Library command. The next word is a package name or a source path.";
+    Output: "The package name, or empty.";
+} {
+    Int index = 0;
+    While (index < args.Count()) {
+        String arg = args[index];
+        String lower = arg.ToLower();
+        Int equals = lower.IndexOf("=");
+        If (equals > 0 && lower.Substring(0, equals) == "--library") { Return arg.Substring(equals + 1); }
+        If (lower == "--library" && index + 1 < args.Count()) { Return args[index + 1]; }
+        index = index + 1;
+    }
+    Bool skip = False;
+    Bool sawCommand = False;
+    For arg In args {
+        If (skip) {
+            skip = False;
+            Continue;
+        }
+        String lower = arg.ToLower();
+        If (lower == "--target" || lower == "--output") {
+            skip = True;
+            Continue;
+        }
+        If (arg.StartsWith("-")) { Continue; }
+        If (!sawCommand) {
+            sawCommand = True;
+            If (CommandWord(arg) == "Library") { Continue; }
+        }
+        Return arg;
+    }
+    Return "";
 }
 
 Public Function ImportList(String source) -> String
@@ -862,7 +950,8 @@ Explain {
         If (lower == "--skiptests" || lower == "--nocache" || lower == "--verbose" || lower == "--debug") { Continue; }
         If (lower == "--release" || lower == "--optimize" || lower == "--nooptimize" || lower == "--symbols" || lower == "--nosymbols") { Continue; }
         If (lower == "--clean" || lower == "--rebuild" || lower == "--stats" || lower == "--help" || lower == "--version") { Continue; }
-        If (lower == "--parallel" || lower == "--profile" || lower == "--analyze") { Continue; }
+        If (lower == "--parallel" || lower == "--profile" || lower == "--analyze" || lower == "--library") { Continue; }
+        If (lower.StartsWith("--library=")) { Continue; }
         If (lower == "-h" || lower == "-v") { Continue; }
         If (lower.StartsWith("--target=") || lower.StartsWith("--output=")) { Continue; }
         Return "Unknown option " + arg + ".";
@@ -928,6 +1017,8 @@ Explain {
     }
     String unitTarget = "LinuxX64";
     If (assembler == "windows-x64") { unitTarget = "WindowsX64"; }
+    If (assembler == "linux-arm64") { unitTarget = "LinuxARM64"; }
+    If (assembler == "windows-arm64") { unitTarget = "WindowsARM64"; }
     CompileObjects(source, outputPath, unitTarget, noCache);
     If (status == "Skipped") {
         NoteCache("hit");
@@ -1070,10 +1161,88 @@ Private Function TrackImportTests(String source, Bool skipTests, Bool noCache) -
     Return True;
 }
 
+Public Function CompileLibrary(String name, String target, Bool noCache) -> String
+Explain {
+    Description: "Compile one package to a dynamic library or an object file.";
+    Input: name = "A package name or a source path", target = "A canonical target", noCache = "True to ignore the input hash";
+    Processing: "Windows writes a .dll. Linux writes a .o. The file is Build/Package/Target/Package plus that extension.";
+    Output: "The library path, or missing, or note.";
+} {
+    If (name == "") { Return "missing"; }
+    String source = name;
+    If (!name.EndsWith(".rx")) { source = PackageFile(name); }
+    If (source == "" || !Files.Exists(source)) { Return "missing"; }
+    String packageName = PackageObjectName(source);
+    If (!name.EndsWith(".rx")) { packageName = name; }
+    String output = LibraryOutput(packageName, target);
+    String status = EncodeUnit(source, output, "", target, noCache);
+    If (status == "compiled" || status == "skipped") { Return output; }
+    Return status;
+}
+
+Private Function EncodeUnit(String sourcePath, String objectPath, String copyPath, String target, Bool noCache) -> String {
+    If (sourcePath == "" || objectPath == "") { Return "missing"; }
+    If (!Files.Exists(sourcePath)) { Return "missing"; }
+    String assembler = AssemblerTarget(target);
+    If (assembler == "") { Return "missing"; }
+    String current = OutputHash(Files.ReadText(sourcePath) + "\n" + CompanionText(sourcePath) + "\n" + assembler);
+    String cache = "Build/Cache/" + CacheToken(objectPath) + "Hash.txt";
+    Bool haveCopy = copyPath != "" && copyPath != objectPath;
+    If (!noCache && Files.Exists(cache) && Files.ReadText(cache) == current && Files.Exists(objectPath)) {
+        If (!haveCopy || Files.Exists(copyPath)) {
+            Print("{muted}Skipped{/}  " + objectPath);
+            If (haveCopy) { Print("{muted}Skipped{/}  " + copyPath); }
+            Return "skipped";
+        }
+    }
+    SyntaxCompiler compiler = SyntaxCompiler();
+    compiler.GateTests = False;
+    String rxir = compiler.LowerFile(sourcePath);
+    Bool encoded = rxir != "";
+    Var code = List<Int>();
+    If (encoded && rxir.IndexOf("note ") >= 0) { encoded = False; }
+    If (encoded) {
+        RxAssembler unitAssembler = RxAssembler();
+        unitAssembler.Target = assembler;
+        String rxasm = unitAssembler.Select(rxir);
+        If (rxasm.IndexOf("; skip") >= 0) { encoded = False; }
+        If (encoded) {
+            code = unitAssembler.Assemble(rxasm);
+            If (code.Count() == 0) { encoded = False; }
+        }
+    }
+    If (!encoded) {
+        Directory.Create("Build/Cache");
+        Files.WriteText(cache, current);
+        Print("{warning}Not encoded yet{/}  " + sourcePath);
+        Return "note";
+    }
+    EnsureFolder(objectPath);
+    If (haveCopy) { EnsureFolder(copyPath); }
+    If (assembler.StartsWith("windows")) {
+        PeImage pe = PeImage();
+        pe.Library = True;
+        If (assembler == "windows-arm64") { pe.Machine = 43620; }
+        List<Int> image = pe.Wrap(code);
+        Files.WriteBytes(objectPath, image);
+        If (haveCopy) { Files.WriteBytes(copyPath, image); }
+    } Else {
+        ElfImage elf = ElfImage();
+        If (assembler == "linux-arm64") { elf.Machine = 183; }
+        List<Int> image = elf.Wrap(code);
+        Files.WriteBytes(objectPath, image);
+        If (haveCopy) { Files.WriteBytes(copyPath, image); }
+    }
+    Directory.Create("Build/Cache");
+    Files.WriteText(cache, current);
+    Print("{success}Compiled{/}  {bold}" + objectPath + "{/}");
+    If (haveCopy) { Print("{success}Compiled{/}  {bold}" + copyPath + "{/}"); }
+    Return "compiled";
+}
+
 Private Function CompileObjects(String source, String outputPath, String target, Bool noCache) -> Bool {
     If (source == "") { Return True; }
-    String assembler = AssemblerTarget(target);
-    If (assembler == "") { Return True; }
+    If (AssemblerTarget(target) == "") { Return True; }
     String link = "";
     String paths = ImportList(source);
     Int start = 0;
@@ -1083,55 +1252,10 @@ Private Function CompileObjects(String source, String outputPath, String target,
         If (!boundary && paths.Substring(index, 1) == "\n") { boundary = True; }
         If (boundary && index > start) {
             String path = paths.Substring(start, index - start);
-            String objectPath = ObjectPath(outputPath, path, target);
-            String current = OutputHash(Files.ReadText(path) + "\n" + CompanionText(path) + "\n" + assembler);
-            String cache = "Build/Cache/" + CacheToken(objectPath) + "Hash.txt";
-            If (!noCache && Files.Exists(cache) && Files.ReadText(cache) == current) {
-                If (Files.Exists(objectPath)) {
-                    Print("{muted}Skipped{/}  " + objectPath);
-                    link = link + objectPath + "\n";
-                } Else {
-                    Print("{warning}Not encoded yet{/}  " + path);
-                }
-            } Else {
-                SyntaxCompiler compiler = SyntaxCompiler();
-                compiler.GateTests = False;
-                String rxir = compiler.LowerFile(path);
-                Bool encoded = rxir != "";
-                String rxasm = "";
-                Var code = List<Int>();
-                If (encoded && rxir.IndexOf("note ") >= 0) { encoded = False; }
-                If (encoded) {
-                    RxAssembler unitAssembler = RxAssembler();
-                    unitAssembler.Target = assembler;
-                    rxasm = unitAssembler.Select(rxir);
-                    If (rxasm.IndexOf("; skip") >= 0) { encoded = False; }
-                    If (encoded) {
-                        code = unitAssembler.Assemble(rxasm);
-                        If (code.Count() == 0) { encoded = False; }
-                    }
-                }
-                If (!encoded) {
-                    Directory.Create("Build/Cache");
-                    Files.WriteText(cache, current);
-                    Print("{warning}Not encoded yet{/}  " + path);
-                } Else {
-                    EnsureFolder(objectPath);
-                    If (assembler.StartsWith("windows")) {
-                        PeImage pe = PeImage();
-                        If (assembler == "windows-arm64") { pe.Machine = 43620; }
-                        Files.WriteBytes(objectPath, pe.Wrap(code));
-                    } Else {
-                        ElfImage elf = ElfImage();
-                        If (assembler == "linux-arm64") { elf.Machine = 183; }
-                        Files.WriteBytes(objectPath, elf.Wrap(code));
-                    }
-                    Directory.Create("Build/Cache");
-                    Files.WriteText(cache, current);
-                    Print("{success}Compiled{/}  {bold}" + objectPath + "{/}");
-                    link = link + objectPath + "\n";
-                }
-            }
+            String store = LibraryOutput(PackageObjectName(path), target);
+            String beside = ObjectPath(outputPath, path, target);
+            String status = EncodeUnit(path, store, beside, target, noCache);
+            If (status == "compiled" || status == "skipped") { link = link + beside + "\n"; }
         }
         If (boundary) { start = index + 1; }
         index = index + 1;

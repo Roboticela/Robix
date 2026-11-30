@@ -9,6 +9,7 @@ Import Robix.Core;
 
 Public Class PeImage {
     Public Int Machine;
+    Public Bool Library;
     Public Function ImportRva(Int codeSize) -> Int
     Explain {
         Description: "Return the virtual address of the import address table.";
@@ -72,7 +73,9 @@ Public Class PeImage {
         This.AppendU32(image, 0);
         This.AppendU32(image, 0);
         This.AppendU16(image, 240);
-        This.AppendU16(image, 34);
+        Int flags = 34;
+        If (This.Library) { flags = 8226; }
+        This.AppendU16(image, flags);
         This.AppendU16(image, 523);
         This.AppendByte(image, 0);
         This.AppendByte(image, 0);
@@ -206,6 +209,22 @@ Public Class PeImage {
         This.Machine = 0;
         If (image.Count() < 134) { Return -1; }
         Return image[132] + image[133] * 256;
+    }
+
+    Public Function LibrarySample() -> Int
+    Explain {
+        Description: "Read the PE characteristics of a library image.";
+        Input: none = "No input";
+        Processing: "A library image keeps the executable bits and sets the dynamic-library bit. The value is 8226.";
+        Output: "The characteristics word.";
+    } {
+        This.Library = True;
+        List<Int> code = List<Int>();
+        code.Add(195);
+        List<Int> image = This.Wrap(code);
+        This.Library = False;
+        If (image.Count() < 152) { Return -1; }
+        Return image[150] + image[151] * 256;
     }
 
     Public Function SampleEntry() -> Int

@@ -73,6 +73,14 @@ Test ClassifyRobixc {
         Input: args = ["Build", "App.rxp"];
         Output: "Build";
     }
+    Case "library command" {
+        Input: args = ["Library", "Robix.Core"];
+        Output: "Library";
+    }
+    Case "library option" {
+        Input: args = ["--Library", "Robix.Core"];
+        Output: "Library";
+    }
 }
 
 Test CompilerHelp {
@@ -374,14 +382,61 @@ Test CacheToken {
     }
 }
 
+Test PackageObjectName {
+    Case "package directory" {
+        Input: sourcePath = "Packages/Robix.Core/Core.rx";
+        Output: "Robix.Core";
+    }
+    Case "loose file" {
+        Input: sourcePath = "Desk.rx";
+        Output: "Desk";
+    }
+}
+
 Test ObjectPath {
     Case "windows import" {
-        Input: outputPath = "Build/Main/WindowsX64/Main.exe", sourcePath = "Packages/Robix.Core/Core.rx", target = "WindowsX64";
-        Output: "Build/Main/WindowsX64/Core.dll";
+        Input: outputPath = "Build/Test/WindowsX64/Test.exe", sourcePath = "Packages/Robix.Core/Core.rx", target = "WindowsX64";
+        Output: "Build/Test/WindowsX64/Robix.Core.dll";
     }
     Case "linux import" {
-        Input: outputPath = "Build/Main/LinuxX64/Main", sourcePath = "Packages/Robix.Core/Core.rx", target = "LinuxX64";
-        Output: "Build/Main/LinuxX64/Core.o";
+        Input: outputPath = "Build/Test/LinuxX64/Test", sourcePath = "Packages/Robix.Core/Core.rx", target = "LinuxX64";
+        Output: "Build/Test/LinuxX64/Robix.Core.o";
+    }
+}
+
+Test LibraryOutput {
+    Case "windows package" {
+        Input: packageName = "Robix.Core", target = "WindowsX64";
+        Output: "Build/Robix.Core/WindowsX64/Robix.Core.dll";
+    }
+    Case "linux package" {
+        Input: packageName = "Robix.Core", target = "LinuxX64";
+        Output: "Build/Robix.Core/LinuxX64/Robix.Core.o";
+    }
+}
+
+Test LibraryName {
+    Case "command" {
+        Input: args = ["Library", "Robix.Core"];
+        Output: "Robix.Core";
+    }
+    Case "option" {
+        Input: args = ["--Library=Robix.Core"];
+        Output: "Robix.Core";
+    }
+}
+
+Test CompileLibrary {
+    Case "missing" {
+        Input: name = "", target = "WindowsX64", noCache = False;
+        Output: "missing";
+    }
+}
+
+Test EncodeUnit {
+    Case "missing" {
+        Input: sourcePath = "", objectPath = "", copyPath = "", target = "", noCache = False;
+        Output: "missing";
     }
 }
 

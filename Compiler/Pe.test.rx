@@ -44,6 +44,13 @@ Test ArmMachine {
     }
 }
 
+Test LibrarySample {
+    Case "dynamic library" {
+        Input:;
+        Assert: Result == 8226;
+    }
+}
+
 Test SampleEntry {
     Case "code address" {
         Input:;
