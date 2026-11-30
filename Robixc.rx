@@ -1109,7 +1109,7 @@ Explain {
     }
     If (assembler.StartsWith("windows")) {
         PeImage pe = PeImage();
-        pe.Libraries = This.LinkLibraries(source);
+        pe.Libraries = LinkLibraries(source);
         If (assembler == "windows-arm64") { pe.Machine = 43620; }
         Files.WriteBytes(outputPath, pe.Wrap(code));
     } Else {
@@ -1274,7 +1274,7 @@ Private Function EncodeUnit(String sourcePath, String objectPath, String copyPat
     }
     Bool stub = False;
     If (!encoded && assembler.StartsWith("windows")) {
-        code = This.LinkStub(assembler);
+        code = LinkStub(assembler);
         stub = code.Count() > 0;
         encoded = stub;
     }
@@ -1290,7 +1290,7 @@ Private Function EncodeUnit(String sourcePath, String objectPath, String copyPat
     If (assembler.StartsWith("windows")) {
         PeImage pe = PeImage();
         pe.Library = True;
-        pe.ExportName = This.LinkSymbol(objectPath);
+        pe.ExportName = LinkSymbol(objectPath);
         If (assembler == "windows-arm64") { pe.Machine = 43620; }
         List<Int> image = pe.Wrap(code);
         Files.WriteBytes(objectPath, image);

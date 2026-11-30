@@ -343,7 +343,9 @@ private:
             case Expr::Kind::Char: return {MakeType(Type::Kind::Char), "static_cast<int64_t>(" + std::to_string(expr.integer) + "LL)", ""};
             case Expr::Kind::Bool: return {MakeType(Type::Kind::Bool), expr.integer ? "true" : "false", ""};
             case Expr::Kind::Null: return {MakeType(Type::Kind::Invalid), "", ""};
-            case Expr::Kind::This: return {MakeType(Type::Kind::Object, klass_->name), "this", ""};
+            case Expr::Kind::This:
+                if (klass_ == nullptr) Die("This is outside a class near line " + std::to_string(expr.line));
+                return {MakeType(Type::Kind::Object, klass_->name), "this", ""};
             case Expr::Kind::Name: return WriteName(expr);
             case Expr::Kind::ListMake: {
                 Type type = Resolve(expr.typeSpelling);
