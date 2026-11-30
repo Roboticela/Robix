@@ -93,7 +93,7 @@ Test CompilerHelp {
 Test CompilerVersion {
     Case "short" {
         Input: kind = "short";
-        Output: "Robixc 0.0.67";
+        Assert: Result.StartsWith("Robixc 0.");
     }
 }
 

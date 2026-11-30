@@ -6,7 +6,6 @@ Explain {
 
 Import Robix.Core;
 
-
 Public Function Main() -> ExitCode
 Explain {
     Description: "Build the sequence and add it.";

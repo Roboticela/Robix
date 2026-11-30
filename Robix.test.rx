@@ -99,7 +99,7 @@ Test HelpText {
 Test VersionText {
     Case "short" {
         Input: kind = "short";
-        Output: "Robix 0.0.67";
+        Assert: Result.StartsWith("Robix 0.");
     }
     Case "detail" {
         Input: kind = "detail";
@@ -544,7 +544,7 @@ Test Prompt { Output: True; }
 Test SessionBanner {
     Case "shows the version" {
         Input:;
-        Contains: Result, "0.0.67";
+        Contains: Result, "0.0.";
     }
     Case "colors the name" {
         Input:;

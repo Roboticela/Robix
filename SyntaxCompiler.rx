@@ -133,7 +133,7 @@ Public Class SyntaxCompiler {
     Explain {
         Description: "Compile the compiler sources as one program.";
         Input: sources = "Source text of each project file", names = "File name for each source", compile = "True to lower RXIR";
-        Processing: "Parse every file, keep the declarations, and type-check one module. Package imports are not loaded.";
+        Processing: "Parse every file, merge declarations, load their package imports, and type-check one module.";
         Output: "The merged module and its RXIR when the strict check passes.";
     } {
         DiagnosticBag diagnostics = DiagnosticBag();
@@ -150,7 +150,9 @@ Public Class SyntaxCompiler {
             AstNode parsed = parser.Parse();
             If (parsed.Children != Null) {
                 For child In parsed.Children {
-                    If (child.Kind != AstKind.Import && child.Kind != AstKind.Package) {
+                    If (child.Kind == AstKind.Import) {
+                        module.Children.Add(child);
+                    } Else If (child.Kind != AstKind.Package) {
                         module.Children.Add(child);
                     }
                 }
@@ -158,6 +160,8 @@ Public Class SyntaxCompiler {
             index = index + 1;
         }
         This.MergePartial(module);
+        Var loaded = List<String>();
+        This.LoadImports(module, loaded, diagnostics);
         If (diagnostics.ErrorCount() == 0) {
             NameChecker checker = NameChecker(diagnostics, compile);
             checker.Check(module, "Robix.rxp");

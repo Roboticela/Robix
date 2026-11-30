@@ -210,8 +210,8 @@ Explain {
     Processing: "Print the toolchain version. Detail adds the host, the architecture, and the toolchain path.";
     Output: "The version text.";
 } {
-    If (kind == "detail") { Return "Robix 0.0.67\n" + HostSystem() + " " + HostArchitecture() + "\nToolchain " + ToolchainPath() + "\n"; }
-    Return "Robix 0.0.67";
+    If (kind == "detail") { Return "Robix 0.0.48\n" + HostSystem() + " " + HostArchitecture() + "\nToolchain " + ToolchainPath() + "\n"; }
+    Return "Robix 0.0.48";
 }
 
 Public Function SessionBanner() -> String

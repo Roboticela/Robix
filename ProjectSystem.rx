@@ -13,6 +13,7 @@ Private Extern Function ParallelRun(String script) -> String;
 Private Extern Function ToolPath(String name) -> String;
 Private Extern Function ParallelTool(String tool, String script) -> String;
 Private Extern Function UnicodeTerminal() -> Bool;
+Private Extern Function HostSystem() -> String;
 
 
 Public Class ProjectNode {
@@ -109,7 +110,7 @@ Public Class ProjectEngine {
             Return This.Report(ExitCode.Success, "");
         }
         If (command == "Version") {
-            Print("{accent}Robix{/} {muted}0.0.67{/}");
+            Print("{accent}Robix{/} {muted}0.0.48{/}");
             Return This.Report(ExitCode.Success, "");
         }
         String projectPath = This.FindProject();
@@ -149,7 +150,11 @@ Public Class ProjectEngine {
             Return This.Report(ExitCode.Success, "Project check passed.");
         }
         If (command == "Self") {
-            Bool built = This.SelfCompile(root);
+            String target = This.SelfTarget(args);
+            If (target == "") {
+                Return This.Report(ExitCode.InvalidArguments, "Self supports LinuxX64 and WindowsX64 targets.");
+            }
+            Bool built = This.SelfCompile(root, target);
             If (!built) {
                 This.PrintDiagnostics();
                 Return This.Report(ExitCode.ErrorExecution, "The compiler did not rebuild itself.");
@@ -228,7 +233,7 @@ Public Class ProjectEngine {
         Int cursor = 0;
         While (cursor < args.Count()) {
             String arg = args[cursor];
-            If (arg == "--Configuration" || arg == "--Filter" || arg == "--File" || arg == "--Function" || arg == "--Class") {
+            If (arg == "--Configuration" || arg == "--Filter" || arg == "--File" || arg == "--Function" || arg == "--Class" || arg == "--Target") {
                 cursor = cursor + 1;
             } Else If (!arg.StartsWith("--")) {
                 positionals.Add(arg);
@@ -251,7 +256,7 @@ Public Class ProjectEngine {
             If (!arg.StartsWith("--")) {
                 Return This.CommandWord(arg);
             }
-            If (arg == "--Configuration" || arg == "--Filter" || arg == "--File" || arg == "--Function" || arg == "--Class") {
+            If (arg == "--Configuration" || arg == "--Filter" || arg == "--File" || arg == "--Function" || arg == "--Class" || arg == "--Target") {
                 index = index + 1;
             }
             index = index + 1;
@@ -671,14 +676,44 @@ Public Class ProjectEngine {
         Return ok;
     }
 
-    Private Function SelfCompile(ProjectNode project) -> Bool {
+    Private Function SelfTarget(List<String> args) -> String {
+        String target = "";
+        Bool specified = False;
+        Int index = 0;
+        While (index < args.Count()) {
+            String arg = args[index];
+            If (arg == "--Target") {
+                specified = True;
+                If (index + 1 >= args.Count()) { Return ""; }
+                index = index + 1;
+                target = args[index];
+            } Else If (arg.StartsWith("--Target=")) {
+                specified = True;
+                target = arg.Substring(9);
+            }
+            index = index + 1;
+        }
+        String lower = target.ToLower();
+        If (lower == "") {
+            If (specified) { Return ""; }
+            If (HostSystem() == "Windows") { Return "windows-x64"; }
+            Return "linux-x64";
+        }
+        If (lower == "linuxx64" || lower == "linux-x64") { Return "linux-x64"; }
+        If (lower == "windowsx64" || lower == "windows-x64") { Return "windows-x64"; }
+        Return "";
+    }
+
+    Private Function SelfCompile(ProjectNode project, String target) -> Bool {
         Var files = List<String>();
         For relative In Directory.Files(This.ProjectDirectory) {
             If (This.IsCompilerSource(relative)) { files.Add(relative); }
         }
         Print("{muted}Self{/}  {accent}" + files.Count().ToString() + "{/} {muted}compiler sources{/}");
-        Bool interpreter = This.SelfImage(project, files, "Robixc.rx", "Build/Self/Robix.app");
-        Bool compiler = This.SelfImage(project, files, "Robix.rx", "Build/Self/Robixc.app");
+        String extension = ".app";
+        If (target == "windows-x64") { extension = ".exe"; }
+        Bool interpreter = This.SelfImage(project, files, "Robixc.rx", "Build/Self/Robix" + extension, target);
+        Bool compiler = This.SelfImage(project, files, "Robix.rx", "Build/Self/Robixc" + extension, target);
         Return interpreter && compiler;
     }
 
@@ -692,7 +727,7 @@ Public Class ProjectEngine {
         Return False;
     }
 
-    Private Function SelfImage(ProjectNode project, List<String> files, String skip, String output) -> Bool {
+    Private Function SelfImage(ProjectNode project, List<String> files, String skip, String output, String target) -> Bool {
         Var sources = List<String>();
         Var names = List<String>();
         For relative In files {
@@ -732,8 +767,14 @@ Public Class ProjectEngine {
             Return False;
         }
         RxAssembler assembler = RxAssembler();
-        assembler.Target = "linux-x64";
-        String rxasm = assembler.WithStart(assembler.Select(result.Rxir));
+        assembler.Target = target;
+        String selected = assembler.Select(result.Rxir);
+        String rxasm = selected;
+        If (target == "windows-x64") {
+            rxasm = assembler.WithWindows(selected);
+        } Else {
+            rxasm = assembler.WithStart(selected);
+        }
         Int skipAt = rxasm.IndexOf("\n; skip");
         If (skipAt < 0 && rxasm.StartsWith("; skip")) { skipAt = 0; }
         If (skipAt >= 0) {
@@ -760,8 +801,13 @@ Public Class ProjectEngine {
             Return False;
         }
         Directory.Create("Build/Self");
-        ElfImage elf = ElfImage();
-        Files.WriteBytes(output, elf.Wrap(code));
+        If (target == "windows-x64") {
+            PeImage pe = PeImage();
+            Files.WriteBytes(output, pe.Wrap(code));
+        } Else {
+            ElfImage elf = ElfImage();
+            Files.WriteBytes(output, elf.Wrap(code));
+        }
         Print("{success}Wrote{/}  {bold}" + output + "{/}");
         Return True;
     }
@@ -1097,7 +1143,7 @@ Public Class ProjectEngine {
                 String companionPath = full.Substring(0, full.Length() - 3) + ".test.rx";
                 If (Files.Exists(companionPath)) { companion = Files.ReadText(companionPath); }
             }
-            String key = source + "\n" + companion + "\n" + ImportBundle(source) + "\n" + This.SourceText + "\n0.0.67\n" + This.Configuration + "\n" + This.Filter + "\n" + This.TestTarget;
+            String key = source + "\n" + companion + "\n" + ImportBundle(source) + "\n" + This.SourceText + "\n0.0.48\n" + This.Configuration + "\n" + This.Filter + "\n" + This.TestTarget;
             String hash = This.Fingerprint(key);
             If (!This.NoCache && This.Cached(relative) == hash && hash != "") {
                 Print("{muted}Skipped{/}  {text}no relevant changes{/}");

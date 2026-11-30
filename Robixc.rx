@@ -51,7 +51,7 @@ Explain {
         Return FinishRun(ExitCode.Success, "Targets printed.");
     }
     If (kind == "Doctor") {
-        Print("{blue}Robixc{/}  {muted}0.0.67{/}");
+        Print("{blue}Robixc{/}  {muted}0.0.48{/}");
         Print("Assembler: linux-x64, windows-x64, linux-arm64, windows-arm64");
         Return FinishRun(ExitCode.Success, "Compiler diagnosis finished.");
     }
@@ -304,8 +304,8 @@ Explain {
     Processing: "Print the toolchain version. Detail names the default target.";
     Output: "The version text.";
 } {
-    If (kind == "detail") { Return "Robixc 0.0.67\nDefault target: " + HostTarget() + "\n"; }
-    Return "Robixc 0.0.67";
+    If (kind == "detail") { Return "Robixc 0.0.48\nDefault target: " + HostTarget() + "\n"; }
+    Return "Robixc 0.0.48";
 }
 
 Public Function TargetName(String name) -> String
@@ -1025,7 +1025,7 @@ Explain {
     If (projectPath != "" && Files.Exists(projectPath)) { projectText = Files.ReadText(projectPath); }
     String together = "single";
     If (parallel) { together = "parallel"; }
-    String current = OutputHash(source + "\n" + tests + "\n" + ImportBundle(source) + "\n" + projectText + "\n" + assembler + "\n" + mode + "\n" + profile + "\n" + together + "\n0.0.67\nlink");
+    String current = OutputHash(source + "\n" + tests + "\n" + ImportBundle(source) + "\n" + projectText + "\n" + assembler + "\n" + mode + "\n" + profile + "\n" + together + "\n0.0.48\nlink");
     String cache = CacheFile(outputPath);
     String saved = "";
     If (!noCache && Files.Exists(cache)) { saved = Files.ReadText(cache); }

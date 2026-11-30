@@ -28,6 +28,13 @@ Test SyntaxCompiler.CompileSource {
     }
 }
 
+Test SyntaxCompiler.CompileProgram {
+    Case "loads package imports for the merged module" {
+        Input: sources = ["Package Robotics.Sample;\nImport Robix.Core;\nFunction Value() -> Int {\n    Return ParseInteger(\"42\");\n}"], names = ["Sample.rx"], compile = False;
+        Assert: Result.Succeeded && Result.Errors == 0;
+    }
+}
+
 Test RequireFunctionTests {
     Case "missing companion is an error" {
         Input: fileName = "MissingCompanion.rx", module = AstNode(Kind: AstKind.Function, Name: "Main", Line: 3, Column: 1, Children: []), diagnostics = DiagnosticBag();

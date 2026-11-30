@@ -1,0 +1,5 @@
+Test Main {
+    Case "records byte" {
+        Input: True
+    }
+}

@@ -636,6 +636,7 @@ Public Class RxAssembler {
     Public Bool InFunction;
     Public Bool NeedPrint;
     Public Bool NeedString;
+    Public Bool NeedHostSystem;
     Public Bool NeedRuntime;
     Public Bool NeedKernel;
     Public Bool NeedHeap;
@@ -671,6 +672,7 @@ Public Class RxAssembler {
         String saved = This.Target;
         This.ClearAsm();
         This.Target = saved;
+        If (rxir.Contains("@HostSystem") && !rxir.Contains("function HostSystem(")) { This.NeedHostSystem = True; }
         If (This.Target.EndsWith("arm64")) { Return This.SelectArm(rxir); }
         Var lines = rxir.Split("\n");
         For line In lines {
@@ -837,7 +839,7 @@ Public Class RxAssembler {
         Output: "RXASM text including start.";
     } {
         If (rxasm.IndexOf("start:") >= 0) { Return rxasm; }
-        String head = ".arch x86_64\n.target windows\n.section text\n.global start\nstart:\n    xor rdi, rdi\n    xor rbx, rbx\n    call Main\n    mov rcx, rax\n    sub rsp, 8\n    call rx_ExitProcess\n";
+        String head = ".arch x86_64\n.target windows\n.section text\n.global start\nstart:\n    sub rsp, 40\n    xor rcx, rcx\n    xor rbx, rbx\n    call Main\n    mov rcx, rax\n    call rx_ExitProcess\n";
         Return head + rxasm;
     }
 
@@ -857,26 +859,28 @@ Public Class RxAssembler {
 
     Public Function WindowsZero() -> Int
     Explain {
-        Description: "Assemble a Windows program that returns zero.";
+        Description: "Assemble a Windows program with ABI-aligned startup and host metadata.";
         Input: none = "No input";
-        Processing: "The entry calls Main and then ExitProcess. It does not use exit_group.";
-        Output: "One when the exit import is encoded.";
+        Processing: "The entry reserves Windows shadow space, initializes the first argument register, identifies the host, then calls Main and ExitProcess.";
+        Output: "One when the host and exit import are encoded.";
     } {
         This.Target = "windows-x64";
-        String ir = "function Main() -> i64\nblock entry\n%0 = const i64 0\nret i64 %0\n";
+        String ir = "function Main() -> i64\nblock entry\n%0 = call i64 @HostSystem\n%1 = const i64 0\nret i64 %1\n";
         String asm = This.WithWindows(This.Select(ir));
         If (asm.IndexOf("call rx_ExitProcess") < 0) { Return -1; }
         If (asm.IndexOf("k32 rax, 0") < 0) { Return -2; }
         If (asm.IndexOf("mov rax, 231") >= 0) { Return -3; }
+        If (asm.IndexOf("sub rsp, 40") < 0 || asm.IndexOf("xor rcx, rcx") < 0) { Return -4; }
+        If (asm.IndexOf("HostSystem:") < 0 || asm.IndexOf("ascii \"Windows\"") < 0) { Return -5; }
         List<Int> bytes = This.Assemble(asm);
-        If (bytes.Count() == 0) { Return -4; }
+        If (bytes.Count() == 0) { Return -6; }
         Int index = 0;
         Int indirect = 0;
         While (index + 1 < bytes.Count()) {
             If (bytes[index] == 255 && bytes[index + 1] == 208) { indirect = 1; }
             index = index + 1;
         }
-        If (indirect == 0) { Return -5; }
+        If (indirect == 0) { Return -7; }
         Return 1;
     }
 
@@ -1143,6 +1147,7 @@ Public Class RxAssembler {
         This.InFunction = False;
         This.NeedPrint = False;
         This.NeedString = False;
+        This.NeedHostSystem = False;
         This.NeedRuntime = False;
         This.NeedKernel = False;
         This.NeedHeap = False;
@@ -2471,6 +2476,7 @@ Public Class RxAssembler {
         }
         If (This.NeedRuntime) { This.EmitRuntime(); }
         If (This.Target == "windows-x64") { This.EmitKernel(); }
+        If (This.NeedHostSystem) { This.EmitHostSystem(); }
         Int index = 0;
         While (index < This.DataNames.Count()) {
             This.AddAsm(This.DataNames[index] + ":");
@@ -2958,6 +2964,18 @@ Public Class RxAssembler {
         This.AddAsm("    callreg rax");
         This.AddAsm("    add rsp, 56");
         This.AddAsm("    ret");
+    }
+
+    Private Function EmitHostSystem() -> Void {
+        This.AddAsm("HostSystem:");
+        This.AddAsm("    lea rax, rx_host_name");
+        This.AddAsm("    ret");
+        This.AddAsm("rx_host_name:");
+        If (This.Target == "windows-x64") {
+            This.AddAsm("ascii \"Windows\"");
+        } Else {
+            This.AddAsm("ascii \"Linux\"");
+        }
     }
 
     Private Function CodeSize() -> Int {

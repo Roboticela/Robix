@@ -3,6 +3,8 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
+trap 'bash "$root/.github/scripts/stamp-version.sh" restore' EXIT
+bash "$root/.github/scripts/stamp-version.sh" apply
 tools="$root/dist/windows-tools"
 mkdir -p "$tools"
 
