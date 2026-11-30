@@ -1,4 +1,5 @@
 // Tests for SyntaxCompiler.rx.
+Import Robix.Syntax;
 
 Test LowerText {
     Case "blank" {
@@ -25,6 +26,10 @@ Test SyntaxCompiler.CompileSource {
     Case "compiles valid snippet" {
         Input: source = "Package Robotics.Sample;", fileName = "Sample.rx", compile = False;
         Assert: Result != Null;
+    }
+    Case "resolves declarations from sibling package units" {
+        Input: source = "Package Robix.Syntax;\nFunction MakeSampleNode() -> AstNode {\n    Return AstNode(Kind: AstKind.Name, Name: \"sample\");\n}", fileName = "SelfHostProbe.rx", compile = False;
+        Assert: Result.Succeeded && Result.Errors == 0;
     }
 }
 
@@ -79,7 +84,19 @@ Test CatalogPackage { Output: True; }
 Test BeforeMark { Output: True; }
 Test TrimLeft { Output: True; }
 Test TrimEdge { Output: True; }
-Test PackagePath { Output: True; }
+Test PackagePath {
+    Case "direct package source path" {
+        Input: packageName = "Robix.Core";
+        Assert: Result.EndsWith("Robix.Core/Core.rx");
+    }
+}
+
+Test PackagePaths {
+    Case "finds source units across a package" {
+        Input: packageName = "Robix.Syntax";
+        Assert: Result.Count() > 1;
+    }
+}
 
 Test SyntaxCompiler.AttachDiagnostics {
     Case "attaches diagnostics" {

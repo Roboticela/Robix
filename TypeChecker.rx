@@ -80,6 +80,7 @@ Public Class TypeChecker {
     Private List<String> memberVisibility;
     Private List<String> memberKinds;
     Private List<String> memberSignatures;
+    Private List<String> memberReturnTypes;
     Private List<String> typeKinds;
     Private List<String> operatorSymbols;
     Private List<String> operatorSignatures;
@@ -142,6 +143,7 @@ Public Class TypeChecker {
         This.memberVisibility = List<String>();
         This.memberKinds = List<String>();
         This.memberSignatures = List<String>();
+        This.memberReturnTypes = List<String>();
         This.typeKinds = List<String>();
         This.operatorSymbols = List<String>();
         This.operatorSignatures = List<String>();
@@ -173,6 +175,7 @@ Public Class TypeChecker {
         This.memberVisibility = List<String>();
         This.memberKinds = List<String>();
         This.memberSignatures = List<String>();
+        This.memberReturnTypes = List<String>();
         This.operatorSymbols = List<String>();
         This.operatorSignatures = List<String>();
         This.baseOwners = List<String>();
@@ -1030,6 +1033,9 @@ Public Class TypeChecker {
                     Return found;
                 }
             }
+            If (node.Left != Null && node.Left.Kind == AstKind.Name && This.TypeKindOf(node.Left.Name) == "Enum") {
+                Return node.Left.Name;
+            }
             If (node.Left != Null && node.Left.Kind == AstKind.Member && node.Left.Name == "Console" && node.Left.Left != Null && node.Left.Left.Name == "Runtime") {
                 If (node.Name == "Enabled") { Return "Bool"; }
                 If (node.Name == "Port") { Return "Int"; }
@@ -1184,6 +1190,12 @@ Public Class TypeChecker {
             Return symbolReturn;
         }
         If (node.Left != Null && node.Left.Kind == AstKind.Member) {
+            String methodOwner = receiverType;
+            If (node.Left.Left != Null && node.Left.Left.Kind == AstKind.Name && This.TypeKindOf(node.Left.Left.Name) != "") {
+                methodOwner = node.Left.Left.Name;
+            }
+            String methodReturn = This.MemberReturnType(methodOwner, node.Left.Name);
+            If (methodReturn != "") { Return methodReturn; }
             String owner = "";
             If (node.Left.Left != Null && (node.Left.Left.Kind == AstKind.Name || node.Left.Left.Kind == AstKind.Member)) {
                 owner = node.Left.Left.Name;
@@ -1257,10 +1269,11 @@ Public Class TypeChecker {
                 }
             }
             If (owner == "RoboString" || owner == "String") {
-                If (node.Left.Name == "FormatInt" || node.Left.Name == "Digit" || node.Left.Name == "From") {
+                If (node.Left.Name == "FormatInt" || node.Left.Name == "Digit" || node.Left.Name == "From" || node.Left.Name == "FromChars") {
                     Return "String";
                 }
             }
+            If (owner == "Char" && node.Left.Name == "From") { Return "Char"; }
             If (owner == "Files") {
                 If (node.Left.Name == "Name" || node.Left.Name == "Join" || node.Left.Name == "ReadText") {
                     Return "String";
@@ -1295,8 +1308,9 @@ Public Class TypeChecker {
             If (owner == "Hardware" && node.Left.Name == "ReadSensor") { Return "Int"; }
             If (node.Left.Name == "From" && This.IsNumeric(owner)) {
                 String fullName = owner;
-                If (node.Left.Left.Children.Count() > 0) {
-                    fullName = owner + "<" + node.Left.Left.Children[0].Name + ">";
+                AstNode? genericOwner = node.Left.Left;
+                If (genericOwner != Null && genericOwner.Children.Count() > 0) {
+                    fullName = owner + "<" + genericOwner.Children[0].Name + ">";
                 }
                 Return fullName;
             }
@@ -1399,11 +1413,14 @@ Public Class TypeChecker {
     }
 
     Private Function KnownValueMethod(String name) -> String {
-        If (name == "Type" || name == "Kind" || name == "ToString" || name == "ToHex" || name == "Join" || name == "Repeat" || name == "PadLeft" || name == "PadRight" || name == "GetChar") { Return "String"; }
+        If (name == "Type" || name == "Kind" || name == "ToString" || name == "ToHex" || name == "Join" || name == "Repeat" || name == "PadLeft" || name == "PadRight") { Return "String"; }
+        If (name == "GetChar") { Return "Char"; }
         If (name == "ToInt" || name == "Length" || name == "Count" || name == "Abs" || name == "Sign" || name == "IndexOf" || name == "LastIndexOf" || name == "Clamp") { Return "Int"; }
         If (name == "ToBool" || name == "IsNull" || name == "IsEmpty" || name == "IsEven" || name == "IsOdd" || name == "Not" || name == "Contains" || name == "StartsWith" || name == "EndsWith") { Return "Bool"; }
         If (name == "ToFloat") { Return "Float"; }
-        If (name == "Chars" || name == "ToList" || name == "Lines" || name == "Words" || name == "Keys" || name == "Values" || name == "Items" || name == "Entries" || name == "ToPairs" || name == "Sorted" || name == "Reversed" || name == "Unique" || name == "Flatten" || name == "Slice" || name == "Copy" || name == "Enumerate") { Return "List"; }
+        If (name == "Chars") { Return "List<Char>"; }
+        If (name == "Lines" || name == "Words") { Return "List<String>"; }
+        If (name == "ToList" || name == "Keys" || name == "Values" || name == "Items" || name == "Entries" || name == "ToPairs" || name == "Sorted" || name == "Reversed" || name == "Unique" || name == "Flatten" || name == "Slice" || name == "Copy" || name == "Enumerate") { Return "List"; }
         If (name == "ToMap") { Return "Map"; }
         If (name == "ToSet") { Return "Set"; }
         If (name == "First" || name == "Last" || name == "At" || name == "Get" || name == "Sum" || name == "Min" || name == "Max" || name == "Pop" || name == "Peek" || name == "Dequeue" || name == "Reduce") { Return "Any"; }
@@ -2484,8 +2501,13 @@ Public Class TypeChecker {
                     This.memberVisibility.Add(visibility);
                     This.memberKinds.Add(kind);
                     String signature = "";
-                    If (child.Kind == AstKind.Function) { signature = This.FunctionSignature(child); }
+                    String returnType = "";
+                    If (child.Kind == AstKind.Function) {
+                        signature = This.FunctionSignature(child);
+                        returnType = This.TypeText(child.Type);
+                    }
                     This.memberSignatures.Add(signature);
+                    This.memberReturnTypes.Add(returnType);
                 }
                 If (child.Kind == AstKind.Class) { This.CollectTypes(child); }
             }
@@ -2593,6 +2615,24 @@ Public Class TypeChecker {
         Int index = 0;
         While (index < This.memberOwners.Count() && index < This.memberNames.Count() && index < This.memberKinds.Count()) {
             If (This.memberOwners[index] == owner && This.memberNames[index] == name) { Return This.memberKinds[index]; }
+            index = index + 1;
+        }
+        Return "";
+    }
+
+    Private Function MemberReturnType(String owner, String name) -> String {
+        String head = This.AppliedOwner(owner);
+        Int index = 0;
+        While (index < This.memberOwners.Count() && index < This.memberNames.Count() && index < This.memberReturnTypes.Count()) {
+            If (This.memberOwners[index] == head && This.memberNames[index] == name) {
+                String result = This.memberReturnTypes[index];
+                String arguments = This.TypeArguments(owner);
+                String parameters = This.GenericParametersOf(head);
+                If (result != "" && arguments != "" && parameters != "") {
+                    Return This.SubstituteAlias(result, parameters, arguments);
+                }
+                Return result;
+            }
             index = index + 1;
         }
         Return "";
@@ -2865,7 +2905,7 @@ Public Class TypeChecker {
             }
         }
         If (growth && node.Kind == AstKind.Call && node.Left != Null && node.Left.Name == "Add") {
-            AstNode owner = node.Left.Left;
+            AstNode? owner = node.Left.Left;
             While (owner != Null && owner.Kind == AstKind.Member) { owner = owner.Left; }
             If (owner != Null && owner.Kind == AstKind.Name && owner.Name == "This") {
                 This.diagnostics.Warning("RX143", "This loop keeps every added object. Truncate the list back to the size from before the iteration. The automatic count keeps the list alive.", node.Line, node.Column);

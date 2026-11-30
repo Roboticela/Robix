@@ -145,6 +145,14 @@ Test InferCall {
         Input: node = AstNode(Kind: AstKind.Call, Left: AstNode(Kind: AstKind.Name, Name: "Map", Children: []), Parameters: []);
         Output: "Map<String, Any>";
     }
+    Case "character factory returns Char" {
+        Input: node = AstNode(Kind: AstKind.Call, Left: AstNode(Kind: AstKind.Member, Name: "From", Left: AstNode(Kind: AstKind.Name, Name: "Char")), Parameters: []);
+        Output: "Char";
+    }
+    Case "string factory from chars returns String" {
+        Input: node = AstNode(Kind: AstKind.Call, Left: AstNode(Kind: AstKind.Member, Name: "FromChars", Left: AstNode(Kind: AstKind.Name, Name: "String")), Parameters: []);
+        Output: "String";
+    }
 }
 
 Test RequireAssignable {
@@ -1001,6 +1009,14 @@ Test KnownValueMethod {
     Case "map put returns the inserted value" {
         Input: name = "Put";
         Output: "Any";
+    }
+    Case "text character access returns Char" {
+        Input: name = "GetChar";
+        Output: "Char";
+    }
+    Case "text lines are typed strings" {
+        Input: name = "Lines";
+        Output: "List<String>";
     }
 }
 Test IsKnownName {

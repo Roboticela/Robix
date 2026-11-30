@@ -2902,7 +2902,7 @@ Public Class RxProgram {
         Int hash = 0;
         Int index = 0;
         While (index < name.Length()) {
-            hash = hash * 33 + name.GetChar(index);
+            hash = hash * 33 + name.GetChar(index).ToInt();
             If (hash < 0) { hash = 0 - hash; }
             index = index + 1;
         }
@@ -2936,14 +2936,14 @@ Public Class RxProgram {
         Int index = 0;
         If (text.GetChar(0) == 39 || text.GetChar(0) == 34) { index = 1; }
         If (index < text.Length() && text.GetChar(index) == 92 && index + 1 < text.Length()) {
-            Int escaped = text.GetChar(index + 1);
+            Int escaped = text.GetChar(index + 1).ToInt();
             If (escaped == 110) { Return 10; }
             If (escaped == 116) { Return 9; }
             If (escaped == 114) { Return 13; }
             If (escaped == 48) { Return 0; }
             Return escaped;
         }
-        If (index < text.Length()) { Return text.GetChar(index); }
+        If (index < text.Length()) { Return text.GetChar(index).ToInt(); }
         Return 0;
     }
 

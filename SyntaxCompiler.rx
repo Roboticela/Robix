@@ -50,7 +50,12 @@ Public Class SyntaxCompiler {
         AstNode module = parser.Parse();
         This.RequireUses(source, diagnostics);
         Var loaded = List<String>();
+        String packageName = This.PackageName(source);
+        If (packageName != "") {
+            This.LoadPackage(module, packageName, loaded, diagnostics, fileName, source);
+        }
         This.LoadImports(module, loaded, diagnostics);
+        This.MergePartial(module);
         If (diagnostics.ErrorCount() == 0) {
             NameChecker names = NameChecker(diagnostics, compile || This.CheckNames);
             names.Check(module, fileName);
@@ -141,10 +146,12 @@ Public Class SyntaxCompiler {
         AstNode module = AstNode();
         module.Kind = AstKind.Module;
         module.Name = "Robix";
+        Var loaded = List<String>();
         Int index = 0;
         While (index < sources.Count()) {
             String source = sources[index];
             This.RequireUses(source, diagnostics);
+            This.AddLoaded(loaded, This.PackageName(source));
             Lexer lexer = Lexer(source, diagnostics);
             Parser parser = Parser(lexer.Tokenize(), diagnostics);
             AstNode parsed = parser.Parse();
@@ -160,8 +167,8 @@ Public Class SyntaxCompiler {
             index = index + 1;
         }
         This.MergePartial(module);
-        Var loaded = List<String>();
         This.LoadImports(module, loaded, diagnostics);
+        This.MergePartial(module);
         If (diagnostics.ErrorCount() == 0) {
             NameChecker checker = NameChecker(diagnostics, compile);
             checker.Check(module, "Robix.rxp");
@@ -309,32 +316,77 @@ Public Class SyntaxCompiler {
             }
         }
         For packageName In names {
-            This.LoadPackage(module, packageName, loaded, diagnostics);
+            This.LoadPackage(module, packageName, loaded, diagnostics, "", "");
         }
     }
 
-    Private Function LoadPackage(AstNode module, String packageName, List<String> loaded, DiagnosticBag diagnostics) -> Void {
+    Private Function LoadPackage(AstNode module, String packageName, List<String> loaded, DiagnosticBag diagnostics, String excludedPath, String excludedSource) -> Void {
         For seen In loaded {
             If (seen == packageName) { Return; }
         }
-        loaded.Add(packageName);
-        String path = This.PackagePath(packageName);
-        If (path == "" || !Files.Exists(path)) { Return; }
-        DiagnosticBag parsed = DiagnosticBag();
-        Lexer lexer = Lexer(Files.ReadText(path), parsed);
-        Parser parser = Parser(lexer.Tokenize(), parsed);
-        AstNode imported = parser.Parse();
-        If (parsed.ErrorCount() > 0) {
-            diagnostics.TypeError("RX170", "Package '" + packageName + "' has syntax errors.", This.ImportLine(module, packageName), This.ImportColumn(module, packageName), "a valid package", packageName, "Fix the package source.");
-            Return;
+        This.AddLoaded(loaded, packageName);
+        Var paths = This.PackagePaths(packageName);
+        AstNode imported = AstNode();
+        imported.Kind = AstKind.Module;
+        imported.Name = packageName;
+        For path In paths {
+            String source = Files.ReadText(path);
+            If (path == excludedPath || (excludedSource != "" && source == excludedSource)) { Continue; }
+            DiagnosticBag parsed = DiagnosticBag();
+            Lexer lexer = Lexer(source, parsed);
+            Parser parser = Parser(lexer.Tokenize(), parsed);
+            AstNode unit = parser.Parse();
+            If (parsed.ErrorCount() > 0) {
+                diagnostics.TypeError("RX170", "Package '" + packageName + "' has syntax errors.", This.ImportLine(module, packageName), This.ImportColumn(module, packageName), "a valid package", packageName, "Fix the package source.");
+                Continue;
+            }
+            If (unit.Children != Null) {
+                For child In unit.Children {
+                    If (child.Kind != AstKind.Package) { imported.Children.Add(child); }
+                }
+            }
         }
+        This.MergePartial(imported);
         This.LoadImports(imported, loaded, diagnostics);
+        This.MergePartial(imported);
         For child In imported.Children {
-            If (child.Kind != AstKind.Import) {
+            If (child.Kind != AstKind.Import && child.Kind != AstKind.Package) {
+                If (child.Kind == AstKind.Function && child.Name == "Main" && This.HasFunction(module, "Main")) { Continue; }
                 child.Modifiers.Add("Imported");
                 module.Children.Add(child);
             }
         }
+    }
+
+    Private Function PackagePaths(String packageName) -> List<String> {
+        Var paths = List<String>();
+        String path = This.PackagePath(packageName);
+        If (path != "") {
+            paths.Add(path);
+            Return paths;
+        }
+        For relative In Directory.Files(".") {
+            If (!relative.EndsWith(".rx") || relative.EndsWith(".test.rx") || relative.EndsWith(".tests.rx")) { Continue; }
+            If (relative.StartsWith("Build/") || relative.StartsWith("dist/") || relative.StartsWith(".git/")) { Continue; }
+            String source = Files.ReadText(relative);
+            If (This.PackageName(source) == packageName) { paths.Add(relative); }
+        }
+        Return paths;
+    }
+
+    Private Function AddLoaded(List<String> loaded, String packageName) -> Void {
+        If (packageName == "") { Return; }
+        For seen In loaded {
+            If (seen == packageName) { Return; }
+        }
+        loaded.Add(packageName);
+    }
+
+    Private Function HasFunction(AstNode module, String name) -> Bool {
+        For child In module.Children {
+            If (child.Kind == AstKind.Function && child.Name == name) { Return True; }
+        }
+        Return False;
     }
 
     Private Function ImportLine(AstNode module, String packageName) -> Int {
