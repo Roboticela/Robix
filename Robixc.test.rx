@@ -447,6 +447,22 @@ Test ImportList {
     }
 }
 
+Test LinkLibraries {
+    Case "core" {
+        Input: source = "Import Robix.Core;\n";
+        Output: "Robix.Core.dll\n";
+    }
+}
+
+Test LinkSymbol {
+    Case "package dll" {
+        Input: path = "Build/Robix.Core/WindowsX64/Robix.Core.dll";
+        Output: "Robix.Core";
+    }
+}
+
+Test LinkStub { Output: True; }
+
 Test CompanionText {
     Case "empty path" {
         Input: sourcePath = "";

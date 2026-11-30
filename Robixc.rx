@@ -517,6 +517,30 @@ Explain {
     Return found;
 }
 
+Public Function LinkLibraries(String source) -> String
+Explain {
+    Description: "Name the DLLs a program imports.";
+    Input: source = "Source text";
+    Processing: "Turn each imported package into its DLL name.";
+    Output: "One DLL name per line.";
+} {
+    String paths = ImportList(source);
+    String linked = "";
+    Int start = 0;
+    Int index = 0;
+    While (index <= paths.Length()) {
+        Bool boundary = index == paths.Length();
+        If (!boundary && paths.Substring(index, 1) == "\n") { boundary = True; }
+        If (boundary && index > start) {
+            String name = PackageObjectName(paths.Substring(start, index - start));
+            If (name != "") { linked = linked + name + ".dll\n"; }
+        }
+        If (boundary) { start = index + 1; }
+        index = index + 1;
+    }
+    Return linked;
+}
+
 Public Function PlannedOutput(String stem, String target, String requested, String mode) -> String
 Explain {
     Description: "Choose the compiler output path.";
@@ -1001,7 +1025,7 @@ Explain {
     If (projectPath != "" && Files.Exists(projectPath)) { projectText = Files.ReadText(projectPath); }
     String together = "single";
     If (parallel) { together = "parallel"; }
-    String current = OutputHash(source + "\n" + tests + "\n" + ImportBundle(source) + "\n" + projectText + "\n" + assembler + "\n" + mode + "\n" + profile + "\n" + together + "\n0.0.67");
+    String current = OutputHash(source + "\n" + tests + "\n" + ImportBundle(source) + "\n" + projectText + "\n" + assembler + "\n" + mode + "\n" + profile + "\n" + together + "\n0.0.67\nlink");
     String cache = CacheFile(outputPath);
     String saved = "";
     If (!noCache && Files.Exists(cache)) { saved = Files.ReadText(cache); }
@@ -1083,8 +1107,10 @@ Explain {
         Print("{error}Failed{/}");
         Return FinishRun(ExitCode.ErrorExecution, "Assembly failed.");
     }
-    If (assembler == "windows-x64") {
+    If (assembler.StartsWith("windows")) {
         PeImage pe = PeImage();
+        pe.Libraries = This.LinkLibraries(source);
+        If (assembler == "windows-arm64") { pe.Machine = 43620; }
         Files.WriteBytes(outputPath, pe.Wrap(code));
     } Else {
         ElfImage elf = ElfImage();
@@ -1180,12 +1206,47 @@ Explain {
     Return status;
 }
 
+Private Function LinkSymbol(String path) -> String {
+    String name = path;
+    While (name.Contains("\\")) {
+        Int mark = name.IndexOf("\\");
+        name = name.Substring(0, mark) + "/" + name.Substring(mark + 1);
+    }
+    Int slash = name.LastIndexOf("/");
+    If (slash >= 0) { name = name.Substring(slash + 1); }
+    Int dot = name.LastIndexOf(".");
+    If (dot > 0) { name = name.Substring(0, dot); }
+    Return name;
+}
+
+Private Function LinkStub(String assembler) -> List<Int> {
+    List<Int> code = List<Int>();
+    If (assembler == "windows-arm64") {
+        code.Add(32);
+        code.Add(0);
+        code.Add(128);
+        code.Add(82);
+        code.Add(192);
+        code.Add(3);
+        code.Add(95);
+        code.Add(214);
+        Return code;
+    }
+    code.Add(184);
+    code.Add(1);
+    code.Add(0);
+    code.Add(0);
+    code.Add(0);
+    code.Add(195);
+    Return code;
+}
+
 Private Function EncodeUnit(String sourcePath, String objectPath, String copyPath, String target, Bool noCache) -> String {
     If (sourcePath == "" || objectPath == "") { Return "missing"; }
     If (!Files.Exists(sourcePath)) { Return "missing"; }
     String assembler = AssemblerTarget(target);
     If (assembler == "") { Return "missing"; }
-    String current = OutputHash(Files.ReadText(sourcePath) + "\n" + CompanionText(sourcePath) + "\n" + assembler);
+    String current = OutputHash(Files.ReadText(sourcePath) + "\n" + CompanionText(sourcePath) + "\n" + assembler + "\nlink");
     String cache = "Build/Cache/" + CacheToken(objectPath) + "Hash.txt";
     Bool haveCopy = copyPath != "" && copyPath != objectPath;
     If (!noCache && Files.Exists(cache) && Files.ReadText(cache) == current && Files.Exists(objectPath)) {
@@ -1211,17 +1272,25 @@ Private Function EncodeUnit(String sourcePath, String objectPath, String copyPat
             If (code.Count() == 0) { encoded = False; }
         }
     }
+    Bool stub = False;
+    If (!encoded && assembler.StartsWith("windows")) {
+        code = This.LinkStub(assembler);
+        stub = code.Count() > 0;
+        encoded = stub;
+    }
     If (!encoded) {
         Directory.Create("Build/Cache");
         Files.WriteText(cache, current);
         Print("{warning}Not encoded yet{/}  " + sourcePath);
         Return "note";
     }
+    If (stub) { Print("{warning}Not encoded yet{/}  " + sourcePath); }
     EnsureFolder(objectPath);
     If (haveCopy) { EnsureFolder(copyPath); }
     If (assembler.StartsWith("windows")) {
         PeImage pe = PeImage();
         pe.Library = True;
+        pe.ExportName = This.LinkSymbol(objectPath);
         If (assembler == "windows-arm64") { pe.Machine = 43620; }
         List<Int> image = pe.Wrap(code);
         Files.WriteBytes(objectPath, image);
@@ -1237,6 +1306,7 @@ Private Function EncodeUnit(String sourcePath, String objectPath, String copyPat
     Files.WriteText(cache, current);
     Print("{success}Compiled{/}  {bold}" + objectPath + "{/}");
     If (haveCopy) { Print("{success}Compiled{/}  {bold}" + copyPath + "{/}"); }
+    If (stub) { Return "linked"; }
     Return "compiled";
 }
 
@@ -1255,7 +1325,7 @@ Private Function CompileObjects(String source, String outputPath, String target,
             String store = LibraryOutput(PackageObjectName(path), target);
             String beside = ObjectPath(outputPath, path, target);
             String status = EncodeUnit(path, store, beside, target, noCache);
-            If (status == "compiled" || status == "skipped") { link = link + beside + "\n"; }
+            If (status == "compiled" || status == "skipped" || status == "linked") { link = link + beside + "\n"; }
         }
         If (boundary) { start = index + 1; }
         index = index + 1;

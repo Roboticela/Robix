@@ -72,6 +72,20 @@ Test SampleImport {
     }
 }
 
+Test SampleLink {
+    Case "package dll" {
+        Input:;
+        Assert: Result == 1;
+    }
+}
+
+Test SampleExport {
+    Case "package export" {
+        Input:;
+        Assert: Result == 1;
+    }
+}
+
 Test SampleCode {
     Case "ret" {
         Input:;
@@ -79,6 +93,9 @@ Test SampleCode {
     }
 }
 
+Test LibraryCount { Output: True; }
+Test LibraryLine { Output: True; }
+Test SymbolOf { Output: True; }
 Test Imports { Output: True; }
 Test Align { Output: True; }
 Test FindText { Output: True; }

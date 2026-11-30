@@ -1,7 +1,7 @@
-// PE32+ container for a Windows x86-64 program. The only import is kernel32.
+// PE32+ container for a Windows program. kernel32 is always imported. Libraries names more DLLs.
 Package Robix.Syntax
 Explain {
-    Description: "PE32+ container for a Windows x86-64 program. The only import is kernel32."
+    Description: "PE32+ container for a Windows program. kernel32 is always imported. Libraries names more DLLs."
 };
 
 Import Robix.Core;
@@ -10,6 +10,9 @@ Import Robix.Core;
 Public Class PeImage {
     Public Int Machine;
     Public Bool Library;
+    Public String Libraries;
+    Public String ExportName;
+    Public Int ExportOffset;
     Public Function ImportRva(Int codeSize) -> Int
     Explain {
         Description: "Return the virtual address of the import address table.";
@@ -28,7 +31,7 @@ Public Class PeImage {
     Explain {
         Description: "Wrap code bytes in a console PE32+.";
         Input: code = "Machine-code bytes, entered at the first byte";
-        Processing: "Write headers, a code section at virtual address 4096, and a kernel32 import section.";
+        Processing: "Write headers, a code section at virtual address 4096, a kernel32 import, and one import for each named library.";
         Output: "The PE bytes.";
     } {
         List<Int> text = List<Int>();
@@ -113,9 +116,13 @@ Public Class PeImage {
         This.AppendU32(image, 0);
         This.AppendU32(image, 0);
         This.AppendU32(image, 16);
-        This.AppendZeros(image, 8);
+        If (This.ExportOffset > 0) {
+            This.AppendU32(image, importAt + This.ExportOffset);
+            This.AppendU32(image, 40);
+        }
+        If (This.ExportOffset == 0) { This.AppendZeros(image, 8); }
         This.AppendU32(image, importAt + 128);
-        This.AppendU32(image, 40);
+        This.AppendU32(image, 20 * (This.LibraryCount() + 2));
         This.AppendZeros(image, 112);
         This.AppendName(image, ".text");
         This.AppendU32(image, codeSize);
@@ -279,6 +286,50 @@ Public Class PeImage {
         Return 1;
     }
 
+    Public Function SampleLink() -> Int
+    Explain {
+        Description: "Link one package DLL beside kernel32.";
+        Input: none = "No input";
+        Processing: "The second import descriptor names Robix.Core.dll. The kernel32 descriptor still names kernel32.dll.";
+        Output: "One when both descriptors point at their DLL names.";
+    } {
+        This.Libraries = "Robix.Core.dll";
+        List<Int> code = List<Int>();
+        code.Add(195);
+        List<Int> image = This.Wrap(code);
+        This.Libraries = "";
+        If (image.Count() < 1168) { Return 0; }
+        Int kernelRva = image[1164] + image[1165] * 256 + image[1166] * 65536 + image[1167] * 16777216;
+        If (This.FindText(image, "kernel32.dll") != 1024 + (kernelRva - 8192)) { Return 0; }
+        Int linkedAt = 1024 + 160;
+        If (image.Count() < linkedAt + 4) { Return 0; }
+        Int linkedRva = image[linkedAt] + image[linkedAt + 1] * 256 + image[linkedAt + 2] * 65536 + image[linkedAt + 3] * 16777216;
+        If (This.FindText(image, "Robix.Core.dll") != 1024 + (linkedRva - 8192)) { Return 0; }
+        Return 1;
+    }
+
+    Public Function SampleExport() -> Int
+    Explain {
+        Description: "Export the package name from a library image.";
+        Input: none = "No input";
+        Processing: "The export directory points at Robix.Core and the function address is the first code byte.";
+        Output: "One when the export directory and the name are present.";
+    } {
+        This.Library = True;
+        This.ExportName = "Robix.Core";
+        List<Int> code = List<Int>();
+        code.Add(195);
+        List<Int> image = This.Wrap(code);
+        This.Library = False;
+        This.ExportName = "";
+        If (image.Count() < 272) { Return 0; }
+        Int exportRva = image[264] + image[265] * 256 + image[266] * 65536 + image[267] * 16777216;
+        If (exportRva == 0) { Return 0; }
+        If (This.FindText(image, "Robix.Core") < 0) { Return 0; }
+        If (image[150] + image[151] * 256 != 8226) { Return 0; }
+        Return 1;
+    }
+
     Public Function SampleCode() -> Int
     Explain {
         Description: "Read the first code byte of the sample PE.";
@@ -293,9 +344,53 @@ Public Class PeImage {
         Return image[512];
     }
 
+    Private Function LibraryCount() -> Int {
+        String text = This.Libraries;
+        If (text == "") { Return 0; }
+        Int count = 0;
+        Int start = 0;
+        Int index = 0;
+        While (index <= text.Length()) {
+            Bool boundary = index == text.Length();
+            If (!boundary && text.Substring(index, 1) == "\n") { boundary = True; }
+            If (boundary && index > start) { count = count + 1; }
+            If (boundary) { start = index + 1; }
+            index = index + 1;
+        }
+        Return count;
+    }
+
+    Private Function LibraryLine(Int wanted) -> String {
+        String text = This.Libraries;
+        If (text == "") { Return ""; }
+        Int seen = 0;
+        Int start = 0;
+        Int index = 0;
+        While (index <= text.Length()) {
+            Bool boundary = index == text.Length();
+            If (!boundary && text.Substring(index, 1) == "\n") { boundary = True; }
+            If (boundary && index > start) {
+                If (seen == wanted) { Return text.Substring(start, index - start); }
+                seen = seen + 1;
+            }
+            If (boundary) { start = index + 1; }
+            index = index + 1;
+        }
+        Return "";
+    }
+
+    Private Function SymbolOf(String library) -> String {
+        String name = library;
+        String lower = name.ToLower();
+        If (lower.EndsWith(".dll")) { name = name.Substring(0, name.Length() - 4); }
+        Return name;
+    }
+
     Private Function Imports(Int importAt) -> List<Int> {
+        This.ExportOffset = 0;
+        Int extra = This.LibraryCount();
+        Int namesAt = 128 + 20 * (extra + 2);
         List<Int> names = List<Int>();
-        Int namesAt = 168;
         Int exitOffset = namesAt;
         This.AppendHint(names, "ExitProcess");
         Int standardOffset = namesAt + names.Count();
@@ -312,6 +407,20 @@ Public Class PeImage {
         This.AppendHint(names, "GetProcAddress");
         Int libraryOffset = namesAt + names.Count();
         This.AppendText(names, "kernel32.dll");
+        List<Int> symbolAt = List<Int>();
+        List<Int> dllAt = List<Int>();
+        Int item = 0;
+        While (item < extra) {
+            String library = This.LibraryLine(item);
+            symbolAt.Add(namesAt + names.Count());
+            This.AppendHint(names, This.SymbolOf(library));
+            dllAt.Add(namesAt + names.Count());
+            This.AppendText(names, library);
+            item = item + 1;
+        }
+        Int skew = (namesAt + names.Count()) % 8;
+        If (skew != 0) { This.AppendZeros(names, 8 - skew); }
+        Int thunkAt = namesAt + names.Count();
         List<Int> data = List<Int>();
         This.AppendU32(data, importAt + exitOffset);
         This.AppendU32(data, 0);
@@ -350,11 +459,59 @@ Public Class PeImage {
         This.AppendU32(data, 0);
         This.AppendU32(data, importAt + libraryOffset);
         This.AppendU32(data, importAt);
+        item = 0;
+        While (item < extra) {
+            Int iat = thunkAt + item * 16;
+            Int ilt = thunkAt + extra * 16 + item * 16;
+            This.AppendU32(data, importAt + ilt);
+            This.AppendU32(data, 0);
+            This.AppendU32(data, 0);
+            This.AppendU32(data, importAt + dllAt[item]);
+            This.AppendU32(data, importAt + iat);
+            item = item + 1;
+        }
         This.AppendZeros(data, 20);
         Int index = 0;
         While (index < names.Count()) {
             This.AppendByte(data, names[index]);
             index = index + 1;
+        }
+        item = 0;
+        While (item < extra) {
+            This.AppendU32(data, importAt + symbolAt[item]);
+            This.AppendU32(data, 0);
+            item = item + 1;
+        }
+        item = 0;
+        While (item < extra) {
+            This.AppendU32(data, importAt + symbolAt[item]);
+            This.AppendU32(data, 0);
+            item = item + 1;
+        }
+        If (This.ExportName != "") {
+            Int exportAt = data.Count();
+            This.ExportOffset = exportAt;
+            String dllName = This.ExportName + ".dll";
+            Int nameRva = exportAt + 40;
+            Int funcRva = nameRva + dllName.Length() + 1;
+            Int addressRva = funcRva + This.ExportName.Length() + 1;
+            Int namesRva = addressRva + 4;
+            Int ordinalRva = namesRva + 4;
+            This.AppendU32(data, 0);
+            This.AppendU32(data, 0);
+            This.AppendU32(data, 0);
+            This.AppendU32(data, importAt + nameRva);
+            This.AppendU32(data, 1);
+            This.AppendU32(data, 1);
+            This.AppendU32(data, 1);
+            This.AppendU32(data, importAt + addressRva);
+            This.AppendU32(data, importAt + namesRva);
+            This.AppendU32(data, importAt + ordinalRva);
+            This.AppendText(data, dllName);
+            This.AppendText(data, This.ExportName);
+            This.AppendU32(data, 4096);
+            This.AppendU32(data, importAt + funcRva);
+            This.AppendU16(data, 0);
         }
         Return data;
     }

@@ -118,7 +118,12 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `PeImage.SampleEntry` — `Public Function SampleEntry() -> Int`
 - [ ] `PeImage.SampleSubsystem` — `Public Function SampleSubsystem() -> Int`
 - [ ] `PeImage.SampleImport` — `Public Function SampleImport() -> Int`
+- [ ] `PeImage.SampleLink` — `Public Function SampleLink() -> Int`
+- [ ] `PeImage.SampleExport` — `Public Function SampleExport() -> Int`
 - [ ] `PeImage.SampleCode` — `Public Function SampleCode() -> Int`
+- [ ] `PeImage.LibraryCount` — `Private Function LibraryCount() -> Int`
+- [ ] `PeImage.LibraryLine` — `Private Function LibraryLine(Int wanted) -> String`
+- [ ] `PeImage.SymbolOf` — `Private Function SymbolOf(String library) -> String`
 - [ ] `PeImage.Imports` — `Private Function Imports(Int importAt) -> List<Int>`
 - [ ] `PeImage.Low32` — `Private Function Low32(Int value) -> Int`
 - [ ] `PeImage.Align` — `Private Function Align(Int value, Int boundary) -> Int`
@@ -1092,6 +1097,7 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `Robixc.LibraryOutput` — `Public Function LibraryOutput(String packageName, String target) -> String`
 - [ ] `Robixc.LibraryName` — `Public Function LibraryName(List<String> args) -> String`
 - [ ] `Robixc.ImportList` — `Public Function ImportList(String source) -> String`
+- [ ] `Robixc.LinkLibraries` — `Public Function LinkLibraries(String source) -> String`
 - [ ] `Robixc.PlannedOutput` — `Public Function PlannedOutput(String stem, String target, String requested, String mode) -> String`
 - [ ] `Robixc.CacheStatus` — `Public Function CacheStatus(String saved, String current, Bool present) -> String`
 - [ ] `Robixc.OutputHash` — `Public Function OutputHash(String text) -> String`
@@ -1116,6 +1122,8 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `Robixc.TrackTests` — `Private Function TrackTests(String sourcePath, Bool skipTests, Bool noCache) -> Bool`
 - [ ] `Robixc.TrackImportTests` — `Private Function TrackImportTests(String source, Bool skipTests, Bool noCache) -> Bool`
 - [ ] `Robixc.CompileLibrary` — `Public Function CompileLibrary(String name, String target, Bool noCache) -> String`
+- [ ] `Robixc.LinkSymbol` — `Private Function LinkSymbol(String path) -> String`
+- [ ] `Robixc.LinkStub` — `Private Function LinkStub(String assembler) -> List<Int>`
 - [ ] `Robixc.EncodeUnit` — `Private Function EncodeUnit(String sourcePath, String objectPath, String copyPath, String target, Bool noCache) -> String`
 - [ ] `Robixc.CompileObjects` — `Private Function CompileObjects(String source, String outputPath, String target, Bool noCache) -> Bool`
 - [ ] `Robixc.CacheFile` — `Public Function CacheFile(String outputPath) -> String`
@@ -1503,4 +1511,4 @@ A box is checked only when the section exists: one-sentence meaning, the signatu
 - [ ] `TypeChecker.SignatureOf` — `Private Function SignatureOf(String owner, String name) -> String`
 - [ ] `TypeChecker.CheckImplementations` — `Private Function CheckImplementations(AstNode node) -> Void`
 
-Total source declarations outside Packages: 1370
+Total source declarations outside Packages: 1378
