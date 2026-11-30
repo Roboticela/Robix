@@ -811,7 +811,7 @@ Public Class TypeChecker {
         }
         If (node.Left != Null && node.Left.Kind == AstKind.Name) {
             Symbol? symbol = This.Find(node.Left.Name);
-            If (symbol == Null && This.IsCamel(node.Left.Name)) {
+            If (symbol == Null && !This.IsKnownName(node.Left.Name)) {
                 This.Undefined(node.Left);
             } Else If (symbol != Null) {
                 If (!symbol.Mutable || symbol.IsConst) {
@@ -907,7 +907,7 @@ Public Class TypeChecker {
         If (node.Kind == AstKind.Name) {
             Symbol? symbol = This.Find(node.Name);
             If (symbol == Null) {
-                If (This.IsCamel(node.Name)) {
+                If (!This.IsKnownName(node.Name)) {
                     This.Undefined(node);
                 }
                 Return "Unknown";
@@ -1055,6 +1055,11 @@ Public Class TypeChecker {
             If (fieldType != "") { Return fieldType; }
             If (node.Name == "Token") { Return "CancellationToken"; }
             If (node.Name == "Message") { Return "String"; }
+            String knownMember = This.KnownValueMethod(node.Name);
+            If (knownMember != "") { Return knownMember; }
+            If (left != "" && left != "Unknown" && This.IsSimpleValue(left)) {
+                This.diagnostics.TypeError("RX102", "'" + node.Name + "' is not defined.", node.Line, node.Column, "a defined member", node.Name, "Define it before using it.");
+            }
             Return "Unknown";
         }
         If (node.Kind == AstKind.Index) {
@@ -1129,9 +1134,6 @@ Public Class TypeChecker {
                         }
                     }
                 }
-            }
-            If (symbol == Null && This.IsCamel(name)) {
-                This.Undefined(node.Left);
             }
         } Else If (node.Left != Null && node.Left.Kind == AstKind.Member && node.Left.Left != Null && node.Left.Left.Kind == AstKind.Name) {
             String packageName = This.ImportPackage(node.Left.Left.Name);
@@ -1242,7 +1244,6 @@ Public Class TypeChecker {
                 If (node.Left.Name == "Add" || node.Left.Name == "Negate") {
                     Return This.CallArgumentType(node);
                 }
-                Return "Unknown";
             }
             If (owner == "Math") {
                 If (node.Left.Name == "Min" || node.Left.Name == "Max" || node.Left.Name == "Abs" || node.Left.Name == "Clamp" || node.Left.Name == "Gcd" || node.Left.Name == "IntegerSquareRoot") {
@@ -1250,7 +1251,7 @@ Public Class TypeChecker {
                 }
             }
             If (owner == "RoboString" || owner == "String") {
-                If (node.Left.Name == "FormatInt" || node.Left.Name == "Digit") {
+                If (node.Left.Name == "FormatInt" || node.Left.Name == "Digit" || node.Left.Name == "From") {
                     Return "String";
                 }
             }
@@ -1359,7 +1360,49 @@ Public Class TypeChecker {
         If (This.IsTypeName(name)) {
             Return name;
         }
+        If (node.Left != Null && node.Left.Kind == AstKind.Member) {
+            String knownCall = This.KnownValueMethod(node.Left.Name);
+            If (knownCall != "") { Return knownCall; }
+            If (This.FunctionNodeOf(node.Left.Name) != Null) { Return "Unknown"; }
+            String ownerName = "";
+            If (node.Left.Left != Null && node.Left.Left.Kind == AstKind.Name) { ownerName = node.Left.Left.Name; }
+            Bool receiverMissing = (receiverType == "" || receiverType == "Unknown") && ownerName != "" && !This.IsKnownName(ownerName);
+            If (!receiverMissing) {
+                This.diagnostics.TypeError("RX102", "'" + node.Left.Name + "' is not defined.", node.Line, node.Column, "a defined function or member", node.Left.Name, "Define it before calling it.");
+            }
+            Return "Unknown";
+        }
+        If (name != "" && !This.IsKnownName(name) && This.FunctionNodeOf(name) == Null) {
+            This.diagnostics.TypeError("RX102", "'" + name + "' is not defined.", node.Line, node.Column, "a defined function, class, or variable", name, "Define it before calling it.");
+        }
         Return "Unknown";
+    }
+
+    Private Function KnownValueMethod(String name) -> String {
+        If (name == "Type" || name == "Kind" || name == "ToString" || name == "ToHex" || name == "Join" || name == "Repeat" || name == "PadLeft" || name == "PadRight" || name == "GetChar") { Return "String"; }
+        If (name == "ToInt" || name == "Length" || name == "Count" || name == "Abs" || name == "Sign" || name == "IndexOf" || name == "LastIndexOf" || name == "Clamp") { Return "Int"; }
+        If (name == "ToBool" || name == "IsNull" || name == "IsEmpty" || name == "IsEven" || name == "IsOdd" || name == "Not" || name == "Contains" || name == "StartsWith" || name == "EndsWith") { Return "Bool"; }
+        If (name == "ToFloat") { Return "Float"; }
+        If (name == "Chars" || name == "ToList" || name == "Lines" || name == "Words" || name == "Keys" || name == "Values" || name == "Items" || name == "Entries" || name == "ToPairs" || name == "Sorted" || name == "Reversed" || name == "Unique" || name == "Flatten" || name == "Slice" || name == "Copy" || name == "Enumerate") { Return "List"; }
+        If (name == "ToMap") { Return "Map"; }
+        If (name == "ToSet") { Return "Set"; }
+        If (name == "First" || name == "Last" || name == "At" || name == "Get" || name == "Sum" || name == "Min" || name == "Max" || name == "Pop" || name == "Peek" || name == "Dequeue" || name == "Reduce") { Return "Any"; }
+        If (name == "Enqueue" || name == "Push" || name == "Add" || name == "Truncate" || name == "Sort" || name == "Clear" || name == "Insert" || name == "RemoveAt" || name == "Reverse") { Return "Void"; }
+        If (name == "Map" || name == "Filter") { Return "List"; }
+        Return "";
+    }
+
+    Private Function IsSimpleValue(String typeName) -> Bool {
+        If (typeName == "String" || typeName == "Int" || typeName == "Bool" || typeName == "Float" || typeName == "Char" || typeName == "Byte" || typeName == "Map" || typeName == "Set") { Return True; }
+        If (typeName.StartsWith("List") || typeName.StartsWith("Array")) { Return True; }
+        Return False;
+    }
+
+    Private Function IsKnownName(String name) -> Bool {
+        If (name.Length() == 0) { Return True; }
+        If (This.IsTypeName(name) || This.IsDeclaredType(name) || This.IsNumeric(name)) { Return True; }
+        String libraries = " Math Files Directory Paths Date Time Net Json Log Process Environment Crypto Testing Diagnostics Library Collection Concurrency Hardware Memory Volatile Operators Reflect Task Promise Timer Scheduler Function Network Pointer Decimal RoboString Runtime Console Base ExitCode LegacyApi Core Print Assert AssertTrue AssertFalse AssertEqual AssertNear Input Some None Success Failure Error Tuple Ref Map Queue Stack Atomic AsyncLock CancellationSource RoboException TimeoutError ClockMillis HostSystem HostArchitecture StripNumericSuffix ";
+        Return libraries.Contains(" " + name + " ");
     }
 
     Private Function RequireAssignable(AstNode node, String expected, String actual) -> Void {
@@ -1444,7 +1487,7 @@ Public Class TypeChecker {
         If (!This.strict) {
             Return;
         }
-        This.diagnostics.TypeError("RX102", "'" + node.Name + "' is not declared.", node.Line, node.Column, "a declared name", node.Name, "Declare the variable before using it.");
+        This.diagnostics.TypeError("RX102", "'" + node.Name + "' is not defined.", node.Line, node.Column, "a defined variable, function, class, or keyword", node.Name, "Define it before using it.");
     }
 
     Private Function MemberPath(AstNode? node) -> String {

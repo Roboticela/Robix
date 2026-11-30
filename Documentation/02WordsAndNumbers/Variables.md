@@ -60,6 +60,14 @@ Bool enabled = True;
 | `<CONSTANT_NAME>` | An UPPER_SNAKE_CASE constant name |
 | `=` | Initializes or changes a value |
 
+## Key differences
+
+| Declaration | Value can change? | Type can change? |
+| --- | --- | --- |
+| `Var` | Yes | Yes |
+| `Let` | Yes | No |
+| `Const` | No | No |
+
 ## The common value types
 
 ### `Int`
@@ -236,6 +244,7 @@ Public Function Main() -> ExitCode {
     currentValue = "now text";
     Print(currentValue);
 
+    fixedNumber = 20;
     Print(fixedNumber);
     Print(welcomeText);
     Print(MAX_ATTEMPTS);
@@ -252,7 +261,7 @@ Running the program prints:
 ```text
 42
 now text
-10
+20
 Hello
 3
 ```
@@ -267,7 +276,7 @@ Exit 0  Success  Program completed successfully.
 
 1. `Var currentValue = 42;` creates a flexible variable.
 2. `currentValue = "now text";` changes the runtime type from integer to text.
-3. `Let fixedNumber: Int = 10;` creates an integer-fixed binding.
+3. `Let fixedNumber: Int = 10;` creates an integer-fixed variable.
 4. `Const Int MAX_ATTEMPTS = 3;` creates a fixed integer constant.
 5. `String welcomeText = "Hello";` creates a directly typed variable.
 6. `Return ExitCode.Success` finishes successfully.

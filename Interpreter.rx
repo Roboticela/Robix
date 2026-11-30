@@ -2519,6 +2519,8 @@ Public Class Interpreter {
                 }
                 Return This.MakeInt(r);
             }
+            This.runtimeErrors.Add("'" + node.Left.Name + "' is not defined on Math.");
+            Return This.MakeVoid();
         }
         If (node.Left != Null && node.Left.Kind == AstKind.Member && node.Left.Left != Null && node.Left.Left.Kind == AstKind.Name && node.Left.Name == "Partial") {
             AstNode? target = This.FindFunction(node.Left.Left.Name);
@@ -2779,7 +2781,21 @@ Public Class Interpreter {
             Value method = This.ValueMethod(node.Left.Name, target, arguments);
             If (method.Kind != ValueKind.None) { Return method; }
         }
+        This.ReportMissing(node);
         Return This.MakeVoid();
+    }
+
+    Private Function ReportMissing(AstNode node) -> Void {
+        If (node.Left == Null || node.Left.Name.Length() == 0) { Return; }
+        String owner = "";
+        If (node.Left.Kind == AstKind.Member && node.Left.Left != Null && node.Left.Left.Name.Length() > 0) {
+            owner = node.Left.Left.Name;
+        }
+        If (owner != "") {
+            This.runtimeErrors.Add("'" + node.Left.Name + "' is not defined on '" + owner + "'.");
+            Return;
+        }
+        This.runtimeErrors.Add("'" + node.Left.Name + "' is not defined.");
     }
 
     Private Function ValueMethod(String name, Value target, List<Value> arguments) -> Value {
@@ -3264,7 +3280,8 @@ Public Class Interpreter {
             If (arguments[0].Kind == ValueKind.Integer) { Return This.MakeText(String.From(Char.From(arguments[0].Integer))); }
             Return This.MakeText(This.Display(arguments[0]));
         }
-        Return This.MakeText("");
+        This.runtimeErrors.Add("'" + name + "' is not defined on String.");
+        Return This.MakeVoid();
     }
 
     Private Function TextCall(String name, Value target, List<Value> arguments) -> Value {
@@ -3411,7 +3428,8 @@ Public Class Interpreter {
         If (name == "And") {
             Return This.MakeBool(This.IsTruthy(arguments[0]) && This.IsTruthy(arguments[1]));
         }
-        Return This.MakeInt(0);
+        This.runtimeErrors.Add("'" + name + "' is not defined on Operators.");
+        Return This.MakeVoid();
     }
 
     Private Function CallFunction(AstNode function, List<Value> arguments) -> Value {

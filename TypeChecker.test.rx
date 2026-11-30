@@ -973,6 +973,10 @@ Test TrimDefers {
     Output: True;
 }
 
+Test KnownValueMethod { Output: True; }
+Test IsKnownName { Output: True; }
+Test IsSimpleValue { Output: True; }
+
 Test MarkFlexible {
     Constraint: True;
     Processing: True;

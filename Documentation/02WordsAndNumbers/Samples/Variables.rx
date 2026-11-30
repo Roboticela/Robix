@@ -12,6 +12,7 @@ Public Function Main() -> ExitCode {
     currentValue = "now text";
     Print(currentValue);
 
+    fixedNumber = 20;
     Print(fixedNumber);
     Print(welcomeText);
     Print(MAX_ATTEMPTS);

@@ -1445,6 +1445,8 @@ Test StandardLibrary {
     Output: True;
 }
 
+Test ReportMissing { Output: True; }
+
 Test FormatTrace {
     Case "line" {
         Input: line = 12;
