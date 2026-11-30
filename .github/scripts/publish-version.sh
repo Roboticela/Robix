@@ -42,6 +42,18 @@ def rewrite(path, replace):
     temporary.replace(path)
 
 for archive in archives:
+    windows = archive.name.startswith("robix-windows-")
+    suffix = ".exe" if windows else ""
+    with zipfile.ZipFile(archive, "r") as packed:
+        recorded = packed.read("Robix/VERSION.txt").decode("ascii").strip()
+        if recorded != version:
+            raise SystemExit(f"{archive.name} records version {recorded}, expected {version}")
+        for tool, label in (("Robix", "interpreter"), ("Robixc", "compiler")):
+            member = f"Robix/Bin/{tool}{suffix}"
+            binary = packed.read(member)
+            if f"{tool} {version}".encode("ascii") not in binary:
+                raise SystemExit(f"{archive.name} {label} does not report version {version}")
+
     def replace_archive(name, payload, text=text):
         if name == "Robix/VERSION.txt":
             return text

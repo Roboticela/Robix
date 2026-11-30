@@ -18,11 +18,14 @@ import pathlib, sys
 root = pathlib.Path(sys.argv[1])
 anchor = sys.argv[2].encode("ascii")
 version = sys.argv[3].encode("ascii")
+files = []
 for name in sys.argv[4:]:
     path = root / name
     data = path.read_bytes()
     if anchor not in data:
-        continue
+        raise SystemExit(f"{name} does not contain the VERSION baseline {anchor.decode('ascii')}")
+    files.append((name, path, data))
+for name, path, data in files:
     backup = path.with_name(name + ".versionbak")
     if not backup.exists():
         backup.write_bytes(data)

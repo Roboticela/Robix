@@ -1336,6 +1336,13 @@ Public Class TypeChecker {
                 Return "Int";
             }
         }
+        If (name == "List") {
+            String arguments = "";
+            If (node.Left != Null) { arguments = This.CallTypeArguments(node.Left); }
+            If (arguments == "") { arguments = "Any"; }
+            Return "List<" + arguments + ">";
+        }
+        If (name == "ExecutionResult") { Return "ExecutionResult"; }
         If (name == "Ref") { Return "Ref<" + This.ReferenceType(node) + ">"; }
         If (name == "TimeoutError") { Return "String"; }
         If (name == "CancellationSource") { Return "CancellationSource"; }
@@ -1411,7 +1418,7 @@ Public Class TypeChecker {
     Private Function IsKnownName(String name) -> Bool {
         If (name.Length() == 0) { Return True; }
         If (This.IsTypeName(name) || This.IsDeclaredType(name) || This.IsNumeric(name)) { Return True; }
-        String libraries = " Math Files Directory Paths Date Time Net Json Log Process Environment Crypto Testing Diagnostics Library Collection Concurrency Hardware Memory Volatile Operators Reflect Task Promise Timer Scheduler Function Network Pointer Decimal RoboString Runtime Console Base ExitCode LegacyApi Core Print Assert AssertTrue AssertFalse AssertEqual AssertNear Input Some None Success Failure Error Tuple Ref Map Queue Stack Atomic AsyncLock CancellationSource RoboException TimeoutError ClockMillis HostSystem HostArchitecture StripNumericSuffix ";
+        String libraries = " Math Files Directory Paths Date Time Net Json Log Process Environment Crypto Testing Diagnostics Library Collection Concurrency Hardware Memory Volatile Operators Reflect Task Promise Timer Scheduler Function Network Pointer Decimal RoboString Runtime Console Base ExitCode LegacyApi Core Print Assert AssertTrue AssertFalse AssertEqual AssertNear Input Some None Success Failure Error Tuple Ref List Map Queue Stack Atomic ExecutionResult AsyncLock CancellationSource RoboException TimeoutError ClockMillis HostSystem HostArchitecture StripNumericSuffix ";
         Return libraries.Contains(" " + name + " ");
     }
 

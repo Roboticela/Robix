@@ -121,6 +121,10 @@ Test InferCall {
         Input: node = AstNode(Kind: AstKind.Call);
         Assert: Result != "";
     }
+    Case "typed list factory preserves element type" {
+        Input: node = AstNode(Kind: AstKind.Call, Left: AstNode(Kind: AstKind.Name, Name: "List", Children: [AstNode(Kind: AstKind.Type, Name: "String")]), Parameters: []);
+        Output: "List<String>";
+    }
 }
 
 Test RequireAssignable {
@@ -974,7 +978,16 @@ Test TrimDefers {
 }
 
 Test KnownValueMethod { Output: True; }
-Test IsKnownName { Output: True; }
+Test IsKnownName {
+    Case "List is a built-in factory" {
+        Input: name = "List";
+        Output: True;
+    }
+    Case "ExecutionResult is a built-in type" {
+        Input: name = "ExecutionResult";
+        Output: True;
+    }
+}
 Test IsSimpleValue { Output: True; }
 
 Test MarkFlexible {
