@@ -15,13 +15,32 @@ Every file kind the language names, and every word those files use.
 
 ## Project file words
 
-The project parser accepts a name, a string, a block, a call, a property, `If`, `Function`, `Const`, and `Let`. The words below are the ones the editor grammar and `Robix.rxp` use. Each one gets a line on the project page.
+The project parser accepts a name, a string, a list, a named block, a call, a property, `If`, `Function`, `Const`, and `Let`. Named blocks include `Executable`, `File`, `Group`, `Package`, and `Task`. See `Documentation/07Projects/ProjectFile.md` for the supported `.rxp` behavior and deferred features.
 
 - [ ] `Project`
 - [ ] `Type`
 - [ ] `Version`
 - [ ] `Description`
 - [ ] `Source`
+- [ ] `Defaults`
+- [ ] `Target`
+- [ ] `Platform`
+- [ ] `Architecture`
+- [ ] `Platforms`
+- [ ] `Architectures`
+- [ ] `Outputs`
+- [ ] `Entry`
+- [ ] `Files`
+- [ ] `File`
+- [ ] `Group`
+- [ ] `Compilation`
+- [ ] `DefaultTarget`
+- [ ] `Targets`
+- [ ] `When`
+- [ ] `Execute`
+- [ ] `Arguments`
+- [ ] `WorkingDirectory`
+- [ ] `Environment`
 - [ ] `Include`
 - [ ] `Exclude`
 - [ ] `Compiler`

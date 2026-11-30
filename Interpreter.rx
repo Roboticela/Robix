@@ -475,6 +475,45 @@ Public Class Interpreter {
         Return errors;
     }
 
+    Public Function RunTestFile(String testPath, AstNode module, String scope, String name) -> List<String>
+    Explain {
+        Description: "Run a standalone test file against a Robix source module.";
+        Input: testPath = "Test source path", module = "Parsed production module", scope = "file, function, or class", name = "Optional function or type filter";
+        Processing: "Parse the supplied test file, collect the production module's functions, and run matching tests.";
+        Output: "Error lines from tests that failed.";
+    } {
+        This.testScope = scope;
+        This.testName = name;
+        This.testsMatched = 0;
+        Var errors = List<String>();
+        If (!testPath.EndsWith(".test.rx") && !testPath.EndsWith(".tests.rx")) {
+            errors.Add("Error RX120 " + testPath + " must end in .test.rx or .tests.rx.");
+            Return errors;
+        }
+        If (!Files.Exists(testPath)) {
+            errors.Add("Error RX120 test file '" + testPath + "' was not found.");
+            Return errors;
+        }
+        DiagnosticBag diagnostics = DiagnosticBag();
+        Lexer lexer = Lexer(Files.ReadText(testPath), diagnostics);
+        Parser parser = Parser(lexer.Tokenize(), diagnostics);
+        AstNode tests = parser.Parse();
+        If (diagnostics.ErrorCount() > 0) {
+            For item In diagnostics.All() { errors.Add(FormatDiagnostic(item)); }
+            Return errors;
+        }
+        This.PushScope();
+        This.CollectFunctions(module);
+        For child In module.Children {
+            If (child.Kind == AstKind.Variable) { This.ExecuteNode(child); }
+        }
+        This.inTests = True;
+        This.RunParsedTests(tests, errors);
+        This.inTests = False;
+        This.PopScope();
+        Return errors;
+    }
+
     Public Function MatchedTests() -> Int
     Explain {
         Description: "Return how many tests the last scoped run executed.";

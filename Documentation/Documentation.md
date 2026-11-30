@@ -179,7 +179,7 @@ The reader can group data and give that group a name.
 The reader can split a program into files, test them, and compile them into a folder under `Build`.
 
 - [ ] `07Projects/Packages.md` — `Package` and `Import Robix.Core`.
-- [ ] `07Projects/ProjectFile.md` — A `.rxp` file: the project name and the entry file.
+- [x] `07Projects/ProjectFile.md` — The supported `.rxp` project structure, targets, executable outputs, tasks, and current limits.
 - [ ] `07Projects/Robix.md` — Run and test. What `Robix` writes under `Build/Cache`, including `TestsCache.txt` and `Config.txt`.
 - [ ] `07Projects/Robixc.md` — `Robixc Name.rx` and `Robixc Compile Name.rx`. The output folder `Build/Name/WindowsX64` or `Build/Name/LinuxX64`. The `.exe` on Windows. The program file with no extension on Linux. Imported units as `.dll` or `.o`. `Tests skipped` and compile `Skipped` when a file did not change.
 - [ ] `07Projects/BuildFolder.md` — What may appear in `Build` and what must not appear beside the source. PascalCase cache names.

@@ -695,6 +695,17 @@ Test RunScopedTests {
     }
 }
 
+Test RunTestFile {
+    Case "rejects a non-test path" {
+        Input: testPath = "no-such-source.rx", module = AstNode(Children: []), scope = "file", name = "";
+        Assert: Result.Count() == 1;
+    }
+    Case "reports a missing standalone test file" {
+        Input: testPath = "no-such-source.test.rx", module = AstNode(Children: []), scope = "file", name = "";
+        Assert: Result.Count() == 1;
+    }
+}
+
 Test MatchedTests {
     Case "starts at zero" {
         Input:;

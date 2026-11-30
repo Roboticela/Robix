@@ -2,8 +2,6 @@
 
 Test Report { Output: True; }
 
-Test CompileParallel { Output: True; }
-
 Test ResultMark { Output: True; }
 
 Test ShowFile { Output: True; }
@@ -63,6 +61,10 @@ Test CommandOf {
         Input: args = ["test", "--Function", "Main"];
         Output: "Test";
     }
+    Case "target option is not a command" {
+        Input: args = ["--Target", "WindowsX64", "Build"];
+        Output: "Build";
+    }
 }
 
 Test ParentDirectory {
@@ -84,6 +86,32 @@ Test FileStem {
     Case "dotted file" {
         Input: relative = "Lexer.test.rx";
         Output: "Lexer.test";
+    }
+    Case "Windows path" {
+        Input: relative = "Source\\Lexer.rx";
+        Output: "Lexer";
+    }
+}
+
+Test CompanionSourcePath {
+    Case "singular test suffix" {
+        Input: testPath = "Tests/Main.test.rx";
+        Output: "Tests/Main.rx";
+    }
+    Case "plural test suffix" {
+        Input: testPath = "Tests/Main.tests.rx";
+        Output: "Tests/Main.rx";
+    }
+}
+
+Test MatchTestSource {
+    Case "matches a separate test directory by stem" {
+        Input: files = ["Source/Main.rx", "Source/Other.rx"], testPath = "Tests/Main.test.rx";
+        Output: "Source/Main.rx";
+    }
+    Case "reports ambiguous source stems" {
+        Input: files = ["Source/Main.rx", "Other/Main.rx"], testPath = "Tests/Main.test.rx";
+        Output: "";
     }
 }
 
@@ -376,6 +404,107 @@ Test ParseFile {
         Input: source = "Project \"Demo\" { Type: Executable; }";
         Assert: Result.Kind == "File" && Result.Children.Count() > 0 && Result.Children[0].Name == "Demo";
     }
+    Case "parse named executable and defaults blocks" {
+        Input: source = "Project \"Demo\" { Defaults { Target: WindowsX64; } Outputs { Executable \"Frontend\" { Entry: \"Source/Main.rx\"; } } }";
+        Assert: Result.Children[0].Children[0].Kind == "Defaults" && Result.Children[0].Children[0].Children[0].Text == "WindowsX64" && Result.Children[0].Children[1].Children[0].Kind == "Executable" && Result.Children[0].Children[1].Children[0].Name == "Frontend";
+    }
+    Case "parse dependency list" {
+        Input: source = "Project \"Demo\" { Tasks { Task \"release\" { DependsOn: [\"test\", \"build\"]; } } }";
+        Assert: Result.Children[0].Children[0].Children[0].Children[0].Text == "test\nbuild";
+    }
+    Case "parse unquoted When equality" {
+        Input: source = "Project \"Demo\" { Tasks { Task \"windows\" { When: Platform == Windows; Build: Source; } } }";
+        Assert: Result.Children[0].Children[0].Children[0].Children[0].Text == "Platform == Windows";
+    }
+    Case "parse multiple executable outputs" {
+        Input: source = "Project \"Demo\" { Outputs { Executable \"Frontend\" { Entry: \"Source/Front.rx\"; } Executable \"Backend\" { Entry: \"Source/Back.rx\"; } } }";
+        Assert: Result.Children[0].Children[0].Children.Count() == 2 && Result.Children[0].Children[0].Children[1].Name == "Backend";
+    }
+    Case "parse test include and exclude lists" {
+        Input: source = "Project \"Demo\" { Tests { Include: [\"Tests/**/*.test.rx\", \"Tests/**/*.tests.rx\"]; Exclude: \"Tests/Integration/**\"; RunAfterBuild: true; } }";
+        Assert: Result.Children[0].Children[0].Name == "Tests" && Result.Children[0].Children[0].Children[0].Text == "Tests/**/*.test.rx\nTests/**/*.tests.rx" && Result.Children[0].Children[0].Children[1].Text == "Tests/Integration/**" && Result.Children[0].Children[0].Children[2].Text == "true";
+    }
+}
+
+Test NormalizeTarget {
+    Case "Windows target alias" {
+        Input: target = "windows-x64";
+        Output: "WindowsX64";
+    }
+    Case "Linux target" {
+        Input: target = "LinuxX64";
+        Output: "LinuxX64";
+    }
+}
+
+Test NormalizeConfiguration {
+    Case "lowercase release" {
+        Input: configuration = "release";
+        Output: "Release";
+    }
+    Case "development" {
+        Input: configuration = "Development";
+        Output: "Development";
+    }
+}
+
+Test TargetPlatform {
+    Case "Windows" {
+        Input: target = "WindowsX64";
+        Output: "Windows";
+    }
+    Case "Web" {
+        Input: target = "WebWASM32";
+        Output: "Web";
+    }
+}
+
+Test TargetArchitecture {
+    Case "ARM64" {
+        Input: target = "LinuxARM64";
+        Output: "ARM64";
+    }
+    Case "WebAssembly" {
+        Input: target = "WebWASM32";
+        Output: "WASM32";
+    }
+}
+
+Test TargetOutput {
+    Case "Windows extension follows target" {
+        Input: path = "Build/Frontend/Frontend", target = "WindowsX64";
+        Output: "Build/Frontend/Frontend.exe";
+    }
+    Case "Linux has no executable extension" {
+        Input: path = "Build/Backend/Backend", target = "LinuxX64";
+        Output: "Build/Backend/Backend";
+    }
+    Case "explicit extension is preserved" {
+        Input: path = "Build/Frontend/Frontend.exe", target = "WindowsX64";
+        Output: "Build/Frontend/Frontend.exe";
+    }
+}
+
+Test EnsureWindowsExtension {
+    Case "dotted executable name still receives extension" {
+        Input: path = "Build/My.App/My.App", target = "WindowsX64";
+        Output: "Build/My.App/My.App.exe";
+    }
+    Case "existing Windows extension is kept" {
+        Input: path = "Build/MyApp.exe", target = "WindowsX64";
+        Output: "Build/MyApp.exe";
+    }
+}
+
+Test AllowedTarget {
+    Case "included platform" {
+        Input: section = ProjectNode(Children: [ProjectNode(Name: "Include", Text: "Windows\nLinux")]), value = "Windows";
+        Output: True;
+    }
+    Case "excluded architecture" {
+        Input: section = ProjectNode(Children: [ProjectNode(Name: "Include", Text: "X64\nARM64"), ProjectNode(Name: "Exclude", Text: "ARM64")]), value = "ARM64";
+        Output: False;
+    }
 }
 
 Test FindFunction {
@@ -564,10 +693,10 @@ Test OutputDirectory {
     }
 }
 
-Test OutputPath {
-    Case "entry output path" {
-        Input: project = ProjectNode(), relative = "main.rx", entry = True;
-        Assert: Result.Length() > 0;
+Test ExecutableOutput {
+    Case "declared output directory and name" {
+        Input: project = ProjectNode(), output = ProjectNode(Name: "Frontend", Children: [ProjectNode(Name: "Output", Text: "Build/Executables/")]), name = "Frontend";
+        Output: "Build/Executables/Frontend";
     }
 }
 
@@ -604,6 +733,14 @@ Test EntryFile {
         Input: project = ProjectNode(), files = [];
         Assert: Result == "";
     }
+    Case "single declared executable entry" {
+        Input: project = ProjectNode(Children: [ProjectNode(Name: "Outputs", Children: [ProjectNode(Name: "Frontend", Kind: "Executable", Children: [ProjectNode(Name: "Entry", Text: "Source/Front.rx")])])]), files = ["Source/Front.rx", "Source/Back.rx"];
+        Output: "Source/Front.rx";
+    }
+    Case "default output selects its entry" {
+        Input: project = ProjectNode(Children: [ProjectNode(Name: "Defaults", Children: [ProjectNode(Name: "Output", Text: "Backend")]), ProjectNode(Name: "Outputs", Children: [ProjectNode(Name: "Frontend", Kind: "Executable", Children: [ProjectNode(Name: "Entry", Text: "Source/Front.rx")]), ProjectNode(Name: "Backend", Kind: "Executable", Children: [ProjectNode(Name: "Entry", Text: "Source/Back.rx")])])]), files = ["Source/Front.rx", "Source/Back.rx"];
+        Output: "Source/Back.rx";
+    }
 }
 
 Test FindProject {
@@ -634,13 +771,6 @@ Test CleanOutputs {
     }
 }
 
-Test CompileOne {
-    Case "dry run or mock compile" {
-        Input: project = ProjectNode(), relative = "a.rx", entry = False;
-        Assert: Result == False;
-    }
-}
-
 Test CompileSources {
     Case "empty project compile sources" {
         Input: project = ProjectNode();
@@ -667,6 +797,10 @@ Test RunDiscoveredTests {
         Input: project = ProjectNode();
         Assert: Result == True;
     }
+    Case "uses configured test behavior" {
+        Input: project = ProjectNode(Children: [ProjectNode(Name: "Tests", Children: [ProjectNode(Name: "Unsupported")])]);
+        Assert: Result == False;
+    }
 }
 
 Test RunTests {
@@ -685,8 +819,35 @@ Test CompanionScope { Output: True; }
 
 Test RunTask {
     Case "run empty task" {
-        Input: project = ProjectNode(), task = ProjectNode(), stack = [];
+        Input: project = ProjectNode(), task = ProjectNode(), stack = [], completed = [];
         Assert: Result == True;
+    }
+    Case "repeated dependency is not a cycle" {
+        Input: project = ProjectNode(Children: [ProjectNode(Name: "Tasks", Children: [ProjectNode(Name: "first", Kind: "Task"), ProjectNode(Name: "release", Kind: "Task")])]), task = ProjectNode(Name: "release", Kind: "Task", Children: [ProjectNode(Name: "DependsOn", Text: "first\nfirst")]), stack = [], completed = [];
+        Assert: Result == True && completed.Count() == 2;
+    }
+    Case "dependency cycle is reported" {
+        Input: project = ProjectNode(Children: [ProjectNode(Name: "Tasks", Children: [ProjectNode(Name: "first", Kind: "Task", Children: [ProjectNode(Name: "DependsOn", Text: "second")]), ProjectNode(Name: "second", Kind: "Task", Children: [ProjectNode(Name: "DependsOn", Text: "first")])])]), task = ProjectNode(Name: "first", Kind: "Task", Children: [ProjectNode(Name: "DependsOn", Text: "second")]), stack = [], completed = [];
+        Assert: Result == False;
+    }
+    Case "Before orders a task first" {
+        Input: project = ProjectNode(Children: [ProjectNode(Name: "Tasks", Children: [ProjectNode(Name: "prepare", Kind: "Task", Children: [ProjectNode(Name: "Before", Text: "build")]), ProjectNode(Name: "build", Kind: "Task")])]), task = ProjectNode(Name: "build", Kind: "Task"), stack = [], completed = [];
+        Assert: Result == True && completed.Count() == 2 && completed[0] == "prepare" && completed[1] == "build";
+    }
+    Case "After orders a prerequisite first" {
+        Input: project = ProjectNode(Children: [ProjectNode(Name: "Tasks", Children: [ProjectNode(Name: "prepare", Kind: "Task"), ProjectNode(Name: "build", Kind: "Task", Children: [ProjectNode(Name: "After", Text: "prepare")])])]), task = ProjectNode(Name: "build", Kind: "Task", Children: [ProjectNode(Name: "After", Text: "prepare")]), stack = [], completed = [];
+        Assert: Result == True && completed.Count() == 2 && completed[0] == "prepare" && completed[1] == "build";
+    }
+}
+
+Test ConditionMatches {
+    Case "equal literal values" {
+        Input: expression = "Debug == Debug";
+        Output: True;
+    }
+    Case "different literal values" {
+        Input: expression = "Debug == Release";
+        Output: False;
     }
 }
 
