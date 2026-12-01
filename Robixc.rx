@@ -165,7 +165,7 @@ Explain {
     If (kind == "Library") {
         String library = LibraryName(args);
         If (library == "") { Return FinishRun(ExitCode.InvalidArguments, "A package name is required."); }
-        String written = CompileLibrary(library, target, noCache);
+        String written = CompileLibrary(library, target, noCache, CompilerOutput(args));
         If (written == "missing") { Return FinishRun(ExitCode.InvalidArguments, "The package was not found."); }
         If (written == "note") { Return FinishRun(ExitCode.ErrorExecution, "The package is not encoded yet."); }
         Print("{success}Compiled{/}  {bold}" + written + "{/}");
@@ -294,7 +294,7 @@ Explain {
     Processing: "List compile, output, and target commands in PascalCase.";
     Output: "The help text.";
 } {
-    Return "{blue}ROBIXC{/}\nNative compiler and linker\n\n{blue}USAGE{/}\n  Robixc [Command] [File] [Options]\n\n{blue}COMPILE{/}\n  Robixc Main.rx                 Compile one file and its imports\n  Robixc Compile Main.rx         Same compile\n  Robixc Library Robix.Core      Compile that package to a .dll or a .o\n  Robixc --Library Robix.Core    Same library compile\n  Robixc Build                   Compile the project entry\n  Robixc Build App.rxp           Compile that project\n  Robixc Analyze                 Print checker and optimizer findings\n  Robixc Analyze Main.rx         Analyze that file\n\n{blue}OUTPUT{/}\n  Build/Main/LinuxX64/Main\n  Build/Main/WindowsX64/Main.exe\n  Build/Test/WindowsX64/Test.exe and Robix.Core.dll sit together\n  Build/Robix.Core/WindowsX64/Robix.Core.dll is the package library\n  An Import copies each package beside the executable. Linux uses .o.\n  LibraryDesk().Open(\"Robix.Core\") loads it. Symbol finds an export. Call runs it.\n  --Output Name                  Extension follows the target\n  --Asm                          Write RXASM (.rxasm)\n  Robixc Toolchain               Show the toolchain directories\n  Robixc Link                    Report whether objects were linked\n  Robixc Disassemble             Print the saved .rxasm listing\n  Robixc Symbols                 Print the symbol file\n  Robixc Dependencies            Print link dependencies\n  Robixc Explain                 Read the latest diagnostic\n  Robixc Report                  Write the build report\n  Robixc Cache Stats             Count compile hits and misses\n  --Ir                           Write RXIR\n\n{blue}TARGETS{/}\n  --Target LinuxX64              ELF\n  --Target WindowsX64            PE\n  The host machine is the default target.\n  --Target LinuxARM64            Not encoded yet\n  --Target WindowsARM64          Not encoded yet\n\n{blue}OPTIONS{/}\n  --Debug --Release --Profile --NoOptimize --SkipTests --NoCache --Rebuild\n  --Analyze                      Print findings and skip the binary\n  --Parallel                     Compile independent files together\n  -h, --Help                     Help\n  -v, --Version                  Version\n";
+    Return "{blue}ROBIXC{/}\nNative compiler and linker\n\n{blue}USAGE{/}\n  Robixc [Command] [File] [Options]\n\n{blue}COMPILE{/}\n  Robixc Main.rx                 Compile one file and its imports\n  Robixc Compile Main.rx         Same compile\n  Robixc Library Robix.Core      Compile that package to a .dll or a .o\n  Robixc Library Robix.Core --Output path  Also write a copy at path\n  Robixc --Library Robix.Core    Same library compile\n  Robixc Build                   Compile the project entry\n  Robixc Build App.rxp           Compile that project\n  Robixc Analyze                 Print checker and optimizer findings\n  Robixc Analyze Main.rx         Analyze that file\n\n{blue}OUTPUT{/}\n  Build/Main/LinuxX64/Main\n  Build/Main/WindowsX64/Main.exe\n  Build/Test/WindowsX64/Test.exe and Robix.Core.dll sit together\n  Build/Robix.Core/WindowsX64/Robix.Core.dll is the package library\n  An Import copies each package beside the executable. Linux uses .o.\n  LibraryDesk().Open(\"Robix.Core\") loads it. Symbol finds an export. Call runs it.\n  --Output Name                  Extension follows the target\n  --Asm                          Write RXASM (.rxasm)\n  Robixc Toolchain               Show the toolchain directories\n  Robixc Link                    Report whether objects were linked\n  Robixc Disassemble             Print the saved .rxasm listing\n  Robixc Symbols                 Print the symbol file\n  Robixc Dependencies            Print link dependencies\n  Robixc Explain                 Read the latest diagnostic\n  Robixc Report                  Write the build report\n  Robixc Cache Stats             Count compile hits and misses\n  --Ir                           Write RXIR\n\n{blue}TARGETS{/}\n  --Target LinuxX64              ELF\n  --Target WindowsX64            PE\n  The host machine is the default target.\n  --Target LinuxARM64            Not encoded yet\n  --Target WindowsARM64          Not encoded yet\n\n{blue}OPTIONS{/}\n  --Debug --Release --Profile --NoOptimize --SkipTests --NoCache --Rebuild\n  --Analyze                      Print findings and skip the binary\n  --Parallel                     Compile independent files together\n  -h, --Help                     Help\n  -v, --Version                  Version\n";
 }
 
 Public Function CompilerVersion(String kind) -> String
@@ -1105,7 +1105,9 @@ Explain {
     List<Int> code = assemblerTool.Assemble(rxasm);
     If (code.Count() == 0) {
         Print("{error}Failed{/}");
-        Return FinishRun(ExitCode.ErrorExecution, "Assembly failed.");
+        String reason = assemblerTool.FailText;
+        If (reason == "") { reason = "an unsupported instruction or label"; }
+        Return FinishRun(ExitCode.ErrorExecution, "Assembly failed: " + reason + ".");
     }
     If (assembler.StartsWith("windows")) {
         PeImage pe = PeImage();
@@ -1187,12 +1189,12 @@ Private Function TrackImportTests(String source, Bool skipTests, Bool noCache) -
     Return True;
 }
 
-Public Function CompileLibrary(String name, String target, Bool noCache) -> String
+Public Function CompileLibrary(String name, String target, Bool noCache, String requestedOutput) -> String
 Explain {
     Description: "Compile one package to a dynamic library or an object file.";
-    Input: name = "A package name or a source path", target = "A canonical target", noCache = "True to ignore the input hash";
-    Processing: "Windows writes a .dll. Linux writes a .o. The file is Build/Package/Target/Package plus that extension.";
-    Output: "The library path, or missing, or note.";
+    Input: name = "A package name or a source path", target = "A canonical target", noCache = "True to ignore the input hash", requestedOutput = "Optional second copy destination";
+    Processing: "Write the canonical Build/Package/Target library and, when requested, a second copy at the requested path.";
+    Output: "The selected library path, or missing, or note.";
 } {
     If (name == "") { Return "missing"; }
     String source = name;
@@ -1201,8 +1203,11 @@ Explain {
     String packageName = PackageObjectName(source);
     If (!name.EndsWith(".rx")) { packageName = name; }
     String output = LibraryOutput(packageName, target);
-    String status = EncodeUnit(source, output, "", target, noCache);
-    If (status == "compiled" || status == "skipped") { Return output; }
+    String status = EncodeUnit(source, output, requestedOutput, target, noCache);
+    If (status == "compiled" || status == "skipped") {
+        If (requestedOutput != "") { Return requestedOutput; }
+        Return output;
+    }
     Return status;
 }
 

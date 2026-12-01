@@ -868,6 +868,11 @@ private:
                 expr = std::move(index);
                 continue;
             }
+            if (Check(Tok::Ident) && (At().text == "As" || At().text == "as")) {
+                Advance();
+                ParseType();
+                continue;
+            }
             break;
         }
         return expr;

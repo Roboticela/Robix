@@ -301,7 +301,7 @@ Public Partial Class Parser {
         Int depth = 0;
         Int index = This.position;
         While (index < This.tokenCount) {
-            TokenKind kind = This.tokens[index].Kind;
+            Var kind = This.tokens[index].Kind;
             If (kind == TokenKind.OpenParen || kind == TokenKind.OpenBrace || kind == TokenKind.OpenBracket) {
                 depth = depth + 1;
             } Else If (kind == TokenKind.CloseParen || kind == TokenKind.CloseBrace || kind == TokenKind.CloseBracket) {

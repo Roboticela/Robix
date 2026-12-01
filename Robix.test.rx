@@ -326,6 +326,14 @@ Test FindBefore {
         Input: text = "ab\ncd", start = 2, needle = "\n";
         Output: -1;
     }
+    Case "last overlapping match" {
+        Input: text = "aaaa", start = 4, needle = "aa";
+        Output: 2;
+    }
+    Case "start past end" {
+        Input: text = "ab\ncd", start = 20, needle = "\n";
+        Output: 2;
+    }
 }
 
 Test StripColor {

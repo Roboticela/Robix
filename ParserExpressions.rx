@@ -783,7 +783,7 @@ Public Partial Class Parser {
         Bool closed = This.SkipAngles();
         Bool follows = False;
         If (closed && This.lookIndex < This.tokenCount) {
-            TokenKind kind = This.tokens[This.lookIndex].Kind;
+            Var kind = This.tokens[This.lookIndex].Kind;
             follows = kind == TokenKind.OpenParen || kind == TokenKind.OpenBrace || kind == TokenKind.Dot || kind == TokenKind.Comma || kind == TokenKind.CloseParen || kind == TokenKind.CloseBracket || kind == TokenKind.CloseBrace || kind == TokenKind.FatArrow;
         }
         This.lookIndex = saved;
@@ -914,7 +914,7 @@ Public Partial Class Parser {
         If (This.lookIndex < 0 || This.lookIndex >= This.tokenCount) {
             Return TokenKind.EndOfFile;
         }
-        Return This.tokens[This.lookIndex].Kind;
+        Return This.tokens[This.lookIndex].Kind As TokenKind;
     }
 
     Private Function BinaryPrecedence(Token token) -> Int {
@@ -989,7 +989,7 @@ Public Partial Class Parser {
         Int depth = 0;
         Int index = This.position;
         While (index < This.tokenCount) {
-            TokenKind kind = This.tokens[index].Kind;
+            Var kind = This.tokens[index].Kind;
             If (kind == TokenKind.OpenParen) {
                 depth = depth + 1;
             } Else If (kind == TokenKind.CloseParen) {
@@ -1006,8 +1006,8 @@ Public Partial Class Parser {
     }
 
     Private Function BraceIsObjectLiteral() -> Bool {
-        TokenKind first = This.Look(1).Kind;
-        TokenKind second = This.Look(2).Kind;
+        Var first = This.Look(1).Kind;
+        Var second = This.Look(2).Kind;
         If (first == TokenKind.CloseBrace) {
             Return True;
         }

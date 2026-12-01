@@ -787,7 +787,7 @@ Public Class RxAssembler {
     Explain {
         Description: "Give every call a label in the assembly image.";
         Input: rxasm = "RXASM text";
-        Processing: "A call whose symbol has no label receives one. List, Count, and At are included. The label returns zero.";
+        Processing: "A call or tail jump whose symbol has no label receives one. The label returns zero.";
         Output: "RXASM text in which every call names a label.";
     } {
         Var lines = rxasm.Split("\n");
@@ -804,8 +804,10 @@ Public Class RxAssembler {
         For line In lines {
             String text = line;
             While (text.StartsWith(" ") || text.StartsWith("\t")) { text = text.Substring(1); }
-            If (text.StartsWith("call ")) {
-                String symbol = text.Substring(5);
+            If (text.StartsWith("call ") || text.StartsWith("jmp ")) {
+                Int offset = 5;
+                If (text.StartsWith("jmp ")) { offset = 4; }
+                String symbol = text.Substring(offset);
                 Int space = symbol.IndexOf(" ");
                 If (space >= 0) { symbol = symbol.Substring(0, space); }
                 If (symbol != "" && defined.IndexOf("\n" + symbol + "\n") < 0 && added.IndexOf("\n" + symbol + "\n") < 0) {

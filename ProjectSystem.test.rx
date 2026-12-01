@@ -65,6 +65,10 @@ Test CommandOf {
         Input: args = ["--Target", "WindowsX64", "Build"];
         Output: "Build";
     }
+    Case "locked restore keeps restore as command" {
+        Input: args = ["Restore", "--Locked"];
+        Output: "Restore";
+    }
 }
 
 Test ParentDirectory {
@@ -424,6 +428,18 @@ Test ParseFile {
         Input: source = "Project \"Demo\" { Tests { Include: [\"Tests/**/*.test.rx\", \"Tests/**/*.tests.rx\"]; Exclude: \"Tests/Integration/**\"; RunAfterBuild: true; } }";
         Assert: Result.Children[0].Children[0].Name == "Tests" && Result.Children[0].Children[0].Children[0].Text == "Tests/**/*.test.rx\nTests/**/*.tests.rx" && Result.Children[0].Children[0].Children[1].Text == "Tests/Integration/**" && Result.Children[0].Children[0].Children[2].Text == "true";
     }
+    Case "parse conditional source declarations" {
+        Input: source = "Project \"Demo\" { Files { File \"Windows/Main.rx\" { When: Target == WindowsX64; Type: Executable; } } }";
+        Assert: Result.Children[0].Children[0].Children[0].Children[0].Name == "When" && Result.Children[0].Children[0].Children[0].Children[0].Text == "Target == WindowsX64";
+    }
+    Case "parse project-level conditional blocks" {
+        Input: source = "Project \"Demo\" { If Target == WindowsX64 { Files { Include: \"Windows/**/*.rx\"; } } }";
+        Assert: Result.Children[0].Children[0].Kind == "If" && Result.Children[0].Children[0].Text == "Target == WindowsX64";
+    }
+    Case "parse package dependency versions" {
+        Input: source = "Project \"Demo\" { Dependencies { Package \"Robix.Core\" { Version: \"1.2.3\"; } } }";
+        Assert: Result.Children[0].Children[0].Children[0].Kind == "Package" && Result.Children[0].Children[0].Children[0].Name == "Robix.Core" && Result.Children[0].Children[0].Children[0].Children[0].Text == "1.2.3";
+    }
 }
 
 Test NormalizeTarget {
@@ -572,6 +588,32 @@ Test ConditionMatches {
         Input: expression = "a == b";
         Output: False;
     }
+    Case "not equal expr" {
+        Input: expression = "a != b";
+        Output: True;
+    }
+}
+
+Test ConditionEnabled {
+    Case "no condition" {
+        Input: node = ProjectNode();
+        Output: True;
+    }
+    Case "matching condition" {
+        Input: node = ProjectNode(Children: [ProjectNode(Name: "When", Text: "WindowsX64 == WindowsX64")]);
+        Output: True;
+    }
+    Case "non-matching condition" {
+        Input: node = ProjectNode(Children: [ProjectNode(Name: "When", Text: "WindowsX64 == LinuxX64")]);
+        Output: False;
+    }
+}
+
+Test ExpandConditionals {
+    Case "keeps only matching branches" {
+        Input: node = ProjectNode(Children: [ProjectNode(Name: "Direct"), ProjectNode(Kind: "If", Text: "win == win", Children: [ProjectNode(Name: "Enabled")]), ProjectNode(Kind: "If", Text: "win == linux", Children: [ProjectNode(Name: "Disabled")])]);
+        Assert: Result.Children.Count() == 2 && Result.Children[0].Name == "Direct" && Result.Children[1].Name == "Enabled";
+    }
 }
 
 Test TaskAllows {
@@ -627,6 +669,38 @@ Test PrintDiagnostics {
     Case "prints diagnostics" {
         Input:;
         Assert: True;
+    }
+}
+
+Test ProjectDiagnosticBag.AddAt {
+    Case "stores structured error context" {
+        Input: code = "RX201", message = "Invalid project setting", line = 8, column = 4, expected = "Target", actual = "Unknown", correction = "Use a supported target.";
+        Assert: Result.Count() == 1 && Result.ErrorCount() == 1 && Result.All()[0].Code == "RX201" && Result.All()[0].Line == 8 && Result.All()[0].Column == 4 && Result.All()[0].Expected == "Target" && Result.All()[0].Actual == "Unknown" && Result.All()[0].Correction == "Use a supported target." && FormatDiagnostic(Result.All()[0]).Contains("8:4");
+    }
+}
+
+Test ProjectEngine.DiagnosticsOf {
+    Case "starts empty" {
+        Input:;
+        Assert: Result.Count() == 0;
+    }
+}
+
+Test ProjectEngine.ErrorCount {
+    Case "starts with no errors" {
+        Input:;
+        Output: 0;
+    }
+}
+
+Test ParseFile {
+    Case "reports an unterminated project block at its source location" {
+        Input: source = "Project \"Demo\" {";
+        Assert: !Result.Found && This.DiagnosticsOf().Count() == 1 && This.DiagnosticsOf()[0].Code == "RX201" && This.DiagnosticsOf()[0].Line == 1 && This.DiagnosticsOf()[0].Column > 1;
+    }
+    Case "reports an unterminated block comment" {
+        Input: source = "Project \"Demo\" {} /* comment";
+        Assert: !Result.Found && This.DiagnosticsOf().Count() == 1 && This.DiagnosticsOf()[0].Message == "A block comment is missing its closing delimiter." && This.DiagnosticsOf()[0].Column > 1;
     }
 }
 
@@ -726,6 +800,14 @@ Test SourceFiles {
         Input: project = ProjectNode();
         Assert: Result.Count() >= 0;
     }
+    Case "inactive declared source is excluded from wildcard discovery" {
+        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "Source", Children: [ProjectNode(Name: "Include", Text: "Interpreter.rx")]), ProjectNode(Name: "Files", Children: [ProjectNode(Kind: "File", Name: "Interpreter.rx", Children: [ProjectNode(Name: "When", Text: "WindowsX64 == LinuxX64")])])]);
+        Assert: Result.Count() == 0;
+    }
+    Case "active declared source remains discoverable" {
+        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "Source", Children: [ProjectNode(Name: "Include", Text: "Interpreter.rx")]), ProjectNode(Name: "Files", Children: [ProjectNode(Kind: "File", Name: "Interpreter.rx", Children: [ProjectNode(Name: "When", Text: "WindowsX64 == WindowsX64")])])]);
+        Assert: Result.Count() == 1 && Result[0] == "Interpreter.rx";
+    }
 }
 
 Test EntryFile {
@@ -740,6 +822,60 @@ Test EntryFile {
     Case "default output selects its entry" {
         Input: project = ProjectNode(Children: [ProjectNode(Name: "Defaults", Children: [ProjectNode(Name: "Output", Text: "Backend")]), ProjectNode(Name: "Outputs", Children: [ProjectNode(Name: "Frontend", Kind: "Executable", Children: [ProjectNode(Name: "Entry", Text: "Source/Front.rx")]), ProjectNode(Name: "Backend", Kind: "Executable", Children: [ProjectNode(Name: "Entry", Text: "Source/Back.rx")])])]), files = ["Source/Front.rx", "Source/Back.rx"];
         Output: "Source/Back.rx";
+    }
+}
+
+Test LibraryPackageName {
+    Case "package folder name" {
+        Input: entry = "Packages/Robix.Core/Core.rx";
+        Output: "Robix.Core";
+    }
+    Case "loose source file name" {
+        Input: entry = "Core.rx";
+        Output: "Core";
+    }
+}
+
+Test LibraryOutputPath {
+    Case "Windows dynamic library" {
+        Input: name = "Robix.Core", target = "WindowsX64";
+        Output: "Build/Robix.Core/WindowsX64/Robix.Core.dll";
+    }
+    Case "Linux object unit" {
+        Input: name = "Robix.Core", target = "LinuxX64";
+        Output: "Build/Robix.Core/LinuxX64/Robix.Core.o";
+    }
+}
+
+Test SameOutputPath {
+    Case "normalizes path separators" {
+        Input: left = "Build\\Robix.Core\\Core.dll", right = "Build/Robix.Core/Core.dll";
+        Output: True;
+    }
+}
+
+Test ContainsOutputPath {
+    Case "matches normalized destination" {
+        Input: paths = ["Build/Robix.Core/Core.dll"], candidate = "Build\\Robix.Core\\Core.dll";
+        Output: True;
+    }
+    Case "does not match a different destination" {
+        Input: paths = ["Build/Robix.Core/Core.dll"], candidate = "Build/Other/Core.dll";
+        Output: False;
+    }
+}
+
+Test LibraryCompileCommand {
+    Case "includes quoted custom output and cache flags" {
+        Input: source = "Source/Core Package.rx", output = "Build/Custom/Core.dll", hasCustomOutput = True, noCache = True;
+        Assert: Result.Contains("\"Source/Core Package.rx\"") && Result.Contains("--Output \"Build/Custom/Core.dll\"") && Result.Contains("--NoCache");
+    }
+}
+
+Test BuildExecutableOutputs {
+    Case "library-only project has no executable phase" {
+        Input: project = ProjectNode(Name: "Core", Children: [ProjectNode(Name: "Type", Text: "Library"), ProjectNode(Name: "Outputs", Children: [ProjectNode(Kind: "Library", Name: "Robix.Core")])]), files = [], defaultEntry = "";
+        Assert: Result == True;
     }
 }
 
@@ -761,6 +897,68 @@ Test Restore {
     Case "restore project" {
         Input: project = ProjectNode();
         Assert: Result == True;
+    }
+    Case "reports unavailable package source" {
+        Input: project = ProjectNode(Children: [ProjectNode(Name: "Dependencies", Children: [ProjectNode(Kind: "Package", Name: "Robix.NotInstalled")])]);
+        Assert: Result == False;
+    }
+    Case "rejects conflicting versions before materializing packages" {
+        Input: project = ProjectNode(Children: [ProjectNode(Name: "Dependencies", Children: [ProjectNode(Kind: "Package", Name: "Robix.Core", Children: [ProjectNode(Name: "Version", Text: "1.0.0")]), ProjectNode(Kind: "Package", Name: "Robix.Core", Children: [ProjectNode(Name: "Version", Text: "2.0.0")])])]);
+        Assert: Result == False;
+    }
+}
+
+Test ValidPackageName {
+    Case "qualified name" {
+        Input: name = "Robix.Core";
+        Output: True;
+    }
+    Case "rejects path traversal" {
+        Input: name = "../Core";
+        Output: False;
+    }
+}
+
+Test ValidPackageVersion {
+    Case "semantic version" {
+        Input: version = "1.2.3";
+        Output: True;
+    }
+    Case "rejects path separators" {
+        Input: version = "../1";
+        Output: False;
+    }
+}
+
+Test PackageLeaf {
+    Case "qualified package" {
+        Input: name = "Robix.Core";
+        Output: "Core";
+    }
+}
+
+Test LocalPackageSourcePath {
+    Case "finds a local package source" {
+        Input: name = "Robix.Core";
+        Output: "Packages/Robix.Core/Core.rx";
+    }
+    Case "finds a fully qualified package source" {
+        Input: name = "Robix.Runtime";
+        Output: "Packages/Robix.Runtime/Robix.Runtime.rx";
+    }
+}
+
+Test ManifestValue {
+    Case "reads a manifest field" {
+        Input: manifest = "Name: Robix.Core\nVersion: 1.2.3\n", key = "Version";
+        Output: "1.2.3";
+    }
+}
+
+Test PackageFingerprint {
+    Case "fingerprints a local package source" {
+        Input: source = "Packages/Robix.Core/Core.rx";
+        Assert: Result.Length() > 0;
     }
 }
 
@@ -847,6 +1045,42 @@ Test ConditionMatches {
     }
     Case "different literal values" {
         Input: expression = "Debug == Release";
+        Output: False;
+    }
+    Case "unequal literal values" {
+        Input: expression = "Debug != Release";
+        Output: True;
+    }
+    Case "equal values are not unequal" {
+        Input: expression = "Debug != Debug";
+        Output: False;
+    }
+    Case "and expression" {
+        Input: expression = "Debug == Debug && WindowsX64 != LinuxX64";
+        Output: True;
+    }
+    Case "or expression" {
+        Input: expression = "Debug == Release || WindowsX64 == WindowsX64";
+        Output: True;
+    }
+    Case "and expression fails when one side fails" {
+        Input: expression = "Debug == Release && WindowsX64 == WindowsX64";
+        Output: False;
+    }
+    Case "and binds more tightly than or" {
+        Input: expression = "Debug == Debug || WindowsX64 == LinuxX64 && LinuxX64 == WindowsX64";
+        Output: True;
+    }
+    Case "parentheses group conditions" {
+        Input: expression = "(Debug == Debug || WindowsX64 == LinuxX64) && Release != Debug";
+        Output: True;
+    }
+    Case "negation reverses a grouped condition" {
+        Input: expression = "!(Debug == Release)";
+        Output: True;
+    }
+    Case "negation reverses a matching condition" {
+        Input: expression = "!(Debug == Debug)";
         Output: False;
     }
 }

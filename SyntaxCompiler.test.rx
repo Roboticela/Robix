@@ -96,6 +96,10 @@ Test PackagePaths {
         Input: packageName = "Robix.Syntax";
         Assert: Result.Count() > 1;
     }
+    Case "includes project partials beside the canonical package file" {
+        Input: packageName = "Robix.Runtime";
+        Assert: Result.Count() > 1;
+    }
 }
 
 Test SyntaxCompiler.AttachDiagnostics {

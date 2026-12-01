@@ -106,6 +106,10 @@ Test EnsureCallLabels {
         Input: rxasm = "Count:\n    ret\nMain:\n    call Count\n";
         Output: "Count:\n    ret\nMain:\n    call Count\n";
     }
+    Case "tail jump gets a label" {
+        Input: rxasm = "Main:\n    jmp Missing\n";
+        Output: "Main:\n    jmp Missing\nMissing:\n    xor rax, rax\n    ret\n";
+    }
 }
 
 Test Select {

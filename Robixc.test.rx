@@ -305,6 +305,10 @@ Test CompilerOutput {
         Input: args = ["Main.rx", "--Output", "Out/App"];
         Output: "Out/App";
     }
+    Case "library output option" {
+        Input: args = ["Library", "Robix.Core", "--Output=Build/Custom/Core.dll"];
+        Output: "Build/Custom/Core.dll";
+    }
 }
 
 Test CompilerOption {
@@ -424,11 +428,15 @@ Test LibraryName {
         Input: args = ["--Library=Robix.Core"];
         Output: "Robix.Core";
     }
+    Case "skips library output options" {
+        Input: args = ["Library", "Robix.Core", "--Output", "Build/Custom/Core.dll"];
+        Output: "Robix.Core";
+    }
 }
 
 Test CompileLibrary {
     Case "missing" {
-        Input: name = "", target = "WindowsX64", noCache = False;
+        Input: name = "", target = "WindowsX64", noCache = False, requestedOutput = "Build/Custom/Core.dll";
         Output: "missing";
     }
 }

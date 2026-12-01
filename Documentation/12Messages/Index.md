@@ -64,6 +64,12 @@ Every `RX` and `RXU` code that appears in the source or the docs. The sentence i
 - [ ] `RX171` — '
 - [ ] `RX173` — Package '
 - [ ] `RX174` — '
+- [ ] `RX200` — Generic project-system diagnostic.
+- [ ] `RX201` — Project syntax or configuration error.
+- [ ] `RX202` — Project task or task-graph error.
+- [ ] `RX203` — Project source, build, target, or output error.
+- [ ] `RX204` — Project package restore or dependency error.
+- [ ] `RX205` — Project test discovery or execution error.
 
 ## RXU
 

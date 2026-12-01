@@ -361,13 +361,11 @@ Public Class SyntaxCompiler {
     Private Function PackagePaths(String packageName) -> List<String> {
         Var paths = List<String>();
         String path = This.PackagePath(packageName);
-        If (path != "") {
-            paths.Add(path);
-            Return paths;
-        }
+        If (path != "") { paths.Add(path); }
         For relative In Directory.Files(".") {
             If (!relative.EndsWith(".rx") || relative.EndsWith(".test.rx") || relative.EndsWith(".tests.rx")) { Continue; }
             If (relative.StartsWith("Build/") || relative.StartsWith("dist/") || relative.StartsWith(".git/")) { Continue; }
+            If (relative == path) { Continue; }
             String source = Files.ReadText(relative);
             If (This.PackageName(source) == packageName) { paths.Add(relative); }
         }

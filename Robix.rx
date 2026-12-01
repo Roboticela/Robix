@@ -5,6 +5,7 @@ Explain {
 };
 
 Import Robix.Core;
+Import Robix.Build;
 Import Robix.Syntax;
 Import Robix.Runtime;
 
@@ -1047,8 +1048,13 @@ Explain {
     Var limit = start;
     If (limit < 0) { Return -1; }
     If (limit > text.Length()) { limit = text.Length(); }
-    String head = text.Substring(0, limit);
-    Return head.LastIndexOf(needle);
+    Int length = needle.Length();
+    Int index = limit - length;
+    While (index >= 0) {
+        If (text.Substring(index, length) == needle) { Return index; }
+        index = index - 1;
+    }
+    Return -1;
 }
 
 Public Function StripColor(String text) -> String
@@ -1372,7 +1378,7 @@ Explain {
         total = total + text.GetChar(index).ToInt();
         index = index + 1;
     }
-    Return total.ToString();
+    Return ToString(total);
 }
 
 Public Function EntryOf(String project) -> String
@@ -1625,10 +1631,13 @@ Explain {
     String wanted = flag.ToLower();
     Int index = 0;
     While (index < args.Count()) {
-        String arg = args[index];
-        String lower = arg.ToLower();
+        String argumentText = args[index];
+        String lower = argumentText.ToLower();
         Int equals = lower.IndexOf("=");
-        If (equals > 0 && lower.Substring(0, equals) == wanted) { Return arg.Substring(equals + 1); }
+        If (equals > 0 && lower.Substring(0, equals) == wanted) {
+            String value = argumentText.Substring(equals + 1);
+            Return value;
+        }
         If (lower == wanted && index + 1 < args.Count()) { Return args[index + 1]; }
         index = index + 1;
     }

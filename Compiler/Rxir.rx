@@ -3530,7 +3530,7 @@ Public Class RxProgram {
         Int end = ParseInteger(node.Right.Right.Text);
         If (!node.Right.FlagA) { end = end - 1; }
         If (end < start) { Return False; }
-        AstNode step = node.Body;
+        AstNode? step = node.Body;
         If (step == Null) { Return False; }
         If (step.Kind == AstKind.Block) {
             If (step.Children == Null || step.Children.Count() != 1) { Return False; }

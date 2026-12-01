@@ -1,4 +1,6 @@
-// Tests for Runtime.rx. Each call uses a fresh host.
+// Tests for Robix.Runtime.rx. Each call uses a fresh host.
+
+Import Robix.Runtime;
 
 Test Initialize {
     Constraint: RuntimeHost().Initialize("dev", "console").Message == "ready";

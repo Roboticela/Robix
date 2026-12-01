@@ -597,7 +597,7 @@ Public Partial Class Parser {
 
     Private Function ParseTypeDeclaration(List<String> modifiers) -> AstNode {
         Token start = This.Peek();
-        TokenKind kind = start.Kind;
+        Var kind = start.Kind;
         This.Advance();
         AstNode node = This.Make(AstKind.Class, start);
         If (start.Text == "Union") { node.Text = "Union"; }
@@ -990,7 +990,7 @@ Public Partial Class Parser {
         }
         Token next = This.Look(1);
         If (next.Kind == TokenKind.Identifier || This.IsWord(next.Text)) {
-            TokenKind afterName = This.Look(2).Kind;
+            Var afterName = This.Look(2).Kind;
             Return afterName == TokenKind.OpenParen || afterName == TokenKind.Less;
         }
         Return False;
@@ -1000,7 +1000,7 @@ Public Partial Class Parser {
         If (!This.Check(TokenKind.Identifier)) {
             Return False;
         }
-        TokenKind next = This.Look(1).Kind;
+        Var next = This.Look(1).Kind;
         Return next == TokenKind.Comma || next == TokenKind.CloseParen || next == TokenKind.Assign || next == TokenKind.FatArrow;
     }
 
