@@ -1378,7 +1378,7 @@ Explain {
         total = total + text.GetChar(index).ToInt();
         index = index + 1;
     }
-    Return ToString(total);
+    Return total.ToString();
 }
 
 Public Function EntryOf(String project) -> String
