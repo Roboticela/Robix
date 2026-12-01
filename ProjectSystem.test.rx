@@ -69,6 +69,10 @@ Test CommandOf {
         Input: args = ["Restore", "--Locked"];
         Output: "Restore";
     }
+    Case "tasks listing alias" {
+        Input: args = ["Tasks"];
+        Output: "Tasks";
+    }
 }
 
 Test ParentDirectory {
@@ -641,6 +645,47 @@ Test FindTask {
     }
 }
 
+Test TaskName {
+    Case "selects a declared task after Task" {
+        Input: args = ["Task", "production"];
+        Output: "production";
+    }
+    Case "reports missing task name" {
+        Input: args = ["Task"];
+        Output: "";
+    }
+}
+
+Test TaskCommandVerb {
+    Case "accepts a safe Robix task command" {
+        Input: command = "Robix Build";
+        Output: "Build";
+    }
+    Case "accepts a configuration override" {
+        Input: command = "Robix Build --Configuration Release";
+        Output: "Build";
+    }
+    Case "rejects external processes" {
+        Input: command = "cmake --build Build";
+        Output: "";
+    }
+    Case "rejects command chaining" {
+        Input: command = "Robix Build && cmake";
+        Output: "";
+    }
+}
+
+Test TaskCommandConfiguration {
+    Case "reads a configuration override" {
+        Input: command = "Robix Build --Configuration Release";
+        Output: "Release";
+    }
+    Case "leaves the project configuration unchanged without an override" {
+        Input: command = "Robix Build";
+        Output: "";
+    }
+}
+
 Test Validate {
     Case "empty project is invalid" {
         Input: root = ProjectNode();
@@ -653,6 +698,25 @@ Test Validate {
     Case "unknown project property is rejected" {
         Input: root = ProjectNode(Kind: "File", children: [ProjectNode(Kind: "Project", Name: "Demo", children: [ProjectNode(Kind: "Property", Name: "UnknownSetting", Text: "value")])]);
         Assert: Result.Contains("Unknown project property") && This.DiagnosticsOf()[0].Code == "RX201";
+    }
+    Case "unknown project section is rejected" {
+        Input: root = ProjectNode(Kind: "File", children: [ProjectNode(Kind: "Project", Name: "Demo", children: [ProjectNode(Kind: "UnknownSection", Name: "UnknownSection")])]);
+        Assert: Result.Contains("Unknown project section") && This.DiagnosticsOf()[0].Code == "RX201";
+    }
+}
+
+Test ValidateProfiles {
+    Case "accepts optimization and debug-symbol settings" {
+        Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "Environments", children: [ProjectNode(Kind: "Production", Name: "Production", children: [ProjectNode(Name: "Optimization", Text: "Maximum"), ProjectNode(Name: "DebugSymbols", Text: "false")])])]);
+        Output: "";
+    }
+    Case "rejects unknown environment settings" {
+        Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "Environments", children: [ProjectNode(Kind: "Production", Name: "Production", children: [ProjectNode(Name: "CompilerFlags", Text: "-O3")])])]);
+        Assert: Result.Contains("is not implemented");
+    }
+    Case "requires the selected environment to be declared" {
+        Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "Defaults", children: [ProjectNode(Name: "Environment", Text: "Missing")])]);
+        Assert: Result.Contains("is not declared");
     }
 }
 
@@ -933,6 +997,17 @@ Test LibraryPackageName {
     Case "loose source file name" {
         Input: entry = "Core.rx";
         Output: "Core";
+    }
+}
+
+Test LibraryEntry {
+    Case "uses an explicit library entry" {
+        Input: project = ProjectNode(), output = ProjectNode(Name: "Database", children: [ProjectNode(Name: "Entry", Text: "Source/Database.rx")]);
+        Output: "Source/Database.rx";
+    }
+    Case "matches a library file output declaration" {
+        Input: project = ProjectNode(children: [ProjectNode(Name: "Files", children: [ProjectNode(Kind: "File", Name: "Source/Database.rx", children: [ProjectNode(Name: "Type", Text: "Library"), ProjectNode(Name: "Output", Text: "Database")])])]), output = ProjectNode(Name: "Database");
+        Output: "Source/Database.rx";
     }
 }
 

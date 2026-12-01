@@ -131,7 +131,7 @@ Public Enum TokenKind {
     Using,
     Unsafe,
     Lock,
-    Asm,
+    ASM,
     Goto,
     Operator,
     Precedence,

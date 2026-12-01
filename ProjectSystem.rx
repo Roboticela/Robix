@@ -140,6 +140,7 @@ Public Class ProjectEngine {
     Private Bool failedOnly;
     Private Bool parallel;
     Private Bool parallelExplicit;
+    Private Bool debugSymbols;
     Private Int started;
 
     Public Constructor() {
@@ -177,6 +178,7 @@ Public Class ProjectEngine {
         This.failedOnly = False;
         This.parallel = False;
         This.parallelExplicit = False;
+        This.debugSymbols = False;
         This.started = 0;
     }
 
@@ -229,9 +231,17 @@ Public Class ProjectEngine {
             This.PrintDiagnostics();
             Return This.Report(ExitCode.ErrorExecution, problem);
         }
-        If (command == "List") {
+        If (command == "List" || command == "Tasks") {
             This.PrintTasks(root);
             Return This.Report(ExitCode.Success, "");
+        }
+        If (command == "Task") {
+            command = This.TaskName(args);
+            If (command == "") {
+                This.diagnostics.AddAt("RX202", "Task requires a task name.", 1, 1, "a declared task name", "missing", "Run Robix Tasks to list available tasks.");
+                This.PrintDiagnostics();
+                Return This.Report(ExitCode.InvalidArguments, "A task name is required.");
+            }
         }
         If (command == "Info") {
             This.PrintInfo(root);
@@ -366,11 +376,45 @@ Public Class ProjectEngine {
         ProjectNode defaults = This.FindChild(project, "Defaults");
         ProjectNode compilation = This.FindChild(project, "Compilation");
         If (!This.configurationExplicit) {
-            String configured = This.Property(defaults, "Configuration");
+            String configured = This.Property(defaults, "Environment");
+            If (configured == "") { configured = This.Property(defaults, "Configuration"); }
             If (configured != "") { This.configuration = configured; }
         }
         String configuration = This.NormalizeConfiguration(This.configuration);
         If (configuration != "") { This.configuration = configuration; }
+        String profileName = This.Property(defaults, "Environment");
+        If (This.configurationExplicit || profileName == "") { profileName = This.configuration; }
+        ProjectNode profile = This.FindChild(This.FindChild(project, "Environments"), profileName);
+        If (!profile.Found) { profile = This.FindChild(This.FindChild(project, "Configurations"), profileName); }
+        If (profile.Found) {
+            String selectedConfiguration = This.Property(profile, "Configuration");
+            If (selectedConfiguration == "") { selectedConfiguration = This.Property(profile, "BasedOn"); }
+            String optimization = This.Property(profile, "Optimization");
+            If (optimization == "") { optimization = This.Property(compilation, "Optimization"); }
+            If (selectedConfiguration == "") {
+                String level = optimization.ToLower();
+                If (level == "none") { selectedConfiguration = "Debug"; }
+                If (level == "balanced") { selectedConfiguration = "Development"; }
+                If (level == "speed" || level == "maximum") { selectedConfiguration = "Release"; }
+            }
+            If (selectedConfiguration != "") {
+                This.configuration = This.NormalizeConfiguration(selectedConfiguration);
+            }
+            String symbols = This.Property(profile, "DebugSymbols").ToLower();
+            If (symbols == "") { symbols = This.Property(compilation, "DebugSymbols").ToLower(); }
+            If (symbols == "true") { This.debugSymbols = True; }
+            Else If (symbols == "false") { This.debugSymbols = False; }
+            Else { This.debugSymbols = This.configuration != "Release"; }
+        } Else {
+            String optimization = This.Property(compilation, "Optimization").ToLower();
+            If (optimization == "none") { This.configuration = "Debug"; }
+            If (optimization == "balanced") { This.configuration = "Development"; }
+            If (optimization == "speed" || optimization == "maximum") { This.configuration = "Release"; }
+            String symbols = This.Property(compilation, "DebugSymbols").ToLower();
+            If (symbols == "true") { This.debugSymbols = True; }
+            Else If (symbols == "false") { This.debugSymbols = False; }
+            Else { This.debugSymbols = This.configuration != "Release"; }
+        }
         If (!This.targetExplicit) {
             This.target = This.Property(defaults, "Target");
             If (This.target == "") {
@@ -387,6 +431,8 @@ Public Class ProjectEngine {
         This.DefineVariable("Target", This.target);
         This.DefineVariable("Platform", This.TargetPlatform(This.target));
         This.DefineVariable("Architecture", This.TargetArchitecture(This.target));
+        This.DefineVariable("Always", "true");
+        This.DefineVariable("Never", "false");
         If (!This.parallelExplicit) {
             String parallel = This.Property(compilation, "Parallel");
             This.parallel = parallel == "true" || parallel == "True";
@@ -625,6 +671,9 @@ Public Class ProjectEngine {
             If (child.Kind == "Property" && !This.KnownProjectProperty(child.Name)) {
                 Return This.ValidationError(child, "RX201", "Unknown project property '" + child.Name + "'.", "a recognized project property", child.Name, "Correct the property name or move it into a supported section.");
             }
+            If (child.Kind != "Property" && !This.KnownProjectSection(child.Kind)) {
+                Return This.ValidationError(child, "RX201", "Unknown project section '" + child.Kind + "'.", "a recognized project section", child.Kind, "Correct the section name or remove the unsupported section.");
+            }
         }
         String projectType = This.Property(project, "Type");
         If (projectType == "") {
@@ -633,6 +682,10 @@ Public Class ProjectEngine {
         If (!This.KnownType(projectType)) {
             Return This.ValidationError(This.FindProperty(project, "Type"), "RX201", "Unknown project type '" + projectType + "'.", "a supported project type", projectType, "Choose Executable, Library, or another supported type.");
         }
+        String profilesError = This.ValidateProfiles(project);
+        If (profilesError != "") { Return profilesError; }
+        String compilationError = This.ValidateCompilation(project);
+        If (compilationError != "") { Return compilationError; }
         If (This.configuration != "Debug" && This.configuration != "Release" && This.configuration != "Development") {
             Return This.ValidationError(This.FindChild(project, "Defaults"), "RX201", "Configuration '" + This.configuration + "' is not supported by the compiler.", "Debug, Release, or Development", This.configuration, "Choose a supported configuration.");
         }
@@ -703,12 +756,8 @@ Public Class ProjectEngine {
                 Return This.ValidationError(This.FindProperty(output, "Format"), "RX203", "Output format '" + format + "' is not implemented.", "Native", format, "Remove Format or set it to Native.");
             }
             If (output.Kind == "Library") {
-                String entry = This.Property(output, "Entry");
+                String entry = This.LibraryEntry(project, output);
                 If (entry == "") { Return This.ValidationError(output, "RX203", "Library output '" + output.Name + "' requires an Entry.", "an .rx source entry", "missing", "Set Entry to the library source file."); }
-                String name = This.LibraryPackageName(entry);
-                If (output.Name != "" && output.Name != name) {
-                    Return This.ValidationError(output, "RX203", "Library output name '" + output.Name + "' must match its source package name '" + name + "'.", name, output.Name, "Rename the output or place the source in a matching package folder.");
-                }
                 String libraryOutput = This.Property(output, "Output");
                 If (libraryOutput.EndsWith("/") || libraryOutput.EndsWith("\\")) {
                     Return This.ValidationError(This.FindProperty(output, "Output"), "RX203", "Library Output must name a file, not a directory.", "a library file path", libraryOutput, "Set Output to a complete destination file path.");
@@ -735,8 +784,85 @@ Public Class ProjectEngine {
     }
 
     Private Function KnownProjectProperty(String name) -> Bool {
-        String known = "|FormatVersion|Type|Version|Template|Description|Author|Company|License|Homepage|ProductName|Copyright|Repository|ProjectId|Guid|ApplicationId|MinimumRobixVersion|MinimumOperatingSystem|Tags|Visibility|Entry|";
+        String known = "|FormatVersion|Type|Version|Template|Description|Author|Company|License|Homepage|ProductName|Copyright|Repository|ProjectId|Guid|ApplicationId|MinimumRobixVersion|MinimumOperatingSystem|Tags|Visibility|Entry|Source|";
         Return known.Contains("|" + name + "|");
+    }
+
+    Private Function KnownProjectSection(String name) -> Bool {
+        String known = "|Defaults|Platforms|Architectures|Source|Files|Group|Outputs|Compilation|Linking|Dependencies|PackageSources|Tasks|Tests|Assets|Copy|Environments|Configurations|Directories|Output|Compiler|Build|Testing|Variables|Function|Conditions|Resources|Signing|Publishing|Advanced|Workspace|Workspaces|";
+        Return known.Contains("|" + name + "|");
+    }
+
+    Private Function ValidateProfiles(ProjectNode project) -> String {
+        Var sectionNames = List<String>();
+        sectionNames.Add("Environments");
+        sectionNames.Add("Configurations");
+        For sectionName In sectionNames {
+            ProjectNode section = This.FindChild(project, sectionName);
+            For profile In section.children {
+                For setting In profile.children {
+                    If (setting.Name != "Configuration" && setting.Name != "BasedOn" && setting.Name != "Optimization" && setting.Name != "DebugSymbols" && setting.Name != "Description") {
+                        Return This.ValidationError(setting, "RX201", sectionName + " setting '" + setting.Name + "' is not implemented.", "Configuration, BasedOn, Optimization, DebugSymbols, or Description", setting.Name, "Remove the unsupported profile setting.");
+                    }
+                    If (setting.Name == "Optimization") {
+                        String optimization = setting.Text.ToLower();
+                        If (optimization != "none" && optimization != "balanced" && optimization != "speed" && optimization != "maximum") {
+                            Return This.ValidationError(setting, "RX201", "Optimization '" + setting.Text + "' is not supported.", "None, Balanced, Speed, or Maximum", setting.Text, "Choose a supported optimization level.");
+                        }
+                    }
+                    If (setting.Name == "DebugSymbols" && setting.Text.ToLower() != "true" && setting.Text.ToLower() != "false") {
+                        Return This.ValidationError(setting, "RX201", "DebugSymbols must be true or false.", "true or false", setting.Text, "Set DebugSymbols to true or false.");
+                    }
+                }
+            }
+        }
+        ProjectNode defaults = This.FindChild(project, "Defaults");
+        For setting In defaults.children {
+            If (setting.Name != "Configuration" && setting.Name != "Environment" && setting.Name != "Target" && setting.Name != "Platform" && setting.Name != "Architecture" && setting.Name != "Output") {
+                Return This.ValidationError(setting, "RX201", "Defaults setting '" + setting.Name + "' is not implemented.", "Configuration, Environment, Target, Platform, Architecture, or Output", setting.Name, "Remove the unsupported default setting.");
+            }
+        }
+        String environment = This.Property(defaults, "Environment");
+        If (environment != "" &&
+            !This.FindChild(This.FindChild(project, "Environments"), environment).Found &&
+            !This.FindChild(This.FindChild(project, "Configurations"), environment).Found) {
+            Return This.ValidationError(This.FindProperty(defaults, "Environment"), "RX201", "Environment '" + environment + "' is not declared.", "a declared Environments or Configurations profile", environment, "Declare the profile or remove Defaults.Environment.");
+        }
+        Return "";
+    }
+
+    Private Function ValidateCompilation(ProjectNode project) -> String {
+        ProjectNode compilation = This.FindChild(project, "Compilation");
+        For setting In compilation.children {
+            If (setting.Name == "Targets" || setting.Kind == "Targets") {
+                For target In setting.children {
+                    If (target.Name == "Include" || target.Name == "Exclude") { Continue; }
+                    String targetName = This.NormalizeTarget(target.Text);
+                    If (targetName == "" || This.TargetPlatform(targetName) == "" || This.TargetArchitecture(targetName) == "") {
+                        Return This.ValidationError(target, "RX201", "Compilation target '" + target.Text + "' is invalid.", "a supported target identifier", target.Text, "Use a target such as WindowsX64 or LinuxX64.");
+                    }
+                }
+                Continue;
+            }
+            If (setting.Name != "CrossCompile" && setting.Name != "DefaultTarget" && setting.Name != "Parallel" && setting.Name != "Optimization" && setting.Name != "DebugSymbols" && setting.Name != "Intermediate") {
+                Return This.ValidationError(setting, "RX201", "Compilation setting '" + setting.Name + "' is not implemented.", "CrossCompile, DefaultTarget, Parallel, Optimization, DebugSymbols, Intermediate, or Targets", setting.Name, "Remove the unsupported compilation setting.");
+            }
+            If ((setting.Name == "CrossCompile" || setting.Name == "Parallel" || setting.Name == "DebugSymbols") &&
+                setting.Text.ToLower() != "true" && setting.Text.ToLower() != "false") {
+                Return This.ValidationError(setting, "RX201", setting.Name + " must be true or false.", "true or false", setting.Text, "Set the property to true or false.");
+            }
+            If (setting.Name == "Optimization") {
+                String optimization = setting.Text.ToLower();
+                If (optimization != "none" && optimization != "balanced" && optimization != "speed" && optimization != "maximum") {
+                    Return This.ValidationError(setting, "RX201", "Optimization '" + setting.Text + "' is not supported.", "None, Balanced, Speed, or Maximum", setting.Text, "Choose a supported optimization level.");
+                }
+            }
+        }
+        String crossCompile = This.Property(compilation, "CrossCompile").ToLower();
+        If (crossCompile == "false" && This.target != This.HostTarget()) {
+            Return This.ValidationError(This.FindProperty(compilation, "CrossCompile"), "RX203", "The selected target requires cross-compilation, but Compilation.CrossCompile is false.", "true for a non-host target", "false", "Enable cross-compilation or select the host target.");
+        }
+        Return "";
     }
 
     Private Function FindProperty(ProjectNode node, String name) -> ProjectNode {
@@ -788,6 +914,8 @@ Public Class ProjectEngine {
     Private Function PrintHelp() -> Void {
         Print("{accent}Robix{/} {muted}Commands{/}");
         Print("{accent}Robix{/}                  {muted}Start the REPL{/}");
+        Print("{accent}Robix Tasks{/}           {muted}List project tasks{/}");
+        Print("{accent}Robix Task <name>{/}     {muted}Run a declared task{/}");
         Print("{accent}Robix Build{/}            {muted}Run the project Build task{/}");
         Print("{blue}Robixc Build{/}           {muted}Compile a native binary{/}");
         Print("{accent}Robix Clean{/}            {muted}Remove generated files{/}");
@@ -864,6 +992,10 @@ Public Class ProjectEngine {
         If (task.Found) {
             Return This.RunTask(project, task, List<String>(), List<String>());
         }
+        Return This.RunBuiltinTask(project, taskName);
+    }
+
+    Private Function RunBuiltinTask(ProjectNode project, String taskName) -> Bool {
         If (taskName == "Build") { Return This.CompileSources(project); }
         If (taskName == "Clean") { Return This.CleanOutputs(project); }
         If (taskName == "Restore") { Return This.Restore(project); }
@@ -879,6 +1011,25 @@ Public Class ProjectEngine {
         If (taskName == "Check") { Return True; }
         This.diagnostics.AddAt("RX202", "Unknown task '" + taskName + "'.", 1, 1, "a declared task", taskName, "Add this task to the Tasks block or choose a built-in task.");
         Return False;
+    }
+
+    Private Function TaskName(List<String> args) -> String {
+        Bool foundTask = False;
+        Int index = 0;
+        While (index < args.Count()) {
+            String argument = args[index];
+            If (argument == "--Configuration" || argument == "--Target" || argument == "--Filter" || argument == "--File" || argument == "--Function" || argument == "--Class") {
+                index = index + 2;
+                Continue;
+            }
+            If (!foundTask && This.CommandWord(argument) == "Task") {
+                foundTask = True;
+            } Else If (foundTask && !argument.StartsWith("--")) {
+                Return argument;
+            }
+            index = index + 1;
+        }
+        Return "";
     }
 
     Private Function FindTask(ProjectNode tasks, String taskName) -> ProjectNode {
@@ -900,9 +1051,102 @@ Public Class ProjectEngine {
         Return missing;
     }
 
+    Private Function TaskCommandWords(String command) -> List<String> {
+        Var words = List<String>();
+        String word = "";
+        Char quote = '\0';
+        Int index = 0;
+        While (index < command.Length()) {
+            Char character = command.GetChar(index);
+            If (quote != '\0') {
+                If (character == quote) {
+                    quote = '\0';
+                } Else {
+                    word = word + String.From(character);
+                }
+            } Else If (character == '"' || character == '\'') {
+                quote = character;
+            } Else If (character == ' ' || character == '\t' || character == '\r' || character == '\n') {
+                If (word != "") {
+                    words.Add(word);
+                    word = "";
+                }
+            } Else {
+                word = word + String.From(character);
+            }
+            index = index + 1;
+        }
+        If (quote != '\0') { Return List<String>(); }
+        If (word != "") { words.Add(word); }
+        Return words;
+    }
+
+    Private Function TaskCommandVerb(String command) -> String {
+        Var words = This.TaskCommandWords(command);
+        If (words.Count() < 2 || words[0].ToLower() != "robix") { Return ""; }
+        String verb = This.CanonicalTask(words[1]);
+        If (verb != "Build" && verb != "Clean" && verb != "Restore" && verb != "Test" && verb != "Run" && verb != "Pack" && verb != "Publish" && verb != "Check") {
+            Return "";
+        }
+        If (words.Count() == 2) { Return verb; }
+        If (words.Count() == 4 && words[2].ToLower() == "--configuration") {
+            String configuration = This.NormalizeConfiguration(words[3]);
+            If (configuration == "Debug" || configuration == "Release" || configuration == "Development") { Return verb; }
+        }
+        Return "";
+    }
+
+    Private Function TaskCommandConfiguration(String command) -> String {
+        Var words = This.TaskCommandWords(command);
+        If (words.Count() == 4 && words[2].ToLower() == "--configuration") {
+            Return This.NormalizeConfiguration(words[3]);
+        }
+        Return "";
+    }
+
+    Private Function ValidateTaskCommand(ProjectNode task) -> Bool {
+        String taskType = This.Property(task, "Type");
+        If (taskType != "" && taskType.ToLower() != "robix") {
+            This.diagnostics.AddAt("RX202", "Task type '" + taskType + "' is not implemented; project tasks cannot launch external processes.", task.Line, task.column, "Robix", taskType, "Use a Robix task command. External process execution is not enabled.");
+            Return False;
+        }
+        String command = This.Property(task, "Execute");
+        String arguments = This.Property(task, "Arguments");
+        If (arguments != "") { command = command + " " + arguments.Replace("\n", " "); }
+        If (command == "" && arguments != "") {
+            This.diagnostics.AddAt("RX202", "Task Arguments require an Execute command.", task.Line, task.column, "an Execute command", "missing", "Add Execute: \"Robix <task>\".");
+            Return False;
+        }
+        If (command != "" && This.TaskCommandVerb(command) == "") {
+            This.diagnostics.AddAt("RX202", "Task Execute command is not an allowed Robix task command.", This.FindProperty(task, "Execute").Line, This.FindProperty(task, "Execute").column, "Robix Build, Clean, Restore, Test, Run, Pack, Publish, or Check", command, "Use a built-in Robix task command; arbitrary process execution is disabled.");
+            Return False;
+        }
+        Return True;
+    }
+
+    Private Function ExecuteRobixTask(ProjectNode project, ProjectNode task, String command) -> Bool {
+        String verb = This.TaskCommandVerb(command);
+        If (verb == "") {
+            This.diagnostics.AddAt("RX202", "Task Execute command is not an allowed Robix task command.", task.Line, task.column, "Robix Build, Clean, Restore, Test, Run, Pack, Publish, or Check", command, "Use a built-in Robix task command; arbitrary process execution is disabled.");
+            Return False;
+        }
+        String previousConfiguration = This.configuration;
+        Bool previousDebugSymbols = This.debugSymbols;
+        String requestedConfiguration = This.TaskCommandConfiguration(command);
+        If (requestedConfiguration != "") {
+            This.configuration = requestedConfiguration;
+            This.debugSymbols = requestedConfiguration != "Release";
+        }
+        Bool succeeded = This.RunBuiltinTask(project, verb);
+        This.configuration = previousConfiguration;
+        This.debugSymbols = previousDebugSymbols;
+        Return succeeded;
+    }
+
     Private Function RunTask(ProjectNode project, ProjectNode task, List<String> stack, List<String> completed) -> Bool {
         String when = This.Property(task, "When");
         If (when != "" && !This.ConditionMatches(when)) { Return True; }
+        If (!This.ValidateTaskCommand(task)) { Return False; }
         Bool tracked = task.Kind != "If";
         If (tracked) {
             If (This.ContainsString(completed, task.Name)) { Return True; }
@@ -963,13 +1207,16 @@ Public Class ProjectEngine {
                 If (!This.CopyTask(project, child)) { Return False; }
                 } Else If (child.Name == "Generate") {
                 If (!This.dryRun) { Directory.Create(This.Join(This.projectDirectory, child.Text)); }
+                } Else If (child.Name == "Execute") {
+                String command = child.Text;
+                String arguments = This.Property(task, "Arguments");
+                If (arguments != "") { command = command + " " + arguments.Replace("\n", " "); }
+                If (!This.ExecuteRobixTask(project, task, command)) { Return False; }
                 } Else If (child.Name == "Description" || child.Name == "Type") {
-                If (child.Name == "Type" && child.Text != "" && child.Text != "Robix") {
-                    This.diagnostics.AddAt("RX202", "Task type '" + child.Text + "' is not implemented.", child.Line, child.column, "Robix", child.Text, "Use Type: Robix.");
-                    Return False;
-                }
                 Continue;
-                } Else If (child.Name == "Execute" || child.Name == "Arguments" || child.Name == "Environment" || child.Name == "WorkingDirectory" || child.Name == "Inputs" || child.Name == "Outputs" || child.Name == "ContinueOnError") {
+                } Else If (child.Name == "Arguments") {
+                Continue;
+                } Else If (child.Name == "Environment" || child.Name == "WorkingDirectory" || child.Name == "Inputs" || child.Name == "Outputs" || child.Name == "ContinueOnError") {
                 This.diagnostics.AddAt("RX202", "Task property '" + child.Name + "' is not implemented.", child.Line, child.column, "a supported task property", child.Name, "Remove the property or use a supported task action.");
                 Return False;
                 }
@@ -1201,6 +1448,7 @@ Public Class ProjectEngine {
             If (This.configuration == "Release") { command = command + " --Release"; }
             Else If (This.configuration == "Debug") { command = command + " --Debug"; }
             Else If (This.configuration == "Development") { command = command + " --Profile"; }
+            If (This.debugSymbols) { command = command + " --Symbols"; }
             If (This.noCache) { command = command + " --NoCache"; }
             If (This.dryRun) {
                 Print("Robixc " + command);
@@ -1241,13 +1489,15 @@ Public Class ProjectEngine {
         Int count = 0;
         For output In outputs.children {
             If (output.Kind != "Library" || !This.ConditionEnabled(output)) { Continue; }
-            String entry = This.Property(output, "Entry");
+            String entry = This.LibraryEntry(project, output);
             If (!This.ContainsString(files, entry)) {
                 This.diagnostics.AddAt("RX203", "Library source '" + entry + "' is not included in the project sources.", output.Line, output.column, "an included library source", entry, "Add the library entry to Source.Include or Files.Include.");
                 Return False;
             }
-            String name = This.LibraryPackageName(entry);
+            String name = output.Name;
+            If (name == "") { name = This.LibraryPackageName(entry); }
             String destination = This.LibraryOutputPath(name, This.target);
+            Bool packageNameDiffers = This.LibraryPackageName(entry) != name;
             String requested = This.Property(output, "Output");
             String finalDestination = destination;
             If (requested != "") { finalDestination = This.Join(This.projectDirectory, requested); }
@@ -1265,7 +1515,7 @@ Public Class ProjectEngine {
             destinations.Add(destination);
             If (!This.SameOutputPath(finalDestination, destination)) { destinations.Add(finalDestination); }
             String full = This.Join(This.projectDirectory, entry);
-            String command = This.LibraryCompileCommand(full, finalDestination, requested != "", This.noCache);
+            String command = This.LibraryCompileCommand(full, finalDestination, requested != "" || packageNameDiffers, This.noCache);
             If (This.dryRun) {
                 Print("Robixc " + command + " -> " + finalDestination);
             } Else {
@@ -1322,6 +1572,20 @@ Public Class ProjectEngine {
             Return This.FileStem(path);
         }
         Return folder;
+    }
+
+    Private Function LibraryEntry(ProjectNode project, ProjectNode output) -> String {
+        String entry = This.Property(output, "Entry");
+        If (entry != "") { Return entry; }
+        ProjectNode files = This.FindChild(project, "Files");
+        For declaration In files.children {
+            If (declaration.Kind == "File" &&
+                This.Property(declaration, "Type") == "Library" &&
+                This.Property(declaration, "Output") == output.Name) {
+                Return declaration.Name;
+            }
+        }
+        Return "";
     }
 
     Private Function LibraryOutputPath(String name, String target) -> String {
@@ -1828,7 +2092,9 @@ Public Class ProjectEngine {
     Private Function IntermediateDirectory(ProjectNode project) -> String {
         ProjectNode directories = This.FindChild(project, "Directories");
         ProjectNode output = This.FindChild(project, "Output");
+        ProjectNode compilation = This.FindChild(project, "Compilation");
         String directory = This.Property(directories, "Intermediate");
+        If (directory == "") { directory = This.Property(compilation, "Intermediate"); }
         If (directory == "") { directory = This.Property(output, "IntermediateDirectory"); }
         If (directory == "") { directory = "Build/temp"; }
         Return This.Join(This.projectDirectory, directory);

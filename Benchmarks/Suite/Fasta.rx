@@ -20,7 +20,7 @@ Explain {
         state = state * 3877 + 29573;
         state = state % 139968;
         Var pick = state % 100;
-        Var base = 65;
+        Var Base = 65;
         If (pick >= 30) { base = 67; }
         If (pick >= 50) { base = 71; }
         If (pick >= 80) { base = 84; }

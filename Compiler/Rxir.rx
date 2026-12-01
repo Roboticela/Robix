@@ -3907,14 +3907,14 @@ Public Class RxProgram {
             index = index + 1;
         }
         If (found < 0) { Return False; }
-        AstNode Function = This.FoldFuncNodes[found];
-        This.FoldWide = This.HasModifier(Function, "Consteval");
-        If (Function.Body == Null || Function.Body.Children == Null) { Return False; }
-        If (Function.Body.Children.Count() != 1) { Return False; }
-        AstNode statement = Function.Body.Children[0];
+        AstNode functionNode = This.FoldFuncNodes[found];
+        This.FoldWide = This.HasModifier(functionNode, "Consteval");
+        If (functionNode.Body == Null || functionNode.Body.Children == Null) { Return False; }
+        If (functionNode.Body.Children.Count() != 1) { Return False; }
+        AstNode statement = functionNode.Body.Children[0];
         If (statement.Kind != AstKind.Return || statement.Left == Null) { Return False; }
         Int count = 0;
-        If (Function.Parameters != Null) { count = Function.Parameters.Count(); }
+        If (functionNode.Parameters != Null) { count = functionNode.Parameters.Count(); }
         If (call.Parameters == Null || call.Parameters.Count() != count) { Return False; }
         This.FoldNames = List<String>();
         This.FoldValues = List<Int>();

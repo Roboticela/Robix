@@ -1072,7 +1072,7 @@ Public Partial Class Parser {
         Return This.Peek().Kind == kind;
     }
 
-    Private Function Match(TokenKind kind) -> Bool {
+    Private Function match(TokenKind kind) -> Bool {
         If (!This.Check(kind)) {
             Return False;
         }

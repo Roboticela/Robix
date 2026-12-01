@@ -1019,12 +1019,12 @@ Public Class RxAssembler {
     } {
         This.Target = "linux-arm64";
         String ir = "function Main() -> i64\nblock entry\n  %0 = const i64 0\n  ret i64 %0\n";
-        String ASM = This.Select(ir);
-        If (ASM.IndexOf("; skip") >= 0) {
+        String asm = This.Select(ir);
+        If (asm.IndexOf("; skip") >= 0) {
             This.Target = "linux-x64";
             Return -1;
         }
-        List<Int> bytes = This.Assemble(ASM);
+        List<Int> bytes = This.Assemble(asm);
         This.Target = "linux-x64";
         If (This.Failed || bytes.Count() < 8) { Return -2; }
         If (bytes[0] != 0 || bytes[1] != 0 || bytes[2] != 128 || bytes[3] != 210) { Return -3; }
@@ -1040,8 +1040,8 @@ Public Class RxAssembler {
         Output: "One when the first instruction is xor rdi, rdi.";
     } {
         String ir = "function Main() -> i64\nblock entry\n  %0 = const i64 0\n  ret i64 %0\n";
-        String ASM = This.WithStart(This.Select(ir));
-        List<Int> bytes = This.Assemble(ASM);
+        String asm = This.WithStart(This.Select(ir));
+        List<Int> bytes = This.Assemble(asm);
         If (bytes.Count() < 3) { Return 0; }
         If (bytes[0] == 72 && bytes[1] == 49 && bytes[2] == 255) { Return 1; }
         Return 0;
@@ -1055,11 +1055,11 @@ Public Class RxAssembler {
         Output: "One when the program assembles and contains the greeting line.";
     } {
         String ir = "function Main(args: ptr) -> i64\nblock entry\n  %0 = arg ptr 0\n  store ptr %0, s0\n  %1 = const i64 0\n  store i64 %1, s1\n  %2 = const i64 1\n  %3 = const i64 5\n  store i64 %2, s2\nblock b0\n  %4 = load i64 s2\n  %5 = cmp le i64 %4, %3\n  branch i8 %5, b1, b2\nblock b1\n  %6 = load i64 s1\n  %7 = load i64 s2\n  %8 = add i64 %6, %7\n  store i64 %8, s1\n  %9 = load i64 s2\n  %10 = const i64 1\n  %11 = add i64 %9, %10\n  store i64 %11, s2\n  jump b0\nblock b2\ndata str0 \"Hello, Robix\"\n  print str str0\n  %12 = load i64 s1\n  print i64 %12\n  %13 = load ptr s0\n  %14 = const i64 0\n  %15 = cmp gt i64 %13, %14\n  branch i8 %15, b3, b4\nblock b3\ndata str1 \"\"\n  print str str1\n  jump b5\nblock b4\n  jump b5\nblock b5\n  %16 = const i64 0\n  ret i64 %16\n";
-        String ASM = This.WithStart(This.Select(ir));
-        If (ASM.IndexOf("; skip") >= 0) { Return -1; }
-        If (ASM.IndexOf("lea rsi, str0") < 0) { Return -2; }
-        If (ASM.IndexOf("rx_print_i64") < 0) { Return -3; }
-        List<Int> bytes = This.Assemble(ASM);
+        String asm = This.WithStart(This.Select(ir));
+        If (asm.IndexOf("; skip") >= 0) { Return -1; }
+        If (asm.IndexOf("lea rsi, str0") < 0) { Return -2; }
+        If (asm.IndexOf("rx_print_i64") < 0) { Return -3; }
+        List<Int> bytes = This.Assemble(asm);
         If (This.Failed || bytes.Count() == 0) { Return -4; }
         String greeting = "Hello, Robix";
         Int start = 0;
@@ -1095,11 +1095,11 @@ Public Class RxAssembler {
         Output: "One when the image contains that syscall and does not skip.";
     } {
         String ir = "function Main() -> i64\nblock entry\n%0 = const i64 16\n%1 = call i64 @Ownership_Allocate i64 %0\nret i64 %1\n";
-        String ASM = This.Select(ir);
-        If (ASM.IndexOf("; skip") >= 0) { Return -1; }
-        If (ASM.IndexOf("Ownership_Allocate:") < 0) { Return -2; }
-        If (ASM.IndexOf("syscall") < 0) { Return -3; }
-        List<Int> bytes = This.Assemble(ASM);
+        String asm = This.Select(ir);
+        If (asm.IndexOf("; skip") >= 0) { Return -1; }
+        If (asm.IndexOf("Ownership_Allocate:") < 0) { Return -2; }
+        If (asm.IndexOf("syscall") < 0) { Return -3; }
+        List<Int> bytes = This.Assemble(asm);
         If (bytes.Count() == 0) { Return -4; }
         Int index = 0;
         Int mapped = 0;
@@ -1121,8 +1121,8 @@ Public Class RxAssembler {
         Output: "One when syscall is present.";
     } {
         String ir = "function Main() -> i64\nblock entry\n  %0 = const i64 0\n  ret i64 %0\n";
-        String ASM = This.WithStart(This.Select(ir));
-        List<Int> bytes = This.Assemble(ASM);
+        String asm = This.WithStart(This.Select(ir));
+        List<Int> bytes = This.Assemble(asm);
         Int index = 0;
         While (index + 1 < bytes.Count()) {
             If (bytes[index] == 15 && bytes[index + 1] == 5) { Return 1; }
@@ -1281,11 +1281,11 @@ Public Class RxAssembler {
             Return;
         }
         If (tokens[0] == "storefield" && tokens.Count() > 4) {
-            String Base = This.Bind(tokens[3]);
+            String base = This.Bind(tokens[3]);
             String value = This.Lookup(tokens[4]);
             If (value == "") { value = This.Bind(tokens[4]); }
             This.AddBody("    mov rax, " + value);
-            This.AddBody("    mov rcx, " + Base);
+            This.AddBody("    mov rcx, " + base);
             If (tokens[1] == "i8") {
                 If (tokens[2] != "0") { This.AddBody("    add rcx, " + tokens[2]); }
                 This.AddBody("    mov [rcx], al");
@@ -1403,8 +1403,8 @@ Public Class RxAssembler {
         }
         If (opcode == "field" && tokens.Count() > 5) {
             String saved = This.Bind(dest);
-            String Base = This.Bind(tokens[5]);
-            This.AddBody("    mov rax, " + Base);
+            String base = This.Bind(tokens[5]);
+            This.AddBody("    mov rax, " + base);
             This.AddBody("    mov rax, [rax+" + tokens[4] + "]");
             This.AddBody("    mov " + saved + ", rax");
             Return;
@@ -1769,14 +1769,14 @@ Public Class RxAssembler {
             If (kind == "storebase") { This.Append(encoder.MovStoreBase(This.BaseReg(This.Lefts[index]), This.BaseDisp(This.Lefts[index]), This.Rights[index])); }
             If (kind == "ldbyte") {
                 String pair = This.Rights[index];
-                String Base = pair;
+                String base = pair;
                 String indexReg = "rax";
                 Int plus = pair.IndexOf("+");
                 If (plus > 0) {
-                    Base = pair.Substring(0, plus);
+                    base = pair.Substring(0, plus);
                     indexReg = pair.Substring(plus + 1);
                 }
-                This.Append(encoder.MovZxByte(This.Lefts[index], Base, indexReg));
+                This.Append(encoder.MovZxByte(This.Lefts[index], base, indexReg));
             }
             If (kind == "ascii") {
                 String text = This.Rights[index];
@@ -1872,10 +1872,10 @@ Public Class RxAssembler {
             Return;
         }
         If (first == "mov" && This.IsBracket(tokens[1]) && (tokens[2] == "al" || tokens[2] == "cl" || tokens[2] == "dl" || tokens[2] == "bl")) {
-            String Base = This.MemBase(tokens[1]);
+            String base = This.MemBase(tokens[1]);
             Int size = 2;
-            If (This.RegHigh(Base) == 1) { size = 3; }
-            This.AddOp("st8", Base, tokens[2], size);
+            If (This.RegHigh(base) == 1) { size = 3; }
+            This.AddOp("st8", base, tokens[2], size);
             Return;
         }
         If (first == "mov" && This.IsMem(tokens[1]) && This.IsReg(tokens[2])) { This.AddOp("movstore", This.MemDisp(tokens[1]), tokens[2], 8); Return; }

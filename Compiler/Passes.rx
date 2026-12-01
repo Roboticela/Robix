@@ -92,7 +92,7 @@ Public Class RxPass {
         Return This.Mark(ir, "escape");
     }
 
-    Public Function Clobber(String ir) -> String
+    Public Function clobber(String ir) -> String
     Explain {
         Description: "Name the registers a function writes.";
         Input: ir = "RXIR text";

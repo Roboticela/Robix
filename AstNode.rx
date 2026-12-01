@@ -10,50 +10,50 @@ Import Robix.Core;
 Public Enum AstKind {
     Missing,
     Module,
-    Package,
-    Import,
-    Permissions,
+    package,
+    import,
+    permissions,
     Attribute,
-    Explain,
+    explain,
     ExplainEntry,
     Variable,
     Parameter,
-    Function,
-    Class,
+    function,
+    class,
     Field,
-    Constructor,
-    Destructor,
+    constructor,
+    destructor,
     EnumMember,
-    Implement,
-    Connect,
+    implement,
+    connect,
     TypeAlias,
-    Operator,
-    Macro,
-    Extern,
+    operator,
+    macro,
+    extern,
     Block,
-    If,
-    Match,
+    if,
+    match,
     MatchArm,
     Pattern,
-    For,
-    While,
+    for,
+    while,
     DoWhile,
-    Repeat,
-    Loop,
-    Break,
-    Continue,
-    Return,
-    Yield,
-    Throw,
-    Try,
-    Catch,
-    Defer,
-    Using,
-    Unsafe,
+    repeat,
+    loop,
+    break,
+    continue,
+    return,
+    yield,
+    throw,
+    try,
+    catch,
+    defer,
+    using,
+    unsafe,
     Asm,
-    Goto,
+    goto,
     Label,
-    Lock,
+    lock,
     ExpressionStatement,
     Name,
     IntegerLiteral,
@@ -78,15 +78,15 @@ Public Enum AstKind {
     Cast,
     TypeCheck,
     Lambda,
-    Await,
+    await,
     Propagate,
     Unwrap,
     Assignment,
-    Type,
+    type,
     Argument,
     Constraint,
     Interpolation,
-    Test
+    test
 }
 
 // Field roles by kind are fixed so the checker and interpreter agree.
@@ -102,7 +102,7 @@ Public Class AstNode {
     Public Int EndColumn;
     Public String Name;
     Public String Text;
-    Public String Operator;
+    Public String operator;
     Public String Suffix;
     Public Int Number;
     Public Bool FlagA;
@@ -113,7 +113,7 @@ Public Class AstNode {
     Public List<AstNode> Children;
     Public List<AstNode> Parameters;
     Public List<AstNode> Members;
-    Public AstNode? Type;
+    Public AstNode? type;
     Public AstNode? Body;
     Public AstNode? Initializer;
     Public AstNode? Condition;
@@ -130,13 +130,13 @@ Public Class AstNode {
         This.EndColumn = 1;
         This.Name = "";
         This.Text = "";
-        This.Operator = "";
+        This.operator = "";
         This.Suffix = "";
         This.Number = 0;
         This.FlagA = False;
         This.FlagB = False;
         This.FlagC = False;
-        This.Type = Null;
+        This.type = Null;
         This.Body = Null;
         This.Initializer = Null;
         This.Condition = Null;
