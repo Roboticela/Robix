@@ -231,22 +231,22 @@ Test OrDefault {
 
 Test Property {
     Case "found property" {
-        Input: node = ProjectNode(Found: True, Children: [ProjectNode(Name: "Type", Text: "Executable")]), name = "Type";
+        Input: node = ProjectNode(Found: True, children: [ProjectNode(Name: "Type", Text: "Executable")]), name = "Type";
         Output: "Executable";
     }
     Case "missing property" {
-        Input: node = ProjectNode(Found: True, Children: []), name = "Type";
+        Input: node = ProjectNode(Found: True, children: []), name = "Type";
         Output: "";
     }
 }
 
 Test FindChild {
     Case "found child" {
-        Input: node = ProjectNode(Children: [ProjectNode(Name: "Config")]), name = "Config";
+        Input: node = ProjectNode(children: [ProjectNode(Name: "Config")]), name = "Config";
         Assert: Result.Name == "Config";
     }
     Case "missing child" {
-        Input: node = ProjectNode(Children: []), name = "Config";
+        Input: node = ProjectNode(children: []), name = "Config";
         Assert: !Result.Found;
     }
 }
@@ -406,43 +406,43 @@ Test ParseItem {
 Test ParseFile {
     Case "parse valid project" {
         Input: source = "Project \"Demo\" { Type: Executable; }";
-        Assert: Result.Kind == "File" && Result.Children.Count() > 0 && Result.Children[0].Name == "Demo";
+        Assert: Result.Kind == "File" && Result.children.Count() > 0 && Result.children[0].Name == "Demo";
     }
     Case "parse named executable and defaults blocks" {
         Input: source = "Project \"Demo\" { Defaults { Target: WindowsX64; } Outputs { Executable \"Frontend\" { Entry: \"Source/Main.rx\"; } } }";
-        Assert: Result.Children[0].Children[0].Kind == "Defaults" && Result.Children[0].Children[0].Children[0].Text == "WindowsX64" && Result.Children[0].Children[1].Children[0].Kind == "Executable" && Result.Children[0].Children[1].Children[0].Name == "Frontend";
+        Assert: Result.children[0].children[0].Kind == "Defaults" && Result.children[0].children[0].children[0].Text == "WindowsX64" && Result.children[0].children[1].children[0].Kind == "Executable" && Result.children[0].children[1].children[0].Name == "Frontend";
     }
     Case "parse dependency list" {
         Input: source = "Project \"Demo\" { Tasks { Task \"release\" { DependsOn: [\"test\", \"build\"]; } } }";
-        Assert: Result.Children[0].Children[0].Children[0].Children[0].Text == "test\nbuild";
+        Assert: Result.children[0].children[0].children[0].children[0].Text == "test\nbuild";
     }
     Case "parse unquoted When equality" {
         Input: source = "Project \"Demo\" { Tasks { Task \"windows\" { When: Platform == Windows; Build: Source; } } }";
-        Assert: Result.Children[0].Children[0].Children[0].Children[0].Text == "Platform == Windows";
+        Assert: Result.children[0].children[0].children[0].children[0].Text == "Platform == Windows";
     }
     Case "parse multiple executable outputs" {
         Input: source = "Project \"Demo\" { Outputs { Executable \"Frontend\" { Entry: \"Source/Front.rx\"; } Executable \"Backend\" { Entry: \"Source/Back.rx\"; } } }";
-        Assert: Result.Children[0].Children[0].Children.Count() == 2 && Result.Children[0].Children[0].Children[1].Name == "Backend";
+        Assert: Result.children[0].children[0].children.Count() == 2 && Result.children[0].children[0].children[1].Name == "Backend";
     }
     Case "parse test include and exclude lists" {
         Input: source = "Project \"Demo\" { Tests { Include: [\"Tests/**/*.test.rx\", \"Tests/**/*.tests.rx\"]; Exclude: \"Tests/Integration/**\"; RunAfterBuild: true; } }";
-        Assert: Result.Children[0].Children[0].Name == "Tests" && Result.Children[0].Children[0].Children[0].Text == "Tests/**/*.test.rx\nTests/**/*.tests.rx" && Result.Children[0].Children[0].Children[1].Text == "Tests/Integration/**" && Result.Children[0].Children[0].Children[2].Text == "true";
+        Assert: Result.children[0].children[0].Name == "Tests" && Result.children[0].children[0].children[0].Text == "Tests/**/*.test.rx\nTests/**/*.tests.rx" && Result.children[0].children[0].children[1].Text == "Tests/Integration/**" && Result.children[0].children[0].children[2].Text == "true";
     }
     Case "parse assets and named copy rules" {
         Input: source = "Project \"Demo\" { Assets { Include: [\"Assets/**\"]; } Copy { Rule \"Docs\" { From: \"Documentation\"; To: \"Build/Documentation\"; When: Configuration == Release; } } Tasks { Task \"CopyDocs\" { Copy { From: \"Documentation\"; To: \"Build/Documentation\"; } } } }";
-        Assert: Result.Children[0].Children[0].Name == "Assets" && Result.Children[0].Children[1].Name == "Copy" && Result.Children[0].Children[1].Children[0].Kind == "Rule" && Result.Children[0].Children[2].Children[0].Children[0].Name == "Copy";
+        Assert: Result.children[0].children[0].Name == "Assets" && Result.children[0].children[1].Name == "Copy" && Result.children[0].children[1].children[0].Kind == "Rule" && Result.children[0].children[2].children[0].children[0].Name == "Copy";
     }
     Case "parse conditional source declarations" {
         Input: source = "Project \"Demo\" { Files { File \"Windows/Main.rx\" { When: Target == WindowsX64; Type: Executable; } } }";
-        Assert: Result.Children[0].Children[0].Children[0].Children[0].Name == "When" && Result.Children[0].Children[0].Children[0].Children[0].Text == "Target == WindowsX64";
+        Assert: Result.children[0].children[0].children[0].children[0].Name == "When" && Result.children[0].children[0].children[0].children[0].Text == "Target == WindowsX64";
     }
     Case "parse project-level conditional blocks" {
         Input: source = "Project \"Demo\" { If Target == WindowsX64 { Files { Include: \"Windows/**/*.rx\"; } } }";
-        Assert: Result.Children[0].Children[0].Kind == "If" && Result.Children[0].Children[0].Text == "Target == WindowsX64";
+        Assert: Result.children[0].children[0].Kind == "If" && Result.children[0].children[0].Text == "Target == WindowsX64";
     }
     Case "parse package dependency versions" {
         Input: source = "Project \"Demo\" { Dependencies { Package \"Robix.Core\" { Version: \"1.2.3\"; } } }";
-        Assert: Result.Children[0].Children[0].Children[0].Kind == "Package" && Result.Children[0].Children[0].Children[0].Name == "Robix.Core" && Result.Children[0].Children[0].Children[0].Children[0].Text == "1.2.3";
+        Assert: Result.children[0].children[0].children[0].Kind == "Package" && Result.children[0].children[0].children[0].Name == "Robix.Core" && Result.children[0].children[0].children[0].children[0].Text == "1.2.3";
     }
 }
 
@@ -518,11 +518,11 @@ Test EnsureWindowsExtension {
 
 Test AllowedTarget {
     Case "included platform" {
-        Input: section = ProjectNode(Children: [ProjectNode(Name: "Include", Text: "Windows\nLinux")]), value = "Windows";
+        Input: section = ProjectNode(children: [ProjectNode(Name: "Include", Text: "Windows\nLinux")]), value = "Windows";
         Output: True;
     }
     Case "excluded architecture" {
-        Input: section = ProjectNode(Children: [ProjectNode(Name: "Include", Text: "X64\nARM64"), ProjectNode(Name: "Exclude", Text: "ARM64")]), value = "ARM64";
+        Input: section = ProjectNode(children: [ProjectNode(Name: "Include", Text: "X64\nARM64"), ProjectNode(Name: "Exclude", Text: "ARM64")]), value = "ARM64";
         Output: False;
     }
 }
@@ -604,19 +604,19 @@ Test ConditionEnabled {
         Output: True;
     }
     Case "matching condition" {
-        Input: node = ProjectNode(Children: [ProjectNode(Name: "When", Text: "WindowsX64 == WindowsX64")]);
+        Input: node = ProjectNode(children: [ProjectNode(Name: "When", Text: "WindowsX64 == WindowsX64")]);
         Output: True;
     }
     Case "non-matching condition" {
-        Input: node = ProjectNode(Children: [ProjectNode(Name: "When", Text: "WindowsX64 == LinuxX64")]);
+        Input: node = ProjectNode(children: [ProjectNode(Name: "When", Text: "WindowsX64 == LinuxX64")]);
         Output: False;
     }
 }
 
 Test ExpandConditionals {
     Case "keeps only matching branches" {
-        Input: node = ProjectNode(Children: [ProjectNode(Name: "Direct"), ProjectNode(Kind: "If", Text: "win == win", Children: [ProjectNode(Name: "Enabled")]), ProjectNode(Kind: "If", Text: "win == linux", Children: [ProjectNode(Name: "Disabled")])]);
-        Assert: Result.Children.Count() == 2 && Result.Children[0].Name == "Direct" && Result.Children[1].Name == "Enabled";
+        Input: node = ProjectNode(children: [ProjectNode(Name: "Direct"), ProjectNode(Kind: "If", Text: "win == win", children: [ProjectNode(Name: "Enabled")]), ProjectNode(Kind: "If", Text: "win == linux", children: [ProjectNode(Name: "Disabled")])]);
+        Assert: Result.children.Count() == 2 && Result.children[0].Name == "Direct" && Result.children[1].Name == "Enabled";
     }
 }
 
@@ -647,37 +647,37 @@ Test Validate {
         Assert: Result != "";
     }
     Case "unsupported format version is rejected" {
-        Input: root = ProjectNode(Kind: "File", Children: [ProjectNode(Kind: "Project", Name: "Demo", Children: [ProjectNode(Kind: "Property", Name: "FormatVersion", Text: "2.0")])]);
+        Input: root = ProjectNode(Kind: "File", children: [ProjectNode(Kind: "Project", Name: "Demo", children: [ProjectNode(Kind: "Property", Name: "FormatVersion", Text: "2.0")])]);
         Assert: Result.Contains("format version") && This.DiagnosticsOf()[0].Code == "RX201";
     }
     Case "unknown project property is rejected" {
-        Input: root = ProjectNode(Kind: "File", Children: [ProjectNode(Kind: "Project", Name: "Demo", Children: [ProjectNode(Kind: "Property", Name: "UnknownSetting", Text: "value")])]);
+        Input: root = ProjectNode(Kind: "File", children: [ProjectNode(Kind: "Project", Name: "Demo", children: [ProjectNode(Kind: "Property", Name: "UnknownSetting", Text: "value")])]);
         Assert: Result.Contains("Unknown project property") && This.DiagnosticsOf()[0].Code == "RX201";
     }
 }
 
 Test ValidateCopySections {
     Case "accepts asset includes and complete copy rules" {
-        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "Assets", Children: [ProjectNode(Name: "Include", Text: "Assets/**")]), ProjectNode(Name: "Copy", Children: [ProjectNode(Kind: "Rule", Name: "Docs", Children: [ProjectNode(Name: "From", Text: "Documentation"), ProjectNode(Name: "To", Text: "Build/Documentation")])])]);
+        Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "Assets", children: [ProjectNode(Name: "Include", Text: "Assets/**")]), ProjectNode(Name: "Copy", children: [ProjectNode(Kind: "Rule", Name: "Docs", children: [ProjectNode(Name: "From", Text: "Documentation"), ProjectNode(Name: "To", Text: "Build/Documentation")])])]);
         Output: "";
     }
     Case "rejects copy rules without destinations" {
-        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "Copy", Children: [ProjectNode(Kind: "Rule", Name: "Docs", Children: [ProjectNode(Name: "From", Text: "Documentation")])])]);
+        Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "Copy", children: [ProjectNode(Kind: "Rule", Name: "Docs", children: [ProjectNode(Name: "From", Text: "Documentation")])])]);
         Assert: Result.Contains("requires From and To");
     }
     Case "requires asset include patterns" {
-        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "Assets")]);
+        Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "Assets")]);
         Assert: Result.Contains("requires at least one Include pattern");
     }
 }
 
 Test ValidateDirectories {
     Case "accepts implemented directory settings" {
-        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "Directories", Children: [ProjectNode(Name: "Output", Text: "Build/out"), ProjectNode(Name: "Intermediate", Text: "Build/tmp"), ProjectNode(Name: "Assets", Text: "Build/assets")])]);
+        Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "Directories", children: [ProjectNode(Name: "Output", Text: "Build/out"), ProjectNode(Name: "Intermediate", Text: "Build/tmp"), ProjectNode(Name: "Assets", Text: "Build/assets")])]);
         Output: "";
     }
     Case "rejects unsupported directory settings" {
-        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "Directories", Children: [ProjectNode(Name: "Libraries", Text: "Build/lib")])]);
+        Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "Directories", children: [ProjectNode(Name: "Libraries", Text: "Build/lib")])]);
         Assert: Result.Contains("is not implemented");
     }
 }
@@ -709,11 +709,11 @@ Test ImportBundle {
 
 Test ValidatePackageSources {
     Case "accepts existing local source roots" {
-        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "PackageSources", Children: [ProjectNode(Name: "Include", Text: "Packages")])]);
+        Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "PackageSources", children: [ProjectNode(Name: "Include", Text: "Packages")])]);
         Output: "";
     }
     Case "rejects missing source roots" {
-        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "PackageSources", Children: [ProjectNode(Name: "Include", Text: "MissingPackageSourceForTest")])]);
+        Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "PackageSources", children: [ProjectNode(Name: "Include", Text: "MissingPackageSourceForTest")])]);
         Assert: Result.Contains("was not found");
     }
 }
@@ -854,14 +854,14 @@ Test OutputDirectory {
         Assert: Result.Length() > 0;
     }
     Case "Directories.Output overrides the legacy output directory" {
-        Input: project = ProjectNode(Children: [ProjectNode(Name: "Output", Children: [ProjectNode(Name: "Directory", Text: "Build/legacy")]), ProjectNode(Name: "Directories", Children: [ProjectNode(Name: "Output", Text: "Build/custom")])]);
+        Input: project = ProjectNode(children: [ProjectNode(Name: "Output", children: [ProjectNode(Name: "Directory", Text: "Build/legacy")]), ProjectNode(Name: "Directories", children: [ProjectNode(Name: "Output", Text: "Build/custom")])]);
         Assert: Result.EndsWith("Build/custom");
     }
 }
 
 Test ExecutableOutput {
     Case "declared output directory and name" {
-        Input: project = ProjectNode(), output = ProjectNode(Name: "Frontend", Children: [ProjectNode(Name: "Output", Text: "Build/Executables/")]), name = "Frontend";
+        Input: project = ProjectNode(), output = ProjectNode(Name: "Frontend", children: [ProjectNode(Name: "Output", Text: "Build/Executables/")]), name = "Frontend";
         Output: "Build/Executables/Frontend";
     }
 }
@@ -872,7 +872,7 @@ Test IntermediateDirectory {
         Assert: Result.Length() > 0;
     }
     Case "Directories.Intermediate overrides the legacy intermediate directory" {
-        Input: project = ProjectNode(Children: [ProjectNode(Name: "Output", Children: [ProjectNode(Name: "IntermediateDirectory", Text: "Build/legacy")]), ProjectNode(Name: "Directories", Children: [ProjectNode(Name: "Intermediate", Text: "Build/custom")])]);
+        Input: project = ProjectNode(children: [ProjectNode(Name: "Output", children: [ProjectNode(Name: "IntermediateDirectory", Text: "Build/legacy")]), ProjectNode(Name: "Directories", children: [ProjectNode(Name: "Intermediate", Text: "Build/custom")])]);
         Assert: Result.EndsWith("Build/custom");
     }
 }
@@ -897,15 +897,15 @@ Test SourceFiles {
         Assert: Result.Count() >= 0;
     }
     Case "inactive declared source is excluded from wildcard discovery" {
-        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "Source", Children: [ProjectNode(Name: "Include", Text: "Interpreter.rx")]), ProjectNode(Name: "Files", Children: [ProjectNode(Kind: "File", Name: "Interpreter.rx", Children: [ProjectNode(Name: "When", Text: "WindowsX64 == LinuxX64")])])]);
+        Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "Source", children: [ProjectNode(Name: "Include", Text: "Interpreter.rx")]), ProjectNode(Name: "Files", children: [ProjectNode(Kind: "File", Name: "Interpreter.rx", children: [ProjectNode(Name: "When", Text: "WindowsX64 == LinuxX64")])])]);
         Assert: Result.Count() == 0;
     }
     Case "active declared source remains discoverable" {
-        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "Source", Children: [ProjectNode(Name: "Include", Text: "Interpreter.rx")]), ProjectNode(Name: "Files", Children: [ProjectNode(Kind: "File", Name: "Interpreter.rx", Children: [ProjectNode(Name: "When", Text: "WindowsX64 == WindowsX64")])])]);
+        Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "Source", children: [ProjectNode(Name: "Include", Text: "Interpreter.rx")]), ProjectNode(Name: "Files", children: [ProjectNode(Kind: "File", Name: "Interpreter.rx", children: [ProjectNode(Name: "When", Text: "WindowsX64 == WindowsX64")])])]);
         Assert: Result.Count() == 1 && Result[0] == "Interpreter.rx";
     }
     Case "package sources are not project production sources" {
-        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "Source", Children: [ProjectNode(Name: "Include", Text: "Packages/Robix.Core/Core.rx")])]);
+        Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "Source", children: [ProjectNode(Name: "Include", Text: "Packages/Robix.Core/Core.rx")])]);
         Assert: Result.Count() == 0;
     }
 }
@@ -916,11 +916,11 @@ Test EntryFile {
         Assert: Result == "";
     }
     Case "single declared executable entry" {
-        Input: project = ProjectNode(Children: [ProjectNode(Name: "Outputs", Children: [ProjectNode(Name: "Frontend", Kind: "Executable", Children: [ProjectNode(Name: "Entry", Text: "Source/Front.rx")])])]), files = ["Source/Front.rx", "Source/Back.rx"];
+        Input: project = ProjectNode(children: [ProjectNode(Name: "Outputs", children: [ProjectNode(Name: "Frontend", Kind: "Executable", children: [ProjectNode(Name: "Entry", Text: "Source/Front.rx")])])]), files = ["Source/Front.rx", "Source/Back.rx"];
         Output: "Source/Front.rx";
     }
     Case "default output selects its entry" {
-        Input: project = ProjectNode(Children: [ProjectNode(Name: "Defaults", Children: [ProjectNode(Name: "Output", Text: "Backend")]), ProjectNode(Name: "Outputs", Children: [ProjectNode(Name: "Frontend", Kind: "Executable", Children: [ProjectNode(Name: "Entry", Text: "Source/Front.rx")]), ProjectNode(Name: "Backend", Kind: "Executable", Children: [ProjectNode(Name: "Entry", Text: "Source/Back.rx")])])]), files = ["Source/Front.rx", "Source/Back.rx"];
+        Input: project = ProjectNode(children: [ProjectNode(Name: "Defaults", children: [ProjectNode(Name: "Output", Text: "Backend")]), ProjectNode(Name: "Outputs", children: [ProjectNode(Name: "Frontend", Kind: "Executable", children: [ProjectNode(Name: "Entry", Text: "Source/Front.rx")]), ProjectNode(Name: "Backend", Kind: "Executable", children: [ProjectNode(Name: "Entry", Text: "Source/Back.rx")])])]), files = ["Source/Front.rx", "Source/Back.rx"];
         Output: "Source/Back.rx";
     }
 }
@@ -974,7 +974,7 @@ Test LibraryCompileCommand {
 
 Test BuildExecutableOutputs {
     Case "library-only project has no executable phase" {
-        Input: project = ProjectNode(Name: "Core", Children: [ProjectNode(Name: "Type", Text: "Library"), ProjectNode(Name: "Outputs", Children: [ProjectNode(Kind: "Library", Name: "Robix.Core")])]), files = [], defaultEntry = "";
+        Input: project = ProjectNode(Name: "Core", children: [ProjectNode(Name: "Type", Text: "Library"), ProjectNode(Name: "Outputs", children: [ProjectNode(Kind: "Library", Name: "Robix.Core")])]), files = [], defaultEntry = "";
         Assert: Result == True;
     }
 }
@@ -999,11 +999,11 @@ Test Restore {
         Assert: Result == True;
     }
     Case "reports unavailable package source" {
-        Input: project = ProjectNode(Children: [ProjectNode(Name: "Dependencies", Children: [ProjectNode(Kind: "Package", Name: "Robix.NotInstalled")])]);
+        Input: project = ProjectNode(children: [ProjectNode(Name: "Dependencies", children: [ProjectNode(Kind: "Package", Name: "Robix.NotInstalled")])]);
         Assert: Result == False;
     }
     Case "rejects conflicting versions before materializing packages" {
-        Input: project = ProjectNode(Children: [ProjectNode(Name: "Dependencies", Children: [ProjectNode(Kind: "Package", Name: "Robix.Core", Children: [ProjectNode(Name: "Version", Text: "1.0.0")]), ProjectNode(Kind: "Package", Name: "Robix.Core", Children: [ProjectNode(Name: "Version", Text: "2.0.0")])])]);
+        Input: project = ProjectNode(children: [ProjectNode(Name: "Dependencies", children: [ProjectNode(Kind: "Package", Name: "Robix.Core", children: [ProjectNode(Name: "Version", Text: "1.0.0")]), ProjectNode(Kind: "Package", Name: "Robix.Core", children: [ProjectNode(Name: "Version", Text: "2.0.0")])])]);
         Assert: Result == False;
     }
 }
@@ -1096,7 +1096,7 @@ Test RunDiscoveredTests {
         Assert: Result == True;
     }
     Case "uses configured test behavior" {
-        Input: project = ProjectNode(Children: [ProjectNode(Name: "Tests", Children: [ProjectNode(Name: "Unsupported")])]);
+        Input: project = ProjectNode(children: [ProjectNode(Name: "Tests", children: [ProjectNode(Name: "Unsupported")])]);
         Assert: Result == False;
     }
 }
@@ -1121,19 +1121,19 @@ Test RunTask {
         Assert: Result == True;
     }
     Case "repeated dependency is not a cycle" {
-        Input: project = ProjectNode(Children: [ProjectNode(Name: "Tasks", Children: [ProjectNode(Name: "first", Kind: "Task"), ProjectNode(Name: "release", Kind: "Task")])]), task = ProjectNode(Name: "release", Kind: "Task", Children: [ProjectNode(Name: "DependsOn", Text: "first\nfirst")]), stack = [], completed = [];
+        Input: project = ProjectNode(children: [ProjectNode(Name: "Tasks", children: [ProjectNode(Name: "first", Kind: "Task"), ProjectNode(Name: "release", Kind: "Task")])]), task = ProjectNode(Name: "release", Kind: "Task", children: [ProjectNode(Name: "DependsOn", Text: "first\nfirst")]), stack = [], completed = [];
         Assert: Result == True && completed.Count() == 2;
     }
     Case "dependency cycle is reported" {
-        Input: project = ProjectNode(Children: [ProjectNode(Name: "Tasks", Children: [ProjectNode(Name: "first", Kind: "Task", Children: [ProjectNode(Name: "DependsOn", Text: "second")]), ProjectNode(Name: "second", Kind: "Task", Children: [ProjectNode(Name: "DependsOn", Text: "first")])])]), task = ProjectNode(Name: "first", Kind: "Task", Children: [ProjectNode(Name: "DependsOn", Text: "second")]), stack = [], completed = [];
+        Input: project = ProjectNode(children: [ProjectNode(Name: "Tasks", children: [ProjectNode(Name: "first", Kind: "Task", children: [ProjectNode(Name: "DependsOn", Text: "second")]), ProjectNode(Name: "second", Kind: "Task", children: [ProjectNode(Name: "DependsOn", Text: "first")])])]), task = ProjectNode(Name: "first", Kind: "Task", children: [ProjectNode(Name: "DependsOn", Text: "second")]), stack = [], completed = [];
         Assert: Result == False;
     }
     Case "Before orders a task first" {
-        Input: project = ProjectNode(Children: [ProjectNode(Name: "Tasks", Children: [ProjectNode(Name: "prepare", Kind: "Task", Children: [ProjectNode(Name: "Before", Text: "build")]), ProjectNode(Name: "build", Kind: "Task")])]), task = ProjectNode(Name: "build", Kind: "Task"), stack = [], completed = [];
+        Input: project = ProjectNode(children: [ProjectNode(Name: "Tasks", children: [ProjectNode(Name: "prepare", Kind: "Task", children: [ProjectNode(Name: "Before", Text: "build")]), ProjectNode(Name: "build", Kind: "Task")])]), task = ProjectNode(Name: "build", Kind: "Task"), stack = [], completed = [];
         Assert: Result == True && completed.Count() == 2 && completed[0] == "prepare" && completed[1] == "build";
     }
     Case "After orders a prerequisite first" {
-        Input: project = ProjectNode(Children: [ProjectNode(Name: "Tasks", Children: [ProjectNode(Name: "prepare", Kind: "Task"), ProjectNode(Name: "build", Kind: "Task", Children: [ProjectNode(Name: "After", Text: "prepare")])])]), task = ProjectNode(Name: "build", Kind: "Task", Children: [ProjectNode(Name: "After", Text: "prepare")]), stack = [], completed = [];
+        Input: project = ProjectNode(children: [ProjectNode(Name: "Tasks", children: [ProjectNode(Name: "prepare", Kind: "Task"), ProjectNode(Name: "build", Kind: "Task", children: [ProjectNode(Name: "After", Text: "prepare")])])]), task = ProjectNode(Name: "build", Kind: "Task", children: [ProjectNode(Name: "After", Text: "prepare")]), stack = [], completed = [];
         Assert: Result == True && completed.Count() == 2 && completed[0] == "prepare" && completed[1] == "build";
     }
 }
