@@ -871,9 +871,9 @@ Public Class Interpreter {
     }
 
     Private Function BlankArgument(AstNode parameter) -> Value {
-        If (parameter.Type == Null) { Return This.MakeInt(0); }
-        If (parameter.Type.FlagA) { Return This.MakeNull(); }
-        Return This.BlankValue(parameter.Type.Name);
+        If (parameter.TypeNode == Null) { Return This.MakeInt(0); }
+        If (parameter.TypeNode.FlagA) { Return This.MakeNull(); }
+        Return This.BlankValue(parameter.TypeNode.Name);
     }
 
     Private Function BlankValue(String typeName) -> Value {
@@ -974,8 +974,8 @@ Public Class Interpreter {
 
     Private Function FieldDefault(AstNode field) -> Value {
         String fieldType = "Int";
-        If (field.Type != Null) { fieldType = field.Type.Name; }
-        If (field.Type != Null && field.Type.FlagA) { Return This.MakeNull(); }
+        If (field.TypeNode != Null) { fieldType = field.TypeNode.Name; }
+        If (field.TypeNode != Null && field.TypeNode.FlagA) { Return This.MakeNull(); }
         If (fieldType == "List" || fieldType == "Array" || fieldType == "Map" || fieldType == "Set") {
             Value collection = This.MakeArray();
             If (fieldType != "List") { collection.Text = fieldType; }
@@ -1436,8 +1436,8 @@ Public Class Interpreter {
         If (node.Initializer != Null) {
             initial = This.Evaluate(node.Initializer);
         }
-        If (node.Type != Null) {
-            initial = This.AdaptNumeric(node.Type.Name, initial, node.Initializer);
+        If (node.TypeNode != Null) {
+            initial = This.AdaptNumeric(node.TypeNode.Name, initial, node.Initializer);
         }
         This.Define(node.Name, initial);
         This.NoteBinding(node, initial);
@@ -1713,7 +1713,7 @@ Public Class Interpreter {
         If (node.Kind == AstKind.TypeCheck) {
             Value value = This.Evaluate(node.Left);
             String expected = "";
-            If (node.Type != Null) { expected = node.Type.Name; }
+            If (node.TypeNode != Null) { expected = node.TypeNode.Name; }
             Bool matched = This.TypeMatches(value, expected);
             If (matched && node.FlagA && node.Name != "") {
                 This.Define(node.Name, value);
@@ -4506,8 +4506,8 @@ Public Class Interpreter {
                 This.bindingModes[index] = mode;
                 If (mode == "var") {
                     This.bindingTypes[index] = "";
-                } Else If (value.Kind == ValueKind.Null && node.Type != Null && node.Type.Name.Length() > 0) {
-                    This.bindingTypes[index] = node.Type.Name;
+                } Else If (value.Kind == ValueKind.Null && node.TypeNode != Null && node.TypeNode.Name.Length() > 0) {
+                    This.bindingTypes[index] = node.TypeNode.Name;
                 } Else {
                     This.bindingTypes[index] = This.ValueTypeName(value);
                 }

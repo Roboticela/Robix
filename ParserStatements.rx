@@ -13,7 +13,7 @@ Public Partial Class Parser {
         AstNode block = This.Make(AstKind.Block, start);
         While (!This.IsAtEnd() && !This.Check(TokenKind.CloseBrace)) {
             Int before = This.position;
-            If (This.Match(TokenKind.Semicolon)) {
+            If (This.match(TokenKind.Semicolon)) {
                 Continue;
             }
             block.Children.Add(This.ParseItem());
@@ -129,7 +129,7 @@ Public Partial Class Parser {
         AstNode node = This.Make(AstKind.If, start);
         node.Condition = This.ParseCondition();
         node.Body = This.ParseBody();
-        If (This.Match(TokenKind.Else)) {
+        If (This.match(TokenKind.Else)) {
             If (This.Check(TokenKind.If)) {
                 node.Otherwise = This.ParseIf();
             } Else {
@@ -141,7 +141,7 @@ Public Partial Class Parser {
     }
 
     Private Function ParseCondition() -> AstNode {
-        Bool parenthesized = This.Match(TokenKind.OpenParen);
+        Bool parenthesized = This.match(TokenKind.OpenParen);
         AstNode condition = This.ParseExpression();
         If (parenthesized) {
             This.Expect(TokenKind.CloseParen, "Expected ')' after the condition.");
@@ -187,7 +187,7 @@ Public Partial Class Parser {
         } Else {
             arm.Right = This.ParseExpression();
         }
-        If (!This.Match(TokenKind.Comma)) {
+        If (!This.match(TokenKind.Comma)) {
             This.AcceptSemicolon();
         }
         This.Finish(arm, start);
@@ -202,7 +202,7 @@ Public Partial Class Parser {
             pattern.Name = "()";
             While (!This.IsAtEnd() && !This.Check(TokenKind.CloseParen)) {
                 pattern.Children.Add(This.ParsePattern());
-                If (!This.Match(TokenKind.Comma)) {
+                If (!This.match(TokenKind.Comma)) {
                     Break;
                 }
             }
@@ -228,11 +228,11 @@ Public Partial Class Parser {
             Return pattern;
         }
         String first = This.ParseAnyName();
-        If (This.Match(TokenKind.OpenParen)) {
+        If (This.match(TokenKind.OpenParen)) {
             pattern.Text = first;
             While (!This.IsAtEnd() && !This.Check(TokenKind.CloseParen)) {
                 pattern.Children.Add(This.ParsePattern());
-                If (!This.Match(TokenKind.Comma)) {
+                If (!This.match(TokenKind.Comma)) {
                     Break;
                 }
             }
@@ -403,9 +403,9 @@ Public Partial Class Parser {
         While (This.Check(TokenKind.Catch)) {
             Token catchStart = This.Advance();
             AstNode caught = This.Make(AstKind.Catch, catchStart);
-            If (This.Match(TokenKind.OpenParen)) {
+            If (This.match(TokenKind.OpenParen)) {
                 If (This.StartsTypeAtCursor()) {
-                    caught.Type = This.ParseType();
+                    caught.TypeNode = This.ParseType();
                 }
                 If (This.Check(TokenKind.Identifier)) {
                     caught.Name = This.ParseIdentifierText("Expected the catch name.");
@@ -415,7 +415,7 @@ Public Partial Class Parser {
             caught.Body = This.ParseBlock();
             node.Children.Add(caught);
         }
-        If (This.Match(TokenKind.Finally)) {
+        If (This.match(TokenKind.Finally)) {
             node.Extra = This.ParseBlock();
         }
         This.Finish(node, start);
@@ -480,7 +480,7 @@ Public Partial Class Parser {
         } Else {
             node.Left = This.ParseExpression();
         }
-        While (This.Match(TokenKind.Comma)) {
+        While (This.match(TokenKind.Comma)) {
             node.Parameters.Add(This.ParseArgument());
         }
         This.Expect(TokenKind.CloseParen, "Expected ')' after ASM.");

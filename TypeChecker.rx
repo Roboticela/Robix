@@ -8,17 +8,17 @@ Import Robix.Core;
 
 
 Public Class Symbol {
-    Public String Name;
-    Public String TypeName;
-    Public Bool Mutable;
-    Public Bool Nullable;
-    Public Bool Initialized;
-    Public Bool IsFunction;
-    Public Bool IsAsync;
-    Public Bool IsConst;
-    Public Bool Flexible;
-    Public Int Line;
-    Public Int Column;
+    Public String name;
+    Public String typeName;
+    Public Bool mutable;
+    Public Bool nullable;
+    Public Bool initialized;
+    Public Bool isFunction;
+    Public Bool isAsync;
+    Public Bool isConst;
+    Public Bool flexible;
+    Public Int line;
+    Public Int column;
 
     Public Constructor() {
         This.Name = "";
@@ -71,7 +71,7 @@ Public Class TypeChecker {
     Private List<String> gotoNames;
     Private List<Int> gotoDepths;
     Private List<Int> gotoLines;
-    Private List<String> ProvenNonNull;
+    Private List<String> provenNonNull;
     Private String currentPackage;
     Private List<String> typeNames;
     Private List<String> typeFlags;
@@ -277,19 +277,19 @@ Public Class TypeChecker {
         }
         If (node.Kind == AstKind.Operator) {
             For child In node.Parameters {
-                If (child.Type == Null && This.strict) {
+                If (child.TypeNode == Null && This.strict) {
                     This.MissingType(child, "Operator parameter");
                 }
             }
             If (node.Body != Null && node.Body.Kind == AstKind.Function) {
-                This.CheckOperatorShape(node, node.Body.Parameters, node.Body.Type);
+                This.CheckOperatorShape(node, node.Body.Parameters, node.Body.TypeNode);
                 This.CheckNode(node.Body);
                 Return;
             }
-            This.CheckOperatorShape(node, node.Parameters, node.Type);
+            This.CheckOperatorShape(node, node.Parameters, node.TypeNode);
             This.PushScope();
             For child In node.Parameters {
-                String parameterType = This.ResolveType(This.TypeText(child.Type));
+                String parameterType = This.ResolveType(This.TypeText(child.TypeNode));
                 If (parameterType == "") { parameterType = "Unknown"; }
                 This.Define(child.Name, parameterType, False, False, True, False, False, False, child.Line, child.Column);
             }
@@ -331,11 +331,11 @@ Public Class TypeChecker {
             If (node.Body != Null) { This.CheckScoped(node.Body); }
             For caught In node.Children {
                 This.PushScope();
-                If (caught.Name.Length() > 0 && caught.Type == Null && This.strict) {
+                If (caught.Name.Length() > 0 && caught.TypeNode == Null && This.strict) {
                     This.MissingType(caught, "Catch");
                 }
                 If (caught.Name.Length() > 0) {
-                    This.Define(caught.Name, This.TypeText(caught.Type), False, False, True, False, False, False, caught.Line, caught.Column);
+                    This.Define(caught.Name, This.TypeText(caught.TypeNode), False, False, True, False, False, False, caught.Line, caught.Column);
                 }
                 If (caught.Body != Null) { This.CheckNode(caught.Body); }
                 This.PopScope();
@@ -382,7 +382,7 @@ Public Class TypeChecker {
                 This.Define("This", This.currentType, False, False, True, False, False, False, node.Line, node.Column);
             }
             For parameter In node.Parameters {
-                String parameterType = This.ResolveType(This.TypeText(parameter.Type));
+                String parameterType = This.ResolveType(This.TypeText(parameter.TypeNode));
                 If (parameterType == "") { parameterType = "Unknown"; }
                 This.Define(parameter.Name, parameterType, True, False, True, False, False, False, parameter.Line, parameter.Column);
             }
@@ -413,8 +413,8 @@ Public Class TypeChecker {
             This.PopScope();
             Return;
         }
-        Bool unsafe = node.Kind == AstKind.Unsafe;
-        If (unsafe) {
+        Bool isUnsafe = node.Kind == AstKind.Unsafe;
+        If (isUnsafe) {
             This.unsafeDepth = This.unsafeDepth + 1;
         }
         This.PushScope();
@@ -433,7 +433,7 @@ Public Class TypeChecker {
             This.Infer(node.Condition);
         }
         This.PopScope();
-        If (unsafe) {
+        If (isUnsafe) {
             This.unsafeDepth = This.unsafeDepth - 1;
         }
     }
@@ -447,8 +447,8 @@ Public Class TypeChecker {
             Int index = 0;
             For child In node.Children {
                 String typeName = "Unknown";
-                If (child.Type != Null) {
-                    String declared = This.TypeText(child.Type);
+                If (child.TypeNode != Null) {
+                    String declared = This.TypeText(child.TypeNode);
                     If (declared != "") { typeName = declared; }
                 }
                 If (typeName == "Unknown" && node.Initializer != Null && node.Initializer.Kind == AstKind.TupleLiteral && index < node.Initializer.Children.Count()) {
@@ -476,17 +476,17 @@ Public Class TypeChecker {
             }
             Return;
         }
-        String declared = This.TypeText(node.Type);
+        String declared = This.TypeText(node.TypeNode);
         String inferred = "";
         If (node.Initializer != Null) {
             inferred = This.Infer(node.Initializer);
             If (node.Initializer.Kind == AstKind.Range) { inferred = "Array<Int>"; }
-            If (node.Type == Null && node.Initializer.Children.Count() == 0 && (node.Initializer.Kind == AstKind.ArrayLiteral || node.Initializer.Kind == AstKind.MapLiteral || node.Initializer.Kind == AstKind.SetLiteral)) {
+            If (node.TypeNode == Null && node.Initializer.Children.Count() == 0 && (node.Initializer.Kind == AstKind.ArrayLiteral || node.Initializer.Kind == AstKind.MapLiteral || node.Initializer.Kind == AstKind.SetLiteral)) {
                 This.ReportType("RX102", "An empty collection needs an element type.", node.Line, node.Column, "Array<T>, List<T>, or Map<K, V>", "empty", "Declare the element type.");
             }
-            If (node.Type == Null && node.Initializer.Kind == AstKind.ArrayLiteral && node.Initializer.Children.Count() > 0) { inferred = "Array<Any>"; }
-            If (node.Type == Null && node.Initializer.Kind == AstKind.MapLiteral && node.Initializer.Children.Count() > 0) { inferred = "Map<String, Any>"; }
-            If (node.Type == Null && node.Initializer.Kind == AstKind.SetLiteral && node.Initializer.Children.Count() > 0) { inferred = "Set<Any>"; }
+            If (node.TypeNode == Null && node.Initializer.Kind == AstKind.ArrayLiteral && node.Initializer.Children.Count() > 0) { inferred = "Array<Any>"; }
+            If (node.TypeNode == Null && node.Initializer.Kind == AstKind.MapLiteral && node.Initializer.Children.Count() > 0) { inferred = "Map<String, Any>"; }
+            If (node.TypeNode == Null && node.Initializer.Kind == AstKind.SetLiteral && node.Initializer.Children.Count() > 0) { inferred = "Set<Any>"; }
         }
         If (declared.Length() == 0) {
             declared = inferred;
@@ -516,7 +516,7 @@ Public Class TypeChecker {
             }
         }
         Bool emptyLiteral = node.Initializer != Null && node.Initializer.Children.Count() == 0 && (node.Initializer.Kind == AstKind.ArrayLiteral || node.Initializer.Kind == AstKind.MapLiteral || node.Initializer.Kind == AstKind.SetLiteral);
-        If (!spanLiteral && !emptyLiteral && node.Initializer != Null && inferred.Length() > 0 && node.Type != Null) {
+        If (!spanLiteral && !emptyLiteral && node.Initializer != Null && inferred.Length() > 0 && node.TypeNode != Null) {
             This.RequireAssignable(node.Initializer, declared, inferred);
         }
         Int fixed = This.FixedCount(declared);
@@ -563,7 +563,7 @@ Public Class TypeChecker {
                 This.diagnostics.Warning("RX105", "A public function is missing its Explain block.", node.Line, node.Column);
             }
         }
-        String returnType = This.TypeText(node.Type) + "";
+        String returnType = This.TypeText(node.TypeNode) + "";
         If (node.Kind != AstKind.Lambda && returnType.Length() == 0 && This.strict) {
             This.ReportType("RX104", "A function requires a return type in Strict mode.", node.Line, node.Column, "-> Type", "missing", "Add a return type. Use Void when there is no result.");
         }
@@ -589,10 +589,10 @@ Public Class TypeChecker {
         This.DefineTypeFields();
         For parameter In node.Parameters {
             If (!parameter.FlagC) {
-                If (parameter.Type == Null && This.strict && node.Kind != AstKind.Lambda) {
+                If (parameter.TypeNode == Null && This.strict && node.Kind != AstKind.Lambda) {
                     This.MissingType(parameter, "Parameter");
                 }
-                String parameterType = This.ResolveType(This.TypeText(parameter.Type));
+                String parameterType = This.ResolveType(This.TypeText(parameter.TypeNode));
                 If (parameter.FlagB) {
                     If (parameterType == "") { parameterType = "Any"; }
                     If (parameterType.EndsWith("[]")) {
@@ -1008,7 +1008,7 @@ Public Class TypeChecker {
         If (node.Kind == AstKind.TypeCheck) {
             This.Infer(node.Left);
             If (node.FlagA && node.Name != "") {
-                String targetType = This.ResolveType(This.TypeText(node.Type));
+                String targetType = This.ResolveType(This.TypeText(node.TypeNode));
                 If (targetType == "") { targetType = "Any"; }
                 This.Define(node.Name, targetType, False, False, True, False, False, False, node.Line, node.Column);
             }
@@ -1085,11 +1085,11 @@ Public Class TypeChecker {
         }
         If (node.Kind == AstKind.Lambda) {
             This.CheckFunction(node);
-            If (node.Type != Null) { Return "Lambda:" + This.TypeText(node.Type); }
+            If (node.TypeNode != Null) { Return "Lambda:" + This.TypeText(node.TypeNode); }
             If (node.Left != Null) {
                 This.PushScope();
                 For parameter In node.Parameters {
-                    String pType = This.ResolveType(This.TypeText(parameter.Type));
+                    String pType = This.ResolveType(This.TypeText(parameter.TypeNode));
                     If (pType == "") { pType = "Unknown"; }
                     This.Define(parameter.Name, pType, parameter.FlagA, False, True, False, False, False, parameter.Line, parameter.Column);
                 }
@@ -1127,17 +1127,17 @@ Public Class TypeChecker {
                 If (symbol.TypeName.StartsWith("Lambda:")) {
                     symbolReturn = symbol.TypeName.Substring(7);
                 } Else If (symbol.IsFunction) {
-                    AstNode? function = This.FunctionNodeOf(name);
-                    If (function != Null) {
-                        This.CheckMutableArguments(node, function);
-                        callee = function;
+                    AstNode? functionNode = This.FunctionNodeOf(name);
+                    If (functionNode != Null) {
+                        This.CheckMutableArguments(node, functionNode);
+                        callee = functionNode;
                     }
                     If (symbol.TypeName == "T") {
                         symbolReturn = "T";
                     } Else {
                         symbolReturn = symbol.TypeName;
-                        If (function != Null) {
-                            If (function.FlagB) { symbolReturn = "Array<" + symbol.TypeName + ">"; }
+                        If (functionNode != Null) {
+                            If (functionNode.FlagB) { symbolReturn = "Array<" + symbol.TypeName + ">"; }
                         }
                     }
                     If (callee != Null) {
@@ -1221,7 +1221,7 @@ Public Class TypeChecker {
             If (node.Left.Name == "Partial") {
                 AstNode? target = This.FunctionNodeOf(owner);
                 If (target != Null) {
-                    If (target.Type != Null) { Return "Lambda:" + This.TypeText(target.Type); }
+                    If (target.TypeNode != Null) { Return "Lambda:" + This.TypeText(target.TypeNode); }
                 }
                 Return "Lambda:Int";
             }
@@ -1548,9 +1548,9 @@ Public Class TypeChecker {
             Return indexed + "[" + index + "]";
         }
         If (node.Kind == AstKind.Member) {
-            String base = This.MemberPath(node.Left);
-            If (base == "") { Return ""; }
-            Return base + "." + node.Name;
+            String basePath = This.MemberPath(node.Left);
+            If (basePath == "") { Return ""; }
+            Return basePath + "." + node.Name;
         }
         Return "";
     }
@@ -1684,7 +1684,7 @@ Public Class TypeChecker {
         If (This.Find(node.Name) != Null) {
             Return;
         }
-        String returnType = This.TypeText(node.Type);
+        String returnType = This.TypeText(node.TypeNode);
         This.Define(node.Name, returnType, False, False, True, True, node.FlagA || This.HasModifier(node, "Async"), False, node.Line, node.Column);
         This.functionNames.Add(node.Name);
         This.functionSignatures.Add(This.FunctionSignature(node));
@@ -1717,9 +1717,9 @@ Public Class TypeChecker {
         Return "";
     }
 
-    Private Function CheckMutableArguments(AstNode call, AstNode function) -> Bool {
+    Private Function CheckMutableArguments(AstNode call, AstNode functionNode) -> Bool {
         Int position = 0;
-        For parameter In function.Parameters {
+        For parameter In functionNode.Parameters {
             If (!parameter.FlagC) {
                 If (parameter.FlagA && position < call.Parameters.Count()) {
                     String variable = This.ArgumentName(call, position, parameter.Name);
@@ -1747,14 +1747,16 @@ Public Class TypeChecker {
         For parameter In node.Parameters {
             If (!parameter.FlagC) {
                 If (!first) { text = text + ", "; }
-                String parameterType = This.TypeText(parameter.Type);
+                String parameterType = "";
+                If (parameter.TypeNode != Null && parameter.TypeNode.Kind == AstKind.Type) { parameterType = This.TypeText(parameter.TypeNode); }
                 If (parameterType == "") { parameterType = "Int"; }
                 text = text + parameterType;
                 first = False;
             }
         }
         If (!first) { text = text + ", "; }
-        String returnType = This.TypeText(node.Type);
+        String returnType = "";
+        If (node.TypeNode != Null && node.TypeNode.Kind == AstKind.Type) { returnType = This.TypeText(node.TypeNode); }
         If (returnType == "") { returnType = "Void"; }
         Return text + returnType + ">";
     }
@@ -1790,15 +1792,15 @@ Public Class TypeChecker {
         Int index = 0;
         While (index < This.fieldOwners.Count()) {
             Bool owned = This.fieldOwners[index] == This.currentType;
-            Int base = 0;
-            While (base < This.baseOwners.Count()) {
-                If (This.baseOwners[base] == This.currentType && This.baseNames[base] == This.fieldOwners[index]) { owned = True; }
+            Int baseIndex = 0;
+            While (baseIndex < This.baseOwners.Count()) {
+                If (This.baseOwners[baseIndex] == This.currentType && This.baseNames[baseIndex] == This.fieldOwners[index]) { owned = True; }
                 Int grand = 0;
                 While (grand < This.baseOwners.Count()) {
-                    If (This.baseOwners[grand] == This.baseNames[base] && This.baseOwners[base] == This.currentType && This.baseNames[grand] == This.fieldOwners[index]) { owned = True; }
+                    If (This.baseOwners[grand] == This.baseNames[baseIndex] && This.baseOwners[baseIndex] == This.currentType && This.baseNames[grand] == This.fieldOwners[index]) { owned = True; }
                     grand = grand + 1;
                 }
-                base = base + 1;
+                baseIndex = baseIndex + 1;
             }
             If (owned) {
                 String visibility = This.MemberVisibility(This.fieldOwners[index], This.fieldNames[index]);
@@ -1882,7 +1884,7 @@ Public Class TypeChecker {
             If (child.Kind == AstKind.TypeAlias) {
                 This.aliasNames.Add(child.Name);
                 String target = "";
-                If (child.Type != Null) { target = This.TypeText(child.Type); }
+                If (child.TypeNode != Null) { target = This.TypeText(child.TypeNode); }
                 This.aliasTargets.Add(target);
                 String parameters = "";
                 For parameter In child.Parameters {
@@ -2063,16 +2065,16 @@ Public Class TypeChecker {
         Return found;
     }
 
-    Private Function TypeText(AstNode? type) -> String {
-        If (type == Null) {
+    Private Function TypeText(AstNode? typeNode) -> String {
+        If (typeNode == Null) {
             Return "";
         }
-        If (type.Kind != AstKind.Type) {
-            Return type.Name + "";
+        If (typeNode.Kind != AstKind.Type) {
+            Return typeNode.Name + "";
         }
-        If (type.Name == "|") {
+        If (typeNode.Name == "|") {
             String joined = "";
-            For child In type.Children {
+            For child In typeNode.Children {
                 If (joined.Length() > 0) {
                     joined = joined + " | ";
                 }
@@ -2080,51 +2082,51 @@ Public Class TypeChecker {
             }
             Return joined + "";
         }
-        If (type.Name == "()") {
+        If (typeNode.Name == "()") {
             String joined = "(";
             Bool first = True;
-            For child In type.Children {
+            For child In typeNode.Children {
                 If (!first) { joined = joined + ", "; }
                 joined = joined + This.TypeText(child);
                 first = False;
             }
             Return joined + ")";
         }
-        If (type.Name == "[]") {
+        If (typeNode.Name == "[]") {
             String element = "Unknown";
-            If (type.Children.Count() > 0) {
-                element = This.TypeText(type.Children[0]);
+            If (typeNode.Children.Count() > 0) {
+                element = This.TypeText(typeNode.Children[0]);
             }
-            If (type.FlagC && type.Right != Null) { Return "[" + element + "; " + type.Right.Text + "]"; }
+            If (typeNode.FlagC && typeNode.Right != Null) { Return "[" + element + "; " + typeNode.Right.Text + "]"; }
             Return "[" + element + "]";
         }
-        If (type.Name == "{}") {
+        If (typeNode.Name == "{}") {
             String joined = "{";
             Bool first = True;
-            For child In type.Children {
+            For child In typeNode.Children {
                 If (!first) { joined = joined + ", "; }
-                joined = joined + child.Name + ": " + This.TypeText(child.Type);
+                joined = joined + child.Name + ": " + This.TypeText(child.TypeNode);
                 first = False;
             }
             Return joined + "}";
         }
-        String text = type.Name + "";
-        If (type.Text == "Const" || type.Text == "Mut") { text = type.Text + " " + type.Name; }
-        If (type.Text == "ConstMut") { text = "Const Mut " + type.Name; }
-        If (type.Children.Count() > 0) {
+        String text = typeNode.Name + "";
+        If (typeNode.Text == "Const" || typeNode.Text == "Mut") { text = typeNode.Text + " " + typeNode.Name; }
+        If (typeNode.Text == "ConstMut") { text = "Const Mut " + typeNode.Name; }
+        If (typeNode.Children.Count() > 0) {
             text = text + "<";
             Bool first = True;
-            For child In type.Children {
+            For child In typeNode.Children {
                 If (!first) { text = text + ", "; }
                 text = text + This.TypeText(child);
                 first = False;
             }
             text = text + ">";
         }
-        If (type.FlagB && !This.DigitsOnly(type.Name)) {
+        If (typeNode.FlagB && !This.DigitsOnly(typeNode.Name)) {
             text = text + "[]";
         }
-        If (type.FlagA) {
+        If (typeNode.FlagA) {
             text = text + "?";
         }
         Return text + "";
@@ -2476,7 +2478,7 @@ Public Class TypeChecker {
                 This.packageFunctionNames.Add(node.Name);
                 This.packageFunctionPackages.Add(This.currentPackage + "");
                 String result = "Void";
-                If (node.Type != Null) { result = This.TypeText(node.Type); }
+                If (node.TypeNode != Null) { result = This.TypeText(node.TypeNode); }
                 This.packageFunctionReturns.Add(result);
             }
             This.packageFunctionDepth = This.packageFunctionDepth + 1;
@@ -2513,7 +2515,7 @@ Public Class TypeChecker {
                     String returnType = "";
                     If (child.Kind == AstKind.Function) {
                         signature = This.FunctionSignature(child);
-                        returnType = This.TypeText(child.Type);
+                        returnType = This.TypeText(child.TypeNode);
                     }
                     This.memberSignatures.Add(signature);
                     This.memberReturnTypes.Add(returnType);
@@ -2658,17 +2660,17 @@ Public Class TypeChecker {
             seen.Add(node.Name);
             Int cursor = 0;
             While (cursor < seen.Count() && cursor < 64) {
-                Int base = 0;
-                While (base < This.baseOwners.Count()) {
-                    If (This.baseOwners[base] == seen[cursor]) {
-                        String baseName = This.baseNames[base];
+                Int baseIndex = 0;
+                While (baseIndex < This.baseOwners.Count()) {
+                    If (This.baseOwners[baseIndex] == seen[cursor]) {
+                        String baseName = This.baseNames[baseIndex];
                         Bool known = False;
                         For item In seen {
                             If (item == baseName) { known = True; }
                         }
                         If (!known) { seen.Add(baseName); }
                     }
-                    base = base + 1;
+                    baseIndex = baseIndex + 1;
                 }
                 cursor = cursor + 1;
             }
@@ -2725,10 +2727,10 @@ Public Class TypeChecker {
                 }
                 index = index + 1;
             }
-            Int base = 0;
-            While (base < This.baseOwners.Count()) {
-                If (This.baseOwners[base] == current) { pending.Add(This.baseNames[base]); }
-                base = base + 1;
+            Int baseIndex = 0;
+            While (baseIndex < This.baseOwners.Count()) {
+                If (This.baseOwners[baseIndex] == current) { pending.Add(This.baseNames[baseIndex]); }
+                baseIndex = baseIndex + 1;
             }
             cursor = cursor + 1;
         }
@@ -2742,10 +2744,10 @@ Public Class TypeChecker {
         While (cursor < pending.Count() && cursor < 64) {
             String current = pending[cursor];
             If (This.MemberVisibility(current, memberName) != "") { Return current; }
-            Int base = 0;
-            While (base < This.baseOwners.Count()) {
-                If (This.baseOwners[base] == current) { pending.Add(This.baseNames[base]); }
-                base = base + 1;
+            Int baseIndex = 0;
+            While (baseIndex < This.baseOwners.Count()) {
+                If (This.baseOwners[baseIndex] == current) { pending.Add(This.baseNames[baseIndex]); }
+                baseIndex = baseIndex + 1;
             }
             cursor = cursor + 1;
         }
@@ -2788,9 +2790,9 @@ Public Class TypeChecker {
         }
     }
 
-    Private Function Derives(String derived, String base) -> Bool {
-        If (derived == "" || base == "") { Return False; }
-        If (derived == base) { Return True; }
+    Private Function Derives(String derived, String baseType) -> Bool {
+        If (derived == "" || baseType == "") { Return False; }
+        If (derived == baseType) { Return True; }
         Var pending = List<String>();
         pending.Add(derived);
         Int cursor = 0;
@@ -2798,7 +2800,7 @@ Public Class TypeChecker {
             Int index = 0;
             While (index < This.baseOwners.Count()) {
                 If (This.baseOwners[index] == pending[cursor]) {
-                    If (This.baseNames[index] == base) { Return True; }
+                    If (This.baseNames[index] == baseType) { Return True; }
                     pending.Add(This.baseNames[index]);
                 }
                 index = index + 1;
@@ -2968,43 +2970,43 @@ Public Class TypeChecker {
         Return False;
     }
 
-    Private Function ReturnsOwned(AstNode function) -> Bool {
-        If (function.Left != Null && This.ExpressionOwns(function, function.Left)) { Return True; }
-        If (function.Body != Null && This.StatementOwns(function, function.Body)) { Return True; }
+    Private Function ReturnsOwned(AstNode functionNode) -> Bool {
+        If (functionNode.Left != Null && This.ExpressionOwns(functionNode, functionNode.Left)) { Return True; }
+        If (functionNode.Body != Null && This.StatementOwns(functionNode, functionNode.Body)) { Return True; }
         Return False;
     }
 
-    Private Function StatementOwns(AstNode function, AstNode node) -> Bool {
+    Private Function StatementOwns(AstNode functionNode, AstNode node) -> Bool {
         If (node.Kind == AstKind.Function || node.Kind == AstKind.Lambda) { Return False; }
-        If (node.Kind == AstKind.Return && node.Left != Null && This.ExpressionOwns(function, node.Left)) { Return True; }
-        If (node.Body != Null && This.StatementOwns(function, node.Body)) { Return True; }
-        If (node.Otherwise != Null && This.StatementOwns(function, node.Otherwise)) { Return True; }
-        If (node.Left != Null && node.Kind == AstKind.Return && This.ExpressionOwns(function, node.Left)) { Return True; }
+        If (node.Kind == AstKind.Return && node.Left != Null && This.ExpressionOwns(functionNode, node.Left)) { Return True; }
+        If (node.Body != Null && This.StatementOwns(functionNode, node.Body)) { Return True; }
+        If (node.Otherwise != Null && This.StatementOwns(functionNode, node.Otherwise)) { Return True; }
+        If (node.Left != Null && node.Kind == AstKind.Return && This.ExpressionOwns(functionNode, node.Left)) { Return True; }
         For child In node.Children {
-            If (This.StatementOwns(function, child)) { Return True; }
+            If (This.StatementOwns(functionNode, child)) { Return True; }
         }
         Return False;
     }
 
-    Private Function ExpressionOwns(AstNode function, AstNode node) -> Bool {
-        If (node.Kind == AstKind.Argument && node.Left != Null) { Return This.ExpressionOwns(function, node.Left); }
+    Private Function ExpressionOwns(AstNode functionNode, AstNode node) -> Bool {
+        If (node.Kind == AstKind.Argument && node.Left != Null) { Return This.ExpressionOwns(functionNode, node.Left); }
         String role = This.CallRole(node);
         If (role == "allocate") { Return True; }
         If (node.Kind == AstKind.Call && node.Left != Null && node.Left.Kind == AstKind.Name && This.ReturnIsOwned(node.Left.Name)) { Return True; }
-        If (node.Kind == AstKind.Name && This.NameOwns(function, function.Body, node.Name)) { Return True; }
+        If (node.Kind == AstKind.Name && This.NameOwns(functionNode, functionNode.Body, node.Name)) { Return True; }
         Return False;
     }
 
-    Private Function NameOwns(AstNode function, AstNode? node, String name) -> Bool {
+    Private Function NameOwns(AstNode functionNode, AstNode? node, String name) -> Bool {
         If (node == Null) { Return False; }
         If (node.Kind == AstKind.Function || node.Kind == AstKind.Lambda) { Return False; }
-        If (node.Kind == AstKind.Variable && node.Name == name && node.Initializer != Null && This.ExpressionOwns(function, node.Initializer)) { Return True; }
-        If (node.Kind == AstKind.Assignment && node.Left != Null && node.Left.Kind == AstKind.Name && node.Left.Name == name && node.Right != Null && This.ExpressionOwns(function, node.Right)) { Return True; }
-        If (node.Body != Null && This.NameOwns(function, node.Body, name)) { Return True; }
-        If (node.Initializer != Null && This.NameOwns(function, node.Initializer, name)) { Return True; }
-        If (node.Right != Null && This.NameOwns(function, node.Right, name)) { Return True; }
+        If (node.Kind == AstKind.Variable && node.Name == name && node.Initializer != Null && This.ExpressionOwns(functionNode, node.Initializer)) { Return True; }
+        If (node.Kind == AstKind.Assignment && node.Left != Null && node.Left.Kind == AstKind.Name && node.Left.Name == name && node.Right != Null && This.ExpressionOwns(functionNode, node.Right)) { Return True; }
+        If (node.Body != Null && This.NameOwns(functionNode, node.Body, name)) { Return True; }
+        If (node.Initializer != Null && This.NameOwns(functionNode, node.Initializer, name)) { Return True; }
+        If (node.Right != Null && This.NameOwns(functionNode, node.Right, name)) { Return True; }
         For child In node.Children {
-            If (This.NameOwns(function, child, name)) { Return True; }
+            If (This.NameOwns(functionNode, child, name)) { Return True; }
         }
         Return False;
     }
@@ -3036,7 +3038,7 @@ Public Class TypeChecker {
             Int savedLoop = This.leakLoopDepth;
             String savedReturn = This.currentReturn + "";
             This.ResetLeak();
-            This.currentReturn = This.TypeText(node.Type) + "";
+            This.currentReturn = This.TypeText(node.TypeNode) + "";
             Bool falls = True;
             If (node.Body != Null) { falls = This.ScanLeaks(node.Body); }
             If (node.Left != Null) {
@@ -3065,15 +3067,15 @@ Public Class TypeChecker {
                     This.NotePointer(child.Name, child.Initializer, child.Line, child.Column);
                 }
             }
-            AstNode? destructor = Null;
+            AstNode? destructorNode = Null;
             For child In node.Children {
-                If (child.Kind == AstKind.Destructor) { destructor = child; }
+                If (child.Kind == AstKind.Destructor) { destructorNode = child; }
             }
             Bool fieldLive = This.HasLive();
-            If (fieldLive && destructor == Null) {
+            If (fieldLive && destructorNode == Null) {
                 This.DropOwned(0);
-            } Else If (destructor != Null && destructor.Body != Null) {
-                Bool falls = This.ScanLeaks(destructor.Body);
+            } Else If (destructorNode != Null && destructorNode.Body != Null) {
+                Bool falls = This.ScanLeaks(destructorNode.Body);
                 If (falls) { This.RunDefers(0); This.DropOwned(0); }
             }
             For child In node.Children {
@@ -3616,8 +3618,8 @@ Public Class TypeChecker {
     }
 
     Private Function NarrowedType(AstNode? condition) -> String {
-        If (condition == Null || condition.Type == Null) { Return "Any"; }
-        String text = This.ResolveType(This.TypeText(condition.Type));
+        If (condition == Null || condition.TypeNode == Null) { Return "Any"; }
+        String text = This.ResolveType(This.TypeText(condition.TypeNode));
         If (text == "") { Return "Any"; }
         Return text;
     }
@@ -3734,7 +3736,7 @@ Public Class TypeChecker {
         For parameter In parameters {
             If (!parameter.FlagC) {
                 If (shape != "") { shape = shape + ","; }
-                String parameterType = This.ResolveType(This.TypeText(parameter.Type));
+                String parameterType = This.ResolveType(This.TypeText(parameter.TypeNode));
                 If (parameterType == "") { parameterType = "Unknown"; }
                 shape = shape + parameterType;
                 count = count + 1;
@@ -3757,7 +3759,7 @@ Public Class TypeChecker {
             Bool related = False;
             For parameter In parameters {
                 If (!parameter.FlagC) {
-                    String parameterType = This.ResolveType(This.TypeText(parameter.Type));
+                    String parameterType = This.ResolveType(This.TypeText(parameter.TypeNode));
                     If (parameterType == returnType) { related = True; }
                 }
             }
@@ -3769,9 +3771,9 @@ Public Class TypeChecker {
         Int index = 0;
         While (index < This.operatorSymbols.Count() && index < This.operatorSignatures.Count()) {
             String previous = This.operatorSignatures[index];
-            Int equal = previous.IndexOf("=");
+            Int equalIndex = previous.IndexOf("=");
             String previousShape = previous;
-            If (equal >= 0) { previousShape = previous.Substring(0, equal); }
+            If (equalIndex >= 0) { previousShape = previous.Substring(0, equalIndex); }
             If (This.operatorSymbols[index] == symbol && previousShape == shape) {
                 This.ReportType("RX163", "This operator overload is ambiguous.", node.Line, node.Column, "one overload", symbol + "(" + shape + ")", "Remove the duplicate overload.");
             }
@@ -3789,12 +3791,12 @@ Public Class TypeChecker {
         While (index < This.operatorSymbols.Count() && index < This.operatorSignatures.Count()) {
             If (This.operatorSymbols[index] == symbol) {
                 String signature = This.operatorSignatures[index];
-                Int equal = signature.IndexOf("=");
+                Int equalIndex = signature.IndexOf("=");
                 String shape = signature;
                 String result = "";
-                If (equal >= 0) {
-                    shape = signature.Substring(0, equal);
-                    result = signature.Substring(equal + 1);
+                If (equalIndex >= 0) {
+                    shape = signature.Substring(0, equalIndex);
+                    result = signature.Substring(equalIndex + 1);
                 }
                 If (shape == left + "," + right) {
                     hits = hits + 1;
@@ -3810,9 +3812,9 @@ Public Class TypeChecker {
         Return found;
     }
 
-    Private Function TypeParameterNames(AstNode function) -> String {
+    Private Function TypeParameterNames(AstNode functionNode) -> String {
         String text = "";
-        For parameter In function.Members {
+        For parameter In functionNode.Members {
             If (parameter.FlagC) {
                 If (text != "") { text = text + ", "; }
                 text = text + parameter.Name;
@@ -3833,14 +3835,14 @@ Public Class TypeChecker {
         Return text;
     }
 
-    Private Function CheckConstraints(AstNode call, AstNode function) -> Void {
-        String parameters = This.TypeParameterNames(function);
+    Private Function CheckConstraints(AstNode call, AstNode functionNode) -> Void {
+        String parameters = This.TypeParameterNames(functionNode);
         String arguments = "";
         If (call.Left != Null) { arguments = This.CallTypeArguments(call.Left); }
         If (parameters == "" || arguments == "" || !This.strict) { Return; }
-        For child In function.Children {
+        For child In functionNode.Children {
             If (child.Kind == AstKind.Constraint) {
-                String constraint = This.SubstituteAlias(This.TypeText(child.Type), parameters, arguments);
+                String constraint = This.SubstituteAlias(This.TypeText(child.TypeNode), parameters, arguments);
                 String argument = This.SubstituteAlias(child.Name, parameters, arguments);
                 If (constraint != "" && argument != "" && !This.Satisfies(argument, constraint)) {
                     This.ReportType("RX164", "Type argument '" + argument + "' does not satisfy " + constraint + ".", call.Line, call.Column, constraint, argument, "Use a type that satisfies the constraint.");
@@ -3870,15 +3872,15 @@ Public Class TypeChecker {
         Return This.MemberVisibility(This.AppliedOwner(typeName), "CompareTo") != "";
     }
 
-    Private Function CheckArgumentTypes(AstNode call, AstNode function) -> Void {
-        String parameters = This.TypeParameterNames(function);
+    Private Function CheckArgumentTypes(AstNode call, AstNode functionNode) -> Void {
+        String parameters = This.TypeParameterNames(functionNode);
         String arguments = "";
         If (call.Left != Null) { arguments = This.CallTypeArguments(call.Left); }
         Int position = 0;
         Int paramIndex = 0;
-        For parameter In function.Parameters {
+        For parameter In functionNode.Parameters {
             If (!parameter.FlagC) {
-                String expected = This.ResolveType(This.TypeText(parameter.Type));
+                String expected = This.ResolveType(This.TypeText(parameter.TypeNode));
                 If (parameters != "" && arguments != "" && expected != "") {
                     expected = This.SubstituteAlias(expected, parameters, arguments);
                 }
@@ -3891,7 +3893,7 @@ Public Class TypeChecker {
                         If (argument.Name != "" && argument.Name != parameter.Name) { Break; }
                         If (argument.Left != Null) {
                             String actual = This.Infer(argument.Left);
-                            If (element != "" && element != "Any" && element != "Unknown" && !This.IsOpenType(function, element)) {
+                            If (element != "" && element != "Any" && element != "Unknown" && !This.IsOpenType(functionNode, element)) {
                                 This.RequireAssignable(argument.Left, element, actual);
                             }
                         }
@@ -3901,7 +3903,7 @@ Public Class TypeChecker {
                     AstNode? argument = This.FindArgument(call, parameter.Name, paramIndex);
                     If (argument != Null && argument.Left != Null) {
                         String actual = This.Infer(argument.Left);
-                        If (expected != "" && expected != "Any" && expected != "Unknown" && !This.IsOpenType(function, expected)) {
+                        If (expected != "" && expected != "Any" && expected != "Unknown" && !This.IsOpenType(functionNode, expected)) {
                             This.RequireAssignable(argument.Left, expected, actual);
                         }
                     }
@@ -3928,8 +3930,8 @@ Public Class TypeChecker {
         Return Null;
     }
 
-    Private Function IsOpenType(AstNode function, String typeName) -> Bool {
-        For parameter In function.Members {
+    Private Function IsOpenType(AstNode functionNode, String typeName) -> Bool {
+        For parameter In functionNode.Members {
             If (parameter.FlagC && (typeName == parameter.Name || typeName.Contains("<" + parameter.Name) || typeName.Contains(parameter.Name + ">") || typeName.Contains(parameter.Name + ",") || typeName.Contains(", " + parameter.Name))) {
                 Return True;
             }
@@ -3947,10 +3949,10 @@ Public Class TypeChecker {
     }
 
     Private Function CheckImplementations(AstNode node) -> Void {
-        Int base = 0;
-        While (base < This.baseOwners.Count() && base < This.baseNames.Count()) {
-            If (This.baseOwners[base] == node.Name) {
-                String baseName = This.baseNames[base];
+        Int baseIndex = 0;
+        While (baseIndex < This.baseOwners.Count() && baseIndex < This.baseNames.Count()) {
+            If (This.baseOwners[baseIndex] == node.Name) {
+                String baseName = This.baseNames[baseIndex];
                 Int member = 0;
                 While (member < This.memberOwners.Count() && member < This.memberNames.Count() && member < This.memberKinds.Count() && member < This.memberSignatures.Count()) {
                     If (This.memberOwners[member] == baseName && This.memberKinds[member] == "Abstract") {
@@ -3964,7 +3966,7 @@ Public Class TypeChecker {
                     member = member + 1;
                 }
             }
-            base = base + 1;
+            baseIndex = baseIndex + 1;
         }
     }
 }

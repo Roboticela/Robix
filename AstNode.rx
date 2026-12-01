@@ -113,7 +113,7 @@ Public Class AstNode {
     Public List<AstNode> Children;
     Public List<AstNode> Parameters;
     Public List<AstNode> Members;
-    Public AstNode? type;
+    Public AstNode? TypeNode;
     Public AstNode? Body;
     Public AstNode? Initializer;
     Public AstNode? Condition;
@@ -136,7 +136,7 @@ Public Class AstNode {
         This.FlagA = False;
         This.FlagB = False;
         This.FlagC = False;
-        This.type = Null;
+        This.TypeNode = Null;
         This.Body = Null;
         This.Initializer = Null;
         This.Condition = Null;

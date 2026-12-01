@@ -19,9 +19,6 @@ Project "Robix"
     {
         TypeSafety: Strict;
         WarningsAsErrors: false;
-        Nullable: Enabled;
-        OverflowChecks: Enabled;
-        BoundsChecks: Enabled;
     }
 
     Configurations

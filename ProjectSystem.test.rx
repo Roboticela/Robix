@@ -718,6 +718,24 @@ Test ValidateProfiles {
         Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "Defaults", children: [ProjectNode(Name: "Environment", Text: "Missing")])]);
         Assert: Result.Contains("is not declared");
     }
+    Case "rejects an unsupported configuration base" {
+        Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "Environments", children: [ProjectNode(Kind: "Production", Name: "Production", children: [ProjectNode(Name: "BasedOn", Text: "Staging")])])]);
+        Assert: Result.Contains("selects unsupported configuration");
+    }
+}
+
+Test ValidateSourceSettings {
+    Case "rejects an invalid file entry marker" {
+        Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "Files", children: [ProjectNode(Kind: "File", Name: "Source/Main.rx", children: [ProjectNode(Name: "Entry", Text: "yes")])])]);
+        Assert: Result.Contains("Entry must be true or false");
+    }
+}
+
+Test ValidateTestsSettings {
+    Case "rejects a non-boolean RunAfterBuild value" {
+        Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "Tests", children: [ProjectNode(Name: "RunAfterBuild", Text: "sometimes")])]);
+        Assert: Result.Contains("RunAfterBuild must be true or false");
+    }
 }
 
 Test ValidateCopySections {
@@ -732,6 +750,10 @@ Test ValidateCopySections {
     Case "requires asset include patterns" {
         Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "Assets")]);
         Assert: Result.Contains("requires at least one Include pattern");
+    }
+    Case "accepts a direct Copy section" {
+        Input: project = ProjectNode(Kind: "Project", children: [ProjectNode(Name: "Copy", children: [ProjectNode(Name: "From", Text: "Assets/Config"), ProjectNode(Name: "To", Text: "Build/Config"), ProjectNode(Name: "When", Text: "Always")])]);
+        Output: "";
     }
 }
 
@@ -987,6 +1009,10 @@ Test EntryFile {
         Input: project = ProjectNode(children: [ProjectNode(Name: "Defaults", children: [ProjectNode(Name: "Output", Text: "Backend")]), ProjectNode(Name: "Outputs", children: [ProjectNode(Name: "Frontend", Kind: "Executable", children: [ProjectNode(Name: "Entry", Text: "Source/Front.rx")]), ProjectNode(Name: "Backend", Kind: "Executable", children: [ProjectNode(Name: "Entry", Text: "Source/Back.rx")])])]), files = ["Source/Front.rx", "Source/Back.rx"];
         Output: "Source/Back.rx";
     }
+    Case "file entry declaration selects the project entry" {
+        Input: project = ProjectNode(children: [ProjectNode(Name: "Files", children: [ProjectNode(Kind: "File", Name: "Source/Main.rx", children: [ProjectNode(Name: "Entry", Text: "true")])])]), files = ["Source/Main.rx"];
+        Output: "Source/Main.rx";
+    }
 }
 
 Test LibraryPackageName {
@@ -1008,6 +1034,17 @@ Test LibraryEntry {
     Case "matches a library file output declaration" {
         Input: project = ProjectNode(children: [ProjectNode(Name: "Files", children: [ProjectNode(Kind: "File", Name: "Source/Database.rx", children: [ProjectNode(Name: "Type", Text: "Library"), ProjectNode(Name: "Output", Text: "Database")])])]), output = ProjectNode(Name: "Database");
         Output: "Source/Database.rx";
+    }
+}
+
+Test ExecutableEntry {
+    Case "explicit output entry takes precedence" {
+        Input: project = ProjectNode(children: [ProjectNode(Name: "Files", children: [ProjectNode(Kind: "File", Name: "Source/Declared.rx", children: [ProjectNode(Name: "Type", Text: "Executable"), ProjectNode(Name: "Output", Text: "Main")])])]), output = ProjectNode(Name: "Main", children: [ProjectNode(Name: "Entry", Text: "Source/Explicit.rx")]);
+        Output: "Source/Explicit.rx";
+    }
+    Case "matches an executable file declaration to output" {
+        Input: project = ProjectNode(children: [ProjectNode(Name: "Files", children: [ProjectNode(Kind: "File", Name: "Source/Main.rx", children: [ProjectNode(Name: "Type", Text: "Executable"), ProjectNode(Name: "Output", Text: "Main")])])]), output = ProjectNode(Name: "Main");
+        Output: "Source/Main.rx";
     }
 }
 
@@ -1225,6 +1262,14 @@ Test RunTask {
     Case "After orders a prerequisite first" {
         Input: project = ProjectNode(children: [ProjectNode(Name: "Tasks", children: [ProjectNode(Name: "prepare", Kind: "Task"), ProjectNode(Name: "build", Kind: "Task", children: [ProjectNode(Name: "After", Text: "prepare")])])]), task = ProjectNode(Name: "build", Kind: "Task", children: [ProjectNode(Name: "After", Text: "prepare")]), stack = [], completed = [];
         Assert: Result == True && completed.Count() == 2 && completed[0] == "prepare" && completed[1] == "build";
+    }
+    Case "runs an allowlisted Robix command" {
+        Input: project = ProjectNode(), task = ProjectNode(Name: "check", Kind: "Task", children: [ProjectNode(Name: "Execute", Text: "Robix Check")]), stack = [], completed = [];
+        Assert: Result == True;
+    }
+    Case "rejects external process execution" {
+        Input: project = ProjectNode(), task = ProjectNode(Name: "native", Kind: "Task", children: [ProjectNode(Name: "Type", Text: "Process"), ProjectNode(Name: "Execute", Text: "cmake --build Build")]), stack = [], completed = [];
+        Assert: Result == False && This.DiagnosticsOf().Count() > 0;
     }
 }
 

@@ -390,7 +390,7 @@ Public Class ProjectEngine {
             String selectedConfiguration = This.Property(profile, "Configuration");
             If (selectedConfiguration == "") { selectedConfiguration = This.Property(profile, "BasedOn"); }
             String optimization = This.Property(profile, "Optimization");
-            If (optimization == "") { optimization = This.Property(compilation, "Optimization"); }
+            If (optimization == "" && !This.configurationExplicit) { optimization = This.Property(compilation, "Optimization"); }
             If (selectedConfiguration == "") {
                 String level = optimization.ToLower();
                 If (level == "none") { selectedConfiguration = "Debug"; }
@@ -406,7 +406,8 @@ Public Class ProjectEngine {
             Else If (symbols == "false") { This.debugSymbols = False; }
             Else { This.debugSymbols = This.configuration != "Release"; }
         } Else {
-            String optimization = This.Property(compilation, "Optimization").ToLower();
+            String optimization = "";
+            If (!This.configurationExplicit) { optimization = This.Property(compilation, "Optimization").ToLower(); }
             If (optimization == "none") { This.configuration = "Debug"; }
             If (optimization == "balanced") { This.configuration = "Development"; }
             If (optimization == "speed" || optimization == "maximum") { This.configuration = "Release"; }
@@ -686,6 +687,18 @@ Public Class ProjectEngine {
         If (profilesError != "") { Return profilesError; }
         String compilationError = This.ValidateCompilation(project);
         If (compilationError != "") { Return compilationError; }
+        String sourceError = This.ValidateSourceSettings(project);
+        If (sourceError != "") { Return sourceError; }
+        String testsError = This.ValidateTestsSettings(project);
+        If (testsError != "") { Return testsError; }
+        String compilerError = This.ValidateCompilerSettings(project);
+        If (compilerError != "") { Return compilerError; }
+        String dependencyError = This.ValidateDependencies(project);
+        If (dependencyError != "") { Return dependencyError; }
+        String legacyOutputError = This.ValidateLegacyOutput(project);
+        If (legacyOutputError != "") { Return legacyOutputError; }
+        String tasksError = This.ValidateTasks(project);
+        If (tasksError != "") { Return tasksError; }
         If (This.configuration != "Debug" && This.configuration != "Release" && This.configuration != "Development") {
             Return This.ValidationError(This.FindChild(project, "Defaults"), "RX201", "Configuration '" + This.configuration + "' is not supported by the compiler.", "Debug, Release, or Development", This.configuration, "Choose a supported configuration.");
         }
@@ -757,13 +770,24 @@ Public Class ProjectEngine {
             }
             If (output.Kind == "Library") {
                 String entry = This.LibraryEntry(project, output);
-                If (entry == "") { Return This.ValidationError(output, "RX203", "Library output '" + output.Name + "' requires an Entry.", "an .rx source entry", "missing", "Set Entry to the library source file."); }
+                If (entry == "") { Return This.ValidationError(output, "RX203", "Library output '" + This.NamedOutput(output, "") + "' requires an Entry.", "an .rx source entry", "missing", "Set Entry or map a Files.File library source to this output."); }
                 String libraryOutput = This.Property(output, "Output");
                 If (libraryOutput.EndsWith("/") || libraryOutput.EndsWith("\\")) {
                     Return This.ValidationError(This.FindProperty(output, "Output"), "RX203", "Library Output must name a file, not a directory.", "a library file path", libraryOutput, "Set Output to a complete destination file path.");
                 }
             }
-            If (output.Kind == "Executable" && output.Name == defaultOutput) { defaultOutputFound = True; }
+            For setting In output.children {
+                If (setting.Name != "Entry" && setting.Name != "Format" && setting.Name != "Output" && setting.Name != "Type" && setting.Name != "Name" && setting.Name != "When") {
+                    Return This.ValidationError(setting, "RX203", "Output property '" + setting.Name + "' is not implemented.", "Entry, Format, Output, Type, Name, or When", setting.Name, "Remove the unsupported output property.");
+                }
+                If (setting.Name == "Type" && output.Kind == "Library") {
+                    Return This.ValidationError(setting, "RX203", "Static and shared library modes are not implemented by the current compiler.", "a compiler-supported library unit", setting.Text, "Remove Type or use the package-unit output supported by Robixc.");
+                }
+                If (setting.Name == "Type" && output.Kind == "Executable" && setting.Text != "Native") {
+                    Return This.ValidationError(setting, "RX203", "Executable type '" + setting.Text + "' is not implemented.", "Native", setting.Text, "Set Type to Native or remove the property.");
+                }
+            }
+            If (output.Kind == "Executable" && This.NamedOutput(output, "") == defaultOutput) { defaultOutputFound = True; }
         }
         If (!defaultOutputFound) {
             Return This.ValidationError(This.FindProperty(defaults, "Output"), "RX203", "Defaults.Output '" + defaultOutput + "' does not name an executable output.", "the name of an executable output", defaultOutput, "Update Defaults.Output or remove it.");
@@ -828,6 +852,127 @@ Public Class ProjectEngine {
             !This.FindChild(This.FindChild(project, "Configurations"), environment).Found) {
             Return This.ValidationError(This.FindProperty(defaults, "Environment"), "RX201", "Environment '" + environment + "' is not declared.", "a declared Environments or Configurations profile", environment, "Declare the profile or remove Defaults.Environment.");
         }
+        For sectionName In sectionNames {
+            ProjectNode section = This.FindChild(project, sectionName);
+            For profile In section.children {
+                String name = profile.Name;
+                If (name != "Debug" && name != "Development" && name != "Release" &&
+                    This.Property(profile, "Configuration") == "" &&
+                    This.Property(profile, "BasedOn") == "" &&
+                    This.Property(profile, "Optimization") == "") {
+                    Return This.ValidationError(profile, "RX201", "Profile '" + name + "' does not select a build configuration.", "Configuration, BasedOn, or Optimization", "missing", "Set Configuration, BasedOn, or Optimization on the profile.");
+                }
+                String selected = This.Property(profile, "Configuration");
+                ProjectNode selectedSetting = This.FindProperty(profile, "Configuration");
+                If (selected == "") {
+                    selected = This.Property(profile, "BasedOn");
+                    selectedSetting = This.FindProperty(profile, "BasedOn");
+                }
+                If (selected != "" && selected != "Debug" && selected != "Development" && selected != "Release") {
+                    Return This.ValidationError(selectedSetting, "RX201", "Profile '" + name + "' selects unsupported configuration '" + selected + "'.", "Debug, Development, or Release", selected, "Select a supported compiler configuration.");
+                }
+            }
+        }
+        Return "";
+    }
+
+    Private Function ValidateSourceSettings(ProjectNode project) -> String {
+        ProjectNode source = This.FindChild(project, "Source");
+        For setting In source.children {
+            If (setting.Name != "Include" && setting.Name != "Exclude" && setting.Name != "Entry") {
+                Return This.ValidationError(setting, "RX201", "Source setting '" + setting.Name + "' is not implemented.", "Include, Exclude, or Entry", setting.Name, "Remove the unsupported source setting.");
+            }
+        }
+        ProjectNode files = This.FindChild(project, "Files");
+        For item In files.children {
+            If (item.Kind == "File") {
+                String role = This.Property(item, "Type");
+                If (role != "" && role != "Executable" && role != "Library" && role != "Module" && role != "Generated" && role != "Test") {
+                    Return This.ValidationError(item, "RX203", "File role '" + role + "' is not implemented.", "Executable, Library, Module, Generated, or Test", role, "Use a Robix source role or remove the declaration.");
+                }
+                For setting In item.children {
+                    If (setting.Name != "Type" && setting.Name != "Output" && setting.Name != "Entry" && setting.Name != "When") {
+                        Return This.ValidationError(setting, "RX203", "File setting '" + setting.Name + "' is not implemented.", "Type, Output, Entry, or When", setting.Name, "Remove the unsupported file setting.");
+                    }
+                    If (setting.Name == "Entry" && setting.Text.ToLower() != "true" && setting.Text.ToLower() != "false") {
+                        Return This.ValidationError(setting, "RX203", "File Entry must be true or false.", "true or false", setting.Text, "Use Entry: true to select this file as the project entry.");
+                    }
+                }
+            } Else If (item.Name != "Include" && item.Name != "Exclude") {
+                Return This.ValidationError(item, "RX203", "Files child '" + item.Name + "' is not implemented.", "Include, Exclude, or File", item.Name, "Use a supported Files declaration.");
+            }
+        }
+        For group In project.children {
+            If (group.Kind != "Group") { Continue; }
+            String role = This.Property(group, "Type");
+            If (role != "" && role != "Test" && role != "Executable" && role != "Library" && role != "Module" && role != "Generated") {
+                Return This.ValidationError(group, "RX203", "File group role '" + role + "' is not implemented.", "Test, Executable, Library, Module, or Generated", role, "Use a supported Robix source role.");
+            }
+            For setting In group.children {
+                If (setting.Name != "Type" && setting.Name != "Include" && setting.Name != "Exclude" && setting.Name != "When") {
+                    Return This.ValidationError(setting, "RX203", "File group setting '" + setting.Name + "' is not implemented.", "Type, Include, Exclude, or When", setting.Name, "Remove the unsupported group setting.");
+                }
+            }
+        }
+        Return "";
+    }
+
+    Private Function ValidateTestsSettings(ProjectNode project) -> String {
+        ProjectNode tests = This.FindChild(project, "Tests");
+        For setting In tests.children {
+            If (setting.Name != "Include" && setting.Name != "Exclude" && setting.Name != "RunAfterBuild") {
+                Return This.ValidationError(setting, "RX205", "Tests property '" + setting.Name + "' is not implemented.", "Include, Exclude, or RunAfterBuild", setting.Name, "Remove the unsupported test property.");
+            }
+            If (setting.Name == "RunAfterBuild" && setting.Text.ToLower() != "true" && setting.Text.ToLower() != "false") {
+                Return This.ValidationError(setting, "RX205", "Tests.RunAfterBuild must be true or false.", "true or false", setting.Text, "Set RunAfterBuild to true or false.");
+            }
+        }
+        Return "";
+    }
+
+    Private Function ValidateCompilerSettings(ProjectNode project) -> String {
+        Var sectionNames = List<String>();
+        sectionNames.Add("Compiler");
+        sectionNames.Add("Build");
+        For sectionName In sectionNames {
+            ProjectNode compiler = This.FindChild(project, sectionName);
+            For setting In compiler.children {
+                If (setting.Name != "TypeSafety" && setting.Name != "WarningsAsErrors") {
+                    Return This.ValidationError(setting, "RX201", "Compiler setting '" + setting.Name + "' is not implemented.", "TypeSafety or WarningsAsErrors", setting.Name, "Remove the unsupported compiler setting.");
+                }
+                If (setting.Name == "WarningsAsErrors" && setting.Text.ToLower() != "true" && setting.Text.ToLower() != "false") {
+                    Return This.ValidationError(setting, "RX201", "WarningsAsErrors must be true or false.", "true or false", setting.Text, "Set WarningsAsErrors to true or false.");
+                }
+            }
+        }
+        Return "";
+    }
+
+    Private Function ValidateDependencies(ProjectNode project) -> String {
+        ProjectNode dependencies = This.FindChild(project, "Dependencies");
+        For dependency In dependencies.children {
+            For setting In dependency.children {
+                If (setting.Name != "Version") {
+                    Return This.ValidationError(setting, "RX204", "Dependency property '" + setting.Name + "' is not implemented for '" + dependency.Name + "'.", "Version", setting.Name, "Remove the unsupported dependency property.");
+                }
+            }
+        }
+        Return "";
+    }
+
+    Private Function ValidateLegacyOutput(ProjectNode project) -> String {
+        ProjectNode output = This.FindChild(project, "Output");
+        For setting In output.children {
+            If (setting.Name != "Directory" && setting.Name != "IntermediateDirectory" && setting.Name != "Name") {
+                Return This.ValidationError(setting, "RX203", "Output setting '" + setting.Name + "' is not implemented.", "Directory, IntermediateDirectory, or Name", setting.Name, "Remove the unsupported output setting.");
+            }
+        }
+        ProjectNode testing = This.FindChild(project, "Testing");
+        For setting In testing.children {
+            If (setting.Name != "Source") {
+                Return This.ValidationError(setting, "RX205", "Testing setting '" + setting.Name + "' is not implemented.", "Source", setting.Name, "Remove the unsupported testing setting.");
+            }
+        }
         Return "";
     }
 
@@ -861,6 +1006,25 @@ Public Class ProjectEngine {
         String crossCompile = This.Property(compilation, "CrossCompile").ToLower();
         If (crossCompile == "false" && This.target != This.HostTarget()) {
             Return This.ValidationError(This.FindProperty(compilation, "CrossCompile"), "RX203", "The selected target requires cross-compilation, but Compilation.CrossCompile is false.", "true for a non-host target", "false", "Enable cross-compilation or select the host target.");
+        }
+        Return "";
+    }
+
+    Private Function ValidateTasks(ProjectNode project) -> String {
+        ProjectNode tasks = This.FindChild(project, "Tasks");
+        For task In tasks.children {
+            If (task.Kind != "Task") {
+                Return This.ValidationError(task, "RX202", "Tasks child '" + task.Name + "' is not a task.", "Task \"name\"", task.Kind, "Declare each task with Task \"name\".");
+            }
+            For setting In task.children {
+                If (setting.Kind == "If") { Continue; }
+                If (setting.Name != "Description" && setting.Name != "Type" && setting.Name != "Execute" && setting.Name != "Arguments" && setting.Name != "DependsOn" && setting.Name != "After" && setting.Name != "Before" && setting.Name != "When" && setting.Name != "Delete" && setting.Name != "CreateDirectory" && setting.Name != "Compile" && setting.Name != "Build" && setting.Name != "Restore" && setting.Name != "RunTests" && setting.Name != "Run" && setting.Name != "Package" && setting.Name != "Publish" && setting.Name != "Copy" && setting.Name != "Generate") {
+                    Return This.ValidationError(setting, "RX202", "Task property '" + setting.Name + "' is not implemented.", "a supported task property or action", setting.Name, "Remove the unsupported task property.");
+                }
+            }
+            If (!This.ValidateTaskCommand(task)) {
+                Return "Invalid task command.";
+            }
         }
         Return "";
     }
@@ -931,7 +1095,6 @@ Public Class ProjectEngine {
         Print("{accent}Robix Pack{/}             {muted}Package the output{/}");
         Print("{accent}Robix Check{/}            {muted}Validate the .rxp file{/}");
         Print("{accent}Robix Check File.rx{/}    {muted}Type-check one source file{/}");
-        Print("{accent}Robix Tasks{/}            {muted}List tasks{/}");
         Print("{package}Robix List{/}             {muted}List packages{/}");
         Print("{info}Robix Info{/}             {muted}Show project information{/}");
         Print("{accent}Robix Help{/}             {muted}Show this help{/}");
@@ -960,17 +1123,21 @@ Public Class ProjectEngine {
 
     Private Function PrintTasks(ProjectNode root) -> Void {
         ProjectNode tasks = This.FindChild(This.ProjectOf(root), "Tasks");
+        Var names = List<String>();
+        names.Add("Build");
+        names.Add("Clean");
+        names.Add("Restore");
+        names.Add("Test");
+        names.Add("Run");
+        names.Add("Pack");
+        names.Add("Publish");
+        names.Add("Check");
+        For name In names { Print(name); }
         If (!tasks.Found || tasks.children.Count() == 0) {
-            Print("Build");
-            Print("Clean");
-            Print("Restore");
-            Print("Test");
-            Print("Run");
-            Print("Publish");
             Return;
         }
         For task In tasks.children {
-            Print(task.Name);
+            If (!This.ContainsString(names, task.Name)) { Print(task.Name); }
         }
     }
 
@@ -1403,9 +1570,8 @@ Public Class ProjectEngine {
             For output In outputs.children {
                 If (output.Kind != "Executable") { Continue; }
                 If (!This.ConditionEnabled(output)) { Continue; }
-                String name = output.Name;
-                If (name == "") { name = This.OutputName(project); }
-                String entry = This.Property(output, "Entry");
+                String name = This.NamedOutput(output, This.OutputName(project));
+                String entry = This.ExecutableEntry(project, output);
                 If (entry == "") { entry = defaultEntry; }
                 If (!This.ContainsString(files, entry)) {
                     This.diagnostics.AddAt("RX203", "Executable '" + name + "' entry '" + entry + "' is not included in the project sources.", output.Line, output.column, "an included source file", entry, "Include the entry in Source.Include or Files.Include.");
@@ -1494,8 +1660,7 @@ Public Class ProjectEngine {
                 This.diagnostics.AddAt("RX203", "Library source '" + entry + "' is not included in the project sources.", output.Line, output.column, "an included library source", entry, "Add the library entry to Source.Include or Files.Include.");
                 Return False;
             }
-            String name = output.Name;
-            If (name == "") { name = This.LibraryPackageName(entry); }
+            String name = This.NamedOutput(output, This.LibraryPackageName(entry));
             String destination = This.LibraryOutputPath(name, This.target);
             Bool packageNameDiffers = This.LibraryPackageName(entry) != name;
             String requested = This.Property(output, "Output");
@@ -1581,7 +1746,21 @@ Public Class ProjectEngine {
         For declaration In files.children {
             If (declaration.Kind == "File" &&
                 This.Property(declaration, "Type") == "Library" &&
-                This.Property(declaration, "Output") == output.Name) {
+                This.Property(declaration, "Output") == This.NamedOutput(output, "")) {
+                Return declaration.Name;
+            }
+        }
+        Return "";
+    }
+
+    Private Function ExecutableEntry(ProjectNode project, ProjectNode output) -> String {
+        String entry = This.Property(output, "Entry");
+        If (entry != "") { Return entry; }
+        ProjectNode files = This.FindChild(project, "Files");
+        For declaration In files.children {
+            If (declaration.Kind == "File" &&
+                This.Property(declaration, "Type") == "Executable" &&
+                This.Property(declaration, "Output") == This.NamedOutput(output, "")) {
                 Return declaration.Name;
             }
         }
@@ -1617,25 +1796,42 @@ Public Class ProjectEngine {
             For child In assets.children {
                 If (child.Name == "Include") {
                     hasInclude = True;
-                } Else If (child.Name != "Exclude" && child.Name != "Output" && child.Name != "When") {
-                    Return This.ValidationError(child, "RX201", "Assets property '" + child.Name + "' is not implemented.", "Include, Exclude, Output, or When", child.Name, "Remove the unsupported property.");
+                } Else If (child.Name != "Exclude" && child.Name != "Output" && child.Name != "Destination" && child.Name != "When" && child.Name != "PreserveStructure") {
+                    Return This.ValidationError(child, "RX201", "Assets property '" + child.Name + "' is not implemented.", "Include, Exclude, Output, Destination, PreserveStructure, or When", child.Name, "Remove the unsupported property.");
                 }
+                If (child.Name == "PreserveStructure" && child.Text.ToLower() != "true" && child.Text.ToLower() != "false") {
+                    Return This.ValidationError(child, "RX201", "Assets.PreserveStructure must be true or false.", "true or false", child.Text, "Set PreserveStructure to true or false.");
+                }
+            }
+            If (This.Property(assets, "Output") != "" && This.Property(assets, "Destination") != "") {
+                Return This.ValidationError(assets, "RX201", "Assets cannot set both Output and Destination.", "one destination property", "Output and Destination", "Keep only Output or Destination.");
             }
             If (!hasInclude) {
                 Return This.ValidationError(assets, "RX201", "Assets requires at least one Include pattern.", "an Include pattern", "missing", "Add Assets.Include.");
             }
         }
         ProjectNode copy = This.FindChild(project, "Copy");
-        For rule In copy.children {
-            If (rule.Kind != "Rule") {
-                Return This.ValidationError(rule, "RX201", "Copy child '" + rule.Name + "' is not a copy rule.", "Rule", rule.Kind, "Declare each copy operation as Rule \"name\".");
+        If (This.Property(copy, "From") != "" || This.Property(copy, "To") != "") {
+            If (This.Property(copy, "From") == "" || This.Property(copy, "To") == "") {
+                Return This.ValidationError(copy, "RX201", "Copy requires both From and To.", "From and To paths", "incomplete", "Set both From and To on the Copy section.");
             }
-            If (This.Property(rule, "From") == "" || This.Property(rule, "To") == "") {
-                Return This.ValidationError(rule, "RX201", "Copy rule '" + rule.Name + "' requires From and To.", "From and To paths", "missing", "Set both From and To on the rule.");
-            }
-            For property In rule.children {
+            For property In copy.children {
                 If (property.Name != "From" && property.Name != "To" && property.Name != "When") {
-                    Return This.ValidationError(property, "RX201", "Copy rule property '" + property.Name + "' is not implemented.", "From, To, or When", property.Name, "Remove the unsupported property.");
+                    Return This.ValidationError(property, "RX201", "Copy property '" + property.Name + "' is not implemented.", "From, To, or When", property.Name, "Remove the unsupported copy property.");
+                }
+            }
+        } Else {
+            For rule In copy.children {
+                If (rule.Kind != "Rule") {
+                    Return This.ValidationError(rule, "RX201", "Copy child '" + rule.Name + "' is not a copy rule.", "Rule", rule.Kind, "Declare each copy operation as Rule \"name\".");
+                }
+                If (This.Property(rule, "From") == "" || This.Property(rule, "To") == "") {
+                    Return This.ValidationError(rule, "RX201", "Copy rule '" + rule.Name + "' requires From and To.", "From and To paths", "missing", "Set both From and To on the rule.");
+                }
+                For property In rule.children {
+                    If (property.Name != "From" && property.Name != "To" && property.Name != "When") {
+                        Return This.ValidationError(property, "RX201", "Copy rule property '" + property.Name + "' is not implemented.", "From, To, or When", property.Name, "Remove the unsupported copy property.");
+                    }
                 }
             }
         }
@@ -1656,10 +1852,27 @@ Public Class ProjectEngine {
         This.packageSourcePaths = List<String>();
         ProjectNode sources = This.FindChild(project, "PackageSources");
         For child In sources.children {
-            If (child.Name != "Include") {
-                Return This.ValidationError(child, "RX204", "Package source property '" + child.Name + "' is not implemented.", "Include", child.Name, "Use PackageSources.Include with a local directory.");
+            Var paths = List<String>();
+            If (child.Name == "Include") {
+                paths = This.SplitLines(child.Text);
+            } Else If (child.Kind == "Source") {
+                String path = This.Property(child, "Path");
+                If (path == "") {
+                    Return This.ValidationError(child, "RX204", "Package source '" + child.Name + "' requires Path.", "a local package directory", "missing", "Set Path to a local package source directory.");
+                }
+                If (This.Property(child, "Url") != "") {
+                    Return This.ValidationError(This.FindProperty(child, "Url"), "RX204", "Registry package sources are not implemented.", "a local Path", This.Property(child, "Url"), "Use a local Path or install packages manually.");
+                }
+                For setting In child.children {
+                    If (setting.Name != "Path") {
+                        Return This.ValidationError(setting, "RX204", "Package source setting '" + setting.Name + "' is not implemented.", "Path", setting.Name, "Remove the unsupported source setting.");
+                    }
+                }
+                paths.Add(path);
+            } Else {
+                Return This.ValidationError(child, "RX204", "Package source declaration '" + child.Name + "' is not implemented.", "Include or Source", child.Name, "Use PackageSources.Include or a named Source with Path.");
             }
-            For sourcePath In This.SplitLines(child.Text) {
+            For sourcePath In paths {
                 If (sourcePath == "") { Continue; }
                 String fullPath = This.Join(This.projectDirectory, sourcePath);
                 If (!Directory.Exists(fullPath)) {
@@ -1690,6 +1903,7 @@ Public Class ProjectEngine {
                 }
             }
             String destination = This.Property(assets, "Output");
+            If (destination == "") { destination = This.Property(assets, "Destination"); }
             If (destination == "") {
                 destination = This.Property(This.FindChild(project, "Directories"), "Assets");
                 If (destination != "") { destination = This.Join(This.projectDirectory, destination); }
@@ -1697,11 +1911,24 @@ Public Class ProjectEngine {
             } Else {
                 destination = This.Join(This.projectDirectory, destination);
             }
+            String preserve = This.Property(assets, "PreserveStructure").ToLower();
+            If (preserve != "" && preserve != "true" && preserve != "false") {
+                This.diagnostics.AddAt("RX203", "Assets.PreserveStructure must be true or false.", assets.Line, assets.column, "true or false", preserve, "Set PreserveStructure to true or false.");
+                Return False;
+            }
+            Bool preserveStructure = preserve != "false";
+            Var copiedDestinations = List<String>();
             Int copied = 0;
             For relative In Directory.Files(This.projectDirectory) {
                 If (!This.MatchesAny(relative, included) || This.MatchesAny(relative, excluded)) { Continue; }
                 String source = This.Join(This.projectDirectory, relative);
-                String output = This.Join(destination, relative);
+                String output = destination + "/" + relative;
+                If (!preserveStructure) { output = This.Join(destination, Files.Name(relative)); }
+                If (This.ContainsOutputPath(copiedDestinations, output)) {
+                    This.diagnostics.AddAt("RX203", "Asset destination '" + output + "' is shared by multiple source files.", assets.Line, assets.column, "unique asset destinations", output, "Enable PreserveStructure or use non-colliding asset names.");
+                    Return False;
+                }
+                copiedDestinations.Add(output);
                 If (!This.CopyOne(assets, source, output)) { Return False; }
                 copied = copied + 1;
             }
@@ -1711,9 +1938,13 @@ Public Class ProjectEngine {
             }
         }
         ProjectNode copy = This.FindChild(project, "Copy");
-        For rule In copy.children {
-            If (!This.ConditionEnabled(rule)) { Continue; }
-            If (!This.CopyPaths(rule, This.Property(rule, "From"), This.Property(rule, "To"))) { Return False; }
+        If (This.Property(copy, "From") != "") {
+            If (This.ConditionEnabled(copy) && !This.CopyPaths(copy, This.Property(copy, "From"), This.Property(copy, "To"))) { Return False; }
+        } Else {
+            For rule In copy.children {
+                If (!This.ConditionEnabled(rule)) { Continue; }
+                If (!This.CopyPaths(rule, This.Property(rule, "From"), This.Property(rule, "To"))) { Return False; }
+            }
         }
         Return True;
     }
@@ -1981,18 +2212,24 @@ Public Class ProjectEngine {
             If (output.Kind != "Executable" || !This.ConditionEnabled(output)) { Continue; }
             executableCount = executableCount + 1;
             If (executableCount == 1) { first = output; }
-            If (defaultOutput != "" && output.Name == defaultOutput) { selected = output; }
+            If (defaultOutput != "" && This.NamedOutput(output, "") == defaultOutput) { selected = output; }
         }
         If (selected.Found) {
-            String chosen = This.Property(selected, "Entry");
+            String chosen = This.ExecutableEntry(project, selected);
             If (chosen != "") { Return chosen; }
         } Else If (defaultOutput == "" && executableCount == 1) {
-            String chosen = This.Property(first, "Entry");
+            String chosen = This.ExecutableEntry(project, first);
             If (chosen != "") { Return chosen; }
         }
         ProjectNode source = This.FindChild(project, "Source");
         String chosen = This.Property(source, "Entry");
         If (chosen != "") { Return chosen; }
+        ProjectNode filesSection = This.FindChild(project, "Files");
+        For declaration In filesSection.children {
+            If (declaration.Kind == "File" && This.Property(declaration, "Entry").ToLower() == "true") {
+                Return declaration.Name;
+            }
+        }
         String preferred = This.OutputName(project) + ".rx";
         Int index = 0;
         While (index < files.Count()) {
@@ -2028,6 +2265,13 @@ Public Class ProjectEngine {
         Return name;
     }
 
+    Private Function NamedOutput(ProjectNode output, String fallback) -> String {
+        String name = This.Property(output, "Name");
+        If (name == "") { name = output.Name; }
+        If (name == "") { name = fallback; }
+        Return name;
+    }
+
     Private Function IsApplication(ProjectNode project) -> Bool {
         String projectType = This.OrDefault(This.Property(project, "Type"), "Executable");
         Return projectType == "Application" || projectType == "Executable" || projectType == "ConsoleApplication" || projectType == "GUIApplication";
@@ -2057,11 +2301,12 @@ Public Class ProjectEngine {
                 String destination = "";
                 If (output.Kind == "Executable") {
                     hasExecutable = True;
-                    String name = output.Name;
-                    If (name == "") { name = This.OutputName(project); }
+                    String name = This.NamedOutput(output, This.OutputName(project));
                     destination = This.ExecutableOutput(project, output, name);
                 } Else If (output.Kind == "Library") {
-                    destination = This.LibraryOutputPath(This.LibraryPackageName(This.Property(output, "Entry")), This.target);
+                    String entry = This.LibraryEntry(project, output);
+                    String name = This.NamedOutput(output, This.LibraryPackageName(entry));
+                    destination = This.LibraryOutputPath(name, This.target);
                 } Else {
                     Continue;
                 }

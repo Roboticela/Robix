@@ -58,7 +58,7 @@ Public Partial Class Parser {
             Token op = This.Advance();
             AstNode node = This.Make(AstKind.Cast, op);
             node.Left = left;
-            node.Type = This.ParseType();
+            node.TypeNode = This.ParseType();
             node.Line = left.Line;
             node.Column = left.Column;
             Return node;
@@ -148,7 +148,7 @@ Public Partial Class Parser {
                 Token op = This.Advance();
                 AstNode node = This.Make(AstKind.TypeCheck, op);
                 node.Left = left;
-                node.Type = This.ParseType();
+                node.TypeNode = This.ParseType();
                 If (This.Check(TokenKind.Identifier)) {
                     node.Name = This.ParseIdentifierText("Expected a binding name.");
                     node.FlagA = True;
@@ -162,7 +162,7 @@ Public Partial Class Parser {
                 Token op = This.Advance();
                 AstNode node = This.Make(AstKind.Cast, op);
                 node.Left = left;
-                node.Type = This.ParseType();
+                node.TypeNode = This.ParseType();
                 node.Line = left.Line;
                 node.Column = left.Column;
                 left = node;
@@ -259,12 +259,12 @@ Public Partial Class Parser {
             }
             This.Advance();
             AstNode expression = This.ParseExpression();
-            If (This.Match(TokenKind.Comma)) {
+            If (This.match(TokenKind.Comma)) {
                 AstNode tuple = This.Make(AstKind.TupleLiteral, start);
                 tuple.Children.Add(expression);
                 While (!This.IsAtEnd() && !This.Check(TokenKind.CloseParen)) {
                     tuple.Children.Add(This.ParseExpression());
-                    If (!This.Match(TokenKind.Comma)) {
+                    If (!This.match(TokenKind.Comma)) {
                         Break;
                     }
                 }
@@ -471,7 +471,7 @@ Public Partial Class Parser {
         AstNode node = This.Make(AstKind.ArrayLiteral, start);
         While (!This.IsAtEnd() && !This.Check(TokenKind.CloseBracket)) {
             node.Children.Add(This.ParseExpression());
-            If (!This.Match(TokenKind.Comma)) {
+            If (!This.match(TokenKind.Comma)) {
                 Break;
             }
         }
@@ -506,7 +506,7 @@ Public Partial Class Parser {
             } Else {
                 node.Children.Add(This.ParseExpression());
             }
-            If (!This.Match(TokenKind.Comma)) {
+            If (!This.match(TokenKind.Comma)) {
                 Break;
             }
         }
@@ -526,7 +526,7 @@ Public Partial Class Parser {
             This.Expect(TokenKind.Colon, "Expected ':' in an object literal.");
             field.Left = This.ParseExpression();
             node.Children.Add(field);
-            If (!This.Match(TokenKind.Comma)) {
+            If (!This.match(TokenKind.Comma)) {
                 Break;
             }
         }
@@ -545,7 +545,7 @@ Public Partial Class Parser {
         AstNode node = This.Make(AstKind.Lambda, start);
         node.FlagB = isAsync;
         node.Parameters = This.ParseParameterList();
-        If (This.Match(TokenKind.FatArrow)) {
+        If (This.match(TokenKind.FatArrow)) {
             node.FlagA = True;
             If (This.Check(TokenKind.OpenBrace)) {
                 node.Body = This.ParseBlock();
@@ -581,7 +581,7 @@ Public Partial Class Parser {
         This.Expect(TokenKind.OpenParen, "Expected '('.");
         While (!This.IsAtEnd() && !This.Check(TokenKind.CloseParen)) {
             arguments.Add(This.ParseArgument());
-            If (!This.Match(TokenKind.Comma)) {
+            If (!This.match(TokenKind.Comma)) {
                 Break;
             }
         }
@@ -592,7 +592,7 @@ Public Partial Class Parser {
     Private Function ParseArgument() -> AstNode {
         Token start = This.Peek();
         AstNode argument = This.Make(AstKind.Argument, start);
-        If (This.Match(TokenKind.DotDotDot)) {
+        If (This.match(TokenKind.DotDotDot)) {
             argument.FlagA = True;
             argument.Left = This.ParseExpression();
             Return argument;
@@ -617,7 +617,7 @@ Public Partial Class Parser {
         AstNode union = This.Make(AstKind.Type, start);
         union.Name = "|";
         union.Children.Add(first);
-        While (This.Match(TokenKind.Pipe)) {
+        While (This.match(TokenKind.Pipe)) {
             union.Children.Add(This.ParseTypeSuffix(This.ParseTypeAtom()));
         }
         union.Line = first.Line;
@@ -626,11 +626,11 @@ Public Partial Class Parser {
     }
 
     Private Function ParseTypeSuffix(AstNode type) -> AstNode {
-        While (This.Match(TokenKind.Question)) {
+        While (This.match(TokenKind.Question)) {
             type.FlagA = True;
         }
-        While (This.Match(TokenKind.OpenBracket)) {
-            If (This.Match(TokenKind.CloseBracket)) {
+        While (This.match(TokenKind.OpenBracket)) {
+            If (This.match(TokenKind.CloseBracket)) {
                 type.FlagB = True;
             } Else {
                 This.Error("RX022", "Expected ']' after '[' in an array type.");
@@ -648,7 +648,7 @@ Public Partial Class Parser {
             AstNode node = This.Make(AstKind.Type, start);
             node.Name = "[]";
             node.Children.Add(element);
-            If (This.Match(TokenKind.Semicolon)) {
+            If (This.match(TokenKind.Semicolon)) {
                 node.FlagC = True;
                 node.Right = This.ParseExpression();
             }
@@ -665,7 +665,7 @@ Public Partial Class Parser {
                     element.Text = This.Advance().Text;
                 }
                 node.Children.Add(element);
-                If (!This.Match(TokenKind.Comma)) {
+                If (!This.match(TokenKind.Comma)) {
                     Break;
                 }
             }
@@ -680,9 +680,9 @@ Public Partial Class Parser {
                 AstNode field = This.Make(AstKind.Field, This.Peek());
                 field.Name = This.ParseAnyName();
                 This.Expect(TokenKind.Colon, "Expected ':' in a record type.");
-                field.Type = This.ParseType();
+                field.TypeNode = This.ParseType();
                 node.Children.Add(field);
-                If (!This.Match(TokenKind.Comma)) {
+                If (!This.match(TokenKind.Comma)) {
                     This.AcceptSemicolon();
                     If (This.Check(TokenKind.CloseBrace)) {
                         Break;
@@ -696,10 +696,10 @@ Public Partial Class Parser {
             Return node;
         }
         AstNode named = This.Make(AstKind.Type, start);
-        If (This.Match(TokenKind.Const)) {
+        If (This.match(TokenKind.Const)) {
             named.Text = "Const";
         }
-        If (This.Match(TokenKind.Mut)) {
+        If (This.match(TokenKind.Mut)) {
             named.Text = named.Text + "Mut";
         }
         named.Name = This.ParseAnyName();
@@ -714,7 +714,7 @@ Public Partial Class Parser {
                 } Else {
                     named.Children.Add(This.ParseTypeArgument());
                 }
-                If (!This.Match(TokenKind.Comma)) {
+                If (!This.match(TokenKind.Comma)) {
                     Break;
                 }
             }
@@ -725,10 +725,10 @@ Public Partial Class Parser {
 
     Private Function ParseTypeArgument() -> AstNode {
         String prefix = "";
-        If (This.Match(TokenKind.Const)) {
+        If (This.match(TokenKind.Const)) {
             prefix = "Const";
         }
-        If (This.Match(TokenKind.Mut)) {
+        If (This.match(TokenKind.Mut)) {
             prefix = prefix + "Mut";
         }
         AstNode type = This.ParseType();
@@ -762,7 +762,7 @@ Public Partial Class Parser {
                 failed = True;
                 Break;
             }
-            If (!This.Match(TokenKind.Comma)) {
+            If (!This.match(TokenKind.Comma)) {
                 Break;
             }
         }

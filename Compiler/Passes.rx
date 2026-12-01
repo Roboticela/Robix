@@ -17,7 +17,7 @@ Public Class RxPass {
     } {
         String text = This.Inline(ir);
         text = This.Escape(text);
-        text = This.Clobber(text);
+        text = This.clobber(text);
         text = This.Devirt(text);
         text = This.Bounds(text);
         text = This.Vector(text);
@@ -260,7 +260,7 @@ Public Class RxPass {
         Output: "One when all three lines are present.";
     } {
         String ir = "function Leaf() -> i64\nblock entry\n  %0 = const i64 1\n  ret i64 %0\n\nfunction Sum() -> i64\nblock entry\n  %0 = const i64 1\n  %1 = add i64 %0, %0\n  ret i64 %1\n\nfunction Use() -> i64\nblock entry\n  %0 = const i64 1\n  %1 = call i64 @Sum i64 %0\n  ret i64 %1\n";
-        String text = This.Clobber(ir);
+        String text = This.clobber(ir);
         If (text.IndexOf("clobber none") < 0) { Return -1; }
         If (text.IndexOf("clobber rax") < 0) { Return -2; }
         If (text.IndexOf("r10") < 0) { Return -3; }

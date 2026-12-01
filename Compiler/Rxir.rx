@@ -331,14 +331,14 @@ Public Class RxProgram {
         AstNode param = AstNode();
         param.Kind = AstKind.Parameter;
         param.Name = "args";
-        param.Type = paramType;
+        param.TypeNode = paramType;
         AstNode returnType = AstNode();
         returnType.Kind = AstKind.Type;
         returnType.Name = "Int";
         AstNode function = AstNode();
         function.Kind = AstKind.Function;
         function.Name = "Main";
-        function.Type = returnType;
+        function.TypeNode = returnType;
         function.Body = body;
         function.Parameters.Add(param);
         This.LowerFunction(function, "");
@@ -381,7 +381,7 @@ Public Class RxProgram {
         AstNode add = AstNode();
         add.Kind = AstKind.Function;
         add.Name = "Add";
-        add.Type = addType;
+        add.TypeNode = addType;
         add.Body = addBody;
         add.Parameters.Add(paramA);
         add.Parameters.Add(paramB);
@@ -411,7 +411,7 @@ Public Class RxProgram {
         AstNode main = AstNode();
         main.Kind = AstKind.Function;
         main.Name = "Main";
-        main.Type = mainType;
+        main.TypeNode = mainType;
         main.Body = mainBody;
         AstNode module = AstNode();
         module.Kind = AstKind.Module;
@@ -636,7 +636,7 @@ Public Class RxProgram {
         function.Kind = AstKind.Function;
         function.Name = "Main";
         function.FlagA = True;
-        function.Type = typeNode;
+        function.TypeNode = typeNode;
         function.Body = body;
         This.LowerFunction(function, "");
         Return This.JoinLines();
@@ -669,7 +669,7 @@ Public Class RxProgram {
         AstNode variable = AstNode();
         variable.Kind = AstKind.Variable;
         variable.Name = "numbers";
-        variable.Type = listType;
+        variable.TypeNode = listType;
         variable.Initializer = call;
         AstNode four = AstNode();
         four.Kind = AstKind.IntegerLiteral;
@@ -1270,7 +1270,7 @@ Public Class RxProgram {
         AstNode bytes = AstNode();
         bytes.Kind = AstKind.Field;
         bytes.Name = "bytes";
-        bytes.Type = arrayType;
+        bytes.TypeNode = arrayType;
         row.Children.Add(bytes);
         row.Children.Add(This.LayoutField("count", "Int32", 0));
         row.Children.Add(This.LayoutRead("ReadCount", "count"));
@@ -1509,7 +1509,7 @@ Public Class RxProgram {
         AstNode cast = AstNode();
         cast.Kind = AstKind.Cast;
         cast.Left = literal;
-        cast.Type = typeNode;
+        cast.TypeNode = typeNode;
         AstNode ret = AstNode();
         ret.Kind = AstKind.Return;
         ret.Left = cast;
@@ -1613,14 +1613,14 @@ Public Class RxProgram {
         AstNode field = AstNode();
         field.Kind = AstKind.Field;
         field.Name = "Offset";
-        field.Type = fieldType;
+        field.TypeNode = fieldType;
         AstNode paramType = AstNode();
         paramType.Kind = AstKind.Type;
         paramType.Name = "Int";
         AstNode param = AstNode();
         param.Kind = AstKind.Parameter;
         param.Name = "offset";
-        param.Type = paramType;
+        param.TypeNode = paramType;
         AstNode self = AstNode();
         self.Kind = AstKind.Name;
         self.Name = "This";
@@ -1673,7 +1673,7 @@ Public Class RxProgram {
         AstNode function = AstNode();
         function.Kind = AstKind.Function;
         function.Name = "Show";
-        function.Type = retType;
+        function.TypeNode = retType;
         function.Body = fnBody;
         AstNode shape = AstNode();
         shape.Kind = AstKind.Class;
@@ -1699,7 +1699,7 @@ Public Class RxProgram {
         AstNode param = AstNode();
         param.Kind = AstKind.Parameter;
         param.Name = paramName;
-        param.Type = typeNode;
+        param.TypeNode = typeNode;
         AstNode retType = AstNode();
         retType.Kind = AstKind.Type;
         retType.Name = typeName;
@@ -1715,7 +1715,7 @@ Public Class RxProgram {
         AstNode function = AstNode();
         function.Kind = AstKind.Function;
         function.Name = name;
-        function.Type = retType;
+        function.TypeNode = retType;
         function.Body = body;
         function.Parameters.Add(param);
         Return function;
@@ -1736,7 +1736,7 @@ Public Class RxProgram {
         AstNode field = AstNode();
         field.Kind = AstKind.Field;
         field.Name = name;
-        field.Type = typeNode;
+        field.TypeNode = typeNode;
         field.Number = width;
         Return field;
     }
@@ -1788,7 +1788,7 @@ Public Class RxProgram {
         AstNode typeNode = AstNode();
         typeNode.Kind = AstKind.Type;
         typeNode.Name = returnType;
-        function.Type = typeNode;
+        function.TypeNode = typeNode;
         function.Body = body;
         This.LowerFunction(function, "");
         Return This.JoinLines();
@@ -1953,7 +1953,7 @@ Public Class RxProgram {
         If (node.Kind == AstKind.Destructor) { symbol = className + "_Destructor"; }
         If (node.Kind == AstKind.Operator) { symbol = className + "_" + This.OpToken(node.Operator); }
         If (node.Kind == AstKind.Function && className != "" && symbol != "Main") { symbol = className + "_" + symbol; }
-        String returnMachine = This.MachineType(This.TypeLabel(node.Type));
+        String returnMachine = This.MachineType(This.TypeLabel(node.TypeNode));
         This.CaptureNames = List<String>();
         This.CaptureMachines = List<String>();
         This.TaskReturn = node.FlagA;
@@ -1970,7 +1970,7 @@ Public Class RxProgram {
                 If (index > 0) { signature = signature + ", "; }
                 String paramName = parameter.Name;
                 If (paramName == "") { paramName = "p" + index.ToString(); }
-                String machine = This.MachineType(This.TypeLabel(parameter.Type));
+                String machine = This.MachineType(This.TypeLabel(parameter.TypeNode));
                 signature = signature + paramName + ": " + machine;
                 index = index + 1;
             }
@@ -1990,7 +1990,7 @@ Public Class RxProgram {
             For parameter In node.Parameters {
                 String paramName = parameter.Name;
                 If (paramName == "") { paramName = "p" + index.ToString(); }
-                String machine = This.MachineType(This.TypeLabel(parameter.Type));
+                String machine = This.MachineType(This.TypeLabel(parameter.TypeNode));
                 String incoming = This.Fresh();
                 This.AddOp(incoming + " = arg " + machine + " " + index.ToString());
                 This.Remember(paramName, machine);
@@ -2160,7 +2160,7 @@ Public Class RxProgram {
             Return;
         }
         If (node.Kind == AstKind.Variable) {
-            String machine = This.MachineType(This.TypeLabel(node.Type));
+            String machine = This.MachineType(This.TypeLabel(node.TypeNode));
             RxValue initial = This.MakeValue("", machine);
             If (node.Initializer != Null) {
                 initial = This.LowerExpr(node.Initializer);
@@ -2828,8 +2828,8 @@ Public Class RxProgram {
     }
 
     Private Function FieldBytes(AstNode field) -> Int {
-        If (field == Null || field.Type == Null) { Return 8; }
-        Return This.TypeBytes(field.Type);
+        If (field == Null || field.TypeNode == Null) { Return 8; }
+        Return This.TypeBytes(field.TypeNode);
     }
 
     Private Function TypeBytes(AstNode typeNode) -> Int {
@@ -3079,7 +3079,7 @@ Public Class RxProgram {
         This.CurrentClass = "";
         This.TaskReturn = node.FlagB;
         String returnMachine = "i64";
-        If (node.Type != Null) { returnMachine = This.MachineType(This.TypeLabel(node.Type)); }
+        If (node.TypeNode != Null) { returnMachine = This.MachineType(This.TypeLabel(node.TypeNode)); }
         If (This.TaskReturn) { returnMachine = "ptr"; }
         String signature = "function " + symbol + "(env: ptr";
         Int index = 0;
@@ -3088,7 +3088,7 @@ Public Class RxProgram {
                 String paramName = parameter.Name;
                 If (paramName == "") { paramName = "p" + index.ToString(); }
                 String machine = "i64";
-                If (parameter.Type != Null) { machine = This.MachineType(This.TypeLabel(parameter.Type)); }
+                If (parameter.TypeNode != Null) { machine = This.MachineType(This.TypeLabel(parameter.TypeNode)); }
                 signature = signature + ", " + paramName + ": " + machine;
                 index = index + 1;
             }
@@ -3106,7 +3106,7 @@ Public Class RxProgram {
                 String paramName = parameter.Name;
                 If (paramName == "") { paramName = "p" + (index - 1).ToString(); }
                 String machine = "i64";
-                If (parameter.Type != Null) { machine = This.MachineType(This.TypeLabel(parameter.Type)); }
+                If (parameter.TypeNode != Null) { machine = This.MachineType(This.TypeLabel(parameter.TypeNode)); }
                 String incoming = This.Fresh();
                 This.AddOp(incoming + " = arg " + machine + " " + index.ToString());
                 This.Remember(paramName, machine);
@@ -3308,7 +3308,7 @@ Public Class RxProgram {
         If (node.Kind == AstKind.Cast) {
             RxValue castValue = This.MakeValue(This.ConstName("0", "i64"), "i64");
             If (node.Left != Null) { castValue = This.LowerExpr(node.Left); }
-            String castMachine = This.MachineType(This.TypeLabel(node.Type));
+            String castMachine = This.MachineType(This.TypeLabel(node.TypeNode));
             If (castMachine == "" || castMachine == "void") { castMachine = castValue.Machine; }
             Return This.MakeValue(castValue.Name, castMachine);
         }
@@ -4105,8 +4105,8 @@ Public Class RxProgram {
                         AstNode member = This.FindField(typeNode, This.FieldNames[field]);
                         Int bytes = This.FieldBytes(member);
                         Int align = bytes;
-                        If (member != Null && member.Type != Null && member.Type.FlagC && member.Type.Children != Null && member.Type.Children.Count() > 0) {
-                            align = This.TypeBytes(member.Type.Children[0]);
+                        If (member != Null && member.TypeNode != Null && member.TypeNode.FlagC && member.TypeNode.Children != Null && member.TypeNode.Children.Count() > 0) {
+                            align = This.TypeBytes(member.TypeNode.Children[0]);
                         }
                         If (align > 8) { align = 8; }
                         If (align < 1) { align = 1; }

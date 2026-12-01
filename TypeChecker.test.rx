@@ -355,7 +355,7 @@ Test FieldTypeOf {
 
 Test TypeText {
     Case "type text from node" {
-        Input: type = AstNode(Name: "Int");
+        Input: typeNode = AstNode(Name: "Int");
         Output: "Int";
     }
 }
