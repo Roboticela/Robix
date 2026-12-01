@@ -5,6 +5,7 @@ A `.rxp` file describes the sources, target, outputs, and tasks for one Robix pr
 ```text
 Project "Demo"
 {
+    FormatVersion: "1.0";
     Type: Executable;
     Version: "1.0.0";
 
@@ -66,15 +67,19 @@ Project "Demo"
 }
 ```
 
+`FormatVersion` is optional for compatibility and defaults to `1.0`; any other value is rejected. Unknown properties directly inside `Project` are errors. `Author`, `Company`, `License`, `Homepage`, `ProductName`, `Copyright`, `Repository`, `ProjectId`, `Guid`, `ApplicationId`, `MinimumRobixVersion`, `MinimumOperatingSystem`, `Tags`, and `Visibility` are recognized metadata; `Robix Info` displays common fields and package manifests preserve the distributable metadata. These metadata fields do not change compilation.
+
 `--Target` overrides `Defaults.Target`, which overrides `Compilation.DefaultTarget`; when none is set, Robix selects the host target. A `Defaults` block may also specify `Platform` and `Architecture` instead of `Target`. `Platforms`, `Architectures`, and `Compilation.Targets` restrict the chosen target. The current native compiler emits `WindowsX64` and `LinuxX64`; other recognized targets are rejected until their backends exist.
 
-Each `Outputs.Executable` declares an independent entry file. Robix checks project source files, then invokes `Robixc` for each output. `Defaults.Output` names the executable used by `Robix Run`; a project with one declared executable uses it automatically. By default, artifacts are written beneath the configured `Output.Directory`, target folder, and output name. An executable `Output` may instead name a destination path or directory. Windows output receives `.exe` from the compiler.
+`Directories.Output`, `Directories.Intermediate`, and `Directories.Assets` configure the output, temporary, and default asset-copy directories. They take precedence over the legacy `Output.Directory` and `Output.IntermediateDirectory` settings. Other `Directories` properties are rejected until implemented.
 
-`Outputs.Library` compiles a source unit through `Robixc Library`. Set `Entry` to its `.rx` source; if a library output has a name, it must match the source's package folder. Without `Output`, the library is written under `Build/<package>/<target>/`. A custom `Output` writes an additional copy at that file path while preserving the canonical package artifact used by imports. Windows emits a `.dll`, while Linux emits an `.o`.
+Each `Outputs.Executable` declares an independent entry file. Robix checks project source files, then invokes `Robixc` for each output. `Defaults.Output` names the executable used by `Robix Run`; a project with one declared executable uses it automatically. By default, artifacts are written beneath the configured output directory, target folder, and output name. An executable `Output` may instead name a destination path or directory. Windows output receives `.exe` from the compiler.
+
+`Outputs.Library` compiles a source unit through `Robixc Library` before executable outputs are built. Set `Entry` to its `.rx` source; if a library output has a name, it must match the source's package folder. Without `Output`, the library is written under `Build/<package>/<target>/`. A custom `Output` writes an additional copy at that file path while preserving the canonical package artifact used by imports. Windows emits a `.dll`, while Linux emits an `.o`.
 
 `Compilation.Parallel: true` builds independent executable outputs in parallel. The `--Parallel` and `--Sequential` command-line options override that setting. Other project metadata properties are parsed but do not yet affect builds.
 
-Source discovery supports `Source.Include`/`Exclude`, `Files.Include`/`Exclude`, explicit `Files.File` declarations, and top-level `Group` include patterns. Project-level `If` blocks are evaluated against the selected configuration and target. `When: Target == WindowsX64;` (or another supported condition) can restrict a file, group, or output to the active build settings. `.test.rx` and `.tests.rx` files are not included as production sources. A file with `Type: Test` is also excluded.
+Source discovery supports `Source.Include`/`Exclude`, `Files.Include`/`Exclude`, explicit `Files.File` declarations, and top-level `Group` include patterns. Files under `Packages/` are excluded from project production sources; imported packages are compiled through their import graph. Project-level `If` blocks are evaluated against the selected configuration and target. `When: Target == WindowsX64;` (or another supported condition) can restrict a file, group, or output to the active build settings. `.test.rx` and `.tests.rx` files are not included as production sources. A file with `Type: Test` is also excluded.
 
 Standalone project tests use a `Tests` block:
 
@@ -91,14 +96,40 @@ Tests
 
 `DependsOn` and `After` accept one task name or a string list and run prerequisites first. A task named by another task's `Before` property is run before that task. Completed tasks are only run once per task invocation, and cycles fail with a diagnostic. `When` and `If` conditions support `==`, `!=`, unary `!`, `&&`, `||`, and truth checks; parentheses group conditions, and `&&` binds more tightly than `||`. Built-in task actions include `Compile`/`Build`, `Restore`, `RunTests`, `Run`, `Package`/`Publish`, `Delete`, and `CreateDirectory`.
 
+`Assets.Include` patterns select files to copy after a successful build; `Assets.Exclude` removes matches, and `Assets.Output` selects the destination directory. The default destination is `<Output.Directory>/<Target>/Assets`, and paths below it preserve their project-relative layout. `Copy.Rule` declares a source file or directory and a destination:
+
+```text
+Assets
+{
+    Include: ["Assets/**"];
+    Exclude: ["Assets/Source/**"];
+}
+
+Copy
+{
+    Rule "Documentation"
+    {
+        From: "Documentation";
+        To: "Build/Documentation";
+        When: Configuration == Release;
+    }
+}
+```
+
+Copy rules run after build outputs are produced. A directory copy preserves paths relative to its source directory; a file copy to a destination ending in `/` or `\` keeps the source file name. The `Copy` task action accepts `From` and `To` properties with the same file/directory behavior. Copy failures are reported as project diagnostics. Copies overwrite existing destination files.
+
 Project syntax, validation, task, package, and test failures use the shared `Diagnostic` structure. Printed errors include a stable code and line/column; when available they also include expected and actual values and a suggested correction. `ProjectEngine.DiagnosticsOf()` exposes the structured diagnostics to callers. Project codes are `RX200` (fallback), `RX201` (syntax/configuration), `RX202` (task graph/action), `RX203` (source/build/output), `RX204` (dependency/package), and `RX205` (tests).
 
 ## Current limits
 
-- Library dependency/link graphs, static/shared library modes, and multiple library formats are not implemented.
-- `Restore` supports direct local source packages only: it accepts either `Packages/<name>/<leaf>.rx` or `Packages/<name>/<name>.rx`, then uses an exact installed version or installs a matching local package source into a flat `Packages/Installed/<name>` folder. A source folder without a manifest is treated as version `1.0.0`; conflicting versions of the same package in one project are rejected. Successful restores with package dependencies write a `Robix.lock` containing direct package versions and source fingerprints; `Robix Restore --Locked` requires an exact match and does not update the lockfile. Projects without package dependencies do not need a lockfile. Registry downloads, transitive resolution, and package-source configuration are not implemented; unavailable packages fail explicitly.
+- `Robixc` resolves, tests, compiles, hashes, and links direct and transitive source-package imports. Project-declared library output graphs, static/shared library modes, and multiple library formats are not implemented.
+- `Restore` resolves local source packages recursively through each package's `Import` declarations. It accepts either `Packages/<name>/<leaf>.rx` or `Packages/<name>/<name>.rx`, then uses an exact installed version or installs a matching local package source into a flat `Packages/Installed/<name>` folder. A source folder without a manifest is treated as version `1.0.0`; conflicting direct versions of the same package are rejected. Successful restores with package dependencies write a `Robix.lock` containing the resolved package graph and source fingerprints; `Robix Restore --Locked` requires an exact match and does not update the lockfile. Projects without package dependencies do not need a lockfile. Registry downloads are not implemented; unavailable packages fail explicitly.
+
+`PackageSources.Include` adds local source roots using the same `<root>/<package>/<leaf>.rx` or `<root>/<package>/<package>.rx` layout. Paths are relative to the project file unless absolute. The default `Packages` and built-in locations take precedence; configured roots are searched before installed packages.
+
+`Build` and `Run` restore declared dependencies before compiling, even when the custom `Build` task does not explicitly depend on `Restore`. An explicit restore prerequisite is safe and runs only once within that project invocation.
 - External `Execute` tasks, environment injection, input/output tracking, continue-on-error, and process permission prompts are not implemented; such task properties fail explicitly.
-- `Assets`, `Copy`, `Linking`, `Resources`, `Signing`, `Publishing`, `Advanced`, and workspace sections are rejected. `Generate` currently creates a directory only.
+- Copy rules and asset copying are supported as described above; `Linking`, `Resources`, `Signing`, `Publishing`, `Advanced`, and workspace sections remain unsupported. `Generate` currently creates a directory only.
 - Environment profiles and platform-specific linking are not implemented. Conditions support equality, inequality, negation, grouping, AND, OR, and truth checks.
 - Incremental dependency graphs, build caching, parallel dependency scheduling, workspaces, signing, and publishing are not implemented. `Package` currently writes a small manifest.
 - macOS, WebAssembly, bare-metal, ARM64, and other listed targets are recognized but not emitted by the current compiler backends.

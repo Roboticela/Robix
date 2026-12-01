@@ -8,7 +8,7 @@ Every `RX` and `RXU` code that appears in the source or the docs. The sentence i
 - [ ] `RX002` — Unclosed string literal.
 - [ ] `RX003` — Unclosed character literal.
 - [ ] `RX004` — Unexpected character '
-- [ ] `RX005` — Keyword '
+- [ ] `RX006` — The name '
 - [ ] `RX010` — A declaration must follow these modifiers.
 - [ ] `RX012` — Expected a function body.
 - [ ] `RX013` — Expected an operator precedence number.

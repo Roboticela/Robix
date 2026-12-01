@@ -1317,7 +1317,7 @@ Explain {
     Processing: "Match a known code. An unknown line is repeated with a check hint.";
     Output: "The explanation.";
 } {
-    If (diagnostic.Contains("RX005")) { Return "A keyword was not written in PascalCase. Write the keyword the way the language spells it."; }
+    If (diagnostic.Contains("RX006")) { Return "An identifier cannot use a reserved Robix keyword. Choose another name."; }
     If (diagnostic.Contains("RX103")) { Return "A value does not match its type. Const cannot be assigned. Let keeps its type. Var may change type."; }
     If (diagnostic.Contains("RX105")) { Return "A public function needs an Explain block with Description, Input, Processing, and Output."; }
     If (diagnostic.Contains("RX120")) { Return "Every function needs a test with the same name in the companion test file."; }

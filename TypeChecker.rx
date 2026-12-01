@@ -1278,7 +1278,7 @@ Public Class TypeChecker {
                 If (node.Left.Name == "Name" || node.Left.Name == "Join" || node.Left.Name == "ReadText") {
                     Return "String";
                 }
-                If (node.Left.Name == "Exists") {
+                If (node.Left.Name == "Exists" || node.Left.Name == "Copy") {
                     Return "Bool";
                 }
             }

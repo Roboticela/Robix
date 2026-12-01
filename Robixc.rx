@@ -294,7 +294,7 @@ Explain {
     Processing: "List compile, output, and target commands in PascalCase.";
     Output: "The help text.";
 } {
-    Return "{blue}ROBIXC{/}\nNative compiler and linker\n\n{blue}USAGE{/}\n  Robixc [Command] [File] [Options]\n\n{blue}COMPILE{/}\n  Robixc Main.rx                 Compile one file and its imports\n  Robixc Compile Main.rx         Same compile\n  Robixc Library Robix.Core      Compile that package to a .dll or a .o\n  Robixc Library Robix.Core --Output path  Also write a copy at path\n  Robixc --Library Robix.Core    Same library compile\n  Robixc Build                   Compile the project entry\n  Robixc Build App.rxp           Compile that project\n  Robixc Analyze                 Print checker and optimizer findings\n  Robixc Analyze Main.rx         Analyze that file\n\n{blue}OUTPUT{/}\n  Build/Main/LinuxX64/Main\n  Build/Main/WindowsX64/Main.exe\n  Build/Test/WindowsX64/Test.exe and Robix.Core.dll sit together\n  Build/Robix.Core/WindowsX64/Robix.Core.dll is the package library\n  An Import copies each package beside the executable. Linux uses .o.\n  LibraryDesk().Open(\"Robix.Core\") loads it. Symbol finds an export. Call runs it.\n  --Output Name                  Extension follows the target\n  --Asm                          Write RXASM (.rxasm)\n  Robixc Toolchain               Show the toolchain directories\n  Robixc Link                    Report whether objects were linked\n  Robixc Disassemble             Print the saved .rxasm listing\n  Robixc Symbols                 Print the symbol file\n  Robixc Dependencies            Print link dependencies\n  Robixc Explain                 Read the latest diagnostic\n  Robixc Report                  Write the build report\n  Robixc Cache Stats             Count compile hits and misses\n  --Ir                           Write RXIR\n\n{blue}TARGETS{/}\n  --Target LinuxX64              ELF\n  --Target WindowsX64            PE\n  The host machine is the default target.\n  --Target LinuxARM64            Not encoded yet\n  --Target WindowsARM64          Not encoded yet\n\n{blue}OPTIONS{/}\n  --Debug --Release --Profile --NoOptimize --SkipTests --NoCache --Rebuild\n  --Analyze                      Print findings and skip the binary\n  --Parallel                     Compile independent files together\n  -h, --Help                     Help\n  -v, --Version                  Version\n";
+    Return "{blue}ROBIXC{/}\nNative compiler and linker\n\n{blue}USAGE{/}\n  Robixc [Command] [File] [Options]\n\n{blue}COMPILE{/}\n  Robixc Main.rx                 Compile one file and its imports\n  Robixc Compile Main.rx         Same compile\n  Robixc Library Robix.Core      Compile that package to a .dll or a .o\n  Robixc Library Robix.Core --Output path  Also write a copy at path\n  Robixc --Library Robix.Core    Same library compile\n  Robixc Build                   Compile the project entry\n  Robixc Build App.rxp           Compile that project\n  Robixc Analyze                 Print checker and optimizer findings\n  Robixc Analyze Main.rx         Analyze that file\n\n{blue}OUTPUT{/}\n  Build/Main/LinuxX64/Main\n  Build/Main/WindowsX64/Main.exe\n  Build/Test/WindowsX64/Test.exe and Robix.Core.dll sit together\n  Build/Robix.Core/WindowsX64/Robix.Core.dll is the package library\n        Imports compile direct and transitive package units beside the executable. Linux uses .o.\n  LibraryDesk().Open(\"Robix.Core\") loads it. Symbol finds an export. Call runs it.\n  --Output Name                  Extension follows the target\n  --Asm                          Write RXASM (.rxasm)\n  Robixc Toolchain               Show the toolchain directories\n  Robixc Link                    Report whether objects were linked\n  Robixc Disassemble             Print the saved .rxasm listing\n  Robixc Symbols                 Print the symbol file\n  Robixc Dependencies            Print link dependencies\n  Robixc Explain                 Read the latest diagnostic\n  Robixc Report                  Write the build report\n  Robixc Cache Stats             Count compile hits and misses\n  --Ir                           Write RXIR\n\n{blue}TARGETS{/}\n  --Target LinuxX64              ELF\n  --Target WindowsX64            PE\n  The host machine is the default target.\n  --Target LinuxARM64            Not encoded yet\n  --Target WindowsARM64          Not encoded yet\n\n{blue}OPTIONS{/}\n  --Debug --Release --Profile --NoOptimize --SkipTests --NoCache --Rebuild\n  --Analyze                      Print findings and skip the binary\n  --Parallel                     Compile independent files together\n  -h, --Help                     Help\n  -v, --Version                  Version\n";
 }
 
 Public Function CompilerVersion(String kind) -> String
@@ -517,14 +517,60 @@ Explain {
     Return found;
 }
 
+Public Function ImportClosure(String source) -> String
+Explain {
+    Description: "List all direct and transitive package source imports.";
+    Input: source = "A Robix module";
+    Processing: "Walk resolved package imports, skipping already visited paths.";
+    Output: "Each imported source path once, in dependency discovery order.";
+} {
+    Var pending = List<String>();
+    Var imported = List<String>();
+    AppendImportPaths(ImportList(source), pending);
+    Int cursor = 0;
+    While (cursor < pending.Count()) {
+        String path = pending[cursor];
+        If (!ContainsPath(imported, path)) {
+            imported.Add(path);
+            AppendImportPaths(ImportList(Files.ReadText(path)), pending);
+        }
+        cursor = cursor + 1;
+    }
+    String result = "";
+    For path In imported { result = result + path + "\n"; }
+    Return result;
+}
+
+Private Function AppendImportPaths(String paths, List<String> target) -> Void {
+    Int start = 0;
+    Int index = 0;
+    While (index <= paths.Length()) {
+        Bool boundary = index == paths.Length();
+        If (!boundary && paths.Substring(index, 1) == "\n") { boundary = True; }
+        If (boundary && index > start) {
+            String path = paths.Substring(start, index - start);
+            If (!ContainsPath(target, path)) { target.Add(path); }
+        }
+        If (boundary) { start = index + 1; }
+        index = index + 1;
+    }
+}
+
+Private Function ContainsPath(List<String> paths, String expected) -> Bool {
+    For path In paths {
+        If (path == expected) { Return True; }
+    }
+    Return False;
+}
+
 Public Function LinkLibraries(String source) -> String
 Explain {
-    Description: "Name the DLLs a program imports.";
+    Description: "Name the DLLs directly and transitively imported by a program.";
     Input: source = "Source text";
-    Processing: "Turn each imported package into its DLL name.";
+    Processing: "Turn each resolved package in the import closure into its DLL name.";
     Output: "One DLL name per line.";
 } {
-    String paths = ImportList(source);
+    String paths = ImportClosure(source);
     String linked = "";
     Int start = 0;
     Int index = 0;
@@ -877,35 +923,29 @@ Explain {
 
 Public Function ImportBundle(String source) -> String
 Explain {
-    Description: "Hash material for every imported package.";
+    Description: "Hash material for every directly and transitively imported package.";
     Input: source = "Source text";
-    Processing: "Read each Import and append the resolved file, its text, and a package manifest when one exists.";
+    Processing: "Read each package in the import closure and append its source and manifest when one exists.";
     Output: "The import text that belongs in a cache key.";
 } {
     String bundle = "";
+    String paths = ImportClosure(source);
     Int start = 0;
     Int index = 0;
-    While (index <= source.Length()) {
-        Bool boundary = index == source.Length();
-        If (!boundary && source.Substring(index, 1) == "\n") { boundary = True; }
+    While (index <= paths.Length()) {
+        Bool boundary = index == paths.Length();
+        If (!boundary && paths.Substring(index, 1) == "\n") { boundary = True; }
         If (boundary && index > start) {
-            String line = source.Substring(start, index - start);
-            If (line.StartsWith("Import ")) {
-                String name = line.Substring(7);
-                If (name.EndsWith(";")) { name = name.Substring(0, name.Length() - 1); }
-                String path = PackageFile(name);
-                String text = "";
-                String manifest = "";
-                If (path != "") {
-                    text = Files.ReadText(path);
-                    Int slash = path.LastIndexOf("/");
-                    If (slash > 0) {
-                        String manifestPath = path.Substring(0, slash) + "/package.rxm";
-                        If (Files.Exists(manifestPath)) { manifest = Files.ReadText(manifestPath); }
-                    }
-                }
-                bundle = bundle + name + "\n" + path + "\n" + manifest + "\n" + text + "\n";
+            String path = paths.Substring(start, index - start);
+            String name = PackageObjectName(path);
+            String text = Files.ReadText(path);
+            String manifest = "";
+            Int slash = path.LastIndexOf("/");
+            If (slash > 0) {
+                String manifestPath = path.Substring(0, slash) + "/package.rxm";
+                If (Files.Exists(manifestPath)) { manifest = Files.ReadText(manifestPath); }
             }
+            bundle = bundle + name + "\n" + path + "\n" + manifest + "\n" + text + "\n";
         }
         If (boundary) { start = index + 1; }
         index = index + 1;
@@ -1007,7 +1047,7 @@ Public Function CompileUnit(String sourcePath, String outputPath, String assembl
 Explain {
     Description: "Compile one source file to the requested output.";
     Input: sourcePath = "Source file", outputPath = "Destination", assembler = "linux-x64 or windows-x64", mode = "program, asm, or ir", skipTests = "True to pass the test gate with a warning", noCache = "True to ignore the input hash", optimize = "True to run the optimizer", showStats = "True to print the duration", profileBuild = "True to label the build Profile", analyze = "True to print findings and skip the binary", parallel = "True when this file is one of a parallel build", writeSymbols = "True to write a symbol file";
-    Processing: "Test this file and each import, then assemble the program and a link file for every import. Unchanged tests and unchanged units are skipped. Cache records stay in Build/Cache.";
+    Processing: "Test this file and every direct or transitive import, then assemble the program and link files for the import closure. Unchanged tests and unchanged units are skipped. Cache records stay in Build/Cache.";
     Output: "The compile result.";
 } {
     If (!Files.Exists(sourcePath)) { Return FinishRun(ExitCode.InvalidArguments, "The source file was not found."); }
@@ -1174,7 +1214,7 @@ Private Function TrackTests(String sourcePath, Bool skipTests, Bool noCache) -> 
 
 Private Function TrackImportTests(String source, Bool skipTests, Bool noCache) -> Bool {
     If (source == "") { Return True; }
-    String paths = ImportList(source);
+    String paths = ImportClosure(source);
     Int start = 0;
     Int index = 0;
     While (index <= paths.Length()) {
@@ -1319,7 +1359,7 @@ Private Function CompileObjects(String source, String outputPath, String target,
     If (source == "") { Return True; }
     If (AssemblerTarget(target) == "") { Return True; }
     String link = "";
-    String paths = ImportList(source);
+    String paths = ImportClosure(source);
     Int start = 0;
     Int index = 0;
     While (index <= paths.Length()) {

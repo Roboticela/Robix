@@ -238,6 +238,10 @@ Test ImportBundle {
         Input: source = "Import Robix.Core;\n";
         Contains: Result, "Packages/Robix.Core/Core.rx";
     }
+    Case "includes transitive package inputs" {
+        Input: source = "Import Robix.Console;\n";
+        Assert: Result.Contains("Packages/Robix.Theme/Theme.rx");
+    }
 }
 
 Test CompileCommand {
@@ -455,10 +459,21 @@ Test ImportList {
     }
 }
 
+Test ImportClosure {
+    Case "includes direct and transitive package imports once" {
+        Input: source = "Import Robix.Console;\n";
+        Assert: CountLines(Result) == 4 && Result.Contains("Packages/Robix.Console/Console.rx") && Result.Contains("Packages/Robix.Core/Core.rx") && Result.Contains("Packages/Robix.Color/Color.rx") && Result.Contains("Packages/Robix.Theme/Theme.rx");
+    }
+}
+
 Test LinkLibraries {
     Case "core" {
         Input: source = "Import Robix.Core;\n";
         Output: "Robix.Core.dll\n";
+    }
+    Case "includes transitive packages" {
+        Input: source = "Import Robix.Console;\n";
+        Assert: CountLines(Result) == 4 && Result.Contains("Robix.Core.dll") && Result.Contains("Robix.Color.dll") && Result.Contains("Robix.Theme.dll") && Result.Contains("Robix.Console.dll");
     }
 }
 

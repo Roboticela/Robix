@@ -152,11 +152,11 @@ Public Partial Class Parser {
     Private Function ParseTest(List<String> modifiers) -> AstNode {
         Token start = This.Advance();
         AstNode node = This.Make(AstKind.Test, start);
-        node.Name = This.ParseAnyName();
+        node.Name = This.ParseIdentifierText("Expected a test name.");
         If (This.Match(TokenKind.Dot)) {
             String dottedName = node.Name;
             node.Suffix = dottedName;
-            node.Name = This.ParseAnyName();
+            node.Name = This.ParseIdentifierText("Expected a test name.");
         }
         This.Expect(TokenKind.OpenBrace, "Expected '{' to open a test.");
         This.ParseTestSections(node);
@@ -184,7 +184,7 @@ Public Partial Class Parser {
                         Break;
                     }
                     AstNode binding = This.Make(AstKind.Argument, This.Peek());
-                    binding.Name = This.ParseAnyName();
+                    binding.Name = This.ParseIdentifierText("Expected a test input name.");
                     This.Expect(TokenKind.Assign, "Expected '=' in a test input.");
                     binding.Initializer = This.ParseExpression();
                     node.Parameters.Add(binding);
@@ -444,7 +444,7 @@ Public Partial Class Parser {
         node.FlagB = This.ModifierHas(modifiers, "Iterator");
         node.FlagC = This.ModifierHas(modifiers, "Consteval");
         If (requireName && (This.Check(TokenKind.Identifier) || This.IsWord(This.Peek().Text))) {
-            node.Name = This.ParseAnyName();
+            node.Name = This.ParseIdentifierText("Expected a function name.");
         }
         If (This.Check(TokenKind.Less)) {
             This.ParseGenericParameterList(node.Members);
@@ -482,7 +482,7 @@ Public Partial Class Parser {
         This.Expect(TokenKind.Less, "Expected '<' before type parameters.");
         While (!This.IsAtEnd() && !This.Check(TokenKind.Greater) && !This.Check(TokenKind.GreaterGreater)) {
             AstNode parameter = This.Make(AstKind.Parameter, This.Peek());
-            parameter.Name = This.ParseAnyName();
+            parameter.Name = This.ParseIdentifierText("Expected a type parameter name.");
             parameter.FlagC = True;
             target.Add(parameter);
             If (!This.Match(TokenKind.Comma)) {
@@ -545,7 +545,7 @@ Public Partial Class Parser {
         This.Expect(TokenKind.Where, "Expected 'Where'.");
         While (!This.IsAtEnd()) {
             AstNode constraint = This.Make(AstKind.Constraint, This.Peek());
-            constraint.Name = This.ParseAnyName();
+            constraint.Name = This.ParseIdentifierText("Expected a constraint name.");
             This.Expect(TokenKind.Colon, "Expected ':' in a Where constraint.");
             constraint.Type = This.ParseType();
             node.Children.Add(constraint);
@@ -607,7 +607,7 @@ Public Partial Class Parser {
         Else If (kind == TokenKind.Enum) { node.Kind = AstKind.Class; node.Text = "Enum"; }
         Else If (kind == TokenKind.Service) { node.Text = "Service"; }
         Else { node.Text = "Class"; }
-        node.Name = This.ParseAnyName();
+        node.Name = This.ParseIdentifierText("Expected a type name.");
         If (This.Check(TokenKind.Less)) {
             This.ParseGenericParameters(node);
         }
@@ -777,7 +777,7 @@ Public Partial Class Parser {
         While (!This.IsAtEnd() && !This.Check(TokenKind.CloseBrace)) {
             Token start = This.Peek();
             AstNode member = This.Make(AstKind.EnumMember, start);
-            member.Name = This.ParseAnyName();
+            member.Name = This.ParseIdentifierText("Expected an enum member name.");
             If (This.Match(TokenKind.OpenParen)) {
                 While (!This.IsAtEnd() && !This.Check(TokenKind.CloseParen)) {
                     member.Parameters.Add(This.ParseParameter());
@@ -820,7 +820,7 @@ Public Partial Class Parser {
     Private Function ParseTypeAlias(List<String> modifiers) -> AstNode {
         Token start = This.Advance();
         AstNode node = This.Make(AstKind.TypeAlias, start);
-        node.Name = This.ParseAnyName();
+        node.Name = This.ParseIdentifierText("Expected a type alias name.");
         If (This.Check(TokenKind.Less)) {
             This.ParseGenericParameters(node);
         }
@@ -875,7 +875,7 @@ Public Partial Class Parser {
     Private Function ParseMacro(List<String> modifiers) -> AstNode {
         Token start = This.Advance();
         AstNode node = This.Make(AstKind.Macro, start);
-        node.Name = This.ParseAnyName();
+        node.Name = This.ParseIdentifierText("Expected a macro name.");
         node.Parameters = This.ParseParameterList();
         If (This.Check(TokenKind.OpenBrace)) {
             node.Body = This.ParseBlock();
@@ -938,8 +938,18 @@ Public Partial Class Parser {
 
     Private Function ParseIdentifierText(String message) -> String {
         Token token = This.Peek();
-        If (token.Kind == TokenKind.Identifier || This.IsWord(token.Text)) {
+        If (token.Kind == TokenKind.Identifier) {
             Return This.Advance().Text;
+        }
+        If (This.IsWord(token.Text)) {
+            This.diagnostics.Error(
+                "RX006",
+                "The name '" + token.Text + "' is a reserved keyword and cannot be used as an identifier.",
+                token.Line,
+                token.Column
+            );
+            This.Advance();
+            Return "";
         }
         This.Error("RX014", message);
         Return "";

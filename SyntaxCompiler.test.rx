@@ -31,6 +31,22 @@ Test SyntaxCompiler.CompileSource {
         Input: source = "Package Robix.Syntax;\nFunction MakeSampleNode() -> AstNode {\n    Return AstNode(Kind: AstKind.Name, Name: \"sample\");\n}", fileName = "SelfHostProbe.rx", compile = False;
         Assert: Result.Succeeded && Result.Errors == 0;
     }
+    Case "lowercase keyword spelling is a valid identifier" {
+        Input: source = "Package Robotics.Sample\nExplain { Description: \"Test case-sensitive names.\"; };\nImport Robix.Core;\nPublic Function Main() -> ExitCode\nExplain { Description: \"Test lowercase identifiers.\"; Input: none = \"No input\"; Processing: \"Use lowercase keyword spellings as names.\"; Output: \"Success.\"; } { Var base = 1; Var int = 2; Var if = 3; Var function = 4; Print(base + int + if + function); Return ExitCode.Success; }", fileName = "Sample.rx", compile = False;
+        Assert: Result.Succeeded && Result.Errors == 0;
+    }
+    Case "canonical keyword spelling is not a valid variable name" {
+        Input: source = "Package Robotics.Sample;\nImport Robix.Core;\nPublic Function Main() -> ExitCode { Var Base = 1; Return ExitCode.Success; }", fileName = "Sample.rx", compile = False;
+        Assert: !Result.Succeeded && Result.Errors > 0 && Result.Module.Attributes[0].Name == "RX006";
+    }
+    Case "canonical keyword spelling is not a valid function name" {
+        Input: source = "Package Robotics.Sample;\nImport Robix.Core;\nFunction Return() -> Int { Return 1; }", fileName = "Sample.rx", compile = False;
+        Assert: !Result.Succeeded && Result.Errors > 0 && Result.Module.Attributes[0].Name == "RX006";
+    }
+    Case "canonical keyword spelling is not a valid type name" {
+        Input: source = "Package Robotics.Sample;\nClass Base {}", fileName = "Sample.rx", compile = False;
+        Assert: !Result.Succeeded && Result.Errors > 0 && Result.Module.Attributes[0].Name == "RX006";
+    }
 }
 
 Test SyntaxCompiler.CompileProgram {

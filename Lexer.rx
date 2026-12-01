@@ -14,7 +14,6 @@ Public Class Lexer {
     Private Int column;
     Private List<Token> tokens;
     Private DiagnosticBag diagnostics;
-    Private List<String> keywordLower;
     Private List<String> keywordCanonical;
     Private List<TokenKind> keywordKinds;
 
@@ -25,7 +24,6 @@ Public Class Lexer {
         This.column = 1;
         This.tokens = List<Token>();
         This.diagnostics = diagnostics;
-        This.keywordLower = List<String>();
         This.keywordCanonical = List<String>();
         This.keywordKinds = List<TokenKind>();
         This.RegisterKeywords();
@@ -50,7 +48,6 @@ Public Class Lexer {
     }
 
     Private Function Register(String canonical, TokenKind kind) -> Void {
-        This.keywordLower.Add(canonical.ToLower());
         This.keywordCanonical.Add(canonical);
         This.keywordKinds.Add(kind);
     }
@@ -236,9 +233,8 @@ Public Class Lexer {
         TokenKind kind = TokenKind.Identifier;
         Int found = 0;
         Bool matched = False;
-        String lower = text.ToLower();
-        While (found < This.keywordLower.Count()) {
-            If (This.keywordLower[found] == lower) {
+        While (found < This.keywordCanonical.Count()) {
+            If (This.keywordCanonical[found] == text) {
                 matched = True;
                 Break;
             }
@@ -246,14 +242,6 @@ Public Class Lexer {
         }
         If (matched) {
             kind = This.keywordKinds[found];
-            If (text != This.keywordCanonical[found]) {
-                This.diagnostics.Warning(
-                    "RX005",
-                    "Keyword '" + text + "' should be written '" + This.keywordCanonical[found] + "'.",
-                    startLine,
-                    startColumn
-                );
-            }
         }
         Token token = Token();
         token.Kind = kind;

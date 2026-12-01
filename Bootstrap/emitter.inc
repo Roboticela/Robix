@@ -609,6 +609,7 @@ private:
         if (owner == "Files" && member == "ReadText") return {MakeType(Type::Kind::String), "rx::Files::ReadText(" + code(0) + ")", ""};
         if (owner == "Files" && member == "WriteText") return {MakeType(Type::Kind::Void), "rx::Files::WriteText(" + code(0) + ", " + code(1) + ")", ""};
         if (owner == "Files" && member == "WriteBytes") return {MakeType(Type::Kind::Void), "rx::Files::WriteBytes(" + code(0) + ", " + code(1) + ")", ""};
+        if (owner == "Files" && member == "Copy") return {MakeType(Type::Kind::Bool), "rx::Files::Copy(" + code(0) + ", " + code(1) + ")", ""};
         if (owner == "Files" && member == "Delete") return {MakeType(Type::Kind::Void), "rx::Files::Delete(" + code(0) + ")", ""};
         if (owner == "Files" && member == "Exists") return {MakeType(Type::Kind::Bool), "rx::Files::Exists(" + code(0) + ")", ""};
         if (owner == "Files" && member == "Name") return {MakeType(Type::Kind::String), "rx::Files::Name(" + code(0) + ")", ""};

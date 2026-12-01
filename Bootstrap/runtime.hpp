@@ -942,6 +942,16 @@ inline void WriteBytes(const String& path, List<int64_t> bytes) {
     for (int64_t value : *bytes.data) output.put(static_cast<char>(value & 0xFF));
 }
 
+inline bool Copy(const String& source, const String& destination) {
+    if (source.null || destination.null || source.text.empty() || destination.text.empty()) return false;
+    std::filesystem::path file(destination.text);
+    std::error_code error;
+    if (file.has_parent_path()) std::filesystem::create_directories(file.parent_path(), error);
+    if (error) return false;
+    std::filesystem::copy_file(source.text, file, std::filesystem::copy_options::overwrite_existing, error);
+    return !error;
+}
+
 inline void Delete(const String& path) {
     if (path.null) return;
     std::error_code error;

@@ -1,5 +1,6 @@
 Project "Robix"
 {
+    FormatVersion: "1.0";
     Type: Executable;
     Version: "1.0.0";
     Description: "Robix compiler and interpreter";

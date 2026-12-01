@@ -2325,6 +2325,13 @@ Public Class Interpreter {
                 If (arguments.Count() >= 2) { Files.WriteText(arguments[0].Text, arguments[1].Text); }
                 Return This.MakeVoid();
             }
+            If (node.Left.Name == "Copy") {
+                If (arguments.Count() < 2) { Return This.MakeBool(False); }
+                If (!Files.Exists(arguments[0].Text)) { Return This.MakeBool(False); }
+                String body = Files.ReadText(arguments[0].Text);
+                Files.WriteText(arguments[1].Text, body);
+                Return This.MakeBool(Files.Exists(arguments[1].Text) && Files.ReadText(arguments[1].Text) == body);
+            }
             If (node.Left.Name == "Delete") {
                 If (arguments.Count() > 0) { Files.Delete(arguments[0].Text); }
                 Return This.MakeVoid();

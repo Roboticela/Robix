@@ -428,6 +428,10 @@ Test ParseFile {
         Input: source = "Project \"Demo\" { Tests { Include: [\"Tests/**/*.test.rx\", \"Tests/**/*.tests.rx\"]; Exclude: \"Tests/Integration/**\"; RunAfterBuild: true; } }";
         Assert: Result.Children[0].Children[0].Name == "Tests" && Result.Children[0].Children[0].Children[0].Text == "Tests/**/*.test.rx\nTests/**/*.tests.rx" && Result.Children[0].Children[0].Children[1].Text == "Tests/Integration/**" && Result.Children[0].Children[0].Children[2].Text == "true";
     }
+    Case "parse assets and named copy rules" {
+        Input: source = "Project \"Demo\" { Assets { Include: [\"Assets/**\"]; } Copy { Rule \"Docs\" { From: \"Documentation\"; To: \"Build/Documentation\"; When: Configuration == Release; } } Tasks { Task \"CopyDocs\" { Copy { From: \"Documentation\"; To: \"Build/Documentation\"; } } } }";
+        Assert: Result.Children[0].Children[0].Name == "Assets" && Result.Children[0].Children[1].Name == "Copy" && Result.Children[0].Children[1].Children[0].Kind == "Rule" && Result.Children[0].Children[2].Children[0].Children[0].Name == "Copy";
+    }
     Case "parse conditional source declarations" {
         Input: source = "Project \"Demo\" { Files { File \"Windows/Main.rx\" { When: Target == WindowsX64; Type: Executable; } } }";
         Assert: Result.Children[0].Children[0].Children[0].Children[0].Name == "When" && Result.Children[0].Children[0].Children[0].Children[0].Text == "Target == WindowsX64";
@@ -642,6 +646,90 @@ Test Validate {
         Input: root = ProjectNode();
         Assert: Result != "";
     }
+    Case "unsupported format version is rejected" {
+        Input: root = ProjectNode(Kind: "File", Children: [ProjectNode(Kind: "Project", Name: "Demo", Children: [ProjectNode(Kind: "Property", Name: "FormatVersion", Text: "2.0")])]);
+        Assert: Result.Contains("format version") && This.DiagnosticsOf()[0].Code == "RX201";
+    }
+    Case "unknown project property is rejected" {
+        Input: root = ProjectNode(Kind: "File", Children: [ProjectNode(Kind: "Project", Name: "Demo", Children: [ProjectNode(Kind: "Property", Name: "UnknownSetting", Text: "value")])]);
+        Assert: Result.Contains("Unknown project property") && This.DiagnosticsOf()[0].Code == "RX201";
+    }
+}
+
+Test ValidateCopySections {
+    Case "accepts asset includes and complete copy rules" {
+        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "Assets", Children: [ProjectNode(Name: "Include", Text: "Assets/**")]), ProjectNode(Name: "Copy", Children: [ProjectNode(Kind: "Rule", Name: "Docs", Children: [ProjectNode(Name: "From", Text: "Documentation"), ProjectNode(Name: "To", Text: "Build/Documentation")])])]);
+        Output: "";
+    }
+    Case "rejects copy rules without destinations" {
+        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "Copy", Children: [ProjectNode(Kind: "Rule", Name: "Docs", Children: [ProjectNode(Name: "From", Text: "Documentation")])])]);
+        Assert: Result.Contains("requires From and To");
+    }
+    Case "requires asset include patterns" {
+        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "Assets")]);
+        Assert: Result.Contains("requires at least one Include pattern");
+    }
+}
+
+Test ValidateDirectories {
+    Case "accepts implemented directory settings" {
+        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "Directories", Children: [ProjectNode(Name: "Output", Text: "Build/out"), ProjectNode(Name: "Intermediate", Text: "Build/tmp"), ProjectNode(Name: "Assets", Text: "Build/assets")])]);
+        Output: "";
+    }
+    Case "rejects unsupported directory settings" {
+        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "Directories", Children: [ProjectNode(Name: "Libraries", Text: "Build/lib")])]);
+        Assert: Result.Contains("is not implemented");
+    }
+}
+
+Test PackageImports {
+    Case "reads unique import names" {
+        Input: source = "Import Robix.Core;\n Import Robix.Color;\nImport Robix.Core;\n";
+        Assert: Result.Count() == 2 && Result[0] == "Robix.Core" && Result[1] == "Robix.Color";
+    }
+}
+
+Test ImportedPackageClosure {
+    Case "finds each direct and transitive source once" {
+        Input: source = "Import Robix.Console;\n";
+        Assert: Result.Count() == 4 && Result[0] == "Packages/Robix.Console/Console.rx" && Result.Contains("Packages/Robix.Theme/Theme.rx");
+    }
+    Case "stops at package import cycles" {
+        Input: source = "Import Robix.Core;\n";
+        Assert: Result.Count() == 1;
+    }
+}
+
+Test ImportBundle {
+    Case "includes transitive package source contents" {
+        Input: source = "Import Robix.Console;\n";
+        Assert: Result.Contains("Robix.Theme\nPackages/Robix.Theme/Theme.rx");
+    }
+}
+
+Test ValidatePackageSources {
+    Case "accepts existing local source roots" {
+        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "PackageSources", Children: [ProjectNode(Name: "Include", Text: "Packages")])]);
+        Output: "";
+    }
+    Case "rejects missing source roots" {
+        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "PackageSources", Children: [ProjectNode(Name: "Include", Text: "MissingPackageSourceForTest")])]);
+        Assert: Result.Contains("was not found");
+    }
+}
+
+Test ConfiguredPackageSourcePath {
+    Case "finds leaf source files in configured roots" {
+        Input: sourceRoots = ["Packages"], name = "Robix.Core";
+        Output: "Packages/Robix.Core/Core.rx";
+    }
+}
+
+Test CopyTask {
+    Case "reports missing paths" {
+        Input: project = ProjectNode(), task = ProjectNode(Name: "Copy");
+        Assert: Result == False && This.DiagnosticsOf()[0].Code == "RX202";
+    }
 }
 
 Test PrintHelp {
@@ -765,6 +853,10 @@ Test OutputDirectory {
         Input: project = ProjectNode();
         Assert: Result.Length() > 0;
     }
+    Case "Directories.Output overrides the legacy output directory" {
+        Input: project = ProjectNode(Children: [ProjectNode(Name: "Output", Children: [ProjectNode(Name: "Directory", Text: "Build/legacy")]), ProjectNode(Name: "Directories", Children: [ProjectNode(Name: "Output", Text: "Build/custom")])]);
+        Assert: Result.EndsWith("Build/custom");
+    }
 }
 
 Test ExecutableOutput {
@@ -778,6 +870,10 @@ Test IntermediateDirectory {
     Case "temp directory" {
         Input: project = ProjectNode();
         Assert: Result.Length() > 0;
+    }
+    Case "Directories.Intermediate overrides the legacy intermediate directory" {
+        Input: project = ProjectNode(Children: [ProjectNode(Name: "Output", Children: [ProjectNode(Name: "IntermediateDirectory", Text: "Build/legacy")]), ProjectNode(Name: "Directories", Children: [ProjectNode(Name: "Intermediate", Text: "Build/custom")])]);
+        Assert: Result.EndsWith("Build/custom");
     }
 }
 
@@ -807,6 +903,10 @@ Test SourceFiles {
     Case "active declared source remains discoverable" {
         Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "Source", Children: [ProjectNode(Name: "Include", Text: "Interpreter.rx")]), ProjectNode(Name: "Files", Children: [ProjectNode(Kind: "File", Name: "Interpreter.rx", Children: [ProjectNode(Name: "When", Text: "WindowsX64 == WindowsX64")])])]);
         Assert: Result.Count() == 1 && Result[0] == "Interpreter.rx";
+    }
+    Case "package sources are not project production sources" {
+        Input: project = ProjectNode(Kind: "Project", Children: [ProjectNode(Name: "Source", Children: [ProjectNode(Name: "Include", Text: "Packages/Robix.Core/Core.rx")])]);
+        Assert: Result.Count() == 0;
     }
 }
 

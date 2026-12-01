@@ -65,8 +65,8 @@ Test DiagnosticBag.TypeError {
 
 Test FormatDiagnostic {
     Case "formats warning" {
-        Input: item = Diagnostic(Severity: DiagnosticSeverity.Warning, Code: "RX005", Message: "Unused variable", Line: 12, Column: 4, Expected: "", Actual: "", Correction: "");
-        Output: "Warning RX005 12:4 Unused variable";
+        Input: item = Diagnostic(Severity: DiagnosticSeverity.Warning, Code: "RX006", Message: "Reserved keyword", Line: 12, Column: 4, Expected: "", Actual: "", Correction: "");
+        Output: "Warning RX006 12:4 Reserved keyword";
     }
     Case "formats error with expected and actual" {
         Input: item = Diagnostic(Severity: DiagnosticSeverity.Error, Code: "RX010", Message: "Type mismatch", Line: 20, Column: 8, Expected: "Int", Actual: "String", Correction: "ToInt()");
@@ -80,7 +80,7 @@ Test PaintLine {
         Output: "{error}Error{/} {bold}{error}RX173{/} {muted}2:1{/} {text}Missing description{/}";
     }
     Case "colors a warning" {
-        Input: line = "Warning RX005 12:4 Keyword";
-        Output: "{warning}Warning{/} {bold}{warning}RX005{/} {muted}12:4{/} {text}Keyword{/}";
+        Input: line = "Warning RX006 12:4 Reserved keyword";
+        Output: "{warning}Warning{/} {bold}{warning}RX006{/} {muted}12:4{/} {text}Reserved keyword{/}";
     }
 }
