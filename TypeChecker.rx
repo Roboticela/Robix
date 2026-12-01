@@ -37,6 +37,7 @@ Public Class Symbol {
 
 Public Class TypeChecker {
     Private DiagnosticBag diagnostics;
+    Private Bool hasDiagnostics;
     Private Bool strict;
     Private List<Symbol> symbols;
     Private List<Int> marks;
@@ -100,6 +101,7 @@ Public Class TypeChecker {
 
     Public Constructor(DiagnosticBag diagnostics) {
         This.diagnostics = diagnostics;
+        This.hasDiagnostics = True;
         This.strict = True;
         This.symbols = List<Symbol>();
         This.marks = List<Int>();
@@ -209,7 +211,7 @@ Public Class TypeChecker {
             }
         }
         If (entryPoints > 1) {
-            This.diagnostics.TypeError("RX122", "A file can define only one Main.", entryLine, entryColumn, "one Main", entryPoints.ToString() + " entry points", "Keep either the function Main or the class Main.");
+            This.ReportType("RX122", "A file can define only one Main.", entryLine, entryColumn, "one Main", entryPoints.ToString() + " entry points", "Keep either the function Main or the class Main.");
         }
         This.CheckLeaks(module);
         This.CheckRetained(module, False);
@@ -353,7 +355,7 @@ Public Class TypeChecker {
                 This.RequireAssignable(node.Left, expected, actual);
             }
             If (node.Kind == AstKind.Await && This.asyncDepth == 0 && This.functionDepth > 0 && This.strict) {
-                This.diagnostics.TypeError("RX107", "Await is only valid inside an Async function or top-level async context.", node.Line, node.Column, "Async Function", "synchronous context", "Move Await into an Async Function.");
+                This.ReportType("RX107", "Await is only valid inside an Async function or top-level async context.", node.Line, node.Column, "Async Function", "synchronous context", "Move Await into an Async Function.");
             }
             Return;
         }
@@ -480,7 +482,7 @@ Public Class TypeChecker {
             inferred = This.Infer(node.Initializer);
             If (node.Initializer.Kind == AstKind.Range) { inferred = "Array<Int>"; }
             If (node.Type == Null && node.Initializer.Children.Count() == 0 && (node.Initializer.Kind == AstKind.ArrayLiteral || node.Initializer.Kind == AstKind.MapLiteral || node.Initializer.Kind == AstKind.SetLiteral)) {
-                This.diagnostics.TypeError("RX102", "An empty collection needs an element type.", node.Line, node.Column, "Array<T>, List<T>, or Map<K, V>", "empty", "Declare the element type.");
+                This.ReportType("RX102", "An empty collection needs an element type.", node.Line, node.Column, "Array<T>, List<T>, or Map<K, V>", "empty", "Declare the element type.");
             }
             If (node.Type == Null && node.Initializer.Kind == AstKind.ArrayLiteral && node.Initializer.Children.Count() > 0) { inferred = "Array<Any>"; }
             If (node.Type == Null && node.Initializer.Kind == AstKind.MapLiteral && node.Initializer.Children.Count() > 0) { inferred = "Map<String, Any>"; }
@@ -493,7 +495,7 @@ Public Class TypeChecker {
             declared = "Any";
         }
         If (declared.Length() == 0 && This.strict) {
-            This.diagnostics.TypeError("RX102", "A variable needs a declared type or an initializer.", node.Line, node.Column, "a static type", "missing", "Add a type or an initializer.");
+            This.ReportType("RX102", "A variable needs a declared type or an initializer.", node.Line, node.Column, "a static type", "missing", "Add a type or an initializer.");
             declared = "Unknown";
         }
         declared = This.ResolveType(declared);
@@ -502,7 +504,7 @@ Public Class TypeChecker {
         If (declared.StartsWith("Map<")) {
             String key = This.MapKey(declared);
             If (key != "" && key != "Unknown" && !This.IsHashable(key)) {
-                This.diagnostics.TypeError("RX109", "A map key must be a hashable type.", node.Line, node.Column, "String, Int, Bool, or Char", key, "Choose a hashable key type.");
+                This.ReportType("RX109", "A map key must be a hashable type.", node.Line, node.Column, "String, Int, Bool, or Char", key, "Choose a hashable key type.");
             }
         }
         Bool spanLiteral = declared.StartsWith("Span<") && node.Initializer != Null && node.Initializer.Kind == AstKind.ArrayLiteral;
@@ -519,7 +521,7 @@ Public Class TypeChecker {
         }
         Int fixed = This.FixedCount(declared);
         If (fixed >= 0 && node.Initializer != Null && node.Initializer.Kind == AstKind.ArrayLiteral && node.Initializer.Children.Count() != fixed) {
-            This.diagnostics.TypeError("RX103", "A fixed array needs exactly " + fixed.ToString() + " elements.", node.Line, node.Column, declared, node.Initializer.Children.Count().ToString() + " elements", "Match the declared length.");
+            This.ReportType("RX103", "A fixed array needs exactly " + fixed.ToString() + " elements.", node.Line, node.Column, declared, node.Initializer.Children.Count().ToString() + " elements", "Match the declared length.");
         }
         Bool nullable = declared.EndsWith("?") || declared == "Null";
         This.Define(node.Name, declared, node.FlagA && !node.FlagB, nullable, node.Initializer != Null, False, False, node.FlagB, node.Line, node.Column);
@@ -531,7 +533,7 @@ Public Class TypeChecker {
             This.fieldTypes.Add(declared);
         }
         If (node.Kind != AstKind.Field && node.Initializer == Null && !node.FlagA) {
-            This.diagnostics.TypeError("RX103", "A constant must be initialized.", node.Line, node.Column, declared, "uninitialized", "Initialize the Const binding.");
+            This.ReportType("RX103", "A constant must be initialized.", node.Line, node.Column, declared, "uninitialized", "Initialize the Const binding.");
         }
     }
 
@@ -545,7 +547,7 @@ Public Class TypeChecker {
             }
         }
         If (description.Length() == 0) {
-            This.diagnostics.TypeError("RX173", "Package '" + node.Name + "' requires a Description.", node.Line, node.Column, "Explain { Description: \"...\"; }", "missing", "Describe what this package does.");
+            This.ReportType("RX173", "Package '" + node.Name + "' requires a Description.", node.Line, node.Column, "Explain { Description: \"...\"; }", "missing", "Describe what this package does.");
         }
     }
 
@@ -556,22 +558,22 @@ Public Class TypeChecker {
         Bool publicFunction = This.HasModifier(node, "Public");
         If (publicFunction && node.Kind == AstKind.Function && node.Extra == Null) {
             If (This.strict) {
-                This.diagnostics.TypeError("RX105", "A public function requires an Explain block in Strict mode.", node.Line, node.Column, "Explain { ... }", "missing", "Add Description, Input, Processing, and Output.");
+                This.ReportType("RX105", "A public function requires an Explain block in Strict mode.", node.Line, node.Column, "Explain { ... }", "missing", "Add Description, Input, Processing, and Output.");
             } Else {
                 This.diagnostics.Warning("RX105", "A public function is missing its Explain block.", node.Line, node.Column);
             }
         }
         String returnType = This.TypeText(node.Type) + "";
         If (node.Kind != AstKind.Lambda && returnType.Length() == 0 && This.strict) {
-            This.diagnostics.TypeError("RX104", "A function requires a return type in Strict mode.", node.Line, node.Column, "-> Type", "missing", "Add a return type. Use Void when there is no result.");
+            This.ReportType("RX104", "A function requires a return type in Strict mode.", node.Line, node.Column, "-> Type", "missing", "Add a return type. Use Void when there is no result.");
         }
         Bool isAsync = node.FlagA || This.HasModifier(node, "Async") || (node.Kind == AstKind.Lambda && node.FlagB);
         If (isAsync && returnType.Length() > 0 && !returnType.StartsWith("Task<") && !returnType.StartsWith("Promise<")) {
-            This.diagnostics.TypeError("RX104", "An Async function returns Task<T> or Promise<T>.", node.Line, node.Column, "Task<T>", returnType, "Change the return type to Task<T>.");
+            This.ReportType("RX104", "An Async function returns Task<T> or Promise<T>.", node.Line, node.Column, "Task<T>", returnType, "Change the return type to Task<T>.");
         }
         This.RejectDynamic(node, returnType);
         If (publicFunction && This.IsDynamic(returnType)) {
-            This.diagnostics.TypeError("RX161", "A public Strict API cannot expose Dynamic.", node.Line, node.Column, "a concrete type or explicit Any", "Dynamic", "Declare Any explicitly or remove Dynamic from the public signature.");
+            This.ReportType("RX161", "A public Strict API cannot expose Dynamic.", node.Line, node.Column, "a concrete type or explicit Any", "Dynamic", "Declare Any explicitly or remove Dynamic from the public signature.");
         }
         This.labelNames = List<String>();
         This.labelDepths = List<Int>();
@@ -601,7 +603,7 @@ Public Class TypeChecker {
                 }
                 This.RejectDynamic(parameter, parameterType);
                 If (publicFunction && This.IsDynamic(parameterType)) {
-                    This.diagnostics.TypeError("RX161", "A public Strict API cannot expose Dynamic.", parameter.Line, parameter.Column, "a concrete type or explicit Any", "Dynamic", "Declare Any explicitly or remove Dynamic from the public signature.");
+                    This.ReportType("RX161", "A public Strict API cannot expose Dynamic.", parameter.Line, parameter.Column, "a concrete type or explicit Any", "Dynamic", "Declare Any explicitly or remove Dynamic from the public signature.");
                 }
                 If (parameter.Initializer != Null && parameterType != "") {
                     This.RequireAssignable(parameter.Initializer, parameterType, This.Infer(parameter.Initializer));
@@ -622,7 +624,7 @@ Public Class TypeChecker {
             This.CheckNode(node.Body);
             Bool isIterator = node.Kind == AstKind.Function && node.FlagB;
             If (!isIterator && This.strict && returnType.Length() > 0 && returnType != "Void" && returnType != "Task<Void>" && returnType != "Promise<Void>" && !This.ReturnsAlways(node.Body) && node.Left == Null) {
-                This.diagnostics.TypeError("RX108", "A non-Void function can finish without returning a value.", node.Line, node.Column, returnType, "missing return", "Return a value on every path.");
+                This.ReportType("RX108", "A non-Void function can finish without returning a value.", node.Line, node.Column, returnType, "missing return", "Return a value on every path.");
             }
         }
         If (node.Left != Null) {
@@ -645,7 +647,7 @@ Public Class TypeChecker {
                 label = label + 1;
             }
             If (labelDepth > This.gotoDepths[jump]) {
-                This.diagnostics.TypeError("RX119", "Goto cannot jump into a scope.", This.gotoLines[jump], 1, "a label in the current scope", "a deeper scope", "Jump only within the current scope or to an outer label.");
+                This.ReportType("RX119", "Goto cannot jump into a scope.", This.gotoLines[jump], 1, "a label in the current scope", "a deeper scope", "Jump only within the current scope or to an outer label.");
             }
             jump = jump + 1;
         }
@@ -716,7 +718,7 @@ Public Class TypeChecker {
             String rightType = "Unknown";
             If (node.Right != Null) { rightType = This.Infer(node.Right); }
             If (node.FlagA && This.asyncDepth == 0 && This.strict) {
-                This.diagnostics.TypeError("RX107", "Await For is only valid inside an Async function.", node.Line, node.Column, "Async Function", "synchronous function", "Mark the function Async.");
+                This.ReportType("RX107", "Await For is only valid inside an Async function.", node.Line, node.Column, "Async Function", "synchronous function", "Mark the function Async.");
             }
             If (node.Left != Null && node.Left.Name != "()" && !rightType.StartsWith("Enumerate<")) {
                 String elemType = This.ElementName(rightType);
@@ -772,7 +774,7 @@ Public Class TypeChecker {
                         If (arm.Left != Null && (arm.Left.Text == part || arm.Left.Name == part)) { covered = True; }
                     }
                     If (!covered) {
-                        This.diagnostics.TypeError("RX111", "Match on a union must be exhaustive or include a fallback arm.", node.Line, node.Column, part, "missing", "Add an arm for " + part + " or a wildcard.");
+                        This.ReportType("RX111", "Match on a union must be exhaustive or include a fallback arm.", node.Line, node.Column, part, "missing", "Add an arm for " + part + " or a wildcard.");
                     }
                 }
             }
@@ -788,7 +790,7 @@ Public Class TypeChecker {
                 }
             }
             If (closed) {
-                This.diagnostics.TypeError("RX111", "Match on Result or Option must be exhaustive or include a fallback arm.", node.Line, node.Column, "all cases or _", "partial match", "Add a wildcard arm.");
+                This.ReportType("RX111", "Match on Result or Option must be exhaustive or include a fallback arm.", node.Line, node.Column, "all cases or _", "partial match", "Add a wildcard arm.");
             }
         }
     }
@@ -810,7 +812,7 @@ Public Class TypeChecker {
                     Symbol? symbol = This.Find(target.Name);
                     If (symbol != Null) {
                         If (!symbol.Mutable || symbol.IsConst) {
-                            This.diagnostics.TypeError("RX103", "Cannot assign to constant '" + symbol.Name + "'.", node.Line, node.Column, "a Let or Var binding", symbol.TypeName, "Declare it with Let or Var.");
+                            This.ReportType("RX103", "Cannot assign to constant '" + symbol.Name + "'.", node.Line, node.Column, "a Let or Var binding", symbol.TypeName, "Declare it with Let or Var.");
                         }
                         symbol.Initialized = True;
                     }
@@ -824,7 +826,7 @@ Public Class TypeChecker {
                 This.Undefined(node.Left);
             } Else If (symbol != Null) {
                 If (!symbol.Mutable || symbol.IsConst) {
-                    This.diagnostics.TypeError("RX103", "Cannot assign to constant '" + symbol.Name + "'.", node.Line, node.Column, "a Let or Var binding", symbol.TypeName, "Declare it with Let or Var.");
+                    This.ReportType("RX103", "Cannot assign to constant '" + symbol.Name + "'.", node.Line, node.Column, "a Let or Var binding", symbol.TypeName, "Declare it with Let or Var.");
                 } Else {
                     symbol.Initialized = True;
                     If (symbol.Flexible) {
@@ -838,7 +840,7 @@ Public Class TypeChecker {
             Symbol? symbol = This.Find(node.Left.Left.Name);
             If (symbol != Null) {
                 If (node.Left.Name == "Value" && symbol.TypeName.StartsWith("Ref<") && !symbol.TypeName.Contains("Mut")) {
-                    This.diagnostics.TypeError("RX103", "A read-only reference cannot be assigned.", node.Line, node.Column, "Ref<Mut " + This.RefPayload(symbol.TypeName) + ">", symbol.TypeName, "Bind the reference with Ref(Mut name).");
+                    This.ReportType("RX103", "A read-only reference cannot be assigned.", node.Line, node.Column, "Ref<Mut " + This.RefPayload(symbol.TypeName) + ">", symbol.TypeName, "Bind the reference with Ref(Mut name).");
                 }
                 String expected = This.FieldTypeOf(symbol.TypeName, node.Left.Name);
                 If (expected != "" && node.Right != Null) { This.RequireAssignable(node.Right, expected, actual); }
@@ -922,10 +924,10 @@ Public Class TypeChecker {
                 Return "Unknown";
             }
             If (!symbol.Initialized && !symbol.IsFunction && This.strict) {
-                This.diagnostics.TypeError("RX102", "'" + node.Name + "' is read before it is assigned.", node.Line, node.Column, symbol.TypeName, "uninitialized", "Assign the variable before reading it.");
+                This.ReportType("RX102", "'" + node.Name + "' is read before it is assigned.", node.Line, node.Column, symbol.TypeName, "uninitialized", "Assign the variable before reading it.");
             }
             If (This.currentType != "" && This.IsAmbiguousMember(This.currentType, node.Name)) {
-                This.diagnostics.TypeError("RX131", "'" + node.Name + "' is inherited from more than one base.", node.Line, node.Column, "one member", "multiple bases", "Use BaseName.Member, an Override, or composition.");
+                This.ReportType("RX131", "'" + node.Name + "' is inherited from more than one base.", node.Line, node.Column, "one member", "multiple bases", "Use BaseName.Member, an Override, or composition.");
             }
             If (symbol.IsFunction) {
                 String signature = This.FunctionTypeOf(node.Name);
@@ -989,7 +991,7 @@ Public Class TypeChecker {
             }
             If (left == "Float" || right == "Float" || left == "Double" || right == "Double") {
                 If (left != right && This.IsNumeric(left) && This.IsNumeric(right) && This.strict) {
-                    This.diagnostics.TypeError("RX109", "Strict mode does not mix numeric types implicitly.", node.Line, node.Column, left, right, "Convert one operand explicitly.");
+                    This.ReportType("RX109", "Strict mode does not mix numeric types implicitly.", node.Line, node.Column, left, right, "Convert one operand explicitly.");
                 }
             }
             String overloaded = This.OperatorResult(node, node.Operator, left, right);
@@ -1014,7 +1016,7 @@ Public Class TypeChecker {
         }
         If (node.Kind == AstKind.Await) {
             If (This.asyncDepth == 0 && This.functionDepth > 0 && This.strict) {
-                This.diagnostics.TypeError("RX107", "Await is only valid inside an Async function.", node.Line, node.Column, "Async Function", "synchronous function", "Mark the function Async.");
+                This.ReportType("RX107", "Await is only valid inside an Async function.", node.Line, node.Column, "Async Function", "synchronous function", "Mark the function Async.");
             }
             Return This.InnerTask(This.Infer(node.Left));
         }
@@ -1027,7 +1029,7 @@ Public Class TypeChecker {
                 If (packageName != "") {
                     String found = This.PackageMemberType(packageName, node.Name);
                     If (found == "") {
-                        This.diagnostics.TypeError("RX174", "'" + node.Name + "' is not in package '" + packageName + "'.", node.Line, node.Column, "a member of " + packageName, node.Name, "Use a type or function from that package.");
+                        This.ReportType("RX174", "'" + node.Name + "' is not in package '" + packageName + "'.", node.Line, node.Column, "a member of " + packageName, node.Name, "Use a type or function from that package.");
                         Return "Unknown";
                     }
                     Return found;
@@ -1054,7 +1056,7 @@ Public Class TypeChecker {
             }
             This.CheckVisibility(accessOwner, node.Name, node);
             If (left.EndsWith("?") && !node.FlagA && This.strict) {
-                This.diagnostics.TypeError("RX110", "A nullable value needs a check, '?.', or '!' before member access.", node.Line, node.Column, This.StripOptional(left), left, "Use '?.' or test the value against Null.");
+                This.ReportType("RX110", "A nullable value needs a check, '?.', or '!' before member access.", node.Line, node.Column, This.StripOptional(left), left, "Use '?.' or test the value against Null.");
             }
             If (node.Name == "ToString" || node.Name == "ToUpper" || node.Name == "ToLower" || node.Name == "Trim") { Return "String"; }
             If (node.Name == "ToFloat") { Return "Float"; }
@@ -1070,7 +1072,7 @@ Public Class TypeChecker {
             String knownMember = This.KnownValueMethod(node.Name);
             If (knownMember != "") { Return knownMember; }
             If (left != "" && left != "Unknown" && This.IsSimpleValue(left)) {
-                This.diagnostics.TypeError("RX102", "'" + node.Name + "' is not defined.", node.Line, node.Column, "a defined member", node.Name, "Define it before using it.");
+                This.ReportType("RX102", "'" + node.Name + "' is not defined.", node.Line, node.Column, "a defined member", node.Name, "Define it before using it.");
             }
             Return "Unknown";
         }
@@ -1152,7 +1154,7 @@ Public Class TypeChecker {
             If (packageName != "") {
                 String found = This.PackageMemberType(packageName, node.Left.Name);
                 If (found == "") {
-                    This.diagnostics.TypeError("RX174", "'" + node.Left.Name + "' is not in package '" + packageName + "'.", node.Line, node.Column, "a member of " + packageName, node.Left.Name, "Use a type or function from that package.");
+                    This.ReportType("RX174", "'" + node.Left.Name + "' is not in package '" + packageName + "'.", node.Line, node.Column, "a member of " + packageName, node.Left.Name, "Use a type or function from that package.");
                     Return "Unknown";
                 }
                 Return found;
@@ -1384,7 +1386,7 @@ Public Class TypeChecker {
             Return "String";
         }
         If (name != "" && This.TypeFlagOf(name) == "Abstract") {
-            This.diagnostics.TypeError("RX132", "Cannot construct abstract type '" + name + "'.", node.Line, node.Column, "a concrete type", name, "Construct a derived type instead.");
+            This.ReportType("RX132", "Cannot construct abstract type '" + name + "'.", node.Line, node.Column, "a concrete type", name, "Construct a derived type instead.");
             Return name;
         }
         If (This.IsTypeName(name)) {
@@ -1402,12 +1404,12 @@ Public Class TypeChecker {
             If (node.Left.Left != Null && node.Left.Left.Kind == AstKind.Name) { ownerName = node.Left.Left.Name; }
             Bool receiverMissing = (receiverType == "" || receiverType == "Unknown") && ownerName != "" && !This.IsKnownName(ownerName);
             If (!receiverMissing) {
-                This.diagnostics.TypeError("RX102", "'" + node.Left.Name + "' is not defined.", node.Line, node.Column, "a defined function or member", node.Left.Name, "Define it before calling it.");
+                This.ReportType("RX102", "'" + node.Left.Name + "' is not defined.", node.Line, node.Column, "a defined function or member", node.Left.Name, "Define it before calling it.");
             }
             Return "Unknown";
         }
         If (name != "" && !This.IsKnownName(name) && This.FunctionNodeOf(name) == Null) {
-            This.diagnostics.TypeError("RX102", "'" + name + "' is not defined.", node.Line, node.Column, "a defined function, class, or variable", name, "Define it before calling it.");
+            This.ReportType("RX102", "'" + name + "' is not defined.", node.Line, node.Column, "a defined function, class, or variable", name, "Define it before calling it.");
         }
         Return "Unknown";
     }
@@ -1485,22 +1487,22 @@ Public Class TypeChecker {
         If (wanted.StartsWith("Stack<") && given.StartsWith("Stack<")) { Return; }
         If (wanted.StartsWith("Enumerate<") && given.StartsWith("Enumerate<")) { Return; }
         If ((given.StartsWith("Task<") || given.StartsWith("Promise<")) && !wanted.StartsWith("Task<") && !wanted.StartsWith("Promise<") && wanted != "Any") {
-            This.diagnostics.TypeError("RX107", "Await a Task or Promise before using its value.", node.Line, node.Column, wanted, given, "Await the operation.");
+            This.ReportType("RX107", "Await a Task or Promise before using its value.", node.Line, node.Column, wanted, given, "Await the operation.");
             Return;
         }
         If (This.IsNumeric(wanted) && This.IsNumeric(given) && wanted != given) {
             If (This.FitsIntegerLiteral(node, wanted) || This.FitsFloatLiteral(node, wanted) || This.FitsDecimalLiteral(node, wanted)) {
                 Return;
             }
-            This.diagnostics.TypeError("RX109", "Numeric conversion would narrow or change representation.", node.Line, node.Column, wanted, given, "Use an explicit conversion such as " + wanted + ".FromChecked.");
+            This.ReportType("RX109", "Numeric conversion would narrow or change representation.", node.Line, node.Column, wanted, given, "Use an explicit conversion such as " + wanted + ".FromChecked.");
             Return;
         }
         If (given == "Null" && !wanted.EndsWith("?")) {
-            This.diagnostics.TypeError("RX110", "Null cannot be assigned to a non-nullable type.", node.Line, node.Column, wanted, "Null", "Declare the destination as " + wanted + "? .");
+            This.ReportType("RX110", "Null cannot be assigned to a non-nullable type.", node.Line, node.Column, wanted, "Null", "Declare the destination as " + wanted + "? .");
             Return;
         }
         If (wanted != given) {
-            This.diagnostics.TypeError("RX103", "This value is not assignable to the destination.", node.Line, node.Column, wanted, given, "Change the value or the declared type.");
+            This.ReportType("RX103", "This value is not assignable to the destination.", node.Line, node.Column, wanted, given, "Change the value or the declared type.");
         }
     }
 
@@ -1514,18 +1516,25 @@ Public Class TypeChecker {
         If (actual.Length() == 0 || actual == "Unknown" || actual == "Bool") {
             Return;
         }
-        This.diagnostics.TypeError("RX103", "A condition must be Bool. Robix does not use truthy coercion.", node.Line, node.Column, "Bool", actual, "Compare the value explicitly.");
+        This.ReportType("RX103", "A condition must be Bool. Robix does not use truthy coercion.", node.Line, node.Column, "Bool", actual, "Compare the value explicitly.");
+    }
+
+    Private Function ReportType(String code, String message, Int line, Int column, String expected, String actual, String correction) -> Void {
+        If (!This.hasDiagnostics) {
+            Return;
+        }
+        This.diagnostics.TypeError(code, message, line, column, expected, actual, correction);
     }
 
     Private Function MissingType(AstNode node, String label) -> Void {
-        This.diagnostics.TypeError("RX104", label + " '" + node.Name + "' is missing a type.", node.Line, node.Column, "Type name", "missing", "Declare the parameter type.");
+        This.ReportType("RX104", label + " '" + node.Name + "' is missing a type.", node.Line, node.Column, "Type name", "missing", "Declare the parameter type.");
     }
 
     Private Function Undefined(AstNode node) -> Void {
         If (!This.strict) {
             Return;
         }
-        This.diagnostics.TypeError("RX102", "'" + node.Name + "' is not defined.", node.Line, node.Column, "a defined variable, function, class, or keyword", node.Name, "Define it before using it.");
+        This.ReportType("RX102", "'" + node.Name + "' is not defined.", node.Line, node.Column, "a defined variable, function, class, or keyword", node.Name, "Define it before using it.");
     }
 
     Private Function MemberPath(AstNode? node) -> String {
@@ -1715,13 +1724,13 @@ Public Class TypeChecker {
                 If (parameter.FlagA && position < call.Parameters.Count()) {
                     String variable = This.ArgumentName(call, position, parameter.Name);
                     If (variable == "") {
-                        This.diagnostics.TypeError("RX103", "A Mut parameter needs a variable.", call.Line, call.Column, "a Var binding", "a value", "Pass a variable.");
+                        This.ReportType("RX103", "A Mut parameter needs a variable.", call.Line, call.Column, "a Var binding", "a value", "Pass a variable.");
                         Return False;
                     }
                     Symbol? symbol = This.Find(variable);
                     If (symbol != Null) {
                         If (!symbol.Mutable || symbol.IsConst) {
-                            This.diagnostics.TypeError("RX103", "Cannot assign to constant '" + symbol.Name + "'.", call.Line, call.Column, "a Let or Var binding", symbol.TypeName, "Declare it with Let or Var.");
+                            This.ReportType("RX103", "Cannot assign to constant '" + symbol.Name + "'.", call.Line, call.Column, "a Let or Var binding", symbol.TypeName, "Declare it with Let or Var.");
                             Return False;
                         }
                     }
@@ -2641,7 +2650,7 @@ Public Class TypeChecker {
     Private Function CheckTypeRules(AstNode node) -> Void {
         For baseType In node.Members {
             If (This.TypeFlagOf(baseType.Name) == "Sealed") {
-                This.diagnostics.TypeError("RX130", "'" + node.Name + "' cannot inherit from sealed type '" + baseType.Name + "'.", node.Line, node.Column, "an open base", "sealed " + baseType.Name, "Use composition instead of inheriting a sealed type.");
+                This.ReportType("RX130", "'" + node.Name + "' cannot inherit from sealed type '" + baseType.Name + "'.", node.Line, node.Column, "an open base", "sealed " + baseType.Name, "Use composition instead of inheriting a sealed type.");
             }
         }
         If (This.TypeFlagOf(node.Name) != "Abstract") {
@@ -2676,7 +2685,7 @@ Public Class TypeChecker {
                         }
                         If (!already && !This.HasConcrete(node.Name, memberName)) {
                             reported.Add(memberName);
-                            This.diagnostics.TypeError("RX134", "'" + node.Name + "' must implement '" + memberName + "'.", node.Line, node.Column, "an implementation", "missing", "Add an Override or a concrete member.");
+                            This.ReportType("RX134", "'" + node.Name + "' must implement '" + memberName + "'.", node.Line, node.Column, "an implementation", "missing", "Add an Override or a concrete member.");
                         }
                     }
                     member = member + 1;
@@ -2688,14 +2697,14 @@ Public Class TypeChecker {
             If (child.Kind == AstKind.Function && This.HasModifier(child, "Override")) {
                 String found = This.BaseDeclaringOwner(node.Name, child.Name);
                 If (found == "") {
-                    This.diagnostics.TypeError("RX133", "Override '" + child.Name + "' does not match a base member.", child.Line, child.Column, "a base member", "no base member", "Remove Override or inherit the member.");
+                    This.ReportType("RX133", "Override '" + child.Name + "' does not match a base member.", child.Line, child.Column, "a base member", "no base member", "Remove Override or inherit the member.");
                 } Else If (This.MemberKind(found, child.Name) == "Sealed") {
-                    This.diagnostics.TypeError("RX138", "'" + child.Name + "' is sealed and cannot be overridden.", child.Line, child.Column, "a new member", "sealed " + child.Name, "Remove Override.");
+                    This.ReportType("RX138", "'" + child.Name + "' is sealed and cannot be overridden.", child.Line, child.Column, "a new member", "sealed " + child.Name, "Remove Override.");
                 } Else {
                     String expected = This.SignatureOf(found, child.Name);
                     String actual = This.FunctionSignature(child);
                     If (expected != "" && actual != "" && expected != actual) {
-                        This.diagnostics.TypeError("RX139", "Override '" + child.Name + "' does not match its base signature.", child.Line, child.Column, expected, actual, "Match the base parameter and return types.");
+                        This.ReportType("RX139", "Override '" + child.Name + "' does not match its base signature.", child.Line, child.Column, expected, actual, "Match the base parameter and return types.");
                     }
                 }
             }
@@ -2763,19 +2772,19 @@ Public Class TypeChecker {
         If (visibility == "" || visibility == "Public") { Return; }
         If (visibility == "Private") {
             If (This.currentType == declaring) { Return; }
-            This.diagnostics.TypeError("RX135", "'" + memberName + "' is private to '" + declaring + "'.", node.Line, node.Column, "a member of " + declaring, "private access", "Use a public method of the declaring type.");
+            This.ReportType("RX135", "'" + memberName + "' is private to '" + declaring + "'.", node.Line, node.Column, "a member of " + declaring, "private access", "Use a public method of the declaring type.");
             Return;
         }
         If (visibility == "Protected") {
             If (This.currentType == declaring || This.Derives(This.currentType, declaring)) { Return; }
-            This.diagnostics.TypeError("RX136", "'" + memberName + "' is protected in '" + declaring + "'.", node.Line, node.Column, "the declaring type or a derived type", "outside access", "Use a public method or move the call into a derived type.");
+            This.ReportType("RX136", "'" + memberName + "' is protected in '" + declaring + "'.", node.Line, node.Column, "the declaring type or a derived type", "outside access", "Use a public method or move the call into a derived type.");
             Return;
         }
         If (visibility == "Internal") {
             If (This.currentType == declaring) { Return; }
             String ownerPackage = This.PackageOf(declaring);
             If (ownerPackage != "" && ownerPackage == This.currentPackage) { Return; }
-            This.diagnostics.TypeError("RX137", "'" + memberName + "' is internal to package '" + ownerPackage + "'.", node.Line, node.Column, "the same package", "another package", "Expose a public method or stay in the declaring package.");
+            This.ReportType("RX137", "'" + memberName + "' is internal to package '" + ownerPackage + "'.", node.Line, node.Column, "the same package", "another package", "Expose a public method or stay in the declaring package.");
         }
     }
 
@@ -3495,7 +3504,7 @@ Public Class TypeChecker {
     Private Function ReportLeakAt(Int line, Int column, String message, String expected, String actual) -> Void {
         This.leakCount = This.leakCount + 1;
         String text = "This will leak memory. Automatic values use a count. Manual pointers must be freed. " + message;
-        This.diagnostics.TypeError("RX141", text, line, column, expected, actual, "Free the allocation on every path, or break the ownership cycle.");
+        This.ReportType("RX141", text, line, column, expected, actual, "Free the allocation on every path, or break the ownership cycle.");
     }
 
     Private Function CopyStates() -> List<String> {
@@ -3649,7 +3658,7 @@ Public Class TypeChecker {
 
     Private Function RejectDynamic(AstNode node, String typeName) -> Void {
         If (!This.strict || This.unsafeDepth > 0 || !This.IsDynamic(typeName)) { Return; }
-        This.diagnostics.TypeError("RX160", "Dynamic is prohibited in Strict mode outside an Unsafe boundary.", node.Line, node.Column, "a static type", "Dynamic", "Use a concrete type, Any, or place the Dynamic binding inside Unsafe.");
+        This.ReportType("RX160", "Dynamic is prohibited in Strict mode outside an Unsafe boundary.", node.Line, node.Column, "a static type", "Dynamic", "Use a concrete type, Any, or place the Dynamic binding inside Unsafe.");
     }
 
     Private Function MapKey(String typeName) -> String {
@@ -3711,7 +3720,7 @@ Public Class TypeChecker {
             If (result == "") {
                 result = armType;
             } Else If (result != "Unknown" && armType != result && This.strict) {
-                This.diagnostics.TypeError("RX111", "Match arms must produce the same type.", arm.Line, arm.Column, result, armType, "Make every arm return " + result + ".");
+                This.ReportType("RX111", "Match arms must produce the same type.", arm.Line, arm.Column, result, armType, "Make every arm return " + result + ".");
                 result = "Unknown";
             }
         }
@@ -3735,14 +3744,14 @@ Public Class TypeChecker {
         Bool comparison = symbol == "==" || symbol == "!=" || symbol == "<" || symbol == ">" || symbol == "<=" || symbol == ">=";
         Bool unary = symbol == "!" || symbol == "~";
         If (This.strict && unary && count != 1) {
-            This.diagnostics.TypeError("RX162", "This operator has the wrong number of parameters.", node.Line, node.Column, "1 parameter", count.ToString() + " parameters", "Declare the operator with its required arity.");
+            This.ReportType("RX162", "This operator has the wrong number of parameters.", node.Line, node.Column, "1 parameter", count.ToString() + " parameters", "Declare the operator with its required arity.");
         }
         If (This.strict && !unary && symbol != "-" && count != 2 && count != 0) {
-            This.diagnostics.TypeError("RX162", "This operator has the wrong number of parameters.", node.Line, node.Column, "2 parameters", count.ToString() + " parameters", "Declare the operator with its required arity.");
+            This.ReportType("RX162", "This operator has the wrong number of parameters.", node.Line, node.Column, "2 parameters", count.ToString() + " parameters", "Declare the operator with its required arity.");
         }
         String returnType = This.ResolveType(This.TypeText(returnNode));
         If (This.strict && comparison && returnType != "" && returnType != "Bool" && returnType != "Unknown") {
-            This.diagnostics.TypeError("RX162", "A comparison operator must return Bool.", node.Line, node.Column, "Bool", returnType, "Return Bool.");
+            This.ReportType("RX162", "A comparison operator must return Bool.", node.Line, node.Column, "Bool", returnType, "Return Bool.");
         }
         If (This.strict && !comparison && returnType != "" && returnType != "Unknown" && returnType != "Bool") {
             Bool related = False;
@@ -3753,7 +3762,7 @@ Public Class TypeChecker {
                 }
             }
             If (!related && count > 0) {
-                This.diagnostics.TypeError("RX162", "An operator cannot return an unrelated type.", node.Line, node.Column, "one of its parameter types", returnType, "Return one of the operand types.");
+                This.ReportType("RX162", "An operator cannot return an unrelated type.", node.Line, node.Column, "one of its parameter types", returnType, "Return one of the operand types.");
             }
         }
         If (symbol == "" || shape == "") { Return; }
@@ -3764,7 +3773,7 @@ Public Class TypeChecker {
             String previousShape = previous;
             If (equal >= 0) { previousShape = previous.Substring(0, equal); }
             If (This.operatorSymbols[index] == symbol && previousShape == shape) {
-                This.diagnostics.TypeError("RX163", "This operator overload is ambiguous.", node.Line, node.Column, "one overload", symbol + "(" + shape + ")", "Remove the duplicate overload.");
+                This.ReportType("RX163", "This operator overload is ambiguous.", node.Line, node.Column, "one overload", symbol + "(" + shape + ")", "Remove the duplicate overload.");
             }
             index = index + 1;
         }
@@ -3795,7 +3804,7 @@ Public Class TypeChecker {
             index = index + 1;
         }
         If (hits > 1 && This.strict) {
-            This.diagnostics.TypeError("RX163", "This operator call is ambiguous.", node.Line, node.Column, "one overload", symbol, "Make one overload apply.");
+            This.ReportType("RX163", "This operator call is ambiguous.", node.Line, node.Column, "one overload", symbol, "Make one overload apply.");
             Return left;
         }
         Return found;
@@ -3834,7 +3843,7 @@ Public Class TypeChecker {
                 String constraint = This.SubstituteAlias(This.TypeText(child.Type), parameters, arguments);
                 String argument = This.SubstituteAlias(child.Name, parameters, arguments);
                 If (constraint != "" && argument != "" && !This.Satisfies(argument, constraint)) {
-                    This.diagnostics.TypeError("RX164", "Type argument '" + argument + "' does not satisfy " + constraint + ".", call.Line, call.Column, constraint, argument, "Use a type that satisfies the constraint.");
+                    This.ReportType("RX164", "Type argument '" + argument + "' does not satisfy " + constraint + ".", call.Line, call.Column, constraint, argument, "Use a type that satisfies the constraint.");
                 }
             }
         }
@@ -3949,7 +3958,7 @@ Public Class TypeChecker {
                         String expected = This.memberSignatures[member];
                         String actual = This.SignatureOf(node.Name, memberName);
                         If (expected != "" && actual != "" && expected != actual) {
-                            This.diagnostics.TypeError("RX139", "'" + node.Name + "." + memberName + "' does not match the interface signature.", node.Line, node.Column, expected, actual, "Match the interface parameter and return types.");
+                            This.ReportType("RX139", "'" + node.Name + "." + memberName + "' does not match the interface signature.", node.Line, node.Column, expected, actual, "Match the interface parameter and return types.");
                         }
                     }
                     member = member + 1;

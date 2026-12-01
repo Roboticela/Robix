@@ -144,7 +144,7 @@ Public Class ProjectEngine {
 
     Public Constructor() {
         This.sourceText = "";
-        This.Position = 0;
+        This.position = 0;
         This.Line = 1;
         This.Column = 1;
         This.Diagnostics = ProjectDiagnosticBag();
@@ -2724,7 +2724,7 @@ Public Class ProjectEngine {
     Private Function ParseFile(String source) -> ProjectNode {
         This.Diagnostics.Clear();
         This.sourceText = source;
-        This.Position = 0;
+        This.position = 0;
         This.Line = 1;
         This.Column = 1;
         ProjectNode root = ProjectNode();
@@ -3097,20 +3097,20 @@ Public Class ProjectEngine {
     }
 
     Private Function PeekChar() -> Char {
-        If (This.Position >= This.sourceText.Length()) { Return '\0'; }
-        Return This.sourceText.GetChar(This.Position);
+        If (This.position >= This.sourceText.Length()) { Return '\0'; }
+        Return This.sourceText.GetChar(This.position);
     }
 
     Private Function LookChar(Int offset) -> Char {
-        Int index = This.Position + offset;
+        Int index = This.position + offset;
         If (index < 0 || index >= This.sourceText.Length()) { Return '\0'; }
         Return This.sourceText.GetChar(index);
     }
 
     Private Function AdvanceChar() -> Char {
         Char character = This.PeekChar();
-        If (This.Position < This.sourceText.Length()) {
-            This.Position = This.Position + 1;
+        If (This.position < This.sourceText.Length()) {
+            This.position = This.position + 1;
             If (character == '\n') {
                 This.Line = This.Line + 1;
                 This.Column = 1;
@@ -3122,7 +3122,7 @@ Public Class ProjectEngine {
     }
 
     Private Function Ended() -> Bool {
-        Return This.Position >= This.sourceText.Length();
+        Return This.position >= This.sourceText.Length();
     }
 }
 
