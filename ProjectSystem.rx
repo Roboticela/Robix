@@ -145,39 +145,39 @@ Public Class ProjectEngine {
     Public Constructor() {
         This.sourceText = "";
         This.position = 0;
-        This.Line = 1;
-        This.Column = 1;
-        This.Diagnostics = ProjectDiagnosticBag();
-        This.VariableNames = List<String>();
-        This.VariableValues = List<String>();
-        This.PackageSourcePaths = List<String>();
-        This.Functions = List<ProjectNode>();
-        This.Configuration = "Debug";
-        This.Target = "";
-        This.ConfigurationExplicit = False;
-        This.TargetExplicit = False;
-        This.Verbose = False;
-        This.NoCache = False;
-        This.DryRun = False;
-        This.Locked = False;
-        This.RestoreComplete = False;
-        This.Filter = "";
-        This.TestFile = "";
-        This.TestTarget = "";
-        This.TestScope = "";
-        This.ProjectPath = "";
-        This.ProjectDirectory = ".";
-        This.WarningsAsErrors = False;
-        This.CompiledCount = 0;
-        This.ConsoleEnabled = True;
-        This.ConsolePort = 0;
-        This.StopOnFailure = False;
-        This.WriteReport = False;
-        This.UpdateSnapshots = False;
-        This.FailedOnly = False;
-        This.Parallel = False;
-        This.ParallelExplicit = False;
-        This.Started = 0;
+        This.line = 1;
+        This.column = 1;
+        This.diagnostics = ProjectDiagnosticBag();
+        This.variableNames = List<String>();
+        This.variableValues = List<String>();
+        This.packageSourcePaths = List<String>();
+        This.functions = List<ProjectNode>();
+        This.configuration = "Debug";
+        This.target = "";
+        This.configurationExplicit = False;
+        This.targetExplicit = False;
+        This.verbose = False;
+        This.noCache = False;
+        This.dryRun = False;
+        This.locked = False;
+        This.restoreComplete = False;
+        This.filter = "";
+        This.testFile = "";
+        This.testTarget = "";
+        This.testScope = "";
+        This.projectPath = "";
+        This.projectDirectory = ".";
+        This.warningsAsErrors = False;
+        This.compiledCount = 0;
+        This.consoleEnabled = True;
+        This.consolePort = 0;
+        This.stopOnFailure = False;
+        This.writeReport = False;
+        This.updateSnapshots = False;
+        This.failedOnly = False;
+        This.parallel = False;
+        This.parallelExplicit = False;
+        This.started = 0;
     }
 
     Public Function Run(List<String> args) -> ExecutionResult
@@ -187,8 +187,8 @@ Public Class ProjectEngine {
         Processing: "Find the .rxp file, parse it, and execute the requested task. The default task is Build.";
         Output: "Success when the task finishes, or an execution error when the project is invalid.";
     } {
-        This.Started = ClockMillis();
-        This.RestoreComplete = False;
+        This.started = ClockMillis();
+        This.restoreComplete = False;
         This.ReadOptions(args);
         String command = This.CommandOf(args);
         If (command == "Help") {
@@ -200,7 +200,7 @@ Public Class ProjectEngine {
             Return This.Report(ExitCode.Success, "");
         }
         String projectPath = This.FindProject();
-        If (projectPath == "" && command == "Test" && This.TestFile != "") {
+        If (projectPath == "" && command == "Test" && This.testFile != "") {
             If (!This.RunCompanionTests(ProjectNode())) {
                 This.PrintDiagnostics();
                 Return This.Report(ExitCode.ErrorExecution, "Tests failed.");
@@ -208,14 +208,14 @@ Public Class ProjectEngine {
             Return This.Report(ExitCode.Success, "Tests passed.");
         }
         If (projectPath == "") {
-            This.Diagnostics.AddAt("RX201", "No .rxp project file was found.", 1, 1, "a project file", "missing", "Create a .rxp file in the current directory.");
+            This.diagnostics.AddAt("RX201", "No .rxp project file was found.", 1, 1, "a project file", "missing", "Create a .rxp file in the current directory.");
             This.PrintDiagnostics();
             Return This.Report(ExitCode.InvalidArguments, "A .rxp project is required.");
         }
-        This.ProjectPath = projectPath;
-        This.ProjectDirectory = This.ParentDirectory(projectPath);
+        This.projectPath = projectPath;
+        This.projectDirectory = This.ParentDirectory(projectPath);
         ProjectNode root = This.ParseFile(Files.ReadText(projectPath));
-        If (This.Diagnostics.Count() > 0) {
+        If (This.diagnostics.Count() > 0) {
             This.PrintDiagnostics();
             Return This.Report(ExitCode.ErrorExecution, "The project file is invalid.");
         }
@@ -273,7 +273,7 @@ Public Class ProjectEngine {
         Processing: "Read the project's diagnostic collection.";
         Output: "The structured diagnostics.";
     } {
-        Return This.Diagnostics.All();
+        Return This.diagnostics.All();
     }
 
     Public Function ErrorCount() -> Int
@@ -283,7 +283,7 @@ Public Class ProjectEngine {
         Processing: "Read the project diagnostic count.";
         Output: "The number of errors.";
     } {
-        Return This.Diagnostics.ErrorCount();
+        Return This.diagnostics.ErrorCount();
     }
 
     Private Function ReadOptions(List<String> args) -> Void {
@@ -291,55 +291,55 @@ Public Class ProjectEngine {
         While (index < args.Count()) {
             String arg = args[index];
             If (arg == "--Verbose") {
-                This.Verbose = True;
+                This.verbose = True;
             }
             If (arg == "--NoCache") {
-                This.NoCache = True;
+                This.noCache = True;
             }
             If (arg == "--DryRun") {
-                This.DryRun = True;
+                This.dryRun = True;
             }
             If (arg.ToLower() == "--locked") {
-                This.Locked = True;
+                This.locked = True;
             }
-            If (arg == "--console=off") { This.ConsoleEnabled = False; }
-            If (arg == "--console=on") { This.ConsoleEnabled = True; }
-            If (arg.StartsWith("--port=")) { This.ConsolePort = ParseInteger(arg.Substring(7)); }
+            If (arg == "--console=off") { This.consoleEnabled = False; }
+            If (arg == "--console=on") { This.consoleEnabled = True; }
+            If (arg.StartsWith("--port=")) { This.consolePort = ParseInteger(arg.Substring(7)); }
             If (arg == "--Configuration" && index + 1 < args.Count()) {
                 index = index + 1;
-                This.Configuration = args[index];
-                This.ConfigurationExplicit = True;
+                This.configuration = args[index];
+                This.configurationExplicit = True;
             }
             If (arg == "--Target" && index + 1 < args.Count()) {
                 index = index + 1;
-                This.Target = args[index];
-                This.TargetExplicit = True;
+                This.target = args[index];
+                This.targetExplicit = True;
             }
             If (arg == "--Filter" && index + 1 < args.Count()) {
                 index = index + 1;
-                This.Filter = args[index];
+                This.filter = args[index];
             }
             If (arg == "--File" && index + 1 < args.Count()) {
                 index = index + 1;
-                This.TestFile = args[index];
+                This.testFile = args[index];
             }
             If (arg == "--Function" && index + 1 < args.Count()) {
                 index = index + 1;
-                This.TestTarget = args[index];
-                This.TestScope = "function";
+                This.testTarget = args[index];
+                This.testScope = "function";
             }
             If (arg == "--Class" && index + 1 < args.Count()) {
                 index = index + 1;
-                This.TestTarget = args[index];
-                This.TestScope = "class";
+                This.testTarget = args[index];
+                This.testScope = "class";
             }
             String lower = arg.ToLower();
-            If (lower == "--stoponfailure") { This.StopOnFailure = True; }
-            If (lower == "--report") { This.WriteReport = True; }
-            If (lower == "--updatesnapshots") { This.UpdateSnapshots = True; }
-            If (lower == "--failed") { This.FailedOnly = True; }
-            If (lower == "--parallel") { This.Parallel = True; This.ParallelExplicit = True; }
-            If (lower == "--sequential") { This.Parallel = False; This.ParallelExplicit = True; }
+            If (lower == "--stoponfailure") { This.stopOnFailure = True; }
+            If (lower == "--report") { This.writeReport = True; }
+            If (lower == "--updatesnapshots") { This.updateSnapshots = True; }
+            If (lower == "--failed") { This.failedOnly = True; }
+            If (lower == "--parallel") { This.parallel = True; This.parallelExplicit = True; }
+            If (lower == "--sequential") { This.parallel = False; This.parallelExplicit = True; }
             index = index + 1;
         }
         Var positionals = List<String>();
@@ -353,43 +353,43 @@ Public Class ProjectEngine {
             }
             cursor = cursor + 1;
         }
-        If (positionals.Count() >= 2 && This.TestFile == "") {
-            This.TestFile = positionals[1];
+        If (positionals.Count() >= 2 && This.testFile == "") {
+            This.testFile = positionals[1];
         }
-        If (positionals.Count() >= 3 && This.TestTarget == "") {
-            This.TestTarget = positionals[2];
+        If (positionals.Count() >= 3 && This.testTarget == "") {
+            This.testTarget = positionals[2];
         }
-        This.DefineVariable("Configuration", This.Configuration);
+        This.DefineVariable("Configuration", This.configuration);
     }
 
     Private Function ApplySettings(ProjectNode project) -> Void {
         ProjectNode defaults = This.FindChild(project, "Defaults");
         ProjectNode compilation = This.FindChild(project, "Compilation");
-        If (!This.ConfigurationExplicit) {
+        If (!This.configurationExplicit) {
             String configured = This.Property(defaults, "Configuration");
-            If (configured != "") { This.Configuration = configured; }
+            If (configured != "") { This.configuration = configured; }
         }
-        String configuration = This.NormalizeConfiguration(This.Configuration);
-        If (configuration != "") { This.Configuration = configuration; }
-        If (!This.TargetExplicit) {
-            This.Target = This.Property(defaults, "Target");
-            If (This.Target == "") {
+        String configuration = This.NormalizeConfiguration(This.configuration);
+        If (configuration != "") { This.configuration = configuration; }
+        If (!This.targetExplicit) {
+            This.target = This.Property(defaults, "Target");
+            If (This.target == "") {
                 String platform = This.Property(defaults, "Platform");
                 String architecture = This.Property(defaults, "Architecture");
-                If (platform != "" && architecture != "") { This.Target = platform + architecture; }
+                If (platform != "" && architecture != "") { This.target = platform + architecture; }
             }
-            If (This.Target == "") { This.Target = This.Property(compilation, "DefaultTarget"); }
-            If (This.Target == "") { This.Target = This.HostTarget(); }
+            If (This.target == "") { This.target = This.Property(compilation, "DefaultTarget"); }
+            If (This.target == "") { This.target = This.HostTarget(); }
         }
-        String normalized = This.NormalizeTarget(This.Target);
-        If (normalized != "") { This.Target = normalized; }
-        This.DefineVariable("Configuration", This.Configuration);
-        This.DefineVariable("Target", This.Target);
-        This.DefineVariable("Platform", This.TargetPlatform(This.Target));
-        This.DefineVariable("Architecture", This.TargetArchitecture(This.Target));
-        If (!This.ParallelExplicit) {
+        String normalized = This.NormalizeTarget(This.target);
+        If (normalized != "") { This.target = normalized; }
+        This.DefineVariable("Configuration", This.configuration);
+        This.DefineVariable("Target", This.target);
+        This.DefineVariable("Platform", This.TargetPlatform(This.target));
+        This.DefineVariable("Architecture", This.TargetArchitecture(This.target));
+        If (!This.parallelExplicit) {
             String parallel = This.Property(compilation, "Parallel");
-            This.Parallel = parallel == "true" || parallel == "True";
+            This.parallel = parallel == "true" || parallel == "True";
         }
     }
 
@@ -505,22 +505,22 @@ Public Class ProjectEngine {
 
     Private Function DefineVariable(String name, String value) -> Void {
         Int index = 0;
-        While (index < This.VariableNames.Count()) {
-            If (This.VariableNames[index] == name) {
-                This.VariableValues[index] = value;
+        While (index < This.variableNames.Count()) {
+            If (This.variableNames[index] == name) {
+                This.variableValues[index] = value;
                 Return;
             }
             index = index + 1;
         }
-        This.VariableNames.Add(name);
-        This.VariableValues.Add(value);
+        This.variableNames.Add(name);
+        This.variableValues.Add(value);
     }
 
     Private Function LookupVariable(String name) -> String {
         Int index = 0;
-        While (index < This.VariableNames.Count()) {
-            If (This.VariableNames[index] == name) {
-                Return This.VariableValues[index];
+        While (index < This.variableNames.Count()) {
+            If (This.variableNames[index] == name) {
+                Return This.variableValues[index];
             }
             index = index + 1;
         }
@@ -529,8 +529,8 @@ Public Class ProjectEngine {
 
     Private Function HasVariable(String name) -> Bool {
         Int index = 0;
-        While (index < This.VariableNames.Count()) {
-            If (This.VariableNames[index] == name) {
+        While (index < This.variableNames.Count()) {
+            If (This.variableNames[index] == name) {
                 Return True;
             }
             index = index + 1;
@@ -540,7 +540,7 @@ Public Class ProjectEngine {
 
     Private Function CollectVariables(ProjectNode root) -> Void {
         This.CollectFrom(root);
-        This.DefineVariable("Configuration", This.Configuration);
+        This.DefineVariable("Configuration", This.configuration);
     }
 
     Private Function CollectFrom(ProjectNode node) -> Void {
@@ -552,7 +552,7 @@ Public Class ProjectEngine {
             }
         }
         If (node.Kind == "Function") {
-            This.Functions.Add(node);
+            This.functions.Add(node);
         }
         For child In node.children {
             This.CollectFrom(child);
@@ -599,7 +599,7 @@ Public Class ProjectEngine {
     }
 
     Private Function FindFunction(String name) -> ProjectNode {
-        For item In This.Functions {
+        For item In This.functions {
             If (item.Name == name) {
                 Return item;
             }
@@ -633,8 +633,8 @@ Public Class ProjectEngine {
         If (!This.KnownType(projectType)) {
             Return This.ValidationError(This.FindProperty(project, "Type"), "RX201", "Unknown project type '" + projectType + "'.", "a supported project type", projectType, "Choose Executable, Library, or another supported type.");
         }
-        If (This.Configuration != "Debug" && This.Configuration != "Release" && This.Configuration != "Development") {
-            Return This.ValidationError(This.FindChild(project, "Defaults"), "RX201", "Configuration '" + This.Configuration + "' is not supported by the compiler.", "Debug, Release, or Development", This.Configuration, "Choose a supported configuration.");
+        If (This.configuration != "Debug" && This.configuration != "Release" && This.configuration != "Development") {
+            Return This.ValidationError(This.FindChild(project, "Defaults"), "RX201", "Configuration '" + This.configuration + "' is not supported by the compiler.", "Debug, Release, or Development", This.configuration, "Choose a supported configuration.");
         }
         Var unsupportedSections = List<String>();
         unsupportedSections.Add("Conditions");
@@ -673,21 +673,21 @@ Public Class ProjectEngine {
                 Return This.ValidationError(This.FindProperty(dependency, "Version"), "RX204", "Invalid package version '" + version + "' for '" + packageName + "'.", "a numeric version such as 1.0.0", version, "Use a valid package version.");
             }
         }
-        If (This.Target == "" || This.TargetPlatform(This.Target) == "" || This.TargetArchitecture(This.Target) == "") {
-            Return This.ValidationError(This.FindChild(project, "Defaults"), "RX201", "Unknown target '" + This.Target + "'.", "a supported target", This.Target, "Choose WindowsX64 or LinuxX64.");
+        If (This.target == "" || This.TargetPlatform(This.target) == "" || This.TargetArchitecture(This.target) == "") {
+            Return This.ValidationError(This.FindChild(project, "Defaults"), "RX201", "Unknown target '" + This.target + "'.", "a supported target", This.target, "Choose WindowsX64 or LinuxX64.");
         }
-        String platform = This.TargetPlatform(This.Target);
-        String architecture = This.TargetArchitecture(This.Target);
+        String platform = This.TargetPlatform(This.target);
+        String architecture = This.TargetArchitecture(This.target);
         If (!This.AllowedTarget(This.FindChild(project, "Platforms"), platform) ||
             !This.AllowedTarget(This.FindChild(project, "Architectures"), architecture)) {
-            Return This.ValidationError(project, "RX201", "Target '" + This.Target + "' is excluded by the project platform or architecture settings.", "an included platform and architecture", This.Target, "Update Platforms.Include/Exclude or Architectures.Include/Exclude.");
+            Return This.ValidationError(project, "RX201", "Target '" + This.target + "' is excluded by the project platform or architecture settings.", "an included platform and architecture", This.target, "Update Platforms.Include/Exclude or Architectures.Include/Exclude.");
         }
         ProjectNode configuredTargets = This.FindChild(This.FindChild(project, "Compilation"), "Targets");
-        If (!This.AllowedTarget(configuredTargets, This.Target)) {
-            Return This.ValidationError(configuredTargets, "RX201", "Target '" + This.Target + "' is not listed in Compilation.Targets.", "a target listed in Compilation.Targets", This.Target, "Add this target to Compilation.Targets.");
+        If (!This.AllowedTarget(configuredTargets, This.target)) {
+            Return This.ValidationError(configuredTargets, "RX201", "Target '" + This.target + "' is not listed in Compilation.Targets.", "a target listed in Compilation.Targets", This.target, "Add this target to Compilation.Targets.");
         }
-        If (This.Target != "WindowsX64" && This.Target != "LinuxX64") {
-            Return This.ValidationError(This.FindChild(project, "Defaults"), "RX203", "Target '" + This.Target + "' is recognized but its compiler backend is not implemented.", "WindowsX64 or LinuxX64", This.Target, "Select a target with an implemented backend.");
+        If (This.target != "WindowsX64" && This.target != "LinuxX64") {
+            Return This.ValidationError(This.FindChild(project, "Defaults"), "RX203", "Target '" + This.target + "' is recognized but its compiler backend is not implemented.", "WindowsX64 or LinuxX64", This.target, "Select a target with an implemented backend.");
         }
         ProjectNode outputs = This.FindChild(project, "Outputs");
         ProjectNode defaults = This.FindChild(project, "Defaults");
@@ -750,7 +750,7 @@ Public Class ProjectEngine {
     Private Function ValidationError(ProjectNode node, String code, String message, String expected, String actual, String correction) -> String {
         ProjectNode location = node;
         If (!location.Found) { location = ProjectNode(); }
-        This.Diagnostics.AddAt(code, message, location.Line, location.column, expected, actual, correction);
+        This.diagnostics.AddAt(code, message, location.Line, location.column, expected, actual, correction);
         Return message;
     }
 
@@ -824,10 +824,10 @@ Public Class ProjectEngine {
         If (This.Property(project, "Company") != "") { Print("{muted}Company{/}  {text}" + This.Property(project, "Company") + "{/}"); }
         If (This.Property(project, "License") != "") { Print("{muted}License{/}  {text}" + This.Property(project, "License") + "{/}"); }
         If (This.Property(project, "Homepage") != "") { Print("{muted}Homepage{/}  {text}" + This.Property(project, "Homepage") + "{/}"); }
-        Print("{muted}Configuration{/}  {info}" + This.Configuration + "{/}");
-        Print("{muted}Target{/}  {info}" + This.Target + "{/}");
+        Print("{muted}Configuration{/}  {info}" + This.configuration + "{/}");
+        Print("{muted}Target{/}  {info}" + This.target + "{/}");
         Print("{muted}Output{/}  {bold}" + This.OutputDirectory(project) + "/" + This.OutputName(project) + "{/}");
-        Print("{muted}File{/}  {text}" + This.ProjectPath + "{/}");
+        Print("{muted}File{/}  {text}" + This.projectPath + "{/}");
     }
 
     Private Function PrintTasks(ProjectNode root) -> Void {
@@ -877,7 +877,7 @@ Public Class ProjectEngine {
             Return This.PackageOutput(project);
         }
         If (taskName == "Check") { Return True; }
-        This.Diagnostics.AddAt("RX202", "Unknown task '" + taskName + "'.", 1, 1, "a declared task", taskName, "Add this task to the Tasks block or choose a built-in task.");
+        This.diagnostics.AddAt("RX202", "Unknown task '" + taskName + "'.", 1, 1, "a declared task", taskName, "Add this task to the Tasks block or choose a built-in task.");
         Return False;
     }
 
@@ -908,13 +908,13 @@ Public Class ProjectEngine {
             If (This.ContainsString(completed, task.Name)) { Return True; }
             For active In stack {
                 If (active == task.Name) {
-                    This.Diagnostics.AddAt("RX202", "Task cycle at '" + task.Name + "'.", task.Line, task.column, "an acyclic task graph", task.Name, "Remove a dependency that leads back to this task.");
+                    This.diagnostics.AddAt("RX202", "Task cycle at '" + task.Name + "'.", task.Line, task.column, "an acyclic task graph", task.Name, "Remove a dependency that leads back to this task.");
                     Return False;
                 }
             }
             stack.Add(task.Name);
         }
-        If (This.Verbose) {
+        If (This.verbose) {
             Print("Task " + task.Name);
         }
         For child In task.children {
@@ -948,7 +948,7 @@ Public Class ProjectEngine {
                 If (child.Name == "Delete") {
                 If (!This.DeletePath(child.Text)) { Return False; }
                 } Else If (child.Name == "CreateDirectory") {
-                If (!This.DryRun) { Directory.Create(This.Join(This.ProjectDirectory, child.Text)); }
+                If (!This.dryRun) { Directory.Create(This.Join(This.projectDirectory, child.Text)); }
                 } Else If (child.Name == "Compile" || child.Name == "Build") {
                 If (!This.CompileSources(project)) { Return False; }
                 } Else If (child.Name == "Restore") {
@@ -962,15 +962,15 @@ Public Class ProjectEngine {
                 } Else If (child.Name == "Copy") {
                 If (!This.CopyTask(project, child)) { Return False; }
                 } Else If (child.Name == "Generate") {
-                If (!This.DryRun) { Directory.Create(This.Join(This.ProjectDirectory, child.Text)); }
+                If (!This.dryRun) { Directory.Create(This.Join(This.projectDirectory, child.Text)); }
                 } Else If (child.Name == "Description" || child.Name == "Type") {
                 If (child.Name == "Type" && child.Text != "" && child.Text != "Robix") {
-                    This.Diagnostics.AddAt("RX202", "Task type '" + child.Text + "' is not implemented.", child.Line, child.column, "Robix", child.Text, "Use Type: Robix.");
+                    This.diagnostics.AddAt("RX202", "Task type '" + child.Text + "' is not implemented.", child.Line, child.column, "Robix", child.Text, "Use Type: Robix.");
                     Return False;
                 }
                 Continue;
                 } Else If (child.Name == "Execute" || child.Name == "Arguments" || child.Name == "Environment" || child.Name == "WorkingDirectory" || child.Name == "Inputs" || child.Name == "Outputs" || child.Name == "ContinueOnError") {
-                This.Diagnostics.AddAt("RX202", "Task property '" + child.Name + "' is not implemented.", child.Line, child.column, "a supported task property", child.Name, "Remove the property or use a supported task action.");
+                This.diagnostics.AddAt("RX202", "Task property '" + child.Name + "' is not implemented.", child.Line, child.column, "a supported task property", child.Name, "Remove the property or use a supported task action.");
                 Return False;
                 }
             }
@@ -1083,35 +1083,35 @@ Public Class ProjectEngine {
 
     Private Function CompileSources(ProjectNode project) -> Bool {
         ProjectNode dependencies = This.FindChild(project, "Dependencies");
-        If (dependencies.children.Count() > 0 && !This.RestoreComplete) {
+        If (dependencies.children.Count() > 0 && !This.restoreComplete) {
             If (!This.Restore(project)) { Return False; }
         }
         Var files = This.SourceFiles(project);
-        If (This.Diagnostics.Count() > 0) { Return False; }
+        If (This.diagnostics.Count() > 0) { Return False; }
         If (files.Count() == 0) {
-            This.Diagnostics.AddAt("RX203", "No .rx source files matched the project.", project.Line, project.column, "at least one source file", "none", "Check Source.Include, Files.Include, or the project source declarations.");
+            This.diagnostics.AddAt("RX203", "No .rx source files matched the project.", project.Line, project.column, "at least one source file", "none", "Check Source.Include, Files.Include, or the project source declarations.");
             Return False;
         }
         String warnings = This.Property(This.FindChild(project, "Compiler"), "WarningsAsErrors");
-        This.WarningsAsErrors = warnings == "true" || warnings == "True";
+        This.warningsAsErrors = warnings == "true" || warnings == "True";
         String outputDirectory = This.OutputDirectory(project);
-        This.CompiledCount = 0;
-        If (!This.DryRun) { Directory.Create(outputDirectory); }
+        This.compiledCount = 0;
+        If (!This.dryRun) { Directory.Create(outputDirectory); }
         String entry = This.EntryFile(project, files);
         Bool ok = True;
         SyntaxCompiler compiler = SyntaxCompiler();
         For relative In files {
-            String full = This.Join(This.ProjectDirectory, relative);
+            String full = This.Join(This.projectDirectory, relative);
             CompileResult result = compiler.CompileSource(Files.ReadText(full), relative, False);
             Bool failed = !result.Succeeded;
             For line In compiler.DiagnosticsOf(result) {
-                If (This.WarningsAsErrors && line.StartsWith("Warning")) { failed = True; }
-                If (This.Verbose || line.StartsWith("Error") || (This.WarningsAsErrors && line.StartsWith("Warning"))) {
+                If (This.warningsAsErrors && line.StartsWith("Warning")) { failed = True; }
+                If (This.verbose || line.StartsWith("Error") || (This.warningsAsErrors && line.StartsWith("Warning"))) {
                     Print("{muted}" + relative + "{/} {text}:{/} " + PaintLine(line));
                 }
             }
             If (failed) {
-                This.Diagnostics.AddAt("RX203", relative + " failed to compile.", project.Line, project.column, "a valid source module", relative, "Resolve the compiler diagnostics above.");
+                This.diagnostics.AddAt("RX203", relative + " failed to compile.", project.Line, project.column, "a valid source module", relative, "Resolve the compiler diagnostics above.");
                 ok = False;
             } Else {
                 Print("{info}Checking{/}  {bold}" + relative + "{/}");
@@ -1129,7 +1129,7 @@ Public Class ProjectEngine {
                     }
                 }
                 If (failed) {
-                    This.Diagnostics.AddAt("RX205", relative + " failed its function tests.", project.Line, project.column, "passing function tests", relative, "Resolve the test diagnostics above.");
+                    This.diagnostics.AddAt("RX205", relative + " failed its function tests.", project.Line, project.column, "passing function tests", relative, "Resolve the test diagnostics above.");
                     ok = False;
                 }
             }
@@ -1143,7 +1143,7 @@ Public Class ProjectEngine {
         If (ok && (runAfterBuild == "true" || runAfterBuild == "True")) {
             ok = This.RunDiscoveredTests(project);
         }
-        Print("{success}Built{/}  {accent}" + This.CompiledCount.ToString() + "{/} {muted}output(s){/}");
+        Print("{success}Built{/}  {accent}" + This.compiledCount.ToString() + "{/} {muted}output(s){/}");
         Return ok;
     }
 
@@ -1161,13 +1161,13 @@ Public Class ProjectEngine {
                 String entry = This.Property(output, "Entry");
                 If (entry == "") { entry = defaultEntry; }
                 If (!This.ContainsString(files, entry)) {
-                    This.Diagnostics.AddAt("RX203", "Executable '" + name + "' entry '" + entry + "' is not included in the project sources.", output.Line, output.column, "an included source file", entry, "Include the entry in Source.Include or Files.Include.");
+                    This.diagnostics.AddAt("RX203", "Executable '" + name + "' entry '" + entry + "' is not included in the project sources.", output.Line, output.column, "an included source file", entry, "Include the entry in Source.Include or Files.Include.");
                     Return False;
                 }
                 entries.Add(entry);
                 String destination = This.ExecutableOutput(project, output, name);
                 If (This.ContainsString(destinations, destination)) {
-                    This.Diagnostics.AddAt("RX203", "Executable outputs cannot share destination '" + destination + "'.", output.Line, output.column, "a unique output path", destination, "Choose a different Output path.");
+                    This.diagnostics.AddAt("RX203", "Executable outputs cannot share destination '" + destination + "'.", output.Line, output.column, "a unique output path", destination, "Choose a different Output path.");
                     Return False;
                 }
                 destinations.Add(destination);
@@ -1178,31 +1178,31 @@ Public Class ProjectEngine {
                 For output In outputs.children {
                     If (output.Kind == "Library" && This.ConditionEnabled(output)) { Return True; }
                 }
-                This.Diagnostics.AddAt("RX203", "Building library-only projects is not implemented yet.", project.Line, project.column, "an executable or library output", "none", "Declare an Outputs.Library entry.");
+                This.diagnostics.AddAt("RX203", "Building library-only projects is not implemented yet.", project.Line, project.column, "an executable or library output", "none", "Declare an Outputs.Library entry.");
                 Return False;
             }
             If (defaultEntry == "") {
-                This.Diagnostics.AddAt("RX203", "The project has no entry file.", project.Line, project.column, "an executable entry file", "missing", "Set Source.Entry or declare an Outputs.Executable entry.");
+                This.diagnostics.AddAt("RX203", "The project has no entry file.", project.Line, project.column, "an executable entry file", "missing", "Set Source.Entry or declare an Outputs.Executable entry.");
                 Return False;
             }
             entries.Add(defaultEntry);
             destinations.Add(This.ExecutableOutput(project, ProjectNode(), This.OutputName(project)));
         }
         String tool = ToolPath("Robixc");
-        If (!This.DryRun && !Files.Exists(tool)) {
-            This.Diagnostics.AddAt("RX203", "Robixc was not found beside Robix.", project.Line, project.column, "Robixc", "missing", "Install Robixc beside Robix or add it to the toolchain.");
+        If (!This.dryRun && !Files.Exists(tool)) {
+            This.diagnostics.AddAt("RX203", "Robixc was not found beside Robix.", project.Line, project.column, "Robixc", "missing", "Install Robixc beside Robix or add it to the toolchain.");
             Return False;
         }
         String script = "";
         Int index = 0;
         While (index < entries.Count()) {
-            String full = This.Join(This.ProjectDirectory, entries[index]);
-            String command = This.QuoteArgument(full) + " --Target " + This.Target + " --Output " + This.QuoteArgument(destinations[index]) + " --SkipTests";
-            If (This.Configuration == "Release") { command = command + " --Release"; }
-            Else If (This.Configuration == "Debug") { command = command + " --Debug"; }
-            Else If (This.Configuration == "Development") { command = command + " --Profile"; }
-            If (This.NoCache) { command = command + " --NoCache"; }
-            If (This.DryRun) {
+            String full = This.Join(This.projectDirectory, entries[index]);
+            String command = This.QuoteArgument(full) + " --Target " + This.target + " --Output " + This.QuoteArgument(destinations[index]) + " --SkipTests";
+            If (This.configuration == "Release") { command = command + " --Release"; }
+            Else If (This.configuration == "Debug") { command = command + " --Debug"; }
+            Else If (This.configuration == "Development") { command = command + " --Profile"; }
+            If (This.noCache) { command = command + " --NoCache"; }
+            If (This.dryRun) {
                 Print("Robixc " + command);
             } Else {
                 Directory.Create(This.ParentDirectory(destinations[index]));
@@ -1211,12 +1211,12 @@ Public Class ProjectEngine {
             }
             index = index + 1;
         }
-        If (This.DryRun) {
-            This.CompiledCount = This.CompiledCount + entries.Count();
+        If (This.dryRun) {
+            This.compiledCount = This.compiledCount + entries.Count();
             Return True;
         }
         String result = "";
-        If (This.Parallel) {
+        If (This.parallel) {
             result = ParallelTool(tool, script);
             Print(result);
         } Else {
@@ -1227,10 +1227,10 @@ Public Class ProjectEngine {
             }
         }
         If (result.Contains("Failed ") || result.Contains("Exit 2") || result.Contains("Exit 3")) {
-            This.Diagnostics.AddAt("RX203", "One or more executable outputs failed to compile.", project.Line, project.column, "successful compiler exit codes", result, "Resolve the Robixc diagnostics above.");
+            This.diagnostics.AddAt("RX203", "One or more executable outputs failed to compile.", project.Line, project.column, "successful compiler exit codes", result, "Resolve the Robixc diagnostics above.");
             Return False;
         }
-        This.CompiledCount = This.CompiledCount + entries.Count();
+        This.compiledCount = This.compiledCount + entries.Count();
         Return True;
     }
 
@@ -1243,30 +1243,30 @@ Public Class ProjectEngine {
             If (output.Kind != "Library" || !This.ConditionEnabled(output)) { Continue; }
             String entry = This.Property(output, "Entry");
             If (!This.ContainsString(files, entry)) {
-                This.Diagnostics.AddAt("RX203", "Library source '" + entry + "' is not included in the project sources.", output.Line, output.column, "an included library source", entry, "Add the library entry to Source.Include or Files.Include.");
+                This.diagnostics.AddAt("RX203", "Library source '" + entry + "' is not included in the project sources.", output.Line, output.column, "an included library source", entry, "Add the library entry to Source.Include or Files.Include.");
                 Return False;
             }
             String name = This.LibraryPackageName(entry);
-            String destination = This.LibraryOutputPath(name, This.Target);
+            String destination = This.LibraryOutputPath(name, This.target);
             String requested = This.Property(output, "Output");
             String finalDestination = destination;
-            If (requested != "") { finalDestination = This.Join(This.ProjectDirectory, requested); }
+            If (requested != "") { finalDestination = This.Join(This.projectDirectory, requested); }
             If (This.ContainsOutputPath(destinations, destination) ||
                 (finalDestination != destination && This.ContainsOutputPath(destinations, finalDestination))) {
-                This.Diagnostics.AddAt("RX203", "Library outputs cannot share destination '" + finalDestination + "'.", output.Line, output.column, "a unique output path", finalDestination, "Choose a different Output path.");
+                This.diagnostics.AddAt("RX203", "Library outputs cannot share destination '" + finalDestination + "'.", output.Line, output.column, "a unique output path", finalDestination, "Choose a different Output path.");
                 Return False;
             }
             For source In files {
-                If (This.SameOutputPath(finalDestination, This.Join(This.ProjectDirectory, source))) {
-                    This.Diagnostics.AddAt("RX203", "Library output cannot overwrite source file '" + source + "'.", output.Line, output.column, "a distinct output path", finalDestination, "Choose an output path separate from project sources.");
+                If (This.SameOutputPath(finalDestination, This.Join(This.projectDirectory, source))) {
+                    This.diagnostics.AddAt("RX203", "Library output cannot overwrite source file '" + source + "'.", output.Line, output.column, "a distinct output path", finalDestination, "Choose an output path separate from project sources.");
                     Return False;
                 }
             }
             destinations.Add(destination);
             If (!This.SameOutputPath(finalDestination, destination)) { destinations.Add(finalDestination); }
-            String full = This.Join(This.ProjectDirectory, entry);
-            String command = This.LibraryCompileCommand(full, finalDestination, requested != "", This.NoCache);
-            If (This.DryRun) {
+            String full = This.Join(This.projectDirectory, entry);
+            String command = This.LibraryCompileCommand(full, finalDestination, requested != "", This.noCache);
+            If (This.dryRun) {
                 Print("Robixc " + command + " -> " + finalDestination);
             } Else {
                 commands.Add(command);
@@ -1274,17 +1274,17 @@ Public Class ProjectEngine {
             count = count + 1;
         }
         If (count == 0) { Return True; }
-        If (This.DryRun) {
-            This.CompiledCount = This.CompiledCount + count;
+        If (This.dryRun) {
+            This.compiledCount = This.compiledCount + count;
             Return True;
         }
         String tool = ToolPath("Robixc");
         If (!Files.Exists(tool)) {
-            This.Diagnostics.AddAt("RX203", "Robixc was not found beside Robix.", project.Line, project.column, "Robixc", "missing", "Install Robixc beside Robix or add it to the toolchain.");
+            This.diagnostics.AddAt("RX203", "Robixc was not found beside Robix.", project.Line, project.column, "Robixc", "missing", "Install Robixc beside Robix or add it to the toolchain.");
             Return False;
         }
         String result = "";
-        If (This.Parallel && commands.Count() > 1) {
+        If (This.parallel && commands.Count() > 1) {
             String script = "";
             For command In commands { script = script + command + "\n"; }
             result = ParallelTool(tool, script);
@@ -1297,15 +1297,15 @@ Public Class ProjectEngine {
             }
         }
         If (result.Contains("Failed ") || result.Contains("Exit 2") || result.Contains("Exit 3")) {
-            This.Diagnostics.AddAt("RX203", "One or more library outputs failed to compile.", project.Line, project.column, "successful compiler exit codes", result, "Resolve the Robixc diagnostics above.");
+            This.diagnostics.AddAt("RX203", "One or more library outputs failed to compile.", project.Line, project.column, "successful compiler exit codes", result, "Resolve the Robixc diagnostics above.");
             Return False;
         }
-        This.CompiledCount = This.CompiledCount + count;
+        This.compiledCount = This.compiledCount + count;
         Return True;
     }
 
     Private Function LibraryCompileCommand(String source, String output, Bool hasCustomOutput, Bool noCache) -> String {
-        String command = "Library " + This.QuoteArgument(source) + " --Target " + This.Target;
+        String command = "Library " + This.QuoteArgument(source) + " --Target " + This.target;
         If (hasCustomOutput) { command = command + " --Output " + This.QuoteArgument(output); }
         If (noCache) { command = command + " --NoCache"; }
         Return command;
@@ -1340,7 +1340,7 @@ Public Class ProjectEngine {
     Private Function SameOutputPath(String left, String right) -> Bool {
         String normalizedLeft = left.Replace("\\", "/");
         String normalizedRight = right.Replace("\\", "/");
-        If (This.TargetPlatform(This.Target) == "Windows") {
+        If (This.TargetPlatform(This.target) == "Windows") {
             Return normalizedLeft.ToLower() == normalizedRight.ToLower();
         }
         Return normalizedLeft == normalizedRight;
@@ -1389,7 +1389,7 @@ Public Class ProjectEngine {
     }
 
     Private Function ValidatePackageSources(ProjectNode project) -> String {
-        This.PackageSourcePaths = List<String>();
+        This.packageSourcePaths = List<String>();
         ProjectNode sources = This.FindChild(project, "PackageSources");
         For child In sources.children {
             If (child.Name != "Include") {
@@ -1397,12 +1397,12 @@ Public Class ProjectEngine {
             }
             For sourcePath In This.SplitLines(child.Text) {
                 If (sourcePath == "") { Continue; }
-                String fullPath = This.Join(This.ProjectDirectory, sourcePath);
+                String fullPath = This.Join(This.projectDirectory, sourcePath);
                 If (!Directory.Exists(fullPath)) {
                     Return This.ValidationError(child, "RX204", "Package source directory '" + sourcePath + "' was not found.", "an existing local directory", sourcePath, "Check the path relative to the project file.");
                 }
-                If (!This.ContainsString(This.PackageSourcePaths, fullPath)) {
-                    This.PackageSourcePaths.Add(fullPath);
+                If (!This.ContainsString(This.packageSourcePaths, fullPath)) {
+                    This.packageSourcePaths.Add(fullPath);
                 }
             }
         }
@@ -1428,21 +1428,21 @@ Public Class ProjectEngine {
             String destination = This.Property(assets, "Output");
             If (destination == "") {
                 destination = This.Property(This.FindChild(project, "Directories"), "Assets");
-                If (destination != "") { destination = This.Join(This.ProjectDirectory, destination); }
-                Else { destination = This.OutputDirectory(project) + "/" + This.Target + "/Assets"; }
+                If (destination != "") { destination = This.Join(This.projectDirectory, destination); }
+                Else { destination = This.OutputDirectory(project) + "/" + This.target + "/Assets"; }
             } Else {
-                destination = This.Join(This.ProjectDirectory, destination);
+                destination = This.Join(This.projectDirectory, destination);
             }
             Int copied = 0;
-            For relative In Directory.Files(This.ProjectDirectory) {
+            For relative In Directory.Files(This.projectDirectory) {
                 If (!This.MatchesAny(relative, included) || This.MatchesAny(relative, excluded)) { Continue; }
-                String source = This.Join(This.ProjectDirectory, relative);
+                String source = This.Join(This.projectDirectory, relative);
                 String output = This.Join(destination, relative);
                 If (!This.CopyOne(assets, source, output)) { Return False; }
                 copied = copied + 1;
             }
             If (copied == 0) {
-                This.Diagnostics.AddAt("RX203", "No project assets matched Assets.Include.", assets.Line, assets.column, "at least one matching asset", "none", "Check the asset include and exclude patterns.");
+                This.diagnostics.AddAt("RX203", "No project assets matched Assets.Include.", assets.Line, assets.column, "at least one matching asset", "none", "Check the asset include and exclude patterns.");
                 Return False;
             }
         }
@@ -1459,20 +1459,20 @@ Public Class ProjectEngine {
         String to = This.Property(task, "To");
         For property In task.children {
             If (property.Name != "From" && property.Name != "To") {
-                This.Diagnostics.AddAt("RX202", "Copy task property '" + property.Name + "' is not implemented.", property.Line, property.column, "From or To", property.Name, "Remove the unsupported property.");
+                This.diagnostics.AddAt("RX202", "Copy task property '" + property.Name + "' is not implemented.", property.Line, property.column, "From or To", property.Name, "Remove the unsupported property.");
                 Return False;
             }
         }
         If (from == "" || to == "") {
-            This.Diagnostics.AddAt("RX202", "Copy task requires From and To.", task.Line, task.column, "From and To paths", "missing", "Use Copy { From: \"...\"; To: \"...\"; }.");
+            This.diagnostics.AddAt("RX202", "Copy task requires From and To.", task.Line, task.column, "From and To paths", "missing", "Use Copy { From: \"...\"; To: \"...\"; }.");
             Return False;
         }
         Return This.CopyPaths(task, from, to);
     }
 
     Private Function CopyPaths(ProjectNode node, String from, String to) -> Bool {
-        String source = This.Join(This.ProjectDirectory, from);
-        String destination = This.Join(This.ProjectDirectory, to);
+        String source = This.Join(This.projectDirectory, from);
+        String destination = This.Join(This.projectDirectory, to);
         If (Files.Exists(source)) {
             If (to.EndsWith("/") || to.EndsWith("\\")) {
                 destination = This.Join(destination, Files.Name(from));
@@ -1480,7 +1480,7 @@ Public Class ProjectEngine {
             Return This.CopyOne(node, source, destination);
         }
         If (!Directory.Exists(source)) {
-            This.Diagnostics.AddAt("RX202", "Copy source '" + from + "' was not found.", node.Line, node.column, "an existing file or directory", from, "Check the source path relative to the project.");
+            This.diagnostics.AddAt("RX202", "Copy source '" + from + "' was not found.", node.Line, node.column, "an existing file or directory", from, "Check the source path relative to the project.");
             Return False;
         }
         For relative In Directory.Files(source) {
@@ -1491,15 +1491,15 @@ Public Class ProjectEngine {
 
     Private Function CopyOne(ProjectNode node, String source, String destination) -> Bool {
         If (This.SameOutputPath(source, destination)) {
-            This.Diagnostics.AddAt("RX202", "Copy source and destination are the same file.", node.Line, node.column, "different source and destination paths", destination, "Choose a destination separate from the source.");
+            This.diagnostics.AddAt("RX202", "Copy source and destination are the same file.", node.Line, node.column, "different source and destination paths", destination, "Choose a destination separate from the source.");
             Return False;
         }
-        If (This.DryRun) {
+        If (This.dryRun) {
             Print("Copy " + source + " -> " + destination);
             Return True;
         }
         If (!Files.Copy(source, destination)) {
-            This.Diagnostics.AddAt("RX202", "Could not copy '" + source + "' to '" + destination + "'.", node.Line, node.column, "a readable source and writable destination", destination, "Check the paths and file permissions.");
+            This.diagnostics.AddAt("RX202", "Could not copy '" + source + "' to '" + destination + "'.", node.Line, node.column, "a readable source and writable destination", destination, "Check the paths and file permissions.");
             Return False;
         }
         Return True;
@@ -1508,12 +1508,12 @@ Public Class ProjectEngine {
     Private Function ExecutableOutput(ProjectNode project, ProjectNode output, String name) -> String {
         String requested = This.Property(output, "Output");
         If (requested == "") {
-            Return This.EnsureWindowsExtension(This.Join(This.OutputDirectory(project), This.Target + "/" + name), This.Target);
+            Return This.EnsureWindowsExtension(This.Join(This.OutputDirectory(project), This.target + "/" + name), This.target);
         }
         If (requested.EndsWith("/") || requested.EndsWith("\\")) {
-            Return This.EnsureWindowsExtension(This.Join(This.ProjectDirectory, requested + name), This.Target);
+            Return This.EnsureWindowsExtension(This.Join(This.projectDirectory, requested + name), This.target);
         }
-        Return This.TargetOutput(This.Join(This.ProjectDirectory, requested), This.Target);
+        Return This.TargetOutput(This.Join(This.projectDirectory, requested), This.target);
     }
 
     Private Function EnsureWindowsExtension(String path, String target) -> String {
@@ -1577,7 +1577,7 @@ Public Class ProjectEngine {
                 If (!This.ConditionEnabled(group)) { Continue; }
                 String role = This.Property(group, "Type");
                 If (role != "Test" && role != "" && role != "Executable" && role != "Library" && role != "Module" && role != "Generated") {
-                    This.Diagnostics.AddAt("RX203", "File group role '" + role + "' is not implemented.", group.Line, group.column, "Test, Executable, Library, Module, or Generated", role, "Change the group Type to a supported role.");
+                    This.diagnostics.AddAt("RX203", "File group role '" + role + "' is not implemented.", group.Line, group.column, "Test, Executable, Library, Module, or Generated", role, "Change the group Type to a supported role.");
                 } Else If (role != "Test") {
                     For child In group.children {
                         If (child.Name == "Include") { included.Add(child.Text); }
@@ -1599,8 +1599,8 @@ Public Class ProjectEngine {
                 If (This.Property(declaration, "Type") == "Test") { testFiles.Add(declaredPath); }
             }
         }
-        If (This.ProjectDirectory == Null || This.ProjectDirectory == "") { Return files; }
-        For relative In Directory.Files(This.ProjectDirectory) {
+        If (This.projectDirectory == Null || This.projectDirectory == "") { Return files; }
+        For relative In Directory.Files(This.projectDirectory) {
             If (!relative.EndsWith(".rx")) { Continue; }
             If (relative.Replace("\\", "/").ToLower().StartsWith("packages/")) { Continue; }
             If (relative.EndsWith(".test.rx") || relative.EndsWith(".tests.rx")) { Continue; }
@@ -1616,14 +1616,14 @@ Public Class ProjectEngine {
             String role = This.Property(declaration, "Type");
             If (role == "Test") { Continue; }
             If (role != "" && role != "Executable" && role != "Library" && role != "Module" && role != "Generated") {
-                This.Diagnostics.AddAt("RX203", "File role '" + role + "' is not implemented for '" + declaration.Name + "'.", declaration.Line, declaration.column, "Test, Executable, Library, Module, or Generated", role, "Change the file Type to a supported role.");
+                This.diagnostics.AddAt("RX203", "File role '" + role + "' is not implemented for '" + declaration.Name + "'.", declaration.Line, declaration.column, "Test, Executable, Library, Module, or Generated", role, "Change the file Type to a supported role.");
                 Continue;
             }
             String relative = declaration.Name.Replace("\\", "/");
             If (!relative.EndsWith(".rx") || This.MatchesAny(relative, excluded)) { Continue; }
             If (This.ContainsString(files, relative)) { Continue; }
-            If (!Files.Exists(This.Join(This.ProjectDirectory, relative))) {
-                This.Diagnostics.AddAt("RX203", "Declared source file '" + relative + "' was not found.", declaration.Line, declaration.column, "an existing .rx file", relative, "Check the path relative to the project.");
+            If (!Files.Exists(This.Join(This.projectDirectory, relative))) {
+                This.diagnostics.AddAt("RX203", "Declared source file '" + relative + "' was not found.", declaration.Line, declaration.column, "an existing .rx file", relative, "Check the path relative to the project.");
                 Continue;
             }
             files.Add(relative);
@@ -1633,8 +1633,8 @@ Public Class ProjectEngine {
             If ((declaration.Kind != "Executable" && declaration.Kind != "Library") || !This.ConditionEnabled(declaration)) { Continue; }
             String relative = This.Property(declaration, "Entry");
             If (relative == "" || This.ContainsString(files, relative)) { Continue; }
-            If (!Files.Exists(This.Join(This.ProjectDirectory, relative))) {
-                This.Diagnostics.AddAt("RX203", declaration.Kind + " entry '" + relative + "' was not found.", declaration.Line, declaration.column, "an existing .rx file", relative, "Check the output entry path relative to the project.");
+            If (!Files.Exists(This.Join(This.projectDirectory, relative))) {
+                This.diagnostics.AddAt("RX203", declaration.Kind + " entry '" + relative + "' was not found.", declaration.Line, declaration.column, "an existing .rx file", relative, "Check the output entry path relative to the project.");
                 Continue;
             }
             files.Add(relative);
@@ -1739,7 +1739,7 @@ Public Class ProjectEngine {
         index = 0;
         While (index < files.Count()) {
             String relative = files[index];
-            String full = This.Join(This.ProjectDirectory, relative);
+            String full = This.Join(This.projectDirectory, relative);
             If (Files.ReadText(full).Contains("Function Main")) { Return relative; }
             index = index + 1;
         }
@@ -1753,7 +1753,7 @@ Public Class ProjectEngine {
         String directory = This.Property(directories, "Output");
         If (directory == "") { directory = This.Property(output, "Directory"); }
         If (directory == "") { directory = "build"; }
-        Return This.Join(This.ProjectDirectory, directory);
+        Return This.Join(This.projectDirectory, directory);
     }
 
     Private Function OutputName(ProjectNode project) -> String {
@@ -1772,13 +1772,13 @@ Public Class ProjectEngine {
     Private Function CleanOutputs(ProjectNode project) -> Bool {
         String directory = This.OutputDirectory(project);
         String temp = This.IntermediateDirectory(project);
-        If (This.DryRun) {
+        If (This.dryRun) {
             Print("Delete " + temp);
             Print("Delete generated programs in " + directory);
         } Else {
             Directory.Delete(temp);
         }
-        If (!This.DryRun && Directory.Exists(directory)) {
+        If (!This.dryRun && Directory.Exists(directory)) {
             For relative In Directory.Files(directory) {
                 If (relative.EndsWith(".app") || relative.EndsWith(".bin") || relative.EndsWith(".exe")) {
                     Files.Delete(directory + "/" + relative);
@@ -1797,7 +1797,7 @@ Public Class ProjectEngine {
                     If (name == "") { name = This.OutputName(project); }
                     destination = This.ExecutableOutput(project, output, name);
                 } Else If (output.Kind == "Library") {
-                    destination = This.LibraryOutputPath(This.LibraryPackageName(This.Property(output, "Entry")), This.Target);
+                    destination = This.LibraryOutputPath(This.LibraryPackageName(This.Property(output, "Entry")), This.target);
                 } Else {
                     Continue;
                 }
@@ -1805,19 +1805,19 @@ Public Class ProjectEngine {
             }
         }
         If (project.Name != "" && !hasExecutable && This.IsApplication(project)) {
-            String selected = This.Target;
-            This.Target = "WindowsX64";
-            If (!This.DeleteGeneratedOutput(This.ExecutableOutput(project, ProjectNode(), This.OutputName(project)))) { This.Target = selected; Return False; }
-            This.Target = "LinuxX64";
-            If (!This.DeleteGeneratedOutput(This.ExecutableOutput(project, ProjectNode(), This.OutputName(project)))) { This.Target = selected; Return False; }
-            This.Target = selected;
+            String selected = This.target;
+            This.target = "WindowsX64";
+            If (!This.DeleteGeneratedOutput(This.ExecutableOutput(project, ProjectNode(), This.OutputName(project)))) { This.target = selected; Return False; }
+            This.target = "LinuxX64";
+            If (!This.DeleteGeneratedOutput(This.ExecutableOutput(project, ProjectNode(), This.OutputName(project)))) { This.target = selected; Return False; }
+            This.target = selected;
         }
         Print("{success}Cleaned{/}  {muted}" + directory + "{/}");
         Return True;
     }
 
     Private Function DeleteGeneratedOutput(String path) -> Bool {
-        If (This.DryRun) {
+        If (This.dryRun) {
             Print("Delete " + path);
             Return True;
         }
@@ -1831,7 +1831,7 @@ Public Class ProjectEngine {
         String directory = This.Property(directories, "Intermediate");
         If (directory == "") { directory = This.Property(output, "IntermediateDirectory"); }
         If (directory == "") { directory = "Build/temp"; }
-        Return This.Join(This.ProjectDirectory, directory);
+        Return This.Join(This.projectDirectory, directory);
     }
 
     Private Function FileStem(String relative) -> String {
@@ -1845,19 +1845,19 @@ Public Class ProjectEngine {
     }
 
     Private Function OptimizeFlag() -> String {
-        If (This.Configuration == "Release") { Return "-O3 -flto"; }
-        If (This.Configuration == "Development") { Return "-O2"; }
+        If (This.configuration == "Release") { Return "-O3 -flto"; }
+        If (This.configuration == "Development") { Return "-O2"; }
         Return "-O0";
     }
 
     Private Function DebugFlag() -> String {
-        If (This.Configuration == "Release") { Return ""; }
+        If (This.configuration == "Release") { Return ""; }
         Return "-g";
     }
 
     Private Function DeletePath(String path) -> Bool {
-        String full = This.Join(This.ProjectDirectory, path);
-        If (This.DryRun) {
+        String full = This.Join(This.projectDirectory, path);
+        If (This.dryRun) {
             Print("Delete " + full);
             Return True;
         }
@@ -1870,12 +1870,12 @@ Public Class ProjectEngine {
         String requested = "\n";
         For dependency In dependencies.children {
             If (dependency.Kind != "Package") {
-                This.Diagnostics.AddAt("RX204", "Dependency kind '" + dependency.Kind + "' is not implemented.", dependency.Line, dependency.column, "Package", dependency.Kind, "Declare a Package dependency.");
+                This.diagnostics.AddAt("RX204", "Dependency kind '" + dependency.Kind + "' is not implemented.", dependency.Line, dependency.column, "Package", dependency.Kind, "Declare a Package dependency.");
                 Return False;
             }
             For property In dependency.children {
                 If (property.Name != "Version") {
-                    This.Diagnostics.AddAt("RX204", "Dependency property '" + property.Name + "' is not implemented for package '" + dependency.Name + "'.", property.Line, property.column, "Version", property.Name, "Remove the unsupported property.");
+                    This.diagnostics.AddAt("RX204", "Dependency property '" + property.Name + "' is not implemented for package '" + dependency.Name + "'.", property.Line, property.column, "Version", property.Name, "Remove the unsupported property.");
                     Return False;
                 }
             }
@@ -1883,7 +1883,7 @@ Public Class ProjectEngine {
             String version = This.Property(dependency, "Version");
             If (version == "") { version = "1.0.0"; }
             If (!This.ValidPackageName(name) || !This.ValidPackageVersion(version)) {
-                This.Diagnostics.AddAt("RX204", "Invalid package dependency '" + name + " " + version + "'.", dependency.Line, dependency.column, "a safe package name and version", name + " " + version, "Use a dotted package name and a path-safe version.");
+                This.diagnostics.AddAt("RX204", "Invalid package dependency '" + name + " " + version + "'.", dependency.Line, dependency.column, "a safe package name and version", name + " " + version, "Use a dotted package name and a path-safe version.");
                 Return False;
             }
             String marker = "\n" + name + "|";
@@ -1893,7 +1893,7 @@ Public Class ProjectEngine {
                 Int versionEnd = requested.IndexOf("\n", versionStart);
                 String previousVersion = requested.Substring(versionStart, versionEnd - versionStart);
                 If (previousVersion != version) {
-                    This.Diagnostics.AddAt("RX204", "Conflicting versions of package '" + name + "' are requested.", dependency.Line, dependency.column, "one version per package", version, "Use the same version for each declaration.");
+                    This.diagnostics.AddAt("RX204", "Conflicting versions of package '" + name + "' are requested.", dependency.Line, dependency.column, "one version per package", version, "Use the same version for each declaration.");
                     Return False;
                 }
             } Else {
@@ -1920,7 +1920,7 @@ Public Class ProjectEngine {
             If (Files.Exists(installedSource) && Files.Exists(installedManifest)) {
                 String manifest = Files.ReadText(installedManifest);
                 If (This.ManifestValue(manifest, "Name") != name || This.ManifestValue(manifest, "Version") != version) {
-                    This.Diagnostics.AddAt("RX204", "Installed package manifest does not match '" + name + " " + version + "'.", dependency.Line, dependency.column, name + " " + version, This.ManifestValue(manifest, "Name") + " " + This.ManifestValue(manifest, "Version"), "Repair or reinstall the local package.");
+                    This.diagnostics.AddAt("RX204", "Installed package manifest does not match '" + name + " " + version + "'.", dependency.Line, dependency.column, name + " " + version, This.ManifestValue(manifest, "Name") + " " + This.ManifestValue(manifest, "Version"), "Repair or reinstall the local package.");
                     Return False;
                 }
                 source = installedSource;
@@ -1928,7 +1928,7 @@ Public Class ProjectEngine {
             } Else {
                 source = This.LocalPackageSourcePath(name);
                 If (source == "") {
-                    This.Diagnostics.AddAt("RX204", "Package '" + name + " " + version + "' is not installed and no local source is available. Registry restore is not configured.", dependency.Line, dependency.column, "an installed or local source package", name + " " + version, "Add the package source locally or install it before restoring.");
+                    This.diagnostics.AddAt("RX204", "Package '" + name + " " + version + "' is not installed and no local source is available. Registry restore is not configured.", dependency.Line, dependency.column, "an installed or local source package", name + " " + version, "Add the package source locally or install it before restoring.");
                     Return False;
                 }
                 String sourceManifestPath = This.ParentDirectory(source) + "/package.rxm";
@@ -1937,14 +1937,14 @@ Public Class ProjectEngine {
                     String sourceManifest = Files.ReadText(sourceManifestPath);
                     String sourceName = This.ManifestValue(sourceManifest, "Name");
                     If (sourceName != "" && sourceName != name) {
-                        This.Diagnostics.AddAt("RX204", "Local package manifest names '" + sourceName + "', not '" + name + "'.", dependency.Line, dependency.column, name, sourceName, "Correct the local package manifest.");
+                        This.diagnostics.AddAt("RX204", "Local package manifest names '" + sourceName + "', not '" + name + "'.", dependency.Line, dependency.column, name, sourceName, "Correct the local package manifest.");
                         Return False;
                     }
                     sourceVersion = This.ManifestValue(sourceManifest, "Version");
                     If (sourceVersion == "") { sourceVersion = "1.0.0"; }
                 }
                 If (sourceVersion != version) {
-                    This.Diagnostics.AddAt("RX204", "Local package '" + name + "' has version '" + sourceVersion + "', not requested version '" + version + "'.", dependency.Line, dependency.column, version, sourceVersion, "Use the available version or update the local package.");
+                    This.diagnostics.AddAt("RX204", "Local package '" + name + "' has version '" + sourceVersion + "', not requested version '" + version + "'.", dependency.Line, dependency.column, version, sourceVersion, "Use the available version or update the local package.");
                     Return False;
                 }
             }
@@ -1960,13 +1960,13 @@ Public Class ProjectEngine {
             For transitiveName In This.PackageImports(Files.ReadText(source)) {
                 If (This.ContainsString(packageNames, transitiveName)) { Continue; }
                 If (!This.ValidPackageName(transitiveName)) {
-                    This.Diagnostics.AddAt("RX204", "Package '" + packageNames[dependencyIndex] + "' imports invalid package name '" + transitiveName + "'.", project.Line, project.column, "a valid package identifier", transitiveName, "Correct the Import declaration in the package source.");
+                    This.diagnostics.AddAt("RX204", "Package '" + packageNames[dependencyIndex] + "' imports invalid package name '" + transitiveName + "'.", project.Line, project.column, "a valid package identifier", transitiveName, "Correct the Import declaration in the package source.");
                     Return False;
                 }
                 String transitiveSource = This.LocalPackageSourcePath(transitiveName);
                 If (transitiveSource == "") { transitiveSource = This.ImportedPackagePath(transitiveName); }
                 If (transitiveSource == "") {
-                    This.Diagnostics.AddAt("RX204", "Package '" + packageNames[dependencyIndex] + "' imports unavailable package '" + transitiveName + "'.", project.Line, project.column, "an available local package source", transitiveName, "Add the package source locally or install it before restoring.");
+                    This.diagnostics.AddAt("RX204", "Package '" + packageNames[dependencyIndex] + "' imports unavailable package '" + transitiveName + "'.", project.Line, project.column, "an available local package source", transitiveName, "Add the package source locally or install it before restoring.");
                     Return False;
                 }
                 String manifestPath = This.ParentDirectory(transitiveSource) + "/package.rxm";
@@ -1975,14 +1975,14 @@ Public Class ProjectEngine {
                     String manifest = Files.ReadText(manifestPath);
                     String manifestName = This.ManifestValue(manifest, "Name");
                     If (manifestName != "" && manifestName != transitiveName) {
-                        This.Diagnostics.AddAt("RX204", "Package manifest names '" + manifestName + "', not imported package '" + transitiveName + "'.", project.Line, project.column, transitiveName, manifestName, "Correct the package manifest name.");
+                        This.diagnostics.AddAt("RX204", "Package manifest names '" + manifestName + "', not imported package '" + transitiveName + "'.", project.Line, project.column, transitiveName, manifestName, "Correct the package manifest name.");
                         Return False;
                     }
                     transitiveVersion = This.ManifestValue(manifest, "Version");
                     If (transitiveVersion == "") { transitiveVersion = "1.0.0"; }
                 }
                 If (!This.ValidPackageVersion(transitiveVersion)) {
-                    This.Diagnostics.AddAt("RX204", "Package '" + transitiveName + "' has an invalid version '" + transitiveVersion + "'.", project.Line, project.column, "a numeric package version", transitiveVersion, "Correct the package manifest version.");
+                    This.diagnostics.AddAt("RX204", "Package '" + transitiveName + "' has an invalid version '" + transitiveVersion + "'.", project.Line, project.column, "a numeric package version", transitiveVersion, "Correct the package manifest version.");
                     Return False;
                 }
                 packageNames.Add(transitiveName);
@@ -1994,17 +1994,17 @@ Public Class ProjectEngine {
             dependencyIndex = dependencyIndex + 1;
         }
         If (packageNames.Count() == 0) {
-            This.RestoreComplete = True;
+            This.restoreComplete = True;
             Return True;
         }
-        String lockPath = This.Join(This.ProjectDirectory, "Robix.lock");
-        If (This.Locked) {
+        String lockPath = This.Join(This.projectDirectory, "Robix.lock");
+        If (This.locked) {
             String actualLock = "missing";
             If (Files.Exists(lockPath)) { actualLock = Files.ReadText(lockPath); }
             If (actualLock != lockText) {
                 String actual = "out of date";
                 If (actualLock == "missing") { actual = "missing"; }
-                This.Diagnostics.AddAt("RX204", "Robix.lock does not match the project's resolved package dependency graph.", project.Line, project.column, "a current package-graph lockfile", actual, "Run Robix Restore without --Locked to resolve and update the lockfile.");
+                This.diagnostics.AddAt("RX204", "Robix.lock does not match the project's resolved package dependency graph.", project.Line, project.column, "a current package-graph lockfile", actual, "Run Robix Restore without --Locked to resolve and update the lockfile.");
                 Return False;
             }
         }
@@ -2015,7 +2015,7 @@ Public Class ProjectEngine {
             String source = packageSources[index];
             If (packageInstalled[index]) {
                 Print("{info}Using package{/}  {bold}" + name + " " + version + "{/}");
-            } Else If (This.DryRun) {
+            } Else If (This.dryRun) {
                 Print("Restore local package " + name + " " + version + " from " + source);
             } Else {
                 String leaf = This.PackageLeaf(name);
@@ -2035,8 +2035,8 @@ Public Class ProjectEngine {
             }
             index = index + 1;
         }
-        If (!This.DryRun && !This.Locked) { Files.WriteText(lockPath, lockText); }
-        This.RestoreComplete = True;
+        If (!This.dryRun && !This.locked) { Files.WriteText(lockPath, lockText); }
+        This.restoreComplete = True;
         Return True;
     }
 
@@ -2095,7 +2095,7 @@ Public Class ProjectEngine {
         If (Files.Exists(builtin)) { Return builtin; }
         String flat = "Packages/Builtin/" + name + "/" + name + ".rx";
         If (Files.Exists(flat)) { Return flat; }
-        Return This.ConfiguredPackageSourcePath(This.PackageSourcePaths, name);
+        Return This.ConfiguredPackageSourcePath(This.packageSourcePaths, name);
     }
 
     Private Function ConfiguredPackageSourcePath(List<String> sourceRoots, String name) -> String {
@@ -2180,7 +2180,7 @@ Public Class ProjectEngine {
         If (Files.Exists(builtin)) { Return builtin; }
         String flat = "Packages/Builtin/" + packageName + "/" + packageName + ".rx";
         If (Files.Exists(flat)) { Return flat; }
-        String configured = This.ConfiguredPackageSourcePath(This.PackageSourcePaths, packageName);
+        String configured = This.ConfiguredPackageSourcePath(This.packageSourcePaths, packageName);
         If (configured != "") { Return configured; }
         String installed = "Packages/Installed/" + packageName;
         If (Directory.Exists(installed)) {
@@ -2195,16 +2195,16 @@ Public Class ProjectEngine {
 
     Private Function RunCompanionTests(ProjectNode project) -> Bool {
         Var files = List<String>();
-        If (This.TestFile != "") {
-            files.Add(This.TestFile);
+        If (This.testFile != "") {
+            files.Add(This.testFile);
         } Else {
             For relative In This.SourceFiles(project) {
                 If (relative.EndsWith(".test.rx")) { Continue; }
-                If (This.Filter != "" && !relative.Contains(This.Filter)) { Continue; }
+                If (This.filter != "" && !relative.Contains(This.filter)) { Continue; }
                 files.Add(relative);
             }
         }
-        If (This.Parallel && files.Count() > 1) {
+        If (This.parallel && files.Count() > 1) {
             String script = "";
             For relative In files {
                 script = script + "Test --File " + relative + "\n";
@@ -2218,20 +2218,20 @@ Public Class ProjectEngine {
         Int failed = 0;
         Int matched = 0;
         String previousReport = "";
-        If (This.FailedOnly && Files.Exists("Build/Cache/TestReport.txt")) { previousReport = Files.ReadText("Build/Cache/TestReport.txt"); }
+        If (This.failedOnly && Files.Exists("Build/Cache/TestReport.txt")) { previousReport = Files.ReadText("Build/Cache/TestReport.txt"); }
         String report = "";
         For relative In files {
-            If (This.FailedOnly && previousReport != "" && !previousReport.Contains("Failed " + relative) && !previousReport.Contains("FAIL " + relative)) { Continue; }
+            If (This.failedOnly && previousReport != "" && !previousReport.Contains("Failed " + relative) && !previousReport.Contains("FAIL " + relative)) { Continue; }
             String full = relative;
             If (!Files.Exists(full)) {
-                full = This.Join(This.ProjectDirectory, relative);
+                full = This.Join(This.projectDirectory, relative);
             }
             If (!Files.Exists(full)) {
                 This.ShowFile(False, relative);
                 report = report + This.ResultMark(False) + relative + "\n";
-                This.Diagnostics.AddAt("RX205", relative + " was not found.", 1, 1, "an existing test source", relative, "Check the test path and project directory.");
+                This.diagnostics.AddAt("RX205", relative + " was not found.", 1, 1, "an existing test source", relative, "Check the test path and project directory.");
                 failed = failed + 1;
-                If (This.StopOnFailure) { Break; }
+                If (This.stopOnFailure) { Break; }
                 Continue;
             }
             String source = Files.ReadText(full);
@@ -2240,9 +2240,9 @@ Public Class ProjectEngine {
                 String companionPath = full.Substring(0, full.Length() - 3) + ".test.rx";
                 If (Files.Exists(companionPath)) { companion = Files.ReadText(companionPath); }
             }
-            String key = source + "\n" + companion + "\n" + ImportBundle(source) + "\n" + This.sourceText + "\n0.0.48\n" + This.Configuration + "\n" + This.Filter + "\n" + This.TestTarget;
+            String key = source + "\n" + companion + "\n" + ImportBundle(source) + "\n" + This.sourceText + "\n0.0.48\n" + This.configuration + "\n" + This.filter + "\n" + This.testTarget;
             String hash = This.Fingerprint(key);
-            If (!This.NoCache && This.Cached(relative) == hash && hash != "") {
+            If (!This.noCache && This.Cached(relative) == hash && hash != "") {
                 Print("{muted}Skipped{/}  {text}no relevant changes{/}");
                 This.ShowFile(True, relative);
                 report = report + This.ResultMark(True) + relative + "\n";
@@ -2267,13 +2267,13 @@ Public Class ProjectEngine {
                 This.ShowFile(False, relative);
                 report = report + This.ResultMark(False) + relative + "\n";
                 failed = failed + 1;
-                If (This.StopOnFailure) { Break; }
+                If (This.stopOnFailure) { Break; }
                 Continue;
             }
             String scope = This.CompanionScope(result.Module);
-            Bool reportMissing = This.TestFile != "" || This.TestTarget == "";
+            Bool reportMissing = This.testFile != "" || This.testTarget == "";
             Interpreter tests = Interpreter();
-            List<String> errors = tests.RunScopedTests(full, result.Module, scope, This.TestTarget, reportMissing);
+            List<String> errors = tests.RunScopedTests(full, result.Module, scope, This.testTarget, reportMissing);
             Int ran = tests.MatchedTests();
             matched = matched + ran;
             For line In errors { Print(PaintLine(line)); }
@@ -2289,32 +2289,32 @@ Public Class ProjectEngine {
                 snapName = snapName.Substring(0, slash) + "_" + snapName.Substring(slash + 1);
             }
             String snapPath = "Build/Cache/Snapshots/" + snapName + ".txt";
-            If (This.UpdateSnapshots) {
+            If (This.updateSnapshots) {
                 Directory.Create("Build/Cache/Snapshots");
                 Files.WriteText(snapPath, shown);
             } Else If (Files.Exists(snapPath) && Files.ReadText(snapPath) != shown) {
                 Print("{warning}Snapshot Differs{/}  " + snapPath);
-                This.Diagnostics.AddAt("RX205", "The output snapshot differs. Run Robix Test --UpdateSnapshots to accept it.", 1, 1, "the current snapshot", "changed output", "Review the snapshot and update it only if the change is expected.");
+                This.diagnostics.AddAt("RX205", "The output snapshot differs. Run Robix Test --UpdateSnapshots to accept it.", 1, 1, "the current snapshot", "changed output", "Review the snapshot and update it only if the change is expected.");
                 errors.Add("snapshot");
             }
             If (errors.Count() > 0) {
                 This.ShowFile(False, relative);
                 report = report + This.ResultMark(False) + relative + "\n";
                 failed = failed + 1;
-                If (This.StopOnFailure) { Break; }
-            } Else If (This.TestTarget == "" || ran > 0) {
-                If (!This.NoCache) { This.Remember(relative, hash); }
+                If (This.stopOnFailure) { Break; }
+            } Else If (This.testTarget == "" || ran > 0) {
+                If (!This.noCache) { This.Remember(relative, hash); }
                 This.ShowFile(True, relative);
                 report = report + This.ResultMark(True) + relative + "\n";
                 passed = passed + 1;
             }
         }
-        If (This.TestTarget != "" && matched == 0) {
-            This.Diagnostics.AddAt("RX205", "No test matched '" + This.TestTarget + "'.", 1, 1, "a declared test name", This.TestTarget, "Check the test target or remove the filter.");
+        If (This.testTarget != "" && matched == 0) {
+            This.diagnostics.AddAt("RX205", "No test matched '" + This.testTarget + "'.", 1, 1, "a declared test name", This.testTarget, "Check the test target or remove the filter.");
             failed = failed + 1;
         }
         Print("{success}Passed{/} {accent}" + passed.ToString() + "{/}  {error}Failed{/} {accent}" + failed.ToString() + "{/}");
-        If (This.WriteReport) {
+        If (This.writeReport) {
             Directory.Create("Build");
             Directory.Create("Build/Cache");
             Files.WriteText("Build/Cache/TestReport.txt", report);
@@ -2356,10 +2356,10 @@ Public Class ProjectEngine {
     }
 
     Private Function CompanionScope(AstNode module) -> String {
-        If (This.TestScope != "") { Return This.TestScope; }
-        If (This.TestTarget == "") { Return "file"; }
+        If (This.testScope != "") { Return This.testScope; }
+        If (This.testTarget == "") { Return "file"; }
         Interpreter interpreter = Interpreter();
-        Return interpreter.TargetKind(module, This.TestTarget);
+        Return interpreter.TargetKind(module, This.testTarget);
     }
 
     Private Function RunDiscoveredTests(ProjectNode project) -> Bool {
@@ -2386,55 +2386,55 @@ Public Class ProjectEngine {
                 }
             }
             If (child.Name != "Include" && child.Name != "Exclude" && child.Name != "RunAfterBuild") {
-                This.Diagnostics.AddAt("RX205", "Tests property '" + child.Name + "' is not implemented.", child.Line, child.column, "Include, Exclude, or RunAfterBuild", child.Name, "Remove the unsupported test property.");
+                This.diagnostics.AddAt("RX205", "Tests property '" + child.Name + "' is not implemented.", child.Line, child.column, "Include, Exclude, or RunAfterBuild", child.Name, "Remove the unsupported test property.");
                 Return False;
             }
         }
         If (included.Count() == 0) { included.Add("Tests/**/*.test.rx"); }
         List<String> sources = This.SourceFiles(project);
-        If (This.Diagnostics.Count() > 0) { Return False; }
+        If (This.diagnostics.Count() > 0) { Return False; }
         Int passed = 0;
         Int failed = 0;
-        For testFile In Directory.Files(This.ProjectDirectory) {
+        For testFile In Directory.Files(This.projectDirectory) {
             If (!This.MatchesAny(testFile, included) || This.MatchesAny(testFile, excluded)) { Continue; }
             If (!testFile.EndsWith(".test.rx") && !testFile.EndsWith(".tests.rx")) {
-                This.Diagnostics.AddAt("RX205", "Test file '" + testFile + "' must end in .test.rx or .tests.rx.", 1, 1, ".test.rx or .tests.rx", testFile, "Rename the test file to use a supported suffix.");
+                This.diagnostics.AddAt("RX205", "Test file '" + testFile + "' must end in .test.rx or .tests.rx.", 1, 1, ".test.rx or .tests.rx", testFile, "Rename the test file to use a supported suffix.");
                 failed = failed + 1;
                 Continue;
             }
-            If (This.Filter != "" && !testFile.Contains(This.Filter)) { Continue; }
+            If (This.filter != "" && !testFile.Contains(This.filter)) { Continue; }
             String sourceFile = This.MatchTestSource(sources, testFile);
             If (sourceFile == "") {
-                This.Diagnostics.AddAt("RX205", "No unique production source matches test file '" + testFile + "'.", 1, 1, "one matching production source", testFile, "Add a matching source or rename the test to remove ambiguity.");
+                This.diagnostics.AddAt("RX205", "No unique production source matches test file '" + testFile + "'.", 1, 1, "one matching production source", testFile, "Add a matching source or rename the test to remove ambiguity.");
                 failed = failed + 1;
                 Continue;
             }
-            String sourcePath = This.Join(This.ProjectDirectory, sourceFile);
-            String fullTestPath = This.Join(This.ProjectDirectory, testFile);
+            String sourcePath = This.Join(This.projectDirectory, sourceFile);
+            String fullTestPath = This.Join(This.projectDirectory, testFile);
             SyntaxCompiler compiler = SyntaxCompiler();
             CompileResult result = compiler.CompileSource(Files.ReadText(sourcePath), sourcePath, False);
             If (!result.Succeeded) {
                 For line In compiler.DiagnosticsOf(result) { Print(PaintLine(line)); }
-                This.Diagnostics.AddAt("RX205", sourceFile + " failed while preparing tests.", 1, 1, "a valid production module", sourceFile, "Resolve the compiler diagnostics above.");
+                This.diagnostics.AddAt("RX205", sourceFile + " failed while preparing tests.", 1, 1, "a valid production module", sourceFile, "Resolve the compiler diagnostics above.");
                 failed = failed + 1;
-                If (This.StopOnFailure) { Break; }
+                If (This.stopOnFailure) { Break; }
                 Continue;
             }
             Interpreter interpreter = Interpreter();
             String scope = This.CompanionScope(result.Module);
-            List<String> errors = interpreter.RunTestFile(fullTestPath, result.Module, scope, This.TestTarget);
+            List<String> errors = interpreter.RunTestFile(fullTestPath, result.Module, scope, This.testTarget);
             For line In errors { Print(PaintLine(line)); }
             For line In interpreter.Lines() { Print(PaintLine(line)); }
-            If (errors.Count() > 0 || (This.TestTarget != "" && interpreter.MatchedTests() == 0)) {
-                This.Diagnostics.AddAt("RX205", testFile + " failed.", 1, 1, "passing standalone tests", testFile, "Resolve the test diagnostics above.");
+            If (errors.Count() > 0 || (This.testTarget != "" && interpreter.MatchedTests() == 0)) {
+                This.diagnostics.AddAt("RX205", testFile + " failed.", 1, 1, "passing standalone tests", testFile, "Resolve the test diagnostics above.");
                 failed = failed + 1;
-                If (This.StopOnFailure) { Break; }
+                If (This.stopOnFailure) { Break; }
             } Else {
                 passed = passed + 1;
             }
         }
         If (passed + failed == 0) {
-            This.Diagnostics.AddAt("RX205", "No test files matched the Tests include patterns.", 1, 1, "at least one standalone test file", "none", "Check Tests.Include, Tests.Exclude, and --Filter.");
+            This.diagnostics.AddAt("RX205", "No test files matched the Tests include patterns.", 1, 1, "at least one standalone test file", "none", "Check Tests.Include, Tests.Exclude, and --Filter.");
             Return False;
         }
         Print("{success}Passed{/} {accent}" + passed.ToString() + "{/}  {error}Failed{/} {accent}" + failed.ToString() + "{/}");
@@ -2466,13 +2466,13 @@ Public Class ProjectEngine {
     }
 
     Private Function RunTests(ProjectNode project, String pattern) -> Bool {
-        If (This.ProjectDirectory == Null || This.ProjectDirectory == "") { Return True; }
+        If (This.projectDirectory == Null || This.projectDirectory == "") { Return True; }
         Int passed = 0;
         Int failed = 0;
-        For relative In Directory.Files(This.ProjectDirectory) {
+        For relative In Directory.Files(This.projectDirectory) {
             If (!relative.EndsWith(".rx")) { Continue; }
             If (!This.MatchPattern(relative, pattern)) { Continue; }
-            If (This.Filter != "" && !relative.Contains(This.Filter)) { Continue; }
+            If (This.filter != "" && !relative.Contains(This.filter)) { Continue; }
             If (This.CheckTest(relative)) {
                 passed = passed + 1;
             } Else {
@@ -2484,7 +2484,7 @@ Public Class ProjectEngine {
     }
 
     Private Function CheckTest(String relative) -> Bool {
-        String full = This.Join(This.ProjectDirectory, relative);
+        String full = This.Join(This.projectDirectory, relative);
         String source = Files.ReadText(full);
         SyntaxCompiler compiler = SyntaxCompiler();
         CompileResult result = compiler.CompileSource(source, relative, True);
@@ -2540,10 +2540,10 @@ Public Class ProjectEngine {
         Var files = This.SourceFiles(project);
         String entry = This.EntryFile(project, files);
         If (entry == "") {
-            This.Diagnostics.AddAt("RX203", "The project has no entry file.", project.Line, project.column, "an executable entry file", "missing", "Set Source.Entry or declare an Outputs.Executable entry.");
+            This.diagnostics.AddAt("RX203", "The project has no entry file.", project.Line, project.column, "an executable entry file", "missing", "Set Source.Entry or declare an Outputs.Executable entry.");
             Return False;
         }
-        String source = Files.ReadText(This.Join(This.ProjectDirectory, entry));
+        String source = Files.ReadText(This.Join(This.projectDirectory, entry));
         SyntaxCompiler compiler = SyntaxCompiler();
         CompileResult result = compiler.CompileSource(source, entry, False);
         If (result.Errors > 0) {
@@ -2551,7 +2551,7 @@ Public Class ProjectEngine {
             Return False;
         }
         Interpreter interpreter = Interpreter();
-        interpreter.SetConsole(This.ConsoleEnabled, This.ConsolePort);
+        interpreter.SetConsole(This.consoleEnabled, This.consolePort);
         Int exitCode = interpreter.Execute(result.Module, List<String>());
         For line In interpreter.Lines() { Print(line); }
         For line In interpreter.RuntimeErrors() { Print("{error}" + line + "{/}"); }
@@ -2562,7 +2562,7 @@ Public Class ProjectEngine {
         String directory = This.OutputDirectory(project);
         String name = This.OutputName(project);
         String manifest = directory + "/" + name + ".package";
-        String text = "FormatVersion: " + This.OrDefault(This.Property(project, "FormatVersion"), "1.0") + "\nName: " + name + "\nVersion: " + This.OrDefault(This.Property(project, "Version"), "1.0.0") + "\nConfiguration: " + This.Configuration + "\n";
+        String text = "FormatVersion: " + This.OrDefault(This.Property(project, "FormatVersion"), "1.0") + "\nName: " + name + "\nVersion: " + This.OrDefault(This.Property(project, "Version"), "1.0.0") + "\nConfiguration: " + This.configuration + "\n";
         Var fields = List<String>();
         fields.Add("ProductName");
         fields.Add("Description");
@@ -2576,7 +2576,7 @@ Public Class ProjectEngine {
             String value = This.Property(project, field);
             If (value != "") { text = text + field + ": " + value + "\n"; }
         }
-        If (This.DryRun) {
+        If (This.dryRun) {
             Print("Package " + manifest);
             Return True;
         }
@@ -2597,7 +2597,7 @@ Public Class ProjectEngine {
     }
 
     Private Function CachePath() -> String {
-        Return This.Join(This.ProjectDirectory, "Build/Cache/TestsCache.txt");
+        Return This.Join(This.projectDirectory, "Build/Cache/TestsCache.txt");
     }
 
     Private Function Cached(String relative) -> String {
@@ -2707,32 +2707,32 @@ Public Class ProjectEngine {
         If (code == 5) { tone = "error"; name = "Permission Denied"; }
         If (code == 6) { tone = "error"; name = "Resource Unavailable"; }
         If (code > 6 || code < 0) { tone = "error"; name = "Custom"; }
-        Int elapsed = ClockMillis() - This.Started;
+        Int elapsed = ClockMillis() - This.started;
         Print("{muted}--------------------------------{/}");
         Print("{" + tone + "}Exit " + code.ToString() + "{/}  {" + tone + "}" + name + "{/}  " + reason + "  {accent}" + elapsed.ToString() + " ms{/}");
         Return ExecutionResult(code, reason);
     }
 
     Private Function PrintDiagnostics() -> Void {
-        For item In This.Diagnostics.All() {
+        For item In This.diagnostics.All() {
             String prefix = "";
-            If (This.ProjectPath != "") { prefix = "{muted}" + This.ProjectPath + "{/} "; }
+            If (This.projectPath != "") { prefix = "{muted}" + This.projectPath + "{/} "; }
             Print(prefix + PaintLine(FormatDiagnostic(item)));
         }
     }
 
     Private Function ParseFile(String source) -> ProjectNode {
-        This.Diagnostics.Clear();
+        This.diagnostics.Clear();
         This.sourceText = source;
         This.position = 0;
-        This.Line = 1;
-        This.Column = 1;
+        This.line = 1;
+        This.column = 1;
         ProjectNode root = ProjectNode();
         root.Kind = "File";
         This.Skip();
         While (!This.Ended()) {
             If (This.PeekChar() == '}') {
-                This.Diagnostics.AddAt("RX201", "Unexpected closing brace.", This.Line, This.Column, "a project declaration", "}", "Remove the unmatched brace.");
+                This.diagnostics.AddAt("RX201", "Unexpected closing brace.", This.line, This.column, "a project declaration", "}", "Remove the unmatched brace.");
                 This.AdvanceChar();
                 This.Skip();
                 Continue;
@@ -2740,7 +2740,7 @@ Public Class ProjectEngine {
             root.children.Add(This.ParseItem());
             This.Skip();
         }
-        root.Found = This.Diagnostics.Count() == 0;
+        root.Found = This.diagnostics.Count() == 0;
         Return root;
     }
 
@@ -2766,8 +2766,8 @@ Public Class ProjectEngine {
             This.Skip();
         }
         ProjectNode node = ProjectNode();
-        node.Line = This.Line;
-        node.column = This.Column;
+        node.Line = This.line;
+        node.column = This.column;
         If (This.PeekChar() == '"') {
             node.Kind = "Item";
             node.Name = This.ParseString();
@@ -2791,7 +2791,7 @@ Public Class ProjectEngine {
         String name = This.ParseIdentifier();
         If (name == "") {
             String actual = String.From(This.PeekChar());
-            This.Diagnostics.AddAt("RX201", "Expected a project item.", This.Line, This.Column, "a project declaration", actual, "Use a project block, property, task, file, or group declaration.");
+            This.diagnostics.AddAt("RX201", "Expected a project item.", This.line, This.column, "a project declaration", actual, "Use a project block, property, task, file, or group declaration.");
             If (!This.Ended()) { This.AdvanceChar(); }
             node.Kind = "Invalid";
             Return node;
@@ -2855,8 +2855,8 @@ Public Class ProjectEngine {
     }
 
     Private Function ParseIf() -> ProjectNode {
-        Int line = This.Line;
-        Int column = This.Column;
+        Int line = This.line;
+        Int column = This.column;
         This.Consume("If");
         This.Skip();
         ProjectNode node = ProjectNode();
@@ -2870,15 +2870,15 @@ Public Class ProjectEngine {
         node.Text = This.Trim(expression);
         node.Name = "If";
         If (node.Text == "") {
-            This.Diagnostics.AddAt("RX201", "A conditional block requires a condition.", node.Line, node.column, "a condition", "missing", "Add an equality or truth condition after If.");
+            This.diagnostics.AddAt("RX201", "A conditional block requires a condition.", node.Line, node.column, "a condition", "missing", "Add an equality or truth condition after If.");
         }
         node.children = This.ParseBlock();
         Return node;
     }
 
     Private Function ParseFunction() -> ProjectNode {
-        Int line = This.Line;
-        Int column = This.Column;
+        Int line = This.line;
+        Int column = This.column;
         This.Consume("Function");
         This.Skip();
         ProjectNode node = ProjectNode();
@@ -2908,12 +2908,12 @@ Public Class ProjectEngine {
     Private Function ParseBlock() -> List<ProjectNode> {
         Var children = List<ProjectNode>();
         This.Skip();
-        Int line = This.Line;
-        Int column = This.Column;
+        Int line = This.line;
+        Int column = This.column;
         If (This.PeekChar() == '{') {
             This.AdvanceChar();
         } Else {
-            This.Diagnostics.AddAt("RX201", "Expected an opening brace.", This.Line, This.Column, "{", String.From(This.PeekChar()), "Add '{' before the block contents.");
+            This.diagnostics.AddAt("RX201", "Expected an opening brace.", This.line, This.column, "{", String.From(This.PeekChar()), "Add '{' before the block contents.");
             Return children;
         }
         This.Skip();
@@ -2925,7 +2925,7 @@ Public Class ProjectEngine {
         If (This.PeekChar() == '}') {
             This.AdvanceChar();
         } Else {
-            This.Diagnostics.AddAt("RX201", "The block is missing a closing brace.", line, column, "}", "end of file", "Add '}' to close the block.");
+            This.diagnostics.AddAt("RX201", "The block is missing a closing brace.", line, column, "}", "end of file", "Add '}' to close the block.");
         }
         Return children;
     }
@@ -2963,7 +2963,7 @@ Public Class ProjectEngine {
             If (This.PeekChar() == ']') {
                 This.AdvanceChar();
             } Else {
-                This.Diagnostics.AddAt("RX201", "A list is missing its closing bracket.", This.Line, This.Column, "]", "end of file", "Add ']' to close the list.");
+                This.diagnostics.AddAt("RX201", "A list is missing its closing bracket.", This.line, This.column, "]", "end of file", "Add ']' to close the list.");
             }
             Return values;
         }
@@ -2988,8 +2988,8 @@ Public Class ProjectEngine {
     }
 
     Private Function ParseString() -> String {
-        Int line = This.Line;
-        Int column = This.Column;
+        Int line = This.line;
+        Int column = This.column;
         This.AdvanceChar();
         String text = "";
         While (!This.Ended() && This.PeekChar() != '"') {
@@ -3005,7 +3005,7 @@ Public Class ProjectEngine {
         If (This.PeekChar() == '"') {
             This.AdvanceChar();
         } Else {
-            This.Diagnostics.AddAt("RX201", "A string is missing its closing quote.", line, column, "\"", "end of file", "Close the string with a double quote.");
+            This.diagnostics.AddAt("RX201", "A string is missing its closing quote.", line, column, "\"", "end of file", "Close the string with a double quote.");
         }
         Return text;
     }
@@ -3071,8 +3071,8 @@ Public Class ProjectEngine {
                 While (!This.Ended() && This.PeekChar() != '\n') { This.AdvanceChar(); }
                 moving = True;
             } Else If (character == '/' && This.LookChar(1) == '*') {
-                Int commentLine = This.Line;
-                Int commentColumn = This.Column;
+                Int commentLine = This.line;
+                Int commentColumn = This.column;
                 This.AdvanceChar();
                 This.AdvanceChar();
                 While (!This.Ended() && !(This.PeekChar() == '*' && This.LookChar(1) == '/')) { This.AdvanceChar(); }
@@ -3080,7 +3080,7 @@ Public Class ProjectEngine {
                     This.AdvanceChar();
                     This.AdvanceChar();
                 } Else {
-                    This.Diagnostics.AddAt("RX201", "A block comment is missing its closing delimiter.", commentLine, commentColumn, "*/", "end of file", "Close the block comment with */.");
+                    This.diagnostics.AddAt("RX201", "A block comment is missing its closing delimiter.", commentLine, commentColumn, "*/", "end of file", "Close the block comment with */.");
                 }
                 moving = True;
             }
@@ -3112,10 +3112,10 @@ Public Class ProjectEngine {
         If (This.position < This.sourceText.Length()) {
             This.position = This.position + 1;
             If (character == '\n') {
-                This.Line = This.Line + 1;
-                This.Column = 1;
+                This.line = This.line + 1;
+                This.column = 1;
             } Else {
-                This.Column = This.Column + 1;
+                This.column = This.column + 1;
             }
         }
         Return character;
