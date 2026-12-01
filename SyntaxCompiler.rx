@@ -337,6 +337,10 @@ Public Class SyntaxCompiler {
             Parser parser = Parser(lexer.Tokenize(), parsed);
             AstNode unit = parser.Parse();
             If (parsed.ErrorCount() > 0) {
+                Print(path);
+                For item In parsed.All() {
+                    Print(item.Code + " " + item.Line.ToString() + ":" + item.Column.ToString() + " " + item.Message);
+                }
                 diagnostics.TypeError("RX170", "Package '" + packageName + "' has syntax errors.", This.ImportLine(module, packageName), This.ImportColumn(module, packageName), "a valid package", packageName, "Fix the package source.");
                 Continue;
             }

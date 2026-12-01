@@ -141,15 +141,15 @@ Test GetHashCode {
     Output: 177670;
 }
 
-Test Is {
-    Constraint: Is("a") == True;
-    Processing: Is("a");
+Test IsPresent {
+    Constraint: IsPresent("a") == True;
+    Processing: IsPresent("a");
     Output: True;
 }
 
-Test As {
-    Constraint: As("  a  ") == "a";
-    Processing: As("  a  ");
+Test AsText {
+    Constraint: AsText("  a  ") == "a";
+    Processing: AsText("  a  ");
     Output: "a";
 }
 

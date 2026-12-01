@@ -150,7 +150,7 @@ Struct Undefined {
     }
 }
 
-Class Type {
+Class TypeDescriptor {
     Public String Name;
 
     Public Constructor(String name) {
@@ -176,7 +176,7 @@ Class ValueType {
     }
 }
 
-Class Enum {
+Class EnumValue {
     Public String Name;
     Public Int Ordinal;
 
@@ -482,14 +482,14 @@ Explain {
     Return False;
 }
 
-Public Function GetType(Any value) -> Type
+Public Function GetType(Any value) -> TypeDescriptor
 Explain {
     Description: "Return the type descriptor of a value.";
     Input: value = "Any value";
     Processing: "Classify the value text as Empty, Bool, Int, Float, or String.";
     Output: "The type descriptor.";
 } {
-    Return Type(Kind(value.ToString()));
+    Return TypeDescriptor(Kind(value.ToString()));
 }
 
 Public Function ToString(Any value) -> String
@@ -532,7 +532,7 @@ Explain {
     Return value;
 }
 
-Public Function Is<T>(String value) -> Bool
+Public Function IsPresent<T>(String value) -> Bool
 Explain {
     Description: "Report whether a value has a usable representation.";
     Input: value = "Value text";
@@ -542,7 +542,7 @@ Explain {
     Return !IsUndefined(value);
 }
 
-Public Function As<T>(String value) -> String
+Public Function AsText<T>(String value) -> String
 Explain {
     Description: "Return a value when it is present.";
     Input: value = "Value text";
