@@ -535,20 +535,18 @@ Public Class SyntaxCompiler {
     Private Function CollectTypes(String text, String packageName, String catalog) -> String {
         String built = catalog;
         If (packageName == "") { Return built; }
-        Int index = 0;
         Int lineStart = 0;
-        While (index <= text.Length()) {
-            Int atEnd = 0;
-            If (index == text.Length()) { atEnd = 1; }
-            If (atEnd == 1 || text.GetChar(index).ToInt() == 10) {
-                String trimmed = This.TrimLeft(text.Substring(lineStart, index - lineStart));
-                String name = This.TypeNameOn(trimmed);
-                If (name != "" && !built.Contains(";" + name + "|")) {
-                    built = built + name + "|" + packageName + ";";
-                }
-                lineStart = index + 1;
+        While (lineStart <= text.Length()) {
+            Int breakAt = text.IndexOf("\n", lineStart);
+            Int lineEnd = text.Length();
+            If (breakAt >= 0) { lineEnd = breakAt; }
+            String trimmed = This.TrimLeft(text.Substring(lineStart, lineEnd - lineStart));
+            String name = This.TypeNameOn(trimmed);
+            If (name != "" && !built.Contains(";" + name + "|")) {
+                built = built + name + "|" + packageName + ";";
             }
-            index = index + 1;
+            If (breakAt < 0) { Return built; }
+            lineStart = breakAt + 1;
         }
         Return built;
     }

@@ -1062,6 +1062,9 @@ Public Partial Class Parser {
     }
 
     Private Function IsAtEnd() -> Bool {
+        If (This.position < 0 || This.position >= This.tokens.Count()) {
+            Return True;
+        }
         Return This.Peek().Kind == TokenKind.EndOfFile;
     }
 
