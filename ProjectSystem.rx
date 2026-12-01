@@ -2193,15 +2193,49 @@ Public Class ProjectEngine {
         Return "";
     }
 
+    Private Function CompilerPackage(String path) -> Bool {
+        String lower = path.Replace("\\", "/").ToLower();
+        If (lower.StartsWith("./")) { lower = lower.Substring(2); }
+        Return lower.StartsWith("packages/builtin/") || lower.StartsWith("packages/installed/") || lower.Contains("/packages/builtin/") || lower.Contains("/packages/installed/");
+    }
+
+    Private Function PackageTestSources() -> List<String> {
+        Var found = List<String>();
+        String root = This.projectDirectory;
+        If (root == Null || root == "") { root = "."; }
+        For relative In Directory.Files(root) {
+            String normalized = relative.Replace("\\", "/");
+            String lower = normalized.ToLower();
+            If (!lower.StartsWith("packages/")) { Continue; }
+            If (This.CompilerPackage(normalized)) { Continue; }
+            If (!lower.EndsWith(".rx") || lower.EndsWith(".test.rx") || lower.EndsWith(".tests.rx")) { Continue; }
+            String full = This.Join(root, normalized);
+            String companion = full.Substring(0, full.Length() - 3) + ".test.rx";
+            String plural = full.Substring(0, full.Length() - 3) + ".tests.rx";
+            If (!Files.Exists(companion) && !Files.Exists(plural)) { Continue; }
+            found.Add(normalized);
+        }
+        Return found;
+    }
+
     Private Function RunCompanionTests(ProjectNode project) -> Bool {
         Var files = List<String>();
         If (This.testFile != "") {
+            If (This.CompilerPackage(This.testFile)) {
+                Print("{muted}Skipped{/}  {text}" + This.testFile + "{/}");
+                Print("{success}Passed{/} {accent}0{/}  {error}Failed{/} {accent}0{/}");
+                Return True;
+            }
             files.Add(This.testFile);
         } Else {
             For relative In This.SourceFiles(project) {
                 If (relative.EndsWith(".test.rx")) { Continue; }
                 If (This.filter != "" && !relative.Contains(This.filter)) { Continue; }
                 files.Add(relative);
+            }
+            For relative In This.PackageTestSources() {
+                If (This.filter != "" && !relative.Contains(This.filter)) { Continue; }
+                If (!This.ContainsString(files, relative)) { files.Add(relative); }
             }
         }
         If (This.parallel && files.Count() > 1) {

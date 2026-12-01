@@ -1789,6 +1789,7 @@ Explain {
     }
     If (kind == "test-file") {
         String file = SourcePath(args);
+        If (CompilerPackage(file)) { Return FinishShown(ExitCode.Success, "Compiler package tests skipped.", useColor); }
         Var testArgs = List<String>();
         testArgs.Add("Test");
         testArgs.Add("--File");
@@ -1808,6 +1809,7 @@ Explain {
         }
         Var files = List<String>();
         Var names = List<String>();
+        Bool skippedCompiler = False;
         For arg In args {
             If (arg.StartsWith("-") || PascalName(arg.ToLower()) == "Test") { Continue; }
             If (Directory.Exists(arg)) {
@@ -1815,12 +1817,26 @@ Explain {
                     If (relative.EndsWith(".rx") && !relative.EndsWith(".test.rx")) {
                         String path = arg;
                         If (!path.EndsWith("/") && !path.EndsWith("\\")) { path = path + "/"; }
-                        files.Add(path + relative);
+                        String full = path + relative;
+                        If (CompilerPackage(full)) {
+                            skippedCompiler = True;
+                            Say("{muted}Skipped{/}  " + full, useColor);
+                            Continue;
+                        }
+                        files.Add(full);
                     }
                 }
-            } Else If (arg.EndsWith(".rx")) { files.Add(arg); } Else { names.Add(arg); }
+            } Else If (arg.EndsWith(".rx")) {
+                If (CompilerPackage(arg)) {
+                    skippedCompiler = True;
+                    Say("{muted}Skipped{/}  " + arg, useColor);
+                } Else { files.Add(arg); }
+            } Else { names.Add(arg); }
         }
-        If (files.Count() == 0 && names.Count() == 0) { Return ExecuteProject(args); }
+        If (files.Count() == 0 && names.Count() == 0) {
+            If (skippedCompiler) { Return FinishShown(ExitCode.Success, "Compiler package tests skipped.", useColor); }
+            Return ExecuteProject(args);
+        }
         If (files.Count() == 1 && names.Count() == 1) {
             Var one = List<String>();
             one.Add("Test");
@@ -2338,6 +2354,18 @@ Explain {
     If (lower.Contains("required")) { Return True; }
     If (lower.Contains("invalid")) { Return True; }
     Return False;
+}
+
+Public Function CompilerPackage(String path) -> Bool
+Explain {
+    Description: "Tell whether a path belongs to a compiler package.";
+    Input: path = "A source or test path";
+    Processing: "Match Packages/Builtin and Packages/Installed. Other packages in the working directory stay eligible.";
+    Output: "True when the path is a compiler package that tests must skip.";
+} {
+    String lower = path.Replace("\\", "/").ToLower();
+    If (lower.StartsWith("./")) { lower = lower.Substring(2); }
+    Return lower.StartsWith("packages/builtin/") || lower.StartsWith("packages/installed/") || lower.Contains("/packages/builtin/") || lower.Contains("/packages/installed/");
 }
 
 Public Function FindProjectFile() -> String

@@ -1,5 +1,20 @@
 // Tests for Robix.rx.
 
+Test CompilerPackage {
+    Case "builtin compiler package" {
+        Input: path = "./Packages/Builtin/Robix.Core/Core.rx";
+        Output: True;
+    }
+    Case "installed compiler package" {
+        Input: path = "Packages/Installed/Robix.Core/Core.test.rx";
+        Output: True;
+    }
+    Case "package in the working directory" {
+        Input: path = "Packages/Robix.Core/Core.test.rx";
+        Output: False;
+    }
+}
+
 Test FinishRun { Output: True; }
 
 Test Main {
