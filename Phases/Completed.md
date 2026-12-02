@@ -42,3 +42,20 @@
 03.16 Prohibit unnecessarily abbreviated or ambiguous API names.
 03.17 Define exemptions for foreign symbols, assembly instructions and externally controlled names.
 03.18 Establish case-sensitive identifiers and package resolution.
+04.01 Establish .rx as the general-purpose source format.
+04.02 Establish .test.rx as the dedicated test-source convention.
+04.03 Establish .rxp as the unified project and package configuration format.
+04.04 Reserve .rxu for future user-interface development.
+04.05 Reserve .rx3d for future three-dimensional development.
+04.06 Exclude implementation of .rxu and .rx3d from the current roadmap.
+04.07 Prohibit additional proprietary Robix source extensions.
+04.08 Require syntax extensions and compiler extensions to use .rx.
+04.09 Require package manifests and workspace definitions to use .rxp.
+04.10 Prohibit separate dependency configuration files.
+04.11 Prohibit Robix.lock, .rxlock and all separate package lock files.
+04.12 Store requested and resolved dependency information inside .rxp.
+04.13 Store package integrity records and target-specific dependency information inside .rxp.
+04.14 Permit conventional native object, library, executable and assembly formats.
+04.15 Permit generated caches and reports as disposable supporting artifacts.
+04.16 Require generated build artifacts to remain separate from authoritative project configuration.
+05.01 Define the distinction between compiler primitives and public package APIs.

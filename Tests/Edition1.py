@@ -79,6 +79,31 @@ Function Main(): Int32 {
     (packages / "Digits.rx").write_text("Import Digits;")
     run(compiler, src, ir, expected=1, diagnostic="cyclic import")
 
+    src.write_text("""
+Interface Readable { Function Read(): Int32; }
+[Example] Struct Counter: Readable {
+    Var count: Int32;
+    Function Read(): Int32 { Return count; }
+}
+Function Main(): Int32 {
+    Var counter = Counter((6 * 7) + 0);
+    If (True & True) { Return counter.Read(); }
+    Return 0;
+}
+""")
+    run(compiler, src, ir)
+    run("clang", ir, "-o", app)
+    run(app, expected=42)
+    for source, diagnostic in [
+        ("Interface Readable { Function Read(): Int32; } Struct Counter: Readable {}",
+         "does not implement Readable.Read"),
+        ("Function Main(): Int32 { Var While = 0; Return 0; }", "reserved keyword"),
+        ("Function Make<T>(): T { Return 0; }", "requires a borrowed parameter"),
+        ("[Example] Import Bits;", "attribute requires a declaration"),
+    ]:
+        src.write_text(source)
+        run(compiler, src, ir, expected=1, diagnostic=diagnostic)
+
     # Exercise the raw memory boundary from C with storage owned by the caller.
     src.write_text("""
 Function Exchange(p: Ptr, n: Int32): Int32 {

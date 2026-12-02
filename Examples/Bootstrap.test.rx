@@ -1,0 +1,4 @@
+Function Echo(value: Int32): Int32 { Return value; }
+Function Main(): Int32 {
+    Return Echo(0);
+}

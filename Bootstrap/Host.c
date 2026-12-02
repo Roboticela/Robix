@@ -1,3 +1,4 @@
+#include "Kernel.h"
 #include "Naming.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -125,3 +126,11 @@ int32_t rx_Length(void *text) {
     return (int32_t)length;
 }
 _Bool rx_After(void *a, void *b) { return strcmp(a,b) > 0; }
+
+_Bool rx_IsKernelPrimitive(void *name) {
+    return rx_kernel_primitive((const char *)name);
+}
+
+_Bool rx_IsReservedWord(void *name) {
+    return rx_reserved_word((const char *)name);
+}

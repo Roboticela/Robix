@@ -7,7 +7,9 @@ to regenerate all stages from tracked source in Build/Bootstrap. No previous
 Robix executable is needed. Use --build-dir to select another output tree.
     python Bootstrap/Build.py compile input.rx output.exe
 uses the self-hosted frontend. Add --edition1-seed for the broader original
-edition-1 grammar. Run 'verify' for two independent builds and native checks.
+edition-1 grammar. A project or package .rxp can also supply the entry point.
+Run 'check App.rxp --report' to validate a manifest and write Build/Reports,
+or 'test App.rxp' to run its declared .test.rx files. Run 'verify' for two independent builds and native checks.
 
 The ordered source units below define the self-hosting translation unit.
 Its subset is ASCII functions, extern functions, typed parameters, Int32,
@@ -25,6 +27,10 @@ from pathlib import Path
 import shlex
 import subprocess
 import tempfile
+import shutil
+import sys
+
+from Formats import FormatError, entry, load, source_role
 
 ROOT = Path(__file__).resolve().parents[1]
 HERE = ROOT / "Bootstrap"
@@ -115,10 +121,11 @@ def build(directory):
     return manifest
 
 
-def program_ir(source, build_dir, work, seed):
+def program_ir(source, build_dir, work, seed, library=False):
+    source = entry(source)
     if seed:
         ir = work / "module.ll"
-        run([exe(build_dir, "Seed"), source, ir])
+        run([exe(build_dir, "Seed"), *(["--library"] if library else []), source, ir])
         return ir
     return lower(translate(exe(build_dir, "Robixc"), source.read_bytes(), source), work)
 
@@ -134,13 +141,48 @@ def interpret_program(source, build_dir, seed=False):
         return subprocess.run(["lli", "--force-interpreter", executable_ir]).returncode
 
 
-def compile_program(source, output, build_dir, seed=False):
+def compile_program(source, output, build_dir, seed=False, emit="executable"):
+    protected = {".rx", ".rxp", ".rxu", ".rx3d", ".rxlock", ".lock"}
+    formats = {"executable": {"", ".exe", ".out", ".elf"}, "object": {".o", ".obj"},
+               "assembly": {".s", ".asm"}, "static": {".a", ".lib"},
+               "shared": {".dll", ".so", ".dylib"}}
+    if output.suffix.lower() in protected or output.suffix.lower() not in formats[emit]:
+        raise FormatError(f"{output}: invalid destination for {emit} output")
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         work = Path(tmp)
-        ir = program_ir(source, build_dir, work, seed)
-        result = exe(work, "program")
-        native(ir, result, build_dir, work)
+        ir = program_ir(source, build_dir, work, seed, library=emit != "executable")
+        result = work / ("artifact" + output.suffix)
+        if emit == "executable":
+            native(ir, result, build_dir, work)
+        elif emit == "assembly":
+            run(["llc", "-filetype=asm", ir, "-o", result])
+        else:
+            obj = work / "module.o"
+            run([exe(build_dir, "EmitObject"), ir, obj])
+            if emit == "object":
+                shutil.copyfile(obj, result)
+            elif emit == "static":
+                run(["llvm-ar", "rcs", result, obj])
+            else:
+                exports = []
+                if WINDOWS:
+                    defined = subprocess.check_output(["llvm-nm", "--format=posix", "--extern-only",
+                                                       "--defined-only", obj], text=True)
+                    exports = ["-Wl,/export:" + line.split()[0] for line in defined.splitlines()
+                               if len(line.split()) >= 2 and line.split()[1] == "T"]
+                run(["clang", "-shared", obj, build_dir / "Host.o", *LINK, *exports, "-o", result])
         os.replace(result, output)
+
+
+def test_sources(path):
+    if path.suffix != ".rxp":
+        if source_role(path) != "Test":
+            raise FormatError(f"{path}: test requires .test.rx")
+        return [path]
+    config = load(path)
+    if config["Kind"] == "Workspace":
+        return [test for member in config.get("Member", []) for test in test_sources(path.parent / member)]
+    return [path.parent / test for test in config.get("Test", [])]
 
 
 def verify():
@@ -163,6 +205,26 @@ def verify():
             rejected = subprocess.run([exe(first, "Robixc")], input=invalid, capture_output=True)
             if rejected.returncode == 0:
                 raise RuntimeError("accepted invalid seed syntax")
+        # A native binding is still an API declaration. It cannot replace a
+        # compiler primitive or become implicitly available to source programs.
+        case = root / "Boundary.rx"
+        for declaration in ["Function Load(): Int32 { Return 1; }",
+                            "Extern Function Ptr(): Int32;"]:
+            case.write_text(declaration + " Function Main(): Int32 { Return 0; }")
+            for command in [[exe(first, "Seed"), case, root / "boundary.ll"], [exe(first, "Robixc")]]:
+                rejected = subprocess.run(command, input=case.read_bytes(), capture_output=True)
+                if rejected.returncode == 0:
+                    raise RuntimeError("accepted a redeclaration of a compiler primitive")
+        packages = root / "Packages"
+        packages.mkdir()
+        shutil.copyfile(ROOT / "Examples/Packages/Bits.rx", packages / "Bits.rx")
+        case.write_text("Function Main(): Int32 { Return Toggle(1); }")
+        unresolved = subprocess.run([exe(first, "Seed"), case, root / "boundary.ll"], capture_output=True)
+        if unresolved.returncode == 0 or b"unknown value 'Toggle'" not in unresolved.stderr:
+            raise RuntimeError("expected an unresolved package API without its import")
+        case.write_text("Import Bits; " + case.read_text())
+        if interpret_program(case, first, seed=True) != 32:
+            raise RuntimeError("imported Bits.Toggle returned the wrong result")
         invalid_type = b"Function Main(): Int32 { Return True; }"
         generated = translate(exe(first, "Robixc"), invalid_type)
         rejected = subprocess.run(["clang", *CFLAGS, "-x", "c", "-", "-fsyntax-only"],
@@ -180,8 +242,15 @@ def main():
     sub.add_parser("verify")
     compile_cmd = sub.add_parser("compile")
     compile_cmd.add_argument("source", type=Path)
-    compile_cmd.add_argument("output", type=Path)
+    compile_cmd.add_argument("output", type=Path, nargs="?", help="defaults to Build/ next to the input")
     compile_cmd.add_argument("--edition1-seed", action="store_true")
+    compile_cmd.add_argument("--emit", choices=("executable", "object", "assembly", "static", "shared"), default="executable")
+    check_cmd = sub.add_parser("check", help="validate a project, package or workspace .rxp")
+    check_cmd.add_argument("manifest", type=Path)
+    check_cmd.add_argument("--report", action="store_true", help="also write a disposable report under Build/Reports")
+    test_cmd = sub.add_parser("test", help="interpret selected .test.rx files")
+    test_cmd.add_argument("source", type=Path)
+    test_cmd.add_argument("--edition1-seed", action="store_true")
     interpret_cmd = sub.add_parser("interpret", help="run a Robix source file using the LLVM interpreter")
     interpret_cmd.add_argument("source", type=Path)
     interpret_cmd.add_argument("--edition1-seed", action="store_true")
@@ -190,11 +259,38 @@ def main():
         print(json.dumps(build(args.build_dir.resolve()), indent=2))
     elif args.command == "verify":
         verify()
+    elif args.command == "check":
+        report = json.dumps(load(args.manifest), indent=2)
+        if args.report:
+            directory = args.manifest.parent / "Build/Reports"
+            directory.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=directory) as tmp:
+                generated = Path(tmp) / "report.json"
+                generated.write_text(report + "\n", encoding="utf-8")
+                os.replace(generated, directory / (args.manifest.stem + ".json"))
+        print(report)
+    elif args.command == "test":
+        for test in test_sources(args.source):
+            status = interpret_program(test, args.build_dir.resolve(), args.edition1_seed)
+            if status:
+                raise SystemExit(status)
     elif args.command == "interpret":
         raise SystemExit(interpret_program(args.source, args.build_dir.resolve(), args.edition1_seed))
     else:
-        compile_program(args.source, args.output.resolve(), args.build_dir.resolve(), args.edition1_seed)
+        output = args.output
+        if output is None:
+            entry(args.source)
+            suffix = {"executable": EXT, "object": ".obj" if WINDOWS else ".o", "assembly": ".s",
+                      "static": ".lib" if WINDOWS else ".a", "shared": ".dll" if WINDOWS else
+                      (".dylib" if sys.platform == "darwin" else ".so")}[args.emit]
+            output = args.source.parent / "Build" / (args.source.stem + suffix)
+            output.parent.mkdir(parents=True, exist_ok=True)
+        compile_program(args.source, output.absolute(), args.build_dir.resolve(), args.edition1_seed, args.emit)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (FormatError, OSError) as error:
+        print(error, file=sys.stderr)
+        raise SystemExit(1)

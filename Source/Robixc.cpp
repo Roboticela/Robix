@@ -1,4 +1,7 @@
+#include <algorithm>
+#include <cstdint>
 #include "Naming.h"
+#include "Kernel.h"
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -28,10 +31,6 @@ class Compiler {
     // A parametric function body only sees its abstract type. Represent its
     // values by addresses so one checked body works for every concrete layout.
     std::string parameterType;
-    const std::set<std::string> keywords = {
-        "Class", "Function", "Var", "Const", "Return", "True", "False",
-        "Import", "Unsafe", "Load", "Store", "Int32", "Bool", "Ptr"
-    };
     size_t position = 0;
     std::string token;
     std::map<std::string, Value> locals;
@@ -45,6 +44,7 @@ class Compiler {
         std::map<std::string, std::string> methods;
     };
     std::map<std::string, Class> classes;
+    std::map<std::string, std::map<std::string, std::string>> interfaces;
     std::string definitions;
     std::string instructions;
     unsigned nextRegister = 0;
@@ -56,9 +56,8 @@ class Compiler {
     }
 
     static std::string irType(const std::string& name) {
-        if (name == "Int32") return "i32";
-        if (name == "Bool") return "i1";
-        if (name == "Ptr" || name == "$T" || name == "$Unary") return "ptr";
+        if (const char *primitive = rx_kernel_type(name.c_str())) return primitive;
+        if (name == "$T" || name == "$Unary") return "ptr";
         return "%class." + name;
     }
 
@@ -102,7 +101,7 @@ class Compiler {
             advance();
             return "$T";
         }
-        if (name != "Ptr" && name != "Int32" && name != "Bool" && !classes.count(name))
+        if (!rx_kernel_type(name.c_str()) && !classes.count(name))
             throw std::runtime_error("unknown type '" + name + "'");
         advance();
         return name;
@@ -225,11 +224,14 @@ class Compiler {
     Value value() {
         auto lhs = member();
         // Infix operations evaluate left to right, with parentheses for grouping.
-        while (token == "^" || infixFunctions.count(token)) {
+        static const std::map<std::string, std::string> operations = {
+            {"^", "xor"}, {"+", "add"}, {"-", "sub"}, {"*", "mul"}, {"&", "and"}, {"|", "or"}
+        };
+        while (operations.count(token) || infixFunctions.count(token)) {
             const auto op = token;
             advance();
             const auto rhs = member();
-            if (op != "^") {
+            if (!operations.count(op)) {
                 const auto& sig = functions.at(op);
                 if (lhs.type != sig.parameters[0] || rhs.type != sig.parameters[1])
                     throw std::runtime_error("operand type mismatch for " + op);
@@ -238,13 +240,25 @@ class Compiler {
                                         irType(rhs.type) + " " + rhs.operand + ")")};
                 continue;
             }
-            if (lhs.type != "Int32" || rhs.type != "Int32")
-                throw std::runtime_error("XOR requires two Int32 operands");
+            const bool logical = op == "&" || op == "|" || op == "^";
+            if (lhs.type != rhs.type || (lhs.type != "Int32" && !(logical && lhs.type == "Bool")))
+                throw std::runtime_error("invalid operands for " + op);
             if (std::isdigit(static_cast<unsigned char>(lhs.operand.front())) &&
-                std::isdigit(static_cast<unsigned char>(rhs.operand.front())))
-                lhs.operand = std::to_string(std::stoul(lhs.operand) ^ std::stoul(rhs.operand));
-            else
-                lhs.operand = emit("xor i32 " + lhs.operand + ", " + rhs.operand);
+                std::isdigit(static_cast<unsigned char>(rhs.operand.front()))) {
+                const auto left = static_cast<uint32_t>(std::stoul(lhs.operand));
+                const auto right = static_cast<uint32_t>(std::stoul(rhs.operand));
+                uint32_t result;
+                if (op == "+") result = left + right;
+                else if (op == "-") result = left - right;
+                else if (op == "*") result = left * right;
+                else if (op == "&") result = left & right;
+                else if (op == "|") result = left | right;
+                else result = left ^ right;
+                lhs.operand = std::to_string(result);
+            } else {
+                lhs.operand = emit(operations.at(op) + " " + irType(lhs.type) + " " +
+                                   lhs.operand + ", " + rhs.operand);
+            }
         }
         return lhs;
     }
@@ -260,16 +274,42 @@ class Compiler {
         const auto name = token;
         if (name.empty() || !(rx_letter(name.front()) || name.front() == '_'))
             throw std::runtime_error("invalid declaration name '" + name + "'");
+        if (rx_reserved_word(name.c_str()))
+            throw std::runtime_error("reserved keyword '" + name + "'");
         advance();
         return name;
     }
 
+    void interfaceDeclaration() {
+        expect("Interface");
+        const auto name = identifier();
+        if (unavailable(name)) throw std::runtime_error("unavailable interface name '" + name + "'");
+        auto& methods = interfaces[name];
+        expect("{");
+        while (token != "}") {
+            expect("Function");
+            const auto method = identifier();
+            expect("("); expect(")"); expect(":");
+            if (!methods.emplace(method, type()).second)
+                throw std::runtime_error("duplicate interface method '" + method + "'");
+            expect(";");
+        }
+        expect("}");
+    }
+
     void classDeclaration() {
-        expect("Class");
+        advance();
         const auto name = identifier();
         if (unavailable(name))
             throw std::runtime_error("unavailable class name '" + name + "'");
         Class cls;
+        std::string contract;
+        if (token == ":") {
+            advance();
+            contract = identifier();
+            if (!interfaces.count(contract))
+                throw std::runtime_error("unknown interface '" + contract + "'");
+        }
         expect("{");
         std::string layout;
         while (token == "Var") {
@@ -313,11 +353,23 @@ class Compiler {
             locals.clear();
         }
         expect("}");
+        if (!contract.empty())
+            for (const auto& [method, result] : interfaces.at(contract)) {
+                const auto implementation = cls.methods.find(method);
+                if (implementation == cls.methods.end() || implementation->second != result)
+                    throw std::runtime_error(name + " does not implement " + contract + "." + method);
+            }
         classes.emplace(name, cls);
     }
 
     std::set<std::string> genericFunctions;
     std::set<std::string> infixFunctions;
+
+    void registerInfix(const std::string& name, const Signature& signature) {
+        if (!parameterType.empty() || signature.parameters.size() != 2)
+            throw std::runtime_error("infix functions require two concrete operands");
+        infixFunctions.insert(name);
+    }
 
     std::set<std::string> external;
     std::string symbol(const std::string& name) const {
@@ -326,7 +378,7 @@ class Compiler {
     }
 
     bool unavailable(const std::string& name) const {
-        return keywords.count(name) || classes.count(name) || functions.count(name) ||
+        return rx_kernel_primitive(name.c_str()) || rx_reserved_word(name.c_str()) || interfaces.count(name) || classes.count(name) || functions.count(name) ||
                constants.count(name);
     }
 
@@ -365,11 +417,10 @@ class Compiler {
         sig.result = type();
         if (name == "Main" && (!args.empty() || sig.result != "Int32" || !parameterType.empty()))
             throw std::runtime_error("Main must take no arguments and return Int32");
-        if (infix) {
-            if (!parameterType.empty() || sig.parameters.size() != 2)
-                throw std::runtime_error("infix functions require two concrete operands");
-            infixFunctions.insert(name);
-        }
+        if (sig.result == "$T" &&
+            std::find(sig.parameters.begin(), sig.parameters.end(), "$T") == sig.parameters.end())
+            throw std::runtime_error("generic return requires a borrowed parameter of its type");
+        if (infix) registerInfix(name, sig);
         functions.emplace(name, sig);
         if (foreign) {
             if (name == "Main" || !parameterType.empty()) throw std::runtime_error("invalid extern declaration");
@@ -440,10 +491,18 @@ class Compiler {
 
     void declarations(bool package) {
         while (!token.empty()) {
-            if (token == "Extern") {
+            if (token == "[") {
+                advance();
+                identifier();
+                expect("]");
+                if (token != "Class" && token != "Struct" && token != "Interface" &&
+                    token != "Function" && token != "Const" && token != "Extern" && token != "[")
+                    throw std::runtime_error("attribute requires a declaration");
+            } else if (token == "Interface") interfaceDeclaration();
+            else if (token == "Extern") {
                 advance();
                 functionDeclaration(package, false, true);
-            } else if (token == "Class") classDeclaration();
+            } else if ((token == "Class" || token == "Struct")) classDeclaration();
             else if (token == "Function") functionDeclaration(package);
             else if (package && token == "Infix") {
                 advance();
@@ -507,9 +566,9 @@ public:
         advance();
     }
 
-    std::string compile() {
+    std::string compile(bool library) {
         declarations(false);
-        if (!functions.count("Main")) throw std::runtime_error("missing Main function");
+        if (!library && !functions.count("Main")) throw std::runtime_error("missing Main function");
         return definitions;
     }
 };
@@ -523,12 +582,22 @@ int main(int argc, char** argv) {
         }
         first = 3;
     }
+    const bool library = first < argc && std::string(argv[first]) == "--library";
+    if (library) ++first;
     if (argc != first + 2) {
-        std::cerr << "Usage: Robixc [--edition 1] source.rx output.ll\n";
+        std::cerr << "Usage: Robixc [--edition 1] [--library] source.rx output.ll\n";
         return 1;
     }
     try {
         const auto path = std::filesystem::absolute(argv[first]).lexically_normal();
+        if (path.extension()==".rxu" || path.extension()==".rx3d")
+            throw std::runtime_error("reserved for future development");
+        if (path.extension()!=".rx") throw std::runtime_error("source requires .rx or .test.rx");
+        const std::filesystem::path destination(argv[first+1]);
+        if (destination.extension()!=".ll") throw std::runtime_error("IR output requires .ll");
+        if (std::filesystem::is_symlink(destination) ||
+            (std::filesystem::exists(destination) && std::filesystem::hard_link_count(destination)>1))
+            throw std::runtime_error("refusing to overwrite linked IR output");
         for (auto dir=path.parent_path(); !dir.empty(); dir=dir.parent_path()) {
             bool found=false;
             for (const auto& entry : std::filesystem::directory_iterator(dir)) {
@@ -541,7 +610,7 @@ int main(int argc, char** argv) {
         }
         std::ifstream input(argv[first]);
         if (!input) throw std::runtime_error("cannot open source");
-        auto ir = Compiler(input, std::filesystem::path(argv[first]).parent_path() / "Packages", argv[first]).compile();
+        auto ir = Compiler(input, std::filesystem::path(argv[first]).parent_path() / "Packages", argv[first]).compile(library);
         std::ofstream output(argv[first + 1]);
         output << ir;
         output.close();

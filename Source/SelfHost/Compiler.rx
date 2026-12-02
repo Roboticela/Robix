@@ -49,8 +49,10 @@ Function Expect(expected: Ptr): Int32 {
     If (Same(Token(), expected)) { Return 0; }
     Return Fail(expected);
 }
+Extern Function IsReservedWord(name: Ptr): Bool;
 Function Name(): Ptr {
     Var name = Token();
+    If (IsReservedWord(name)) { Var error = Fail("reserved keyword"); }
     If (IsNameStart(FirstByte(name))) { Return name; }
     Var error = Fail("expected identifier");
     Return "";
@@ -188,11 +190,18 @@ Function CheckEnd(): Int32 {
     If (Between(PeekByte(), 0, 255)) { Return Fail("unexpected input byte"); }
     Return 0;
 }
+Extern Function IsKernelPrimitive(name: Ptr): Bool;
 Function Declaration(keyword: Ptr): Int32 {
+    If (Same(keyword, "[")) {
+        Var attribute = Name();
+        Var close = Expect("]");
+        Return Declaration(Token());
+    }
     Var foreign = Same(keyword, "Extern");
     If (foreign) { Var functionKeyword = Expect("Function"); }
     Var check = CheckFunction(keyword);
     Var name = Name();
+    If (IsKernelPrimitive(name)) { Return Fail("cannot redeclare a compiler primitive"); }
     Var open = Expect("(");
     Var params = NewText();
     Var index = NewText();

@@ -1,0 +1,111 @@
+"""Integration coverage for phase 1 section 04. Run after Build.py build."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+DRIVER = ROOT / "Bootstrap/Build.py"
+EXT = ".exe" if os.name == "nt" else ""
+
+
+def cmd(*args, status=0):
+    result = subprocess.run([sys.executable, DRIVER, *args], capture_output=True, text=True)
+    assert result.returncode == status, (args, result.returncode, result.stderr)
+    return result
+
+
+def exercise(root):
+    project = root / "App.rxp"
+    workspace = root / "Suite.rxp"
+    package_dir = root / "Packages/Helpers"
+    package_dir.mkdir(parents=True)
+    package = package_dir / "Helpers.rxp"
+    program = root / "App.rx"
+    test = root / "Smoke.test.rx"
+    program.write_text("Function Main(): Int32 { Return 42; }")
+    test.write_text("Function Main(): Int32 { Return 0; }")
+    (package_dir / "Helpers.rx").write_text("Function Answer(): Int32 { Return 42; }")
+    package.write_text('Package Helpers { Version = "1.0"; Entry = "Helpers.rx"; }')
+    workspace.write_text('Workspace Suite { Member = "App.rxp"; Member = "Packages/Helpers/Helpers.rxp"; }')
+    checksum = "sha256:" + "ab" * 32
+    manifest = f"""Project App {{
+        Entry = "App.rx";
+        Test = "Smoke.test.rx";
+        SyntaxExtension = "Syntax.rx";
+        CompilerExtension = "Plugin.rx";
+        Dependency Helpers {{
+            Requested = "^1"; Resolved = "1.0"; Integrity = "{checksum}";
+            Target "x86_64-pc-windows-msvc" {{ Resolved = "1.1"; Integrity = "{checksum}"; }}
+        }}
+    }}"""
+    project.write_text(manifest)
+    for name in ["Syntax.rx", "Plugin.rx"]:
+        (root / name).write_text("")
+    cmd("check", workspace)
+    config = json.loads(cmd("check", project, "--report").stdout)
+    record = config["Dependency"]["Helpers"]
+    assert (record["Requested"], record["Resolved"], record["Integrity"]) == ("^1", "1.0", checksum)
+    assert record["Target"]["x86_64-pc-windows-msvc"]["Resolved"] == "1.1"
+    assert json.loads((root / "Build/Reports/App.json").read_text()) == config
+    (root / "Build/Cache").mkdir()
+    (root / "Build/Cache/unused.cache").write_bytes(b"disposable")
+    shutil.rmtree(root / "Build")
+    cmd("compile", project)
+    assert subprocess.run([root / "Build" / ("App" + EXT)]).returncode == 42
+    cmd("interpret", project, status=42)
+    cmd("test", workspace)
+    test.write_text("Function Main(): Int32 { Return 5; }")
+    cmd("test", workspace, status=5)
+    cmd("test", program, status=1)
+    for suffix in [".rxu", ".rx3d", ".rxcode", ".json", ".ll"]:
+        bad = root / ("Unexpected" + suffix)
+        bad.write_bytes(program.read_bytes())
+        for action in ["compile", "interpret"]:
+            err = cmd(action, bad, status=1).stderr
+            assert ("reserved" if suffix in {".rxu", ".rx3d"} else "source must use") in err
+        assert cmd("check", bad, status=1).returncode == 1
+    for prop, invalid in [("Entry", "Smoke.test.rx"), ("Test", "App.rx"),
+                          ("SyntaxExtension", "Syntax.rxs"), ("CompilerExtension", "Plugin.rx3d")]:
+        project.write_text(f'Project App {{ {prop} = "{invalid}"; }}')
+        cmd("check", project, status=1)
+    for invalid in [manifest.replace(checksum, "bad"), manifest.replace("Requested", "LockFile"),
+                    'Project App { DependencyFile = "deps.json"; }']:
+        project.write_text(invalid)
+        cmd("check", project, status=1)
+    project.write_text(manifest)
+    for name in ["Robix.lock", "App.rxlock", "Packages.lock", "Dependencies.json", "Dependencies.toml"]:
+        sidecar = root / name
+        sidecar.write_text("{}")
+        cmd("check", project, status=1)
+        cmd("interpret", program, status=1)
+        sidecar.unlink()
+    cmd("compile", program, project, status=1)
+    assert project.read_text() == manifest
+    cmd("compile", program, program, status=1)
+    assert program.read_text().endswith("Return 42; }")
+    workspace.write_text('Workspace Suite { Member = "Suite.rxp"; }')
+    assert "cyclic" in cmd("check", workspace, status=1).stderr
+    workspace.write_text('Workspace Suite { Member = "App.rx"; }')
+    assert "require .rxp" in cmd("check", workspace, status=1).stderr
+
+    for output, kind in [("Helpers.o", "object"), ("Helpers.s", "assembly"), ("Helpers.a", "static")]:
+        dest = root / output
+        cmd("compile", package, dest, "--emit", kind, "--edition1-seed")
+        assert dest.stat().st_size > 0
+    assert b"module.o" in subprocess.check_output(["llvm-ar", "t", root / "Helpers.a"])
+    library = root / ("Helpers.dll" if os.name == "nt" else "Helpers.so")
+    cmd("compile", package, library, "--emit", "shared")
+    # Load in a child so Windows releases the mapped DLL before cleanup.
+    subprocess.run([sys.executable, "-c",
+                    "import ctypes,sys; assert ctypes.CDLL(sys.argv[1]).rx_Answer() == 42", library], check=True)
+    assert project.read_text() == manifest
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as temp:
+        exercise(Path(temp))
+    print("Project formats, test selection, native artifacts and output separation passed")

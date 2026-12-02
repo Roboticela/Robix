@@ -1,0 +1,4 @@
+Project Bootstrap {
+    Entry = "Bootstrap.rx";
+    Test = "Bootstrap.test.rx";
+}
