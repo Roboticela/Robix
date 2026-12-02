@@ -48,9 +48,9 @@ def exe(directory, name):
     return directory / (name + EXT)
 
 
-def lower(source, directory):
+def lower(source, directory, includes=()):
     ir = directory / "module.ll"
-    run(["clang", *CFLAGS, "-x", "c", "-", "-S", "-emit-llvm", "-o", ir], input=source)
+    run(["clang", *CFLAGS, *includes, "-x", "c", "-", "-S", "-emit-llvm", "-o", ir], input=source)
     return ir
 
 
@@ -60,8 +60,19 @@ def native(ir, output, build, work):
     run(["clang", obj, build / "Host.o", *LINK, "-o", output])
 
 
-def translate(frontend, source):
-    return run([frontend], input=source, stdout=subprocess.PIPE).stdout
+def translate(frontend, source, path=None):
+    env = os.environ.copy()
+    env.pop("ROBIX_SOURCE_PATH", None)
+    env.pop("ROBIX_PROJECT_MANIFESTS", None)
+    if path:
+        path = path.resolve()
+        env["ROBIX_SOURCE_PATH"] = path.as_posix()
+        for directory in path.parents:
+            manifests = sorted(p.as_posix() for p in directory.glob("*.rxp") if p.is_file())
+            if manifests:
+                env["ROBIX_PROJECT_MANIFESTS"] = "\n".join(manifests)
+                break
+    return run([frontend], input=source, stdout=subprocess.PIPE, env=env).stdout
 
 
 def digest(path):
@@ -82,7 +93,8 @@ def build(directory):
     unit.write_bytes(source)
     with tempfile.TemporaryDirectory(dir=directory) as tmp:
         work = Path(tmp)
-        host_ir = lower((HERE / "Host.c").read_bytes(), work)
+        host_ir = lower((HERE / "Host.c").read_bytes(), work, ["-I", ROOT / "Source"])
+        (directory / "Host.ll").write_bytes(host_ir.read_bytes())
         run([exe(directory, "EmitObject"), host_ir, directory / "Host.o"])
         ir = work / "module.ll"
         run([exe(directory, "Seed"), unit, ir])
@@ -93,7 +105,7 @@ def build(directory):
             (directory / (name + ".c")).write_bytes(generated)
             frontend = exe(directory, name)
             native(lower(generated, work), frontend, directory, work)
-    artifacts = ["Compiler.rx", "Stage2.c", "Robixc.c", "Host.o"]
+    artifacts = ["Compiler.rx", "Stage2.c", "Robixc.c", "Host.ll", "Host.o"]
     artifacts += [name + EXT for name in ("Seed", "EmitObject", "Stage1", "Stage2", "Robixc")]
     hashes = {name: digest(directory / name) for name in artifacts}
     if hashes["Stage2.c"] != hashes["Robixc.c"] or hashes["Stage2" + EXT] != hashes["Robixc" + EXT]:
@@ -103,14 +115,29 @@ def build(directory):
     return manifest
 
 
+def program_ir(source, build_dir, work, seed):
+    if seed:
+        ir = work / "module.ll"
+        run([exe(build_dir, "Seed"), source, ir])
+        return ir
+    return lower(translate(exe(build_dir, "Robixc"), source.read_bytes(), source), work)
+
+
+def interpret_program(source, build_dir, seed=False):
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        ir = program_ir(source, build_dir, work, seed)
+        linked = work / "program.bc"
+        run(["llvm-link", "--only-needed", ir, build_dir / "Host.ll", "-o", linked])
+        executable_ir = work / "interpreted.bc"
+        run(["opt", "-passes=default<O2>", linked, "-o", executable_ir])
+        return subprocess.run(["lli", "--force-interpreter", executable_ir]).returncode
+
+
 def compile_program(source, output, build_dir, seed=False):
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         work = Path(tmp)
-        if seed:
-            ir = work / "module.ll"
-            run([exe(build_dir, "Seed"), source, ir])
-        else:
-            ir = lower(translate(exe(build_dir, "Robixc"), source.read_bytes()), work)
+        ir = program_ir(source, build_dir, work, seed)
         result = exe(work, "program")
         native(ir, result, build_dir, work)
         os.replace(result, output)
@@ -155,11 +182,16 @@ def main():
     compile_cmd.add_argument("source", type=Path)
     compile_cmd.add_argument("output", type=Path)
     compile_cmd.add_argument("--edition1-seed", action="store_true")
+    interpret_cmd = sub.add_parser("interpret", help="run a Robix source file using the LLVM interpreter")
+    interpret_cmd.add_argument("source", type=Path)
+    interpret_cmd.add_argument("--edition1-seed", action="store_true")
     args = parser.parse_args()
     if args.command == "build":
         print(json.dumps(build(args.build_dir.resolve()), indent=2))
     elif args.command == "verify":
         verify()
+    elif args.command == "interpret":
+        raise SystemExit(interpret_program(args.source, args.build_dir.resolve(), args.edition1_seed))
     else:
         compile_program(args.source, args.output.resolve(), args.build_dir.resolve(), args.edition1_seed)
 

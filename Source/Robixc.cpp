@@ -1,3 +1,4 @@
+#include "Naming.h"
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -255,10 +256,9 @@ class Compiler {
         return result;
     }
 
-    std::string identifier(bool uppercase) {
+    std::string identifier() {
         const auto name = token;
-        if (name.empty() || !(uppercase ? std::isupper(static_cast<unsigned char>(name.front()))
-                                        : std::islower(static_cast<unsigned char>(name.front()))))
+        if (name.empty() || !(rx_letter(name.front()) || name.front() == '_'))
             throw std::runtime_error("invalid declaration name '" + name + "'");
         advance();
         return name;
@@ -266,7 +266,7 @@ class Compiler {
 
     void classDeclaration() {
         expect("Class");
-        const auto name = identifier(true);
+        const auto name = identifier();
         if (unavailable(name))
             throw std::runtime_error("unavailable class name '" + name + "'");
         Class cls;
@@ -274,7 +274,7 @@ class Compiler {
         std::string layout;
         while (token == "Var") {
             advance();
-            const auto field = identifier(false);
+            const auto field = identifier();
             for (const auto& existing : cls.fields)
                 if (existing.name == field)
                     throw std::runtime_error("duplicate field '" + field + "'");
@@ -288,7 +288,7 @@ class Compiler {
         definitions += irType(name) + " = type { " + layout + " }\n";
         while (token == "Function") {
             advance();
-            const auto method = identifier(true);
+            const auto method = identifier();
             expect("(");
             expect(")");
             expect(":");
@@ -332,12 +332,12 @@ class Compiler {
 
     void functionDeclaration(bool package, bool infix = false, bool foreign = false) {
         expect("Function");
-        const auto name = identifier(true);
+        const auto name = identifier();
         if (unavailable(name) || (package && name == "Main"))
             throw std::runtime_error("unavailable function name '" + name + "'");
         if (token == "<") {
             advance();
-            parameterType = identifier(true);
+            parameterType = identifier();
             if (unavailable(parameterType) || parameterType == name)
                 throw std::runtime_error("invalid type parameter");
             expect(">");
@@ -347,7 +347,7 @@ class Compiler {
         Signature sig;
         std::string args;
         while (token != ")") {
-            const auto param = identifier(false);
+            const auto param = identifier();
             expect(":");
             const auto declared = type();
             const auto operand = "%arg." + param;
@@ -427,10 +427,7 @@ class Compiler {
                 continue;
             }
             advance();
-            const auto name = token;
-            if (name.empty() || !std::islower(static_cast<unsigned char>(name.front())))
-                throw std::runtime_error("expected a local name beginning with a lowercase letter");
-            advance();
+            const auto name = identifier();
             std::string declared;
             if (token == ":") { advance(); declared = type(); }
             expect("=");
@@ -454,7 +451,7 @@ class Compiler {
             }
             else if (token == "Const") {
                 advance();
-                auto name = identifier(true);
+                auto name = identifier();
                 if (unavailable(name)) throw std::runtime_error("duplicate or reserved constant '" + name + "'");
                 expect("=");
                 auto initial = value();
@@ -464,16 +461,32 @@ class Compiler {
                 constants.emplace(name, initial);
             } else if (token == "Import") {
                 advance();
-                auto name = identifier(true);
+                auto name = identifier();
                 expect(";");
                 if (loaded.count(name)) continue;
                 if (!loading.insert(name).second) throw std::runtime_error("cyclic import: " + name);
-                std::ifstream file(packageRoot / (name + ".rx"));
+                const auto filename = name + ".rx";
+                bool exact = false;
+                std::string nearMatch;
+                if (std::filesystem::is_directory(packageRoot)) {
+                    for (const auto& entry : std::filesystem::directory_iterator(packageRoot)) {
+                        const auto candidate = entry.path().filename().string();
+                        if (candidate == filename) { exact = true; break; }
+                        if (rx_equal_fold(candidate.c_str(), filename.c_str())) nearMatch = candidate;
+                    }
+                }
+                if (!exact && !nearMatch.empty())
+                    std::cerr << "warning [03.18] import '" << name << "' differs in case from " << nearMatch << "\n";
+                if (!exact) throw std::runtime_error("cannot open package " + name + " with that exact spelling");
+                const auto path = (packageRoot / filename).string();
+                std::ifstream file(path);
                 if (!file) throw std::runtime_error("cannot open package " + name);
                 auto savedSource = std::move(source);
                 auto savedToken = token;
                 auto savedPosition = position;
                 source.assign(std::istreambuf_iterator<char>(file), {});
+                rx_filename(path.c_str());
+                rx_scan_names(source.data(), path.c_str());
                 position = 0;
                 advance();
                 declarations(true);
@@ -487,8 +500,12 @@ class Compiler {
     }
 
 public:
-    Compiler(std::istream& input, std::filesystem::path packages)
-        : source(std::istreambuf_iterator<char>(input), {}), packageRoot(std::move(packages)) { advance(); }
+    Compiler(std::istream& input, std::filesystem::path packages, const char *path)
+        : source(std::istreambuf_iterator<char>(input), {}), packageRoot(std::move(packages)) {
+        rx_filename(path);
+        rx_scan_names(source.data(), path);
+        advance();
+    }
 
     std::string compile() {
         declarations(false);
@@ -511,9 +528,20 @@ int main(int argc, char** argv) {
         return 1;
     }
     try {
+        const auto path = std::filesystem::absolute(argv[first]).lexically_normal();
+        for (auto dir=path.parent_path(); !dir.empty(); dir=dir.parent_path()) {
+            bool found=false;
+            for (const auto& entry : std::filesystem::directory_iterator(dir)) {
+                if (entry.path().extension()==".rxp" && entry.is_regular_file()) {
+                    rx_project(path.generic_string().c_str(), entry.path().generic_string().c_str());
+                    found=true;
+                }
+            }
+            if (found || dir==dir.root_path()) break;
+        }
         std::ifstream input(argv[first]);
         if (!input) throw std::runtime_error("cannot open source");
-        auto ir = Compiler(input, std::filesystem::path(argv[first]).parent_path() / "Packages").compile();
+        auto ir = Compiler(input, std::filesystem::path(argv[first]).parent_path() / "Packages", argv[first]).compile();
         std::ofstream output(argv[first + 1]);
         output << ir;
         output.close();

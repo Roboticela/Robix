@@ -1,3 +1,4 @@
+#include "Naming.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -48,12 +49,50 @@ void *rx_FinishText(void *handle) {
     Text *t = handle;
     return t->bytes ? t->bytes : "";
 }
+static char *frontend_source;
+static size_t frontend_position;
+static void release_source(void) { free(frontend_source); }
+int32_t rx_PrepareSource(void) {
+    size_t size=0, capacity=4096;
+    frontend_source=rx_resize(NULL,capacity);
+    if (atexit(release_source)) rx_Fail("cannot register input cleanup");
+    int c;
+    while ((c=getchar())!=EOF) {
+        if (!c) rx_Fail("NUL byte in source");
+        if (size+1==capacity) { capacity*=2; frontend_source=rx_resize(frontend_source,capacity); }
+        frontend_source[size++]=(char)c;
+    }
+    if (ferror(stdin)) rx_Fail("input failure");
+    frontend_source[size]=0;
+    const char *path=getenv("ROBIX_SOURCE_PATH");
+    if (path) {
+        rx_filename(path);
+        const char *projects=getenv("ROBIX_PROJECT_MANIFESTS");
+        if(projects) {
+            char *copy=rx_resize(NULL,strlen(projects)+1);
+            memcpy(copy,projects,strlen(projects)+1);
+            char *entry=copy;
+            while(*entry) {
+                char *end=strchr(entry,10);
+                if(end) *end=0;
+                rx_project(path,entry);
+                if(!end) break;
+                entry=end+1;
+            }
+            free(copy);
+        }
+    }
+    rx_scan_names(frontend_source,path?path:"<stdin>");
+    return 0;
+}
 int32_t rx_ReadByte(void) {
+    if (frontend_source) return frontend_source[frontend_position] ? (unsigned char)frontend_source[frontend_position++] : EOF;
     int c = getchar();
     if (c == EOF && ferror(stdin)) rx_Fail("input failure");
     return c;
 }
 int32_t rx_PeekByte(void) {
+    if (frontend_source) return frontend_source[frontend_position] ? (unsigned char)frontend_source[frontend_position] : EOF;
     int c = rx_ReadByte();
     if (c != EOF && ungetc(c, stdin) == EOF) rx_Fail("input failure");
     return c;

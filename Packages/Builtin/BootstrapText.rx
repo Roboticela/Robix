@@ -27,3 +27,8 @@ Function Different(a: Ptr, b: Ptr): Bool {
     If (Same(a, b)) { Return False; }
     Return True;
 }
+Extern Function PrepareSource(): Int32;
+Function IsNameStart(byte: Int32): Bool {
+    If (IsLetter(byte)) { Return True; }
+    Return Between(byte, 95, 95);
+}

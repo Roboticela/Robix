@@ -51,7 +51,7 @@ Function Expect(expected: Ptr): Int32 {
 }
 Function Name(): Ptr {
     Var name = Token();
-    If (IsLetter(FirstByte(name))) { Return name; }
+    If (IsNameStart(FirstByte(name))) { Return name; }
     Var error = Fail("expected identifier");
     Return "";
 }
@@ -92,7 +92,7 @@ Function Expression(): Ptr {
     If (IsDigit(FirstByte(word))) { Return word; }
     If (Same(word, "True")) { Return "((_Bool)1)"; }
     If (Same(word, "False")) { Return "((_Bool)0)"; }
-    If (IsLetter(FirstByte(word))) {
+    If (IsNameStart(FirstByte(word))) {
         If (At(40)) {
             Var open = Expect("(");
             Var arguments = NewText();
@@ -190,13 +190,13 @@ Function CheckEnd(): Int32 {
 }
 Function Declaration(keyword: Ptr): Int32 {
     Var foreign = Same(keyword, "Extern");
-    If (foreign) { Var fn = Expect("Function"); }
+    If (foreign) { Var functionKeyword = Expect("Function"); }
     Var check = CheckFunction(keyword);
     Var name = Name();
     Var open = Expect("(");
     Var params = NewText();
     Var index = NewText();
-    While (IsLetter(NextByte())) {
+    While (IsNameStart(NextByte())) {
         Var param = Name();
         Var colon = Expect(":");
         Var type = CType();
@@ -228,6 +228,7 @@ Function Declaration(keyword: Ptr): Int32 {
     Return Block(resultType);
 }
 Function Main(): Int32 {
+    Var prepared = PrepareSource();
     Var header = Line("#include <stdint.h>");
     Var check = Line("#define RX_CHECK(t,x) ((void)sizeof(char[_Generic((x), t:1, default:-1)]), (x))");
     While (Between(NextByte(), 0, 127)) {
