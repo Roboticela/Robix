@@ -1,0 +1,525 @@
+#include <cctype>
+#include <filesystem>
+#include <fstream>
+#include <set>
+#include <iostream>
+#include <iterator>
+#include <vector>
+#include <map>
+#include <stdexcept>
+#include <string>
+
+struct Value {
+    std::string type;
+    std::string operand;
+};
+
+class Compiler {
+    std::string source;
+    std::filesystem::path packageRoot;
+    std::set<std::string> loaded, loading;
+    struct Signature {
+        std::vector<std::string> parameters;
+        std::string result;
+    };
+    std::map<std::string, Signature> functions;
+    std::map<std::string, Value> constants;
+    // A parametric function body only sees its abstract type. Represent its
+    // values by addresses so one checked body works for every concrete layout.
+    std::string parameterType;
+    const std::set<std::string> keywords = {
+        "Class", "Function", "Var", "Const", "Return", "True", "False",
+        "Import", "Unsafe", "Load", "Store", "Int32", "Bool", "Ptr"
+    };
+    size_t position = 0;
+    std::string token;
+    std::map<std::string, Value> locals;
+
+    struct Field {
+        std::string name;
+        std::string type;
+    };
+    struct Class {
+        std::vector<Field> fields;
+        std::map<std::string, std::string> methods;
+    };
+    std::map<std::string, Class> classes;
+    std::string definitions;
+    std::string instructions;
+    unsigned nextRegister = 0;
+
+    std::string emit(const std::string& instruction) {
+        const auto reg = "%v" + std::to_string(nextRegister++);
+        instructions += "  " + reg + " = " + instruction + "\n";
+        return reg;
+    }
+
+    static std::string irType(const std::string& name) {
+        if (name == "Int32") return "i32";
+        if (name == "Bool") return "i1";
+        if (name == "Ptr" || name == "$T" || name == "$Unary") return "ptr";
+        return "%class." + name;
+    }
+
+    void advance() {
+        while (position < source.size() && std::isspace(static_cast<unsigned char>(source[position])))
+            ++position;
+        const size_t start = position;
+        if (position < source.size()) {
+            const char first = source[position++];
+            if (first == '"') {
+                while (position < source.size() && source[position] != '"') {
+                    unsigned char byte = source[position++];
+                    if (byte < 32 || byte > 126 || byte == 92)
+                        throw std::runtime_error("invalid bootstrap string literal");
+                }
+                if (position == source.size()) throw std::runtime_error("unterminated string");
+                ++position;
+            } else if (std::isalnum(static_cast<unsigned char>(first)) || first == '_') {
+                while (position < source.size() &&
+                       (std::isalnum(static_cast<unsigned char>(source[position])) || source[position] == '_'))
+                    ++position;
+            }
+        }
+        token = source.substr(start, position - start);
+    }
+
+    void expect(const std::string& expected) {
+        if (token != expected)
+            throw std::runtime_error("expected '" + expected + "', found '" + token + "'");
+        advance();
+    }
+
+    std::string type() {
+        const auto name = token;
+        if (name == "Function") {
+            advance();
+            expect("("); expect("Int32"); expect(")"); expect(":"); expect("Int32");
+            return "$Unary";
+        }
+        if (!parameterType.empty() && name == parameterType) {
+            advance();
+            return "$T";
+        }
+        if (name != "Ptr" && name != "Int32" && name != "Bool" && !classes.count(name))
+            throw std::runtime_error("unknown type '" + name + "'");
+        advance();
+        return name;
+    }
+
+    Value primary() {
+        const auto spelling = token;
+        advance();
+        if (!spelling.empty() && spelling.front() == '"') {
+            auto bytes = spelling.substr(1, spelling.size() - 2);
+            auto label = "@.str." + std::to_string(nextRegister++);
+            definitions += label + " = private unnamed_addr constant [" +
+                           std::to_string(bytes.size() + 1) + " x i8] c\"" + bytes + "\\00\"\n";
+            return {"Ptr", label};
+        }
+        if (spelling == "True" || spelling == "False")
+            return {"Bool", spelling == "True" ? "1" : "0"};
+        if (!spelling.empty() && spelling.find_first_not_of("0123456789") == std::string::npos) {
+            const auto number = std::stoull(spelling);
+            if (number > 2147483647)
+                throw std::runtime_error("literal exceeds Int32 range");
+            return {"Int32", std::to_string(number)};
+        }
+        if (spelling == "(") {
+            auto result = value();
+            expect(")");
+            return result;
+        }
+        if (spelling == "Unsafe") {
+            expect("(");
+            expect("Load");
+            expect("(");
+            auto address = typedValue("Ptr");
+            expect(")");
+            expect(")");
+            return {"Int32", emit("load volatile i32, ptr " + address.operand + ", align 1")};
+        }
+        auto constant = constants.find(spelling);
+        if (constant != constants.end()) return constant->second;
+        auto fn = functions.find(spelling);
+        if (fn != functions.end()) {
+            if (infixFunctions.count(spelling)) throw std::runtime_error("expected infix use of " + spelling);
+            const auto& signature = fn->second;
+            if (token != "(" && token != "<") {
+                if (signature.parameters != std::vector<std::string>{"Int32"} ||
+                    signature.result != "Int32")
+                    throw std::runtime_error("expected unary Int32 function");
+                return {"$Unary", "@" + symbol(spelling)};
+            }
+            const bool generic = genericFunctions.count(spelling);
+            std::string concrete;
+            if (generic) {
+                expect("<");
+                concrete = type();
+                expect(">");
+            }
+            expect("(");
+            std::string args;
+            for (size_t i = 0; i < signature.parameters.size(); ++i) {
+                if (i) { expect(","); args += ", "; }
+                const auto& formal = signature.parameters[i];
+                auto arg = typedValue(formal == "$T" ? concrete : formal);
+                if (formal == "$T" && concrete != "$T") {
+                    auto slot = emit("alloca " + irType(concrete));
+                    instructions += "  store " + irType(concrete) + " " + arg.operand + ", ptr " + slot + "\n";
+                    arg.operand = slot;
+                }
+                args += irType(formal) + " " + arg.operand;
+            }
+            expect(")");
+            auto result = emit("call " + irType(signature.result) + " @" + symbol(spelling) + "(" + args + ")");
+            if (signature.result == "$T" && concrete != "$T")
+                return {concrete, emit("load " + irType(concrete) + ", ptr " + result)};
+            return {signature.result, result};
+        }
+        auto cls = classes.find(spelling);
+        if (cls != classes.end()) {
+            expect("(");
+            const auto layout = irType(spelling);
+            std::string object = "zeroinitializer";
+            for (size_t i = 0; i < cls->second.fields.size(); ++i) {
+                if (i) expect(",");
+                const auto arg = typedValue(cls->second.fields[i].type);
+                object = emit("insertvalue " + layout + " " + object + ", " +
+                              irType(arg.type) + " " + arg.operand + ", " + std::to_string(i));
+            }
+            expect(")");
+            return {spelling, object};
+        }
+        auto found = locals.find(spelling);
+        if (found == locals.end())
+            throw std::runtime_error("unknown value '" + spelling + "'");
+        if (found->second.type == "$Unary" && token == "(") {
+            advance();
+            auto arg = typedValue("Int32");
+            expect(")");
+            return {"Int32", emit("call i32 " + found->second.operand + "(i32 " + arg.operand + ")")};
+        }
+        return found->second;
+    }
+
+    Value member() {
+        auto receiver = primary();
+        while (token == ".") {
+            advance();
+            const auto method = token;
+            const auto cls = classes.find(receiver.type);
+            if (cls == classes.end() || !cls->second.methods.count(method))
+                throw std::runtime_error("unknown method '" + receiver.type + "." + method + "'");
+            advance();
+            expect("(");
+            expect(")");
+            const auto result = cls->second.methods.at(method);
+            receiver = {result, emit("call " + irType(result) + " @" + receiver.type + "." +
+                                     method + "(" + irType(receiver.type) + " " + receiver.operand + ")")};
+        }
+        return receiver;
+    }
+
+    Value value() {
+        auto lhs = member();
+        // Infix operations evaluate left to right, with parentheses for grouping.
+        while (token == "^" || infixFunctions.count(token)) {
+            const auto op = token;
+            advance();
+            const auto rhs = member();
+            if (op != "^") {
+                const auto& sig = functions.at(op);
+                if (lhs.type != sig.parameters[0] || rhs.type != sig.parameters[1])
+                    throw std::runtime_error("operand type mismatch for " + op);
+                lhs = {sig.result, emit("call " + irType(sig.result) + " @" + symbol(op) + "(" +
+                                        irType(lhs.type) + " " + lhs.operand + ", " +
+                                        irType(rhs.type) + " " + rhs.operand + ")")};
+                continue;
+            }
+            if (lhs.type != "Int32" || rhs.type != "Int32")
+                throw std::runtime_error("XOR requires two Int32 operands");
+            if (std::isdigit(static_cast<unsigned char>(lhs.operand.front())) &&
+                std::isdigit(static_cast<unsigned char>(rhs.operand.front())))
+                lhs.operand = std::to_string(std::stoul(lhs.operand) ^ std::stoul(rhs.operand));
+            else
+                lhs.operand = emit("xor i32 " + lhs.operand + ", " + rhs.operand);
+        }
+        return lhs;
+    }
+
+    Value typedValue(const std::string& required) {
+        auto result = value();
+        if (result.type != required)
+            throw std::runtime_error("expected " + required + ", found " + result.type);
+        return result;
+    }
+
+    std::string identifier(bool uppercase) {
+        const auto name = token;
+        if (name.empty() || !(uppercase ? std::isupper(static_cast<unsigned char>(name.front()))
+                                        : std::islower(static_cast<unsigned char>(name.front()))))
+            throw std::runtime_error("invalid declaration name '" + name + "'");
+        advance();
+        return name;
+    }
+
+    void classDeclaration() {
+        expect("Class");
+        const auto name = identifier(true);
+        if (unavailable(name))
+            throw std::runtime_error("unavailable class name '" + name + "'");
+        Class cls;
+        expect("{");
+        std::string layout;
+        while (token == "Var") {
+            advance();
+            const auto field = identifier(false);
+            for (const auto& existing : cls.fields)
+                if (existing.name == field)
+                    throw std::runtime_error("duplicate field '" + field + "'");
+            expect(":");
+            const auto fieldType = type();
+            expect(";");
+            if (!cls.fields.empty()) layout += ", ";
+            layout += irType(fieldType);
+            cls.fields.push_back({field, fieldType});
+        }
+        definitions += irType(name) + " = type { " + layout + " }\n";
+        while (token == "Function") {
+            advance();
+            const auto method = identifier(true);
+            expect("(");
+            expect(")");
+            expect(":");
+            const auto resultType = type();
+            if (!cls.methods.emplace(method, resultType).second)
+                throw std::runtime_error("duplicate method '" + method + "'");
+            expect("{");
+            // Bind fields to the values stored in this invocation's receiver.
+            for (size_t i = 0; i < cls.fields.size(); ++i) {
+                const auto& field = cls.fields[i];
+                locals.emplace(field.name, Value{field.type, emit("extractvalue " + irType(name) +
+                               " %self, " + std::to_string(i))});
+            }
+            expect("Return");
+            const auto result = typedValue(resultType);
+            expect(";");
+            expect("}");
+            definitions += "define " + irType(resultType) + " @" + name + "." + method +
+                           "(" + irType(name) + " %self) {\n" + instructions +
+                           "  ret " + irType(resultType) + " " + result.operand + "\n}\n";
+            instructions.clear();
+            locals.clear();
+        }
+        expect("}");
+        classes.emplace(name, cls);
+    }
+
+    std::set<std::string> genericFunctions;
+    std::set<std::string> infixFunctions;
+
+    std::set<std::string> external;
+    std::string symbol(const std::string& name) const {
+        if (external.count(name)) return "rx_" + name;
+        return name == "Main" ? "main" : "Robix." + name;
+    }
+
+    bool unavailable(const std::string& name) const {
+        return keywords.count(name) || classes.count(name) || functions.count(name) ||
+               constants.count(name);
+    }
+
+    void functionDeclaration(bool package, bool infix = false, bool foreign = false) {
+        expect("Function");
+        const auto name = identifier(true);
+        if (unavailable(name) || (package && name == "Main"))
+            throw std::runtime_error("unavailable function name '" + name + "'");
+        if (token == "<") {
+            advance();
+            parameterType = identifier(true);
+            if (unavailable(parameterType) || parameterType == name)
+                throw std::runtime_error("invalid type parameter");
+            expect(">");
+            genericFunctions.insert(name);
+        }
+        expect("(");
+        Signature sig;
+        std::string args;
+        while (token != ")") {
+            const auto param = identifier(false);
+            expect(":");
+            const auto declared = type();
+            const auto operand = "%arg." + param;
+            if (!locals.emplace(param, Value{declared, operand}).second)
+                throw std::runtime_error("duplicate parameter '" + param + "'");
+            sig.parameters.push_back(declared);
+            args += irType(declared) + " " + operand;
+            if (token != ",") break;
+            advance();
+            if (token == ")") throw std::runtime_error("expected parameter");
+            args += ", ";
+        }
+        expect(")");
+        expect(":");
+        sig.result = type();
+        if (name == "Main" && (!args.empty() || sig.result != "Int32" || !parameterType.empty()))
+            throw std::runtime_error("Main must take no arguments and return Int32");
+        if (infix) {
+            if (!parameterType.empty() || sig.parameters.size() != 2)
+                throw std::runtime_error("infix functions require two concrete operands");
+            infixFunctions.insert(name);
+        }
+        functions.emplace(name, sig);
+        if (foreign) {
+            if (name == "Main" || !parameterType.empty()) throw std::runtime_error("invalid extern declaration");
+            expect(";");
+            external.insert(name);
+            definitions += "declare " + irType(sig.result) + " @" + symbol(name) + "(" + args + ")\n";
+            locals.clear();
+            return;
+        }
+        expect("{");
+        statements(sig.result);
+        expect("Return");
+        auto result = typedValue(sig.result);
+        expect(";"); expect("}");
+        definitions += "define " + irType(sig.result) + " @" + symbol(name) + "(" + args + ") {\n" +
+                       instructions + "  ret " + irType(sig.result) + " " + result.operand + "\n}\n";
+        locals.clear();
+        instructions.clear();
+        parameterType.clear();
+    }
+
+    void statements(const std::string& resultType) {
+        while (token == "Var" || token == "Unsafe" || token == "If" || token == "While") {
+            if (token == "If" || token == "While") {
+                const bool loop = token == "While";
+                advance();
+                const auto id = std::to_string(nextRegister++);
+                auto test = "test" + id, body = "body" + id, end = "end" + id;
+                instructions += "  br label %" + test + "\n" + test + ":\n";
+                expect("(");
+                auto predicate = typedValue("Bool");
+                expect(")"); expect("{");
+                instructions += "  br i1 " + predicate.operand + ", label %" + body + ", label %" + end + "\n" + body + ":\n";
+                auto outer = locals;
+                statements(resultType);
+                if (token == "Return") {
+                    advance();
+                    auto result = typedValue(resultType);
+                    expect(";");
+                    instructions += "  ret " + irType(resultType) + " " + result.operand + "\n";
+                } else instructions += "  br label %" + (loop ? test : end) + "\n";
+                expect("}");
+                locals = std::move(outer);
+                instructions += end + ":\n";
+                continue;
+            }
+            if (token == "Unsafe") {
+                advance();
+                expect("("); expect("Store"); expect("(");
+                const auto address = typedValue("Ptr");
+                expect(",");
+                const auto data = typedValue("Int32");
+                expect(")"); expect(")"); expect(";");
+                instructions += "  store volatile i32 " + data.operand + ", ptr " + address.operand + ", align 1\n";
+                continue;
+            }
+            advance();
+            const auto name = token;
+            if (name.empty() || !std::islower(static_cast<unsigned char>(name.front())))
+                throw std::runtime_error("expected a local name beginning with a lowercase letter");
+            advance();
+            std::string declared;
+            if (token == ":") { advance(); declared = type(); }
+            expect("=");
+            const auto initial = declared.empty() ? value() : typedValue(declared);
+            expect(";");
+            if (!locals.emplace(name, initial).second)
+                throw std::runtime_error("duplicate local '" + name + "'");
+        }
+    }
+
+    void declarations(bool package) {
+        while (!token.empty()) {
+            if (token == "Extern") {
+                advance();
+                functionDeclaration(package, false, true);
+            } else if (token == "Class") classDeclaration();
+            else if (token == "Function") functionDeclaration(package);
+            else if (package && token == "Infix") {
+                advance();
+                functionDeclaration(true, true);
+            }
+            else if (token == "Const") {
+                advance();
+                auto name = identifier(true);
+                if (unavailable(name)) throw std::runtime_error("duplicate or reserved constant '" + name + "'");
+                expect("=");
+                auto initial = value();
+                if (!instructions.empty() || (initial.type != "Int32" && initial.type != "Bool"))
+                    throw std::runtime_error("expected a compile-time scalar expression");
+                expect(";");
+                constants.emplace(name, initial);
+            } else if (token == "Import") {
+                advance();
+                auto name = identifier(true);
+                expect(";");
+                if (loaded.count(name)) continue;
+                if (!loading.insert(name).second) throw std::runtime_error("cyclic import: " + name);
+                std::ifstream file(packageRoot / (name + ".rx"));
+                if (!file) throw std::runtime_error("cannot open package " + name);
+                auto savedSource = std::move(source);
+                auto savedToken = token;
+                auto savedPosition = position;
+                source.assign(std::istreambuf_iterator<char>(file), {});
+                position = 0;
+                advance();
+                declarations(true);
+                source = std::move(savedSource);
+                token = savedToken;
+                position = savedPosition;
+                loading.erase(name);
+                loaded.insert(name);
+            } else throw std::runtime_error("unknown declaration '" + token + "'");
+        }
+    }
+
+public:
+    Compiler(std::istream& input, std::filesystem::path packages)
+        : source(std::istreambuf_iterator<char>(input), {}), packageRoot(std::move(packages)) { advance(); }
+
+    std::string compile() {
+        declarations(false);
+        if (!functions.count("Main")) throw std::runtime_error("missing Main function");
+        return definitions;
+    }
+};
+
+int main(int argc, char** argv) {
+    int first = 1;
+    if (argc >= 3 && std::string(argv[1]) == "--edition") {
+        if (std::string(argv[2]) != "1") {
+            std::cerr << "Unsupported Robix edition\n";
+            return 1;
+        }
+        first = 3;
+    }
+    if (argc != first + 2) {
+        std::cerr << "Usage: Robixc [--edition 1] source.rx output.ll\n";
+        return 1;
+    }
+    try {
+        std::ifstream input(argv[first]);
+        if (!input) throw std::runtime_error("cannot open source");
+        auto ir = Compiler(input, std::filesystem::path(argv[first]).parent_path() / "Packages").compile();
+        std::ofstream output(argv[first + 1]);
+        output << ir;
+        output.close();
+        if (!output) throw std::runtime_error("cannot write LLVM IR");
+    } catch (const std::exception& error) {
+        std::cerr << argv[first] << ": " << error.what() << '\n';
+        return 1;
+    }
+}

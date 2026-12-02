@@ -1,0 +1,237 @@
+Function IsSpace(byte: Int32): Bool {
+    If (Between(byte, 9, 13)) { Return True; }
+    Return Between(byte, 32, 32);
+}
+Function SkipSpace(): Int32 {
+    While (IsSpace(PeekByte())) { Var skipped = ReadByte(); }
+    Return 0;
+}
+Function At(byte: Int32): Bool {
+    Var space = SkipSpace();
+    Return Between(PeekByte(), byte, byte);
+}
+Function Token(): Ptr {
+    Var space = SkipSpace();
+    Var word = NewText();
+    If (IsDigit(PeekByte())) {
+        While (Between(PeekByte(), 48, 48)) { Var zero = ReadByte(); }
+        While (IsDigit(PeekByte())) { Var digit = AppendByte(word, ReadByte()); }
+        If (IsWord(PeekByte())) { Var error = Fail("invalid integer literal"); }
+        Var digits = FinishText(word);
+        If (Same(digits, "")) { Return "0"; }
+        If (Between(Length(digits), 1, 9)) { Return digits; }
+        If (Between(Length(digits), 10, 10)) {
+            If (After(digits, "2147483647")) { Var error = Fail("Int32 overflow"); }
+            Return digits;
+        }
+        Var error = Fail("Int32 overflow");
+    }
+    If (IsWord(PeekByte())) {
+        While (IsWord(PeekByte())) { Var copied = AppendByte(word, ReadByte()); }
+        Return FinishText(word);
+    }
+    If (At(34)) {
+        Var quote = AppendByte(word, ReadByte());
+        While (Between(PeekByte(), 32, 126)) {
+            If (Between(PeekByte(), 34, 34)) {
+                Var end = AppendByte(word, ReadByte());
+                Return FinishText(word);
+            }
+            If (Between(PeekByte(), 92, 92)) { Var error = Fail("escape outside seed subset"); }
+            Var copied = AppendByte(word, ReadByte());
+        }
+        Var error = Fail("unterminated literal");
+    }
+    If (Between(PeekByte(), 0, 127)) { Var one = AppendByte(word, ReadByte()); }
+    Return FinishText(word);
+}
+Function Expect(expected: Ptr): Int32 {
+    If (Same(Token(), expected)) { Return 0; }
+    Return Fail(expected);
+}
+Function Name(): Ptr {
+    Var name = Token();
+    If (IsLetter(FirstByte(name))) { Return name; }
+    Var error = Fail("expected identifier");
+    Return "";
+}
+Function CType(): Ptr {
+    Var name = Token();
+    If (Same(name, "Int32")) { Return "int32_t"; }
+    If (Same(name, "Ptr")) { Return "void *"; }
+    If (Same(name, "Bool")) { Return "_Bool"; }
+    Var error = Fail("unsupported seed type");
+    Return "";
+}
+Function Join(a: Ptr, b: Ptr): Ptr {
+    Var text = NewText();
+    Var first = AppendText(text, a);
+    Var second = AppendText(text, b);
+    Return FinishText(text);
+}
+Function Line(text: Ptr): Int32 {
+    Var wrote = WriteText(text);
+    Return WriteByte(10);
+}
+Function Symbol(name: Ptr): Ptr {
+    If (Same(name, "Main")) { Return "main"; }
+    Return Join("rx_", name);
+}
+Function Separator(buffer: Ptr): Int32 {
+    If (At(41)) { Return 0; }
+    Var comma = Expect(",");
+    If (At(41)) { Return Fail("expected argument after comma"); }
+    Return AppendText(buffer, ", ");
+}
+Function Checked(type: Ptr, expression: Ptr): Ptr {
+    Return Join(Join(Join("RX_CHECK(", type), Join(", ", expression)), ")");
+}
+Function Expression(): Ptr {
+    Var word = Token();
+    If (Between(FirstByte(word), 34, 34)) { Return Join(Join("((void *)", word), ")"); }
+    If (IsDigit(FirstByte(word))) { Return word; }
+    If (Same(word, "True")) { Return "((_Bool)1)"; }
+    If (Same(word, "False")) { Return "((_Bool)0)"; }
+    If (IsLetter(FirstByte(word))) {
+        If (At(40)) {
+            Var open = Expect("(");
+            Var arguments = NewText();
+            Var index = NewText();
+            While (Between(PeekByte(), 0, 127)) {
+                If (At(41)) {
+                    Var close = Expect(")");
+                    Var temporary = FreshName();
+                    Var declaration = WriteText(Join("__auto_type ", temporary));
+                    Var callee = WriteText(Join(" = ", Symbol(word)));
+                    Var start = WriteText("(");
+                    Var params = WriteText(FinishText(arguments));
+                    Var end = Line(");");
+                    Return temporary;
+                }
+                Var next = AppendText(index, "x");
+                Var type = Join(Join("arg_", word), Join("_", FinishText(index)));
+                Var argument = AppendText(arguments, Checked(type, Expression()));
+                Var sep = Separator(arguments);
+            }
+            Var error = Fail("unterminated call");
+        }
+        Return Join("local_", word);
+    }
+    Var error = Fail("expected expression");
+    Return "";
+}
+Function RecognizedStatement(keyword: Ptr): Int32 {
+    If (Same(keyword, "Var")) { Return 0; }
+    If (Same(keyword, "Return")) { Return 0; }
+    If (Same(keyword, "If")) { Return 0; }
+    If (Same(keyword, "While")) { Return 0; }
+    Return Fail("unsupported seed statement");
+}
+Function Block(resultType: Ptr): Int32 {
+    While (Between(PeekByte(), 0, 127)) {
+        Var keyword = Token();
+        If (Same(keyword, "}")) { Return Line("}"); }
+        If (Same(keyword, "Var")) {
+            Var name = Name();
+            Var typed = NewText();
+            If (At(58)) { Var colon = Expect(":"); Var annotation = AppendText(typed, CType()); }
+            If (Same(FinishText(typed), "")) { Var infer = AppendText(typed, "__auto_type"); }
+            Var equal = Expect("=");
+            Var init = Expression();
+            Var semi = Expect(";");
+            Var type = WriteText(FinishText(typed));
+            Var varName = WriteText(Join(" local_", name));
+            Var assignment = WriteText(" = ");
+            If (Same(FinishText(typed), "__auto_type")) { Var inferred = WriteText(init); }
+            If (Different(FinishText(typed), "__auto_type")) { Var checked = WriteText(Checked(FinishText(typed), init)); }
+            Var end = Line(";");
+        }
+        If (Same(keyword, "Return")) {
+            Var value = Expression();
+            Var semi = Expect(";");
+            Var ret = WriteText(Join("return ", Checked(resultType, value)));
+            Var end = Line(";");
+        }
+        If (Same(keyword, "If")) {
+            Var open = Expect("(");
+            Var cond = Expression();
+            Var close = Expect(")");
+            Var brace = Expect("{");
+            Var condition = WriteText(Join("if (", Checked("_Bool", cond)));
+            Var start = Line(") {");
+            Var nested = Block(resultType);
+        }
+        If (Same(keyword, "While")) {
+            Var open = Expect("(");
+            Var loop = Line("while (1) {");
+            Var cond = Expression();
+            Var close = Expect(")");
+            Var brace = Expect("{");
+            Var test = WriteText(Join("if (!(", Checked("_Bool", cond)));
+            Var stop = Line(")) break;");
+            Var nested = Block(resultType);
+        }
+        Var recognized = RecognizedStatement(keyword);
+    }
+    Return Fail("unterminated block");
+}
+Function NextByte(): Int32 {
+    Var space = SkipSpace();
+    Return PeekByte();
+}
+Function CheckFunction(keyword: Ptr): Int32 {
+    If (Same(keyword, "Function")) { Return 0; }
+    If (Same(keyword, "Extern")) { Return 0; }
+    Return Fail("expected function declaration");
+}
+Function CheckEnd(): Int32 {
+    If (Between(PeekByte(), 0, 255)) { Return Fail("unexpected input byte"); }
+    Return 0;
+}
+Function Declaration(keyword: Ptr): Int32 {
+    Var foreign = Same(keyword, "Extern");
+    If (foreign) { Var fn = Expect("Function"); }
+    Var check = CheckFunction(keyword);
+    Var name = Name();
+    Var open = Expect("(");
+    Var params = NewText();
+    Var index = NewText();
+    While (IsLetter(NextByte())) {
+        Var param = Name();
+        Var colon = Expect(":");
+        Var type = CType();
+        Var next = AppendText(index, "x");
+        Var alias = WriteText(Join("typedef ", type));
+        Var key = WriteText(Join(" arg_", name));
+        Var suffix = Line(Join(Join("_", FinishText(index)), ";"));
+        Var paramType = AppendText(params, type);
+        Var prefix = AppendText(params, " local_");
+        Var id = AppendText(params, param);
+        Var separator = Separator(params);
+    }
+    Var close = Expect(")");
+    If (Same(FinishText(params), "")) { Var empty = AppendText(params, "void"); }
+    Var colon = Expect(":");
+    Var resultType = CType();
+    If (Same(name, "Main")) {
+        If (foreign) { Var error = Fail("Main cannot be extern"); }
+        If (Different(FinishText(params), "void")) { Var error = Fail("Main takes no arguments"); }
+        If (Different(resultType, "int32_t")) { Var error = Fail("Main must return Int32"); }
+    }
+    Var result = WriteText(resultType);
+    Var symbol = WriteText(Join(" ", Symbol(name)));
+    Var start = WriteText("(");
+    Var args = WriteText(FinishText(params));
+    If (foreign) { Var semi = Expect(";"); Return Line(");"); }
+    Var brace = Expect("{");
+    Var body = Line(") {");
+    Return Block(resultType);
+}
+Function Main(): Int32 {
+    Var header = Line("#include <stdint.h>");
+    Var check = Line("#define RX_CHECK(t,x) ((void)sizeof(char[_Generic((x), t:1, default:-1)]), (x))");
+    While (Between(NextByte(), 0, 127)) {
+        Var decl = Declaration(Token());
+    }
+    Return CheckEnd();
+}

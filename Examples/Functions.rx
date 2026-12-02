@@ -1,0 +1,9 @@
+Import Bits;
+Function Identity<T>(value: T): T { Return value; }
+Function Apply(operation: Function(Int32): Int32, value: Int32): Int32 {
+    Return operation(value);
+}
+Function Main(): Int32 {
+    Var result = Apply(Toggle, Identity<Int32>(11));
+    Return result;
+}

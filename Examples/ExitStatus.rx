@@ -1,0 +1,4 @@
+Function Main(): Int32 {
+    Var status: Int32 = 42;
+    Return status;
+}

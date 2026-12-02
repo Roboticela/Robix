@@ -1,0 +1,3 @@
+Const MASK = 32 ^ 1;
+Infix Function MaskedBy(value: Int32, mask: Int32): Int32 { Return value ^ mask; }
+Function Toggle(value: Int32): Int32 { Return value MaskedBy MASK; }

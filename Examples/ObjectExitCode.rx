@@ -1,0 +1,13 @@
+Class ExitCode {
+    Var code: Int32;
+
+    Function Read(): Int32 {
+        Return code;
+    }
+}
+
+Function Main(): Int32 {
+    Var success: ExitCode = ExitCode(0);
+    Var failure: ExitCode = ExitCode(7);
+    Return failure.Read();
+}

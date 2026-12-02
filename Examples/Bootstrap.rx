@@ -1,0 +1,8 @@
+Function Select(value: Int32): Int32 {
+    If (True) { Return value; }
+    Return 0;
+}
+Function Main(): Int32 {
+    Var result = Select(42);
+    Return result;
+}
