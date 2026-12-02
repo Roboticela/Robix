@@ -10,7 +10,8 @@
    such as Infix and Extern are interpreted by declaration parsers. */
 static int rx_reserved_word(const char *name) {
     static const char *const words[] = {
-        "Class", "Struct", "Interface", "Function", "Var", "Const",
+        "Class", "Struct", "Enum", "Interface", "Function", "Var", "Const",
+        "Constructor", "Destructor", "Async", "Await", "Asm",
         "Return", "Import", "If", "While", "True", "False", NULL
     };
     for (int index = 0; words[index]; ++index)
@@ -19,9 +20,16 @@ static int rx_reserved_word(const char *name) {
 }
 
 static const char *rx_kernel_type(const char *name) {
-    if (!strcmp(name, "Int32")) return "i32";
-    if (!strcmp(name, "Bool")) return "i1";
-    if (!strcmp(name, "Ptr")) return "ptr";
+    static const struct { const char *name; const char *ir; } types[] = {
+        {"Int8", "i8"}, {"UInt8", "i8"}, {"Int16", "i16"}, {"UInt16", "i16"},
+        {"Int32", "i32"}, {"UInt32", "i32"}, {"Int64", "i64"}, {"UInt64", "i64"},
+        {"Float32", "float"}, {"Float64", "double"}, {"Bool", "i1"},
+        {"Char", "i32"}, {"String", "ptr"}, {"Ptr", "ptr"}, {"Void", "void"}
+    };
+    if (!strcmp(name, "ISize") || !strcmp(name, "USize"))
+        return sizeof(void *) == 8 ? "i64" : "i32";
+    for (size_t index = 0; index < sizeof types / sizeof *types; ++index)
+        if (!strcmp(name, types[index].name)) return types[index].ir;
     return NULL;
 }
 
@@ -29,6 +37,33 @@ static const char *rx_kernel_type(const char *name) {
    the verifier and backend. Literal and operation reasons are listed here. */
 static const char *rx_primitive_reason(const char *name) {
     static const struct { const char *name; const char *reason; } operations[] = {
+        {"Null", "construct an absent pointer"},
+        {"Require", "check a nullable pointer before converting it to Ptr"},
+        {"Own", "allocate a cell with scope-owned cleanup"},
+        {"Allocate", "allocate a cell with explicit cleanup"},
+        {"Release", "release a manual cell through its allocator"},
+        {"Move", "transfer an exclusive cell binding"},
+        {"Adopt", "transfer manual cleanup to a scope"},
+        {"Detach", "transfer scope cleanup to the programmer"},
+        {"ReadCell", "read from a live cell"},
+        {"WriteCell", "write to a live cell"},
+        {"MutRef", "exclusively borrow a mutable local"},
+        {"WriteRef", "write through an exclusive local borrow"},
+        {"Ref", "borrow a local value for the scope of its reference"},
+        {"ReadRef", "read the value of a local reference"},
+        {"Bind", "capture a value in a callable closure"},
+        {"SameObject", "compare class instance identity"},
+        {"SameAddress", "compare raw pointer identity"},
+        {"Some", "lift a pointer into its nullable representation"},
+        {"CheckedAdd", "checked integer addition"},
+        {"CheckedSubtract", "checked integer subtraction"},
+        {"CheckedMultiply", "checked integer multiplication"},
+        {"WrappingAdd", "modular integer addition"},
+        {"WrappingSubtract", "modular integer subtraction"},
+        {"WrappingMultiply", "modular integer multiplication"},
+        {"SaturatingAdd", "clamped integer addition"},
+        {"SaturatingSubtract", "clamped integer subtraction"},
+        {"SaturatingMultiply", "clamped integer multiplication"},
         {"True", "construct a Boolean literal"},
         {"False", "construct a Boolean literal"},
         {"Unsafe", "mark the boundary for raw memory operations"},

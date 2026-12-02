@@ -121,27 +121,28 @@ def build(directory):
     return manifest
 
 
-def program_ir(source, build_dir, work, seed, library=False):
+def program_ir(source, build_dir, work, seed, library=False, script=False):
     source = entry(source)
-    if seed:
+    if seed or script:
         ir = work / "module.ll"
-        run([exe(build_dir, "Seed"), *(["--library"] if library else []), source, ir])
+        run([exe(build_dir, "Seed"), *(["--library"] if library else []), *(["--script"] if script else []), source, ir])
         return ir
     return lower(translate(exe(build_dir, "Robixc"), source.read_bytes(), source), work)
 
 
-def interpret_program(source, build_dir, seed=False):
+def interpret_program(source, build_dir, seed=False, script=False):
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        ir = program_ir(source, build_dir, work, seed)
+        ir = program_ir(source, build_dir, work, seed, script=script)
         linked = work / "program.bc"
         run(["llvm-link", "--only-needed", ir, build_dir / "Host.ll", "-o", linked])
         executable_ir = work / "interpreted.bc"
-        run(["opt", "-passes=default<O2>", linked, "-o", executable_ir])
+        # lli's single-threaded interpreter cannot execute atomicrmw.
+        run(["opt", "-passes=function(loweratomic),default<O2>", linked, "-o", executable_ir])
         return subprocess.run(["lli", "--force-interpreter", executable_ir]).returncode
 
 
-def compile_program(source, output, build_dir, seed=False, emit="executable"):
+def compile_program(source, output, build_dir, seed=False, emit="executable", script=False):
     protected = {".rx", ".rxp", ".rxu", ".rx3d", ".rxlock", ".lock"}
     formats = {"executable": {"", ".exe", ".out", ".elf"}, "object": {".o", ".obj"},
                "assembly": {".s", ".asm"}, "static": {".a", ".lib"},
@@ -150,7 +151,7 @@ def compile_program(source, output, build_dir, seed=False, emit="executable"):
         raise FormatError(f"{output}: invalid destination for {emit} output")
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         work = Path(tmp)
-        ir = program_ir(source, build_dir, work, seed, library=emit != "executable")
+        ir = program_ir(source, build_dir, work, seed, library=emit != "executable", script=script)
         result = work / ("artifact" + output.suffix)
         if emit == "executable":
             native(ir, result, build_dir, work)
@@ -200,6 +201,21 @@ def verify():
             compile_program(ROOT / "Examples" / (name + ".rx"), app, first, seed)
             if subprocess.run([app]).returncode != status:
                 raise RuntimeError("incorrect native result: " + name)
+        typed = root / "Typed.rx"
+        typed.write_text("""
+Struct Box<T> { Var stored: T; }
+Function Choose(value: Bool): Int32 { Return 0; }
+Overload Function Choose(value: Int32): Int32 { Return value; }
+Function Add<Const Offset: Int32>(value: Int32): Int32 { Return value + Offset; }
+Function Main(): Int32 {
+    Var box = Box<Int32>(40);
+    Return Choose(Add<2>(box.stored));
+}
+""")
+        typed_app = exe(root, "typed")
+        compile_program(typed, typed_app, first, seed=True)
+        if subprocess.run([typed_app]).returncode != 42 or interpret_program(typed, first, seed=True) != 42:
+            raise RuntimeError("compile and interpret disagree on the Edition 1 type system")
         for invalid in [b"Function Main(): Int32 { Return 2147483648; }",
                         b"Function Main(): Int32 { Return Main(1 2); }"]:
             rejected = subprocess.run([exe(first, "Robixc")], input=invalid, capture_output=True)
@@ -254,6 +270,8 @@ def main():
     interpret_cmd = sub.add_parser("interpret", help="run a Robix source file using the LLVM interpreter")
     interpret_cmd.add_argument("source", type=Path)
     interpret_cmd.add_argument("--edition1-seed", action="store_true")
+    for command in (compile_cmd, interpret_cmd):
+        command.add_argument("--script", action="store_true", help="enable top-level executable statements")
     args = parser.parse_args()
     if args.command == "build":
         print(json.dumps(build(args.build_dir.resolve()), indent=2))
@@ -275,7 +293,7 @@ def main():
             if status:
                 raise SystemExit(status)
     elif args.command == "interpret":
-        raise SystemExit(interpret_program(args.source, args.build_dir.resolve(), args.edition1_seed))
+        raise SystemExit(interpret_program(args.source, args.build_dir.resolve(), args.edition1_seed, args.script))
     else:
         output = args.output
         if output is None:
@@ -285,7 +303,7 @@ def main():
                       (".dylib" if sys.platform == "darwin" else ".so")}[args.emit]
             output = args.source.parent / "Build" / (args.source.stem + suffix)
             output.parent.mkdir(parents=True, exist_ok=True)
-        compile_program(args.source, output.absolute(), args.build_dir.resolve(), args.edition1_seed, args.emit)
+        compile_program(args.source, output.absolute(), args.build_dir.resolve(), args.edition1_seed, args.emit, args.script)
 
 
 if __name__ == "__main__":

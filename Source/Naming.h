@@ -106,7 +106,7 @@ static void rx_filename(const char *path) {
 }
 static const char *rx_keyword(const char *word) {
     static const char *const words[]={"Class","Struct","Interface","Enum","Function","Constructor","Destructor",
-        "Property","Namespace","Package","Import","Project","Attribute","Var","Const","Mut","Ref","Ptr",
+        "Property","Abstract","Sealed","Virtual","Override","Static","Private","Public","Namespace","Package","Import","Project","Attribute","Var","Const","Mut","Ref","Ptr",
         "Async","Await","Extern","Asm","Infix","Return","If","While","Unsafe","Store","Load","True","False",NULL};
     for(int i=0;words[i];++i) if(rx_equal_fold(word,words[i])) return words[i];
     return NULL;
@@ -214,7 +214,10 @@ static void rx_scan_names(char *source,const char *file) {
         if(!kw) continue;
         int statement=!i || !strcmp(prev,"{") || !strcmp(prev,"}") || !strcmp(prev,";") ||
             !strcmp(prev,"]") || rx_equal_fold(prev,"Extern") || rx_equal_fold(prev,"Infix") ||
-            rx_equal_fold(prev,"Async") || rx_equal_fold(prev,"Mut");
+            rx_equal_fold(prev,"Async") || rx_equal_fold(prev,"Mut") ||
+            rx_equal_fold(prev,"Abstract") || rx_equal_fold(prev,"Sealed") ||
+            rx_equal_fold(prev,"Virtual") || rx_equal_fold(prev,"Override") ||
+            rx_equal_fold(prev,"Static") || rx_equal_fold(prev,"Private") || rx_equal_fold(prev,"Public");
         if(!statement && strcmp(kw,w)) {
             int expression=!strcmp(prev,"(") || !strcmp(prev,"=") || !strcmp(prev,",") || !strcmp(prev,"Return");
             int literal=expression && (!strcmp(kw,"True") || !strcmp(kw,"False") || !strcmp(kw,"Unsafe"));
