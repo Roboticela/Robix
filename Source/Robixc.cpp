@@ -2,8 +2,10 @@
 #include <cstdint>
 #include <cmath>
 #include <cstring>
+#include <sstream>
 #include "Naming.h"
 #include "Kernel.h"
+#include "MemoryGrowth.h"
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -43,6 +45,17 @@ class Compiler {
     std::map<std::string, std::string> expressionSyntax;
     std::map<std::string, std::string> declarationSyntax;
     bool script = false;
+    bool freestanding = false;
+    bool unsafeForeignCall = false;
+    bool hardwarePermission = false;
+    bool nativeHardwareUsed = false;
+    std::map<std::string, std::string> callingConventions;
+    std::map<std::string, std::string> executableSections;
+    std::set<std::string> interruptHandlers;
+    std::map<std::string, std::pair<std::string, unsigned>> dmaContracts;
+    std::map<std::string, uint64_t> localMemoryBudgets;
+    std::set<std::string> noAllocationContracts;
+    std::map<std::string, std::string> growthRisks;
     std::string token;
     std::map<std::string, Value> locals;
     std::map<std::string, std::string> mutableSlots;
@@ -54,10 +67,20 @@ class Compiler {
         std::string address;
         bool manual;
         std::string destructorCall;
+        std::string release = "@free";
+        std::string kind = "cell";
+        std::string cleanupNode;
+        int32_t capacity = 0;
+        std::string extent;
+        std::string bytes;
     };
     std::vector<Allocation> allocations;
     size_t allocationScope = 0;
     bool allocatorDeclared = false;
+    std::map<std::string, std::pair<std::string, std::string>> allocators;
+    std::set<std::string> allocatorCallbacks;
+    std::set<std::string> unsafeExternals;
+    std::set<std::string> memoryServices;
 
     Allocation* allocation(const std::string& name) {
         for (auto& item : allocations)
@@ -67,57 +90,277 @@ class Compiler {
 
     Allocation& liveAllocation(const std::string& name) {
         auto* item = allocation(name);
-        if (!item || item->address.empty() || !item->destructorCall.empty())
+        if (!item || item->address.empty() || !item->destructorCall.empty() || (item->kind != "cell" && item->kind != "field"))
             throw std::runtime_error("expected a live allocation: '" + name + "'");
         return *item;
     }
 
     void requireCurrentScope(const Allocation& item) {
+        checkCellBorrow(item.name, true);
+        if (item.kind == "field") throw std::runtime_error("cannot transfer a borrowed resource field");
         if (&item - allocations.data() < static_cast<std::ptrdiff_t>(allocationScope))
             throw std::runtime_error("cannot transfer or release an outer allocation inside a conditional scope");
     }
 
-    void cleanup(size_t first = 0, bool exceptional = false) {
+    bool cleanupRuntimeDeclared = false;
+
+    void declareCleanupRuntime() {
+        if (cleanupRuntimeDeclared) return;
+        cleanupRuntimeDeclared = true;
+        definitions += "%robix.cleanup = type { ptr, ptr, ptr }\n@robix.cleanup.head = internal ";
+        if (!freestanding) definitions += "thread_local ";
+        definitions += R"(global ptr null
+
+define internal void @robix.cleanup.push(ptr %node, ptr %context, ptr %action) {
+  %head = load ptr, ptr @robix.cleanup.head
+  %data = getelementptr %robix.cleanup, ptr %node, i32 0, i32 1
+  %callback = getelementptr %robix.cleanup, ptr %node, i32 0, i32 2
+  store ptr %head, ptr %node
+  store ptr %context, ptr %data
+  store ptr %action, ptr %callback
+  store ptr %node, ptr @robix.cleanup.head
+  ret void
+}
+
+define internal void @robix.cleanup.remove(ptr %node) {
+entry:
+  br label %scan
+scan:
+  %link = phi ptr [ @robix.cleanup.head, %entry ], [ %current, %next ]
+  %current = load ptr, ptr %link
+  %found = icmp eq ptr %current, %node
+  br i1 %found, label %remove, label %next
+next:
+  %empty = icmp eq ptr %current, null
+  br i1 %empty, label %done, label %scan
+remove:
+  %successor = load ptr, ptr %node
+  store ptr %successor, ptr %link
+  br label %done
+done:
+  ret void
+}
+
+define internal void @robix.cleanup.unwind() {
+entry:
+  br label %next
+next:
+  %node = load ptr, ptr @robix.cleanup.head
+  %empty = icmp eq ptr %node, null
+  br i1 %empty, label %done, label %release
+release:
+  %successor = load ptr, ptr %node
+  %data = getelementptr %robix.cleanup, ptr %node, i32 0, i32 1
+  %callback = getelementptr %robix.cleanup, ptr %node, i32 0, i32 2
+  %context = load ptr, ptr %data
+  %action = load ptr, ptr %callback
+  store ptr %successor, ptr @robix.cleanup.head
+  call void %action(ptr %context)
+  br label %next
+done:
+  ret void
+}
+)";
+    }
+
+    std::string reserveEntry(const std::string& layout, uint64_t alignment = 0) {
+        const auto name = "%slot" + std::to_string(nextRegister++);
+        entryStorage += "  " + name + " = alloca " + layout +
+                        (alignment ? ", align " + std::to_string(alignment) : "") + "\n";
+        return name;
+    }
+
+    void unregisterCleanup(const Allocation& item) {
+        if (!item.cleanupNode.empty())
+            instructions += "  call void @robix.cleanup.remove(ptr " + item.cleanupNode + ")\n";
+    }
+
+    void trackAllocation(Allocation item, const std::string& objectType = {}) {
+        if (item.kind != "field" && item.kind != "buffer") {
+            declareCleanupRuntime();
+            auto context = item.address;
+            auto action = item.release;
+            if (!objectType.empty()) {
+                const auto layout = irType(objectType);
+                context = reserveEntry(layout);
+                instructions += "  store " + layout + " " + item.address + ", ptr " + context + "\n";
+                action = "@" + objectType + ".$unwind";
+            }
+            if (item.cleanupNode.empty()) item.cleanupNode = reserveEntry("%robix.cleanup");
+            instructions += "  call void @robix.cleanup.push(ptr " + item.cleanupNode +
+                            ", ptr " + context + ", ptr " + action + ")\n";
+        }
+        allocations.push_back(std::move(item));
+    }
+
+    void releaseAllocation(const Allocation& item) {
+        unregisterCleanup(item);
+        if (!item.destructorCall.empty()) instructions += "  " + item.destructorCall + "\n";
+        else instructions += "  call void " + item.release + "(ptr " + item.address + ")\n";
+    }
+
+    void cleanup(size_t first = 0) {
         for (size_t index = allocations.size(); index > first; --index) {
             const auto& item = allocations[index - 1];
-            if (item.address.empty()) continue;
-            if (!item.destructorCall.empty()) {
-                instructions += "  " + item.destructorCall + "\n";
-                continue;
-            }
-            if (item.manual && !exceptional)
+            if (item.address.empty() || item.kind == "field" || item.kind == "buffer") continue;
+            if (item.manual)
                 throw std::runtime_error("manual allocation '" + item.name + "' requires Release");
-            instructions += "  call void @free(ptr " + item.address + ")\n";
+            releaseAllocation(item);
         }
     }
 
     static bool allocationInitializer(const std::string& word) {
-        return word == "Own" || word == "Allocate" || word == "Move" ||
-               word == "Adopt" || word == "Detach";
+        return word == "PinnedBuffer" || word == "Buffer" || word == "Own" || word == "Allocate" || word == "Move" ||
+               word == "Adopt" || word == "Detach" || word == "OwnWith" || word == "AllocateWith" ||
+               word == "Arena" || word == "Region" || word == "Pool" || word == "Cache" || word == "Queue" ||
+               word == "Share" || word == "CloneShared" || word == "Weak" || word == "LockWeak";
+    }
+
+    void trapUnless(const std::string& failed, const std::string& label) {
+        if (llvmIntrinsics.insert("@llvm.trap").second) definitions += "declare void @llvm.trap()\n";
+        const auto id = std::to_string(nextRegister++);
+        instructions += "  br i1 " + failed + ", label %" + label + "Fail" + id +
+                        ", label %" + label + "Okay" + id + "\n" + label + "Fail" + id + ":\n";
+        declareCleanupRuntime();
+        instructions += "  call void @robix.cleanup.unwind()\n";
+        instructions += "  call void @llvm.trap()\n  unreachable\n" + label + "Okay" + id + ":\n";
+    }
+
+    void declareMemoryService(const std::string& name, const std::string& result,
+                              const std::string& parameters) {
+        if (freestanding) throw std::runtime_error("hosted memory service in freestanding profile");
+        if (memoryServices.insert(name).second)
+            definitions += "declare " + result + " " + name + "(" + parameters + ")\n";
+    }
+
+    Allocation& handle(const std::string& name, const std::string& kind) {
+        auto* item = allocation(name);
+        if (!item || item->address.empty() || item->kind != kind)
+            throw std::runtime_error("expected a live " + kind + " binding: '" + name + "'");
+        return *item;
+    }
+
+    bool initializeMemoryService(const std::string& operation, const std::string& name) {
+        std::string target, argument, release, kind;
+        if (operation == "Arena" || operation == "Region" || operation == "Pool" ||
+            operation == "Cache" || operation == "Queue") {
+            const auto capacity = typedValue("Int32").operand;
+            target = "@rx_mem_group";
+            declareMemoryService(target, "ptr", "i32, i32");
+            argument = "i32 " + capacity + ", i32 " + (operation == "Pool" ? "1" : operation == "Cache" ? "2" : operation == "Queue" ? "3" : "0");
+            release = "@rx_mem_drop_group";
+            kind = operation == "Queue" ? "queue" : "group";
+        } else if (operation == "Share") {
+            argument = "i32 " + typedValue("Int32").operand;
+            target = "@rx_mem_share";
+            declareMemoryService(target, "ptr", "i32");
+            release = "@rx_mem_drop_shared";
+            kind = "shared";
+        } else if (operation == "CloneShared" || operation == "Weak" || operation == "LockWeak") {
+            const auto source = identifier();
+            const auto& item = handle(source, operation == "LockWeak" ? "weak" : "shared");
+            argument = "ptr " + item.address;
+            target = operation == "Weak" ? "@rx_mem_weak" : "@rx_mem_lock";
+            declareMemoryService(target, "ptr", "ptr");
+            release = operation == "Weak" ? "@rx_mem_drop_weak" : "@rx_mem_drop_shared";
+            kind = operation == "Weak" ? "weak" : "shared";
+        } else return false;
+        expect(")");
+        declareMemoryService(release, "void", "ptr");
+        if (operation == "Arena" || operation == "Region" || operation == "Pool" || operation == "Share" ||
+            operation == "Cache" || operation == "Queue")
+            instructions += "  ; robix.heap.allocate\n";
+        const auto address = emit("call ptr " + target + "(" + argument + ")");
+        trapUnless(emit("icmp eq ptr " + address + ", null"), "handle");
+        trackAllocation({name, address, false, {}, release, kind});
+        return true;
+    }
+
+    std::string newCell(const Value& initial) {
+        if (freestanding) throw std::runtime_error("hosted allocation in freestanding profile");
+        const auto size = irType("USize");
+        if (!allocatorDeclared) {
+            definitions += "declare ptr @malloc(" + size + ")\ndeclare void @free(ptr)\n";
+            allocatorDeclared = true;
+        }
+        instructions += "  ; robix.heap.allocate\n";
+        const auto address = emit("call ptr @malloc(" + size + " 4)");
+        trapUnless(emit("icmp eq ptr " + address + ", null"), "field");
+        instructions += "  store i32 " + initial.operand + ", ptr " + address + ", align 1\n";
+        return address;
     }
 
     void initializeAllocation(const std::string& name) {
         const auto operation = token;
         advance();
         expect("(");
-        if (operation == "Own" || operation == "Allocate") {
+        if (operation == "PinnedBuffer") {
+            requireHardware(operation);
+            const auto count = typedValue("Int32");
+            expect(")");
+            const auto invalid = emit("icmp ule i32 " + count.operand + ", 0");
+            const auto high = emit("icmp ugt i32 " + count.operand + ", " +
+                std::to_string(std::min<uint64_t>(INT32_MAX, SIZE_MAX / 4)));
+            trapUnless(emit("or i1 " + invalid + ", " + high), "pinnedSize");
+            const auto layout = irType("USize");
+            const auto size = layout == "i32" ? count.operand : emit("zext i32 " + count.operand + " to " + layout);
+            const auto bytes = emit("mul " + layout + " " + size + ", 4");
+            declareMemoryService("@rx_mem_pin", "ptr", layout);
+            declareMemoryService("@rx_mem_unpin", "void", "ptr");
+            instructions += "  ; robix.heap.allocate\n";
+            const auto address = emit("call ptr @rx_mem_pin(" + layout + " " + bytes + ")");
+            trapUnless(emit("icmp eq ptr " + address + ", null"), "pin");
+            trackAllocation({name, address, false, {}, "@rx_mem_unpin", "pinned", {}, 0, count.operand, bytes});
+            return;
+        }
+        if (operation == "Buffer") {
+            const auto size = typedValue("Int32");
+            uint64_t alignment = 0;
+            if (token == ",") {
+                advance();
+                alignment = positiveBudget();
+                if (alignment > 4096 || (alignment & (alignment - 1)))
+                    throw std::runtime_error("buffer alignment must be a power of two up to 4096");
+            }
+            expect(")");
+            if (size.operand.empty() || size.operand.find_first_not_of("-0123456789") != std::string::npos)
+                throw std::runtime_error("Buffer capacity must be a compile-time Int32");
+            const auto capacity = std::stoll(size.operand);
+            if (capacity <= 0 || capacity > INT32_MAX)
+                throw std::runtime_error("Buffer capacity must be positive");
+            const auto layout = "[" + std::to_string(capacity) + " x i32]";
+            const auto address = reserveEntry(layout, alignment);
+            instructions += "  store " + layout + " zeroinitializer, ptr " + address + "\n";
+            trackAllocation({name, address, false, {}, "", "buffer", {}, static_cast<int32_t>(capacity)});
+            return;
+        }
+        if (initializeMemoryService(operation, name)) return;
+        if (operation == "Own" || operation == "Allocate" ||
+            operation == "OwnWith" || operation == "AllocateWith") {
+            const bool custom = operation == "OwnWith" || operation == "AllocateWith";
+            const bool manual = operation == "Allocate" || operation == "AllocateWith";
+            const auto size = irType("USize");
+            std::string allocate = "@malloc", release = "@free";
+            if (custom) {
+                const auto allocator = identifier();
+                if (!allocators.count(allocator)) throw std::runtime_error("unknown allocator '" + allocator + "'");
+                allocate = "@" + symbol(allocators.at(allocator).first);
+                release = "@" + symbol(allocators.at(allocator).second);
+                expect(",");
+            } else {
+                if (freestanding) throw std::runtime_error("hosted allocation in freestanding profile");
+                if (!allocatorDeclared) {
+                    definitions += "declare ptr @malloc(" + size + ")\ndeclare void @free(ptr)\n";
+                    allocatorDeclared = true;
+                }
+            }
             const auto initial = typedValue("Int32");
             expect(")");
-            const auto size = irType("USize");
-            if (!allocatorDeclared) {
-                definitions += "declare ptr @malloc(" + size + ")\ndeclare void @free(ptr)\n";
-                allocatorDeclared = true;
-            }
-            const auto address = emit("call ptr @malloc(" + size + " 4)");
-            const auto failed = emit("icmp eq ptr " + address + ", null");
-            if (llvmIntrinsics.insert("@llvm.trap").second) definitions += "declare void @llvm.trap()\n";
-            const auto id = std::to_string(nextRegister++);
-            instructions += "  br i1 " + failed + ", label %allocFail" + id +
-                            ", label %allocated" + id + "\nallocFail" + id + ":\n";
-            cleanup(0, true);
-            instructions += "  call void @llvm.trap()\n  unreachable\nallocated" + id + ":\n";
-            instructions += "  store i32 " + initial.operand + ", ptr " + address + "\n";
-            allocations.push_back({name, address, operation == "Allocate"});
+            instructions += "  ; robix.heap.allocate\n";
+            const auto address = emit("call ptr " + allocate + "(" + size + " 4)");
+            trapUnless(emit("icmp eq ptr " + address + ", null"), "allocation");
+            instructions += "  store i32 " + initial.operand + ", ptr " + address + ", align 1\n";
+            trackAllocation({name, address, manual, {}, release});
             return;
         }
         auto& from = liveAllocation(identifier());
@@ -126,15 +369,20 @@ class Compiler {
         if ((operation == "Adopt" && !from.manual) || (operation == "Detach" && from.manual))
             throw std::runtime_error(operation + " requires the opposite ownership strategy");
         const bool manual = operation == "Detach" || (operation == "Move" && from.manual);
-        auto address = std::move(from.address);
+        unregisterCleanup(from);
+        Allocation moved = from;
         from.address.clear();
-        allocations.push_back({name, std::move(address), manual});
+        moved.name = name;
+        moved.manual = manual;
+        trackAllocation(std::move(moved));
     }
 
     struct Field {
         std::string name;
         std::string type;
         bool hidden = false;
+        std::string ownership;
+        bool padding = false;
     };
     struct Method {
         std::string result;
@@ -152,6 +400,7 @@ class Compiler {
         bool abstract = false;
         bool sealed = false;
         bool structure = false;
+        bool packed = false;
         bool destructor = false;
         bool constructor = false;
         std::vector<std::string> constructorParameters;
@@ -174,6 +423,7 @@ class Compiler {
     std::map<std::string, std::map<std::string, std::string>> interfaces;
     std::string definitions;
     std::string instructions;
+    std::string entryStorage;
     unsigned nextRegister = 0;
     std::set<std::string> llvmIntrinsics;
 
@@ -184,9 +434,11 @@ class Compiler {
     }
 
     std::string irType(const std::string& name) {
+        if (!name.empty() && name.front() == '[') return name;
         if (const char *primitive = rx_kernel_type(name.c_str())) return primitive;
         if (enums.count(name)) return "i32";
         if (interfaces.count(name)) return "%interface." + name;
+        if (name.rfind("$Ticket:", 0) == 0) return "i32";
         if (name == "Ptr?" || (name.rfind("$Ref:", 0) == 0 || name.rfind("$MutRef:", 0) == 0)) return "ptr";
         if (name == "$Unary") return "%callable";
         if (name == "$T") return "ptr";
@@ -277,6 +529,8 @@ class Compiler {
         auto savedLocals = std::move(locals);
         auto savedSlots = std::move(mutableSlots);
         auto savedInstructions = std::move(instructions);
+        auto savedEntry = std::move(entryStorage);
+        entryStorage.clear();
         instructions.clear(); locals.clear(); mutableSlots.clear();
         auto savedAllocations = std::move(allocations);
         allocations.clear();
@@ -303,6 +557,7 @@ class Compiler {
         locals = std::move(savedLocals);
         mutableSlots = std::move(savedSlots);
         instructions = std::move(savedInstructions);
+        entryStorage = std::move(savedEntry);
         allocations = std::move(savedAllocations);
         allocationScope = savedScope;
         memberOwner = std::move(savedOwner);
@@ -419,43 +674,56 @@ class Compiler {
         if (policy == "Wrapping") return {left.type, emit(opcode + " " + operands)};
 
         const bool signedType = left.type.front() == 'I';
-        const std::string prefix = signedType ? "s" : "u";
-        if (policy == "Saturating" && opcode != "mul") {
-            const auto intrinsic = "@llvm." + prefix + opcode + ".sat." + native;
-            if (llvmIntrinsics.insert(intrinsic).second)
-                definitions += "declare " + native + " " + intrinsic + "(" + native + ", " + native + ")\n";
-            return {left.type, emit("call " + native + " " + intrinsic + "(" + native + " " +
-                                    left.operand + ", " + native + " " + right.operand + ")")};
-        }
+        const auto wide = "i" + std::to_string(width * 2);
+        const auto extend = signedType ? "sext " : "zext ";
+        const auto a = emit(extend + native + " " + left.operand + " to " + wide);
+        const auto b = emit(extend + native + " " + right.operand + " to " + wide);
+        const auto result = emit(opcode + " " + wide + " " + a + ", " + b);
+        const auto max = std::to_string(signedType ? ((uint64_t{1} << (width-1))-1) :
+                                       width == 64 ? UINT64_MAX : ((uint64_t{1} << width)-1));
+        const auto min = signedType ? "-" + std::to_string(uint64_t{1} << (width-1)) : "0";
+        const auto above = emit(std::string(signedType || opcode == "sub" ? "icmp sgt " : "icmp ugt ") +
+                                wide + " " + result + ", " + max);
+        const auto below = signedType || opcode == "sub" ?
+            emit("icmp slt " + wide + " " + result + ", " + min) : "0";
+        auto clamped = result;
         if (policy == "Saturating") {
-            const auto wide = "i" + std::to_string(width * 2);
-            const auto extend = signedType ? "sext " : "zext ";
-            const auto a = emit(extend + native + " " + left.operand + " to " + wide);
-            const auto b = emit(extend + native + " " + right.operand + " to " + wide);
-            const auto product = emit("mul " + wide + " " + a + ", " + b);
-            const auto max = std::to_string(signedType ? ((uint64_t{1} << (width-1))-1) :
-                                            width == 64 ? UINT64_MAX : ((uint64_t{1} << width)-1));
-            const auto above = emit("icmp " + prefix + "gt " + wide + " " + product + ", " + max);
-            auto clamped = emit("select i1 " + above + ", " + wide + " " + max + ", " + wide + " " + product);
-            if (signedType) {
-                const auto min = "-" + std::to_string(uint64_t{1} << (width-1));
-                const auto below = emit("icmp slt " + wide + " " + product + ", " + min);
-                clamped = emit("select i1 " + below + ", " + wide + " " + min + ", " + wide + " " + clamped);
-            }
-            return {left.type, emit("trunc " + wide + " " + clamped + " to " + native)};
+            clamped = emit("select i1 " + above + ", " + wide + " " + max + ", " + wide + " " + clamped);
+            clamped = emit("select i1 " + below + ", " + wide + " " + min + ", " + wide + " " + clamped);
+        } else {
+            trapUnless(emit("or i1 " + above + ", " + below), "overflow");
         }
-        const auto intrinsic = "@llvm." + prefix + opcode + ".with.overflow." + native;
-        const auto aggregate = "{ " + native + ", i1 }";
-        if (llvmIntrinsics.insert(intrinsic).second)
-            definitions += "declare " + aggregate + " " + intrinsic + "(" + native + ", " + native + ")\n";
-        if (llvmIntrinsics.insert("@llvm.trap").second) definitions += "declare void @llvm.trap()\n";
-        const auto pair = emit("call " + aggregate + " " + intrinsic + "(" + native + " " +
-                               left.operand + ", " + native + " " + right.operand + ")");
-        const auto overflow = emit("extractvalue " + aggregate + " " + pair + ", 1");
-        const auto id = std::to_string(nextRegister++);
-        instructions += "  br i1 " + overflow + ", label %overflow" + id + ", label %valid" + id +
-                        "\noverflow" + id + ":\n  call void @llvm.trap()\n  unreachable\nvalid" + id + ":\n";
-        return {left.type, emit("extractvalue " + aggregate + " " + pair + ", 0")};
+        return {left.type, emit("trunc " + wide + " " + clamped + " to " + native)};
+    }
+
+    std::string bufferElement() {
+        const auto name = identifier();
+        const auto* item = allocation(name);
+        if (!item || item->address.empty() || (item->kind != "buffer" && item->kind != "pinned"))
+            throw std::runtime_error("expected a live buffer: '" + name + "'");
+        const auto& buffer = *item;
+        expect(",");
+        const auto index = typedValue("Int32");
+        if (buffer.kind == "pinned") {
+            trapUnless(emit("icmp uge i32 " + index.operand + ", " + buffer.extent), "pinnedBounds");
+            const auto address = pinnedData(buffer);
+            return emit("getelementptr i32, ptr " + address + ", i32 " + index.operand);
+        }
+        if (!index.operand.empty() && index.operand.find_first_not_of("-0123456789") == std::string::npos) {
+            const auto value = std::stoll(index.operand);
+            if (value < 0 || value >= buffer.capacity)
+                throw std::runtime_error("buffer index " + index.operand + " out of bounds for '" + buffer.name + "'");
+        } else {
+            // Unsigned comparison rejects negative signed indices as well.
+            trapUnless(emit("icmp uge i32 " + index.operand + ", " + std::to_string(buffer.capacity)),
+                       "bounds");
+        }
+        const auto layout = "[" + std::to_string(buffer.capacity) + " x i32]";
+        return emit("getelementptr " + layout + ", ptr " + buffer.address + ", i32 0, i32 " + index.operand);
+    }
+
+    void checkCellBorrow(const std::string& name, bool exclusive) {
+        checkBorrow("$cell:" + name, exclusive);
     }
 
     static bool mutableReference(const Value& value) {
@@ -471,7 +739,8 @@ class Compiler {
         for (const auto& binding : locals)
             if (binding.second.borrowedFrom == name &&
                 (exclusive || mutableReference(binding.second)))
-                throw std::runtime_error("conflicting access to borrowed local '" + name + "'");
+                throw std::runtime_error("conflicting access to borrowed binding '" +
+                                         (name.rfind("$cell:", 0) == 0 ? name.substr(6) : name) + "'");
     }
 
     void requireCopyableType(const std::string& type) {
@@ -502,14 +771,190 @@ class Compiler {
 
     std::string aggregate(const std::string& name, const Class& cls) {
         const auto layout = irType(name);
+        std::vector<Value> initializers;
+        bool needsComma = false;
+        for (const auto& field : cls.fields) {
+            if (field.padding) { initializers.push_back({field.type, "zeroinitializer"}); continue; }
+            if (needsComma) expect(",");
+            needsComma = true;
+            initializers.push_back(typedValue(field.ownership.empty() ? field.type : "Int32"));
+        }
+        // Evaluate every initializer before acquiring fields. Once acquisition
+        // starts, each allocation failure can release the exact initialized prefix.
         std::string object = "zeroinitializer";
         for (size_t index = 0; index < cls.fields.size(); ++index) {
-            if (index) expect(",");
-            const auto field = typedValue(cls.fields[index].type);
+            const auto& declaration = cls.fields[index];
+            auto& field = initializers[index];
+            if (!declaration.ownership.empty()) {
+                const auto address = newCell(field);
+                trackAllocation({declaration.name, address, false, {}});
+                field = {"Ptr", address};
+            }
             object = emit("insertvalue " + layout + " " + object + ", " + irType(field.type) +
                           " " + field.operand + ", " + std::to_string(index));
         }
         return object;
+    }
+
+    void requireHardware(const std::string& operation) {
+        if (!hardwarePermission)
+            throw std::runtime_error(operation + " requires Permit Hardware");
+        nativeHardwareUsed = true;
+    }
+
+    void checkAtomicAlignment(const std::string& address) {
+        const auto native = irType("USize");
+        const auto bits = emit("ptrtoint ptr " + address + " to " + native);
+        const auto low = emit("and " + native + " " + bits + ", 3");
+        trapUnless(emit("icmp ne " + native + " " + low + ", 0"), "atomicAlignment");
+    }
+
+    std::string pinnedData(const Allocation& storage) {
+        declareMemoryService("@rx_mem_pinned_data", "ptr", "ptr");
+        return emit("call ptr @rx_mem_pinned_data(ptr " + storage.address + ")");
+    }
+
+    Value rawExpression(std::string operation) {
+        expect(operation);
+        expect("(");
+        const auto native = irType("USize");
+        if (operation == "InterruptAddress") {
+            requireHardware(operation);
+            const auto name = identifier();
+            expect(")");
+            if (!interruptHandlers.count(name)) throw std::runtime_error("unknown interrupt handler '" + name + "'");
+            return {"Ptr", "@Robix." + name};
+        }
+        if (operation == "DmaTransfer") {
+            requireHardware(operation);
+            const auto name = identifier();
+            const auto contract = dmaContracts.find(name);
+            if (contract == dmaContracts.end()) throw std::runtime_error("unknown DMA contract '" + name + "'");
+            expect(",");
+            const auto& storage = handle(identifier(), "pinned");
+            expect(")");
+            // The trusted callback must finish or cancel all device activity
+            // before returning, including on a false result. It owns the bus
+            // mapping and cache synchronization. Robix retains the page lock.
+            const auto address = pinnedData(storage);
+            return {"Bool", emit("call i1 @" + symbol(contract->second.first) + "(ptr " + address +
+                                  ", " + irType("USize") + " " + storage.bytes + ", i32 " +
+                                  std::to_string(contract->second.second) + ")")};
+        }
+        if (operation == "AddressFrom") {
+            requireHardware(operation);
+            const auto bits = typedValue("USize");
+            expect(")");
+            return {"Ptr", emit("inttoptr " + native + " " + bits.operand + " to ptr")};
+        }
+        if (operation == "BufferAddress") {
+            const auto address = handle(identifier(), "buffer").address;
+            expect(")");
+            return {"Ptr", address};
+        }
+        if (operation == "FunctionAddress") {
+            const auto name = identifier();
+            expect(")");
+            const auto found = functions.find(name);
+            if (found == functions.end() || overloads.count(name) || genericFunctions.count(name) ||
+                constantGenerics.count(name) || infixFunctions.count(name) || callingConventions.count(name) ||
+                found->second.parameters != std::vector<std::string>{"Int32"} ||
+                found->second.result != "Int32")
+                throw std::runtime_error("FunctionAddress requires a default-ABI Function(Int32): Int32");
+            return {"Ptr", "@" + symbol(name)};
+        }
+        const auto address = typedValue("Ptr").operand;
+        if (operation == "Offset") {
+            expect(",");
+            const auto offset = typedValue("ISize");
+            expect(")");
+            return {"Ptr", emit("getelementptr i8, ptr " + address + ", " + native + " " + offset.operand)};
+        }
+        if (operation == "AddressOf") {
+            expect(")");
+            return {"USize", emit("ptrtoint ptr " + address + " to " + native)};
+        }
+        if (operation == "CallNative") {
+            expect(",");
+            const auto value = typedValue("Int32");
+            expect(")");
+            return {"Int32", emit("call i32 " + address + "(i32 " + value.operand + ")")};
+        }
+        requireHardware(operation);
+        if (operation == "AtomicAdd") {
+            expect(",");
+            const auto value = typedValue("Int32");
+            expect(")");
+            checkAtomicAlignment(address);
+            return {"Int32", emit("atomicrmw add ptr " + address + ", i32 " + value.operand + " seq_cst")};
+        }
+        expect(")");
+        if (operation == "AtomicLoad") {
+            checkAtomicAlignment(address);
+            return {"Int32", emit("load atomic i32, ptr " + address + " seq_cst, align 4")};
+        }
+        return {"Int32", emit("load volatile i32, ptr " + address + ", align 1")};
+    }
+
+    void rawStatement(const std::string& operation) {
+        expect(operation); expect("(");
+        if (operation == "SimdAdd4") {
+            const auto destination = handle(identifier(), "buffer");
+            expect(",");
+            const auto left = handle(identifier(), "buffer");
+            expect(",");
+            const auto right = handle(identifier(), "buffer");
+            expect(")");
+            requireHardware(operation);
+            if (destination.capacity < 4 || left.capacity < 4 || right.capacity < 4)
+                throw std::runtime_error("SimdAdd4 requires four initialized elements per buffer");
+            const auto a = emit("load <4 x i32>, ptr " + left.address + ", align 1");
+            const auto b = emit("load <4 x i32>, ptr " + right.address + ", align 1");
+            const auto result = emit("add <4 x i32> " + a + ", " + b);
+            instructions += "  store <4 x i32> " + result + ", ptr " + destination.address + ", align 1\n";
+            return;
+        }
+        if (operation == "MemoryBarrier") {
+            expect(")");
+            requireHardware(operation);
+            instructions += "  fence seq_cst\n";
+            return;
+        }
+        const auto address = typedValue("Ptr").operand;
+        expect(",");
+        const auto data = typedValue("Int32").operand;
+        expect(")");
+        if (operation != "Store") requireHardware(operation);
+        if (operation == "AtomicStore") {
+            checkAtomicAlignment(address);
+            instructions += "  store atomic i32 " + data + ", ptr " + address + " seq_cst, align 4\n";
+        } else instructions += "  store volatile i32 " + data + ", ptr " + address + ", align 1\n";
+    }
+
+    Value swapEndian(const Value& data) {
+        const auto width = integerWidth(data.type);
+        if (!width || width % 8) throw std::runtime_error("SwapEndian requires an integer value");
+        if (width == 8) return data;
+        const auto layout = irType(data.type);
+        std::string result = "0";
+        for (unsigned index = 0; index < width; index += 8) {
+            auto byte = index ? emit("lshr " + layout + " " + data.operand + ", " + std::to_string(index)) :
+                                data.operand;
+            byte = emit("and " + layout + " " + byte + ", 255");
+            const auto destination = width - index - 8;
+            if (destination) byte = emit("shl " + layout + " " + byte + ", " + std::to_string(destination));
+            result = emit("or " + layout + " " + result + ", " + byte);
+        }
+        return {data.type, result};
+    }
+
+    Value foreignCall(bool statement) {
+        if (!external.count(token)) throw std::runtime_error("Unsafe call requires an Extern function");
+        const bool prior = unsafeForeignCall;
+        unsafeForeignCall = true;
+        auto result = primary(statement);
+        unsafeForeignCall = prior;
+        return result;
     }
 
     Value primary(bool statement = false) {
@@ -520,7 +965,8 @@ class Compiler {
         auto spelling = token;
         advance();
         if (typeTemplates.count(spelling)) spelling = specialize(spelling);
-        if (spelling == "Await" || spelling == "Asm")
+        if (spelling == "Asm") throw std::runtime_error("Asm syntax requires an unsafe assembly backend; instructions cannot be verified");
+        if (spelling == "Await")
             throw std::runtime_error(spelling + " syntax requires its execution feature");
         const auto enumeration = enums.find(spelling);
         if (enumeration != enums.end()) {
@@ -567,7 +1013,7 @@ class Compiler {
             const auto type = (exclusive ? "$MutRef:" : "$Ref:") + found->second.type;
             if (mutableSlots.count(name)) return {type, mutableSlots.at(name), name};
             const auto layout = irType(found->second.type);
-            const auto slot = emit("alloca " + layout);
+            const auto slot = reserveEntry(layout);
             instructions += "  store " + layout + " " + found->second.operand + ", ptr " + slot + "\n";
             return {type, slot, name};
         }
@@ -576,13 +1022,72 @@ class Compiler {
             const auto reference = value();
             expect(")");
             const auto type = referenceType(reference);
-            return {type, emit("load " + irType(type) + ", ptr " + reference.operand)};
+            return {type, emit("load " + irType(type) + ", ptr " + reference.operand + ", align 1")};
+        }
+        if (spelling == "SizeOf" || spelling == "AlignOf" || spelling == "OffsetOf") {
+            expect("(");
+            const auto name = type();
+            const auto layout = irType(name);
+            std::string offset;
+            if (spelling == "SizeOf") offset = "getelementptr " + layout + ", ptr null, i32 1";
+            else if (spelling == "AlignOf")
+                offset = "getelementptr { i8, " + layout + " }, ptr null, i32 0, i32 1";
+            else {
+                expect(",");
+                const auto field = identifier();
+                if (!classes.count(name)) throw std::runtime_error("OffsetOf requires an aggregate type");
+                const auto& fields = classes.at(name).fields;
+                const auto found = std::find_if(fields.begin(), fields.end(), [&](const Field& item) {
+                    return item.name == field;
+                });
+                if (found == fields.end()) throw std::runtime_error("unknown field in OffsetOf");
+                checkAccess(name, found->hidden);
+                offset = "getelementptr " + layout + ", ptr null, i32 0, i32 " +
+                         std::to_string(std::distance(fields.begin(), found));
+            }
+            expect(")");
+            return {"USize", emit("ptrtoint ptr " + emit(offset) + " to " + irType("USize"))};
+        }
+        if (spelling == "ReadBits" || spelling == "WriteBits") {
+            expect("(");
+            const auto word = typedValue("UInt32");
+            expect(",");
+            const auto offset = typedValue("Int32");
+            expect(",");
+            const auto width = typedValue("Int32");
+            auto position = [](const Value& item) {
+                if (item.operand.empty() || item.operand.find_first_not_of("0123456789") != std::string::npos)
+                    throw std::runtime_error("bit field offset and width must be nonnegative constants");
+                return std::stoul(item.operand);
+            };
+            const auto start = position(offset), count = position(width);
+            if (start >= 32 || !count || count > 32 - start)
+                throw std::runtime_error("bit field lies outside UInt32");
+            const auto mask = count == 32 ? UINT32_MAX : (uint32_t{1} << count) - 1;
+            if (spelling == "ReadBits") {
+                expect(")");
+                const auto shifted = emit("lshr i32 " + word.operand + ", " + std::to_string(start));
+                return {"UInt32", emit("and i32 " + shifted + ", " + std::to_string(mask))};
+            }
+            expect(",");
+            const auto inserted = typedValue("UInt32");
+            expect(")");
+            const auto clear = emit("and i32 " + word.operand + ", " + std::to_string(~(mask << start)));
+            const auto masked = emit("and i32 " + inserted.operand + ", " + std::to_string(mask));
+            const auto shifted = emit("shl i32 " + masked + ", " + std::to_string(start));
+            return {"UInt32", emit("or i32 " + clear + ", " + shifted)};
+        }
+        if (spelling == "SwapEndian") {
+            expect("(");
+            auto result = swapEndian(value());
+            expect(")");
+            return result;
         }
         if (spelling == "Bind") {
             expect("(");
             const auto function = identifier();
             const auto found = functions.find(function);
-            if (found == functions.end() || overloads.count(function) || infixFunctions.count(function) ||
+            if (found == functions.end() || callingConventions.count(function) || unsafeExternals.count(function) || allocatorCallbacks.count(function) || overloads.count(function) || infixFunctions.count(function) ||
                 constantGenerics.count(function) || genericFunctions.count(function) ||
                 found->second.parameters != std::vector<std::string>{"Int32", "Int32"} ||
                 found->second.result != "Int32")
@@ -619,10 +1124,7 @@ class Compiler {
             const auto pointer = typedValue("Ptr?");
             expect(")");
             const auto absent = emit("icmp eq ptr " + pointer.operand + ", null");
-            if (llvmIntrinsics.insert("@llvm.trap").second) definitions += "declare void @llvm.trap()\n";
-            const auto id = std::to_string(nextRegister++);
-            instructions += "  br i1 " + absent + ", label %absent" + id + ", label %present" + id +
-                            "\nabsent" + id + ":\n  call void @llvm.trap()\n  unreachable\npresent" + id + ":\n";
+            trapUnless(absent, "nullable");
             return {"Ptr", pointer.operand};
         }
         if (spelling == "String") {
@@ -668,22 +1170,111 @@ class Compiler {
             expect(")");
             return result;
         }
-        if (spelling == "ReadCell") {
+        if (spelling == "GroupLiveBytes" || spelling == "GroupReservedBytes") {
             expect("(");
-            const auto address = liveAllocation(identifier()).address;
+            const auto binding = identifier();
+            const auto* group = allocation(binding);
+            if (!group || group->address.empty() || (group->kind != "group" && group->kind != "queue"))
+                throw std::runtime_error("memory metrics require a live allocation group or queue");
+            expect(")");
+            const std::string service = spelling == "GroupLiveBytes" ?
+                "@rx_mem_group_live_bytes" : "@rx_mem_group_reserved_bytes";
+            declareMemoryService(service, "i64", "ptr");
+            return {"UInt64", emit("call i64 " + service + "(ptr " + group->address + ")")};
+        }
+        if (spelling == "QueueOffer" || spelling == "QueueTake") {
+            expect("(");
+            const auto queue = handle(identifier(), "queue").address;
+            if (spelling == "QueueOffer") {
+                expect(",");
+                const auto item = typedValue("Int32");
+                expect(")");
+                declareMemoryService("@rx_mem_queue_offer", "i1", "ptr, i32");
+                return {"Bool", emit("call i1 @rx_mem_queue_offer(ptr " + queue + ", i32 " +
+                                     item.operand + ")")};
+            }
+            expect(")");
+            declareMemoryService("@rx_mem_queue_take", "i64", "ptr");
+            const auto result = emit("call i64 @rx_mem_queue_take(ptr " + queue + ")");
+            trapUnless(emit("icmp eq i64 " + result + ", 4294967296"), "queue");
+            return {"Int32", emit("trunc i64 " + result + " to i32")};
+        }
+        if (spelling == "GroupAdd" || spelling == "GroupRead" || spelling == "GroupRemove" ||
+            spelling == "ReadShared" || spelling == "WeakAlive") {
+            expect("(");
+            const bool group = spelling.rfind("Group", 0) == 0;
+            const auto binding = identifier();
+            const auto& item = handle(binding, group ? "group" : spelling == "WeakAlive" ? "weak" : "shared");
+            const auto ticket = "$Ticket:" + item.address;
+            std::string arguments = "ptr " + item.address;
+            if (group) {
+                expect(",");
+                arguments += ", i32 " + typedValue(spelling == "GroupAdd" ? "Int32" : ticket).operand;
+            }
+            expect(")");
+            const auto name = spelling == "GroupAdd" ? "@rx_mem_group_add" :
+                              spelling == "GroupRead" ? "@rx_mem_group_read" :
+                              spelling == "GroupRemove" ? "@rx_mem_group_remove" :
+                              spelling == "WeakAlive" ? "@rx_mem_alive" : "@rx_mem_shared_value";
+            const bool boolean = spelling == "WeakAlive" || spelling == "GroupRemove";
+            const std::string layout = boolean ? "i1" : spelling == "GroupRead" ? "i64" : "i32";
+            declareMemoryService(name, layout, group ? "ptr, i32" : "ptr");
+            const auto result = emit("call " + layout + " " + name + "(" + arguments + ")");
+            if (spelling == "GroupAdd") {
+                trapUnless(emit("icmp eq i32 " + result + ", 0"), "capacity");
+                return {ticket, result};
+            }
+            if (spelling == "GroupRead") {
+                trapUnless(emit("icmp eq i64 " + result + ", 4294967296"), "ticket");
+                return {"Int32", emit("trunc i64 " + result + " to i32")};
+            }
+            return {boolean ? "Bool" : "Int32", result};
+        }
+        if (spelling == "BufferRead") {
+            expect("(");
+            const auto address = bufferElement();
             expect(")");
             return {"Int32", emit("load i32, ptr " + address)};
+        }
+        if (spelling == "BorrowCell" || spelling == "MutBorrowCell") {
+            expect("(");
+            const auto name = identifier();
+            const auto& item = liveAllocation(name);
+            expect(")");
+            const bool exclusive = spelling == "MutBorrowCell";
+            checkCellBorrow(name, exclusive);
+            return {exclusive ? "$MutRef:Int32" : "$Ref:Int32", item.address, "$cell:" + name};
+        }
+        if (spelling == "ReadCell") {
+            expect("(");
+            const auto name = identifier();
+            const auto address = liveAllocation(name).address;
+            checkCellBorrow(name, false);
+            expect(")");
+            return {"Int32", emit("load i32, ptr " + address + ", align 1")};
         }
         if (allocation(spelling) && !locals.count(spelling))
             throw std::runtime_error("allocation '" + spelling + "' requires an explicit ownership operation");
         if (spelling == "Unsafe") {
             expect("(");
+            static const std::set<std::string> raw = {"Offset", "AddressFrom", "AddressOf",
+                "FunctionAddress", "BufferAddress", "InterruptAddress", "DmaTransfer", "CallNative", "DeviceLoad", "AtomicLoad", "AtomicAdd"};
+            if (raw.count(token)) {
+                auto result = rawExpression(token);
+                expect(")");
+                return result;
+            }
             if (token == "Address") {
                 advance();
                 expect("(");
                 const auto address = liveAllocation(identifier()).address;
                 expect(")"); expect(")");
                 return {"Ptr", address};
+            }
+            if (external.count(token)) {
+                auto result = foreignCall(statement);
+                expect(")");
+                return result;
             }
             expect("Load");
             expect("(");
@@ -721,9 +1312,16 @@ class Compiler {
         }
         auto fn = functions.find(spelling);
         if (fn != functions.end()) {
+            if ((unsafeExternals.count(spelling) || allocatorCallbacks.count(spelling)) && !unsafeForeignCall)
+                throw std::runtime_error("native resource call '" + spelling + "' requires Unsafe");
+            // The boundary covers the named call, so nested argument expressions
+            // must each declare any unsafe foreign call they contain.
+            unsafeForeignCall = false;
             if (infixFunctions.count(spelling)) throw std::runtime_error("expected infix use of " + spelling);
             const auto& signature = fn->second;
             if (token != "(" && token != "<") {
+                if (unsafeExternals.count(spelling) || allocatorCallbacks.count(spelling) || callingConventions.count(spelling))
+                    throw std::runtime_error("unsafe native function cannot become a safe callable");
                 if (constantGenerics.count(spelling) || signature.parameters != std::vector<std::string>{"Int32"} ||
                     signature.result != "Int32")
                     throw std::runtime_error("expected unary Int32 function");
@@ -755,14 +1353,14 @@ class Compiler {
                 auto arg = interfaces.count(formal) ? interfaceArgument(formal) :
                            typedValue(formal == "$T" ? concrete : formal);
                 if (formal == "$T" && concrete != "$T") {
-                    auto slot = emit("alloca " + irType(concrete));
+                    auto slot = reserveEntry(irType(concrete));
                     instructions += "  store " + irType(concrete) + " " + arg.operand + ", ptr " + slot + "\n";
                     arg.operand = slot;
                 }
                 args += irType(formal) + " " + arg.operand;
             }
             expect(")");
-            const auto call = "call " + irType(signature.result) + " @" + symbol(spelling) + "(" + args + ")";
+            const auto call = "call " + (callingConventions.count(spelling) ? callingConventions.at(spelling) : "") + irType(signature.result) + " @" + symbol(spelling) + "(" + args + ")";
             if (signature.result == "Void") {
                 if (!statement) throw std::runtime_error("Void call requires statement position");
                 instructions += "  " + call + "\n";
@@ -843,7 +1441,7 @@ class Compiler {
         if (cls == classes.end() || !cls->second.contracts.count(contract))
             throw std::runtime_error("expected implementation of " + contract + ", found " + receiver.type);
         const auto concrete = irType(receiver.type);
-        const auto slot = emit("alloca " + concrete);
+        const auto slot = reserveEntry(concrete);
         instructions += "  store " + concrete + " " + receiver.operand + ", ptr " + slot + "\n";
         const auto layout = irType(contract);
         auto view = emit("insertvalue " + layout + " zeroinitializer, ptr " + slot + ", 0");
@@ -863,6 +1461,7 @@ class Compiler {
             for (size_t index = 0; index < cls->second.fields.size(); ++index) {
                 const auto tail = ", " + std::to_string(index);
                 const auto& field = cls->second.fields[index];
+                if (field.padding) continue;
                 const auto a = emit("extractvalue " + layout + " " + left.operand + tail);
                 const auto b = emit("extractvalue " + layout + " " + right.operand + tail);
                 equal = emit("and i1 " + equal + ", " + equalValues({field.type, a}, {field.type, b}).operand);
@@ -937,7 +1536,7 @@ class Compiler {
                 bool found = false;
                 for (size_t index = 0; index < cls->second.fields.size(); ++index) {
                     const auto& field = cls->second.fields[index];
-                    if (field.name != name) continue;
+                    if (field.padding || field.name != name) continue;
                     if (field.hidden) throw std::runtime_error("private field '" + name + "'");
                     receiver = {field.type, emit("extractvalue " + irType(receiver.type) +
                                                  " " + receiver.operand + ", " + std::to_string(index))};
@@ -1103,6 +1702,21 @@ class Compiler {
         definitions += irType(name) + " = type { " + layout + " }\n";
     }
 
+    void bindMemberFields(const std::string& name, const Class& cls, size_t inheritedFields,
+                          bool destructor) {
+        for (size_t index = 0; index < cls.fields.size(); ++index) {
+            const auto& field = cls.fields[index];
+            if (field.padding || (field.hidden && index < inheritedFields)) continue;
+            const auto operand = emit("extractvalue " + irType(name) + " %self, " + std::to_string(index));
+            if (field.ownership.empty()) {
+                locals.emplace(field.name, Value{field.type, operand});
+            } else {
+                trackAllocation({field.name, operand, destructor && field.ownership == "Manual",
+                                       {}, "@free", destructor ? "cell" : "field"});
+            }
+        }
+    }
+
     std::string lifecycleDeclaration(const std::string& name, Class& cls, size_t inheritedFields) {
         const bool constructor = token == "Constructor";
         advance();
@@ -1130,12 +1744,7 @@ class Compiler {
             }
         } else {
             arguments = irType(name) + " %self";
-            for (size_t index = 0; index < cls.fields.size(); ++index) {
-                const auto& field = cls.fields[index];
-                if (field.hidden && index < inheritedFields) continue;
-                locals.emplace(field.name, Value{field.type, emit("extractvalue " + irType(name) +
-                               " %self, " + std::to_string(index))});
-            }
+            bindMemberFields(name, cls, inheritedFields, true);
         }
         expect(")"); expect("{");
         memberOwner = name;
@@ -1150,13 +1759,15 @@ class Compiler {
             expect(")");
         }
         expect(";"); expect("}");
-        cleanup();
+        if (!constructor) cleanup();
+        else for (const auto& field : allocations) unregisterCleanup(field);
         allocations.clear();
         const auto body = "define internal " + (constructor ? irType(name) : "void") + " @" +
                           name + (constructor ? ".$constructor(" : ".$destructor(") + arguments +
-                          ") {\n" + instructions + "  ret " + result + "\n}\n";
+                          ") {\n" + entryStorage + instructions + "  ret " + result + "\n}\n";
         memberOwner.clear();
         instructions.clear();
+        entryStorage.clear();
         locals.clear();
         mutableSlots.clear();
         return body;
@@ -1164,10 +1775,13 @@ class Compiler {
 
     void classDeclaration(const std::string& instance = {}) {
         const auto start = tokenStart;
+        const bool packed = token == "Packed";
+        if (packed) advance();
         const bool abstract = token == "Abstract";
         const bool sealed = token == "Sealed";
         if (abstract || sealed) advance();
         const bool structure = token == "Struct";
+        if (packed && !structure) throw std::runtime_error("Packed requires Struct");
         if ((abstract || sealed) && token != "Class")
             throw std::runtime_error("Abstract and Sealed require Class");
         advance();
@@ -1184,6 +1798,7 @@ class Compiler {
         cls.abstract = abstract;
         cls.sealed = sealed;
         cls.structure = structure;
+        cls.packed = packed;
         if (token == ":") {
             advance();
             auto readParent = [&] {
@@ -1221,6 +1836,16 @@ class Compiler {
                 bodies += lifecycleDeclaration(name, cls, inheritedFieldCount);
                 continue;
             }
+            if (token == "Padding") {
+                if (!structure || fieldsFinished)
+                    throw std::runtime_error("Padding must precede struct methods");
+                advance();
+                const auto bytes = positiveBudget();
+                if (bytes > INT32_MAX) throw std::runtime_error("Padding exceeds supported size");
+                expect(";");
+                cls.fields.push_back({"", "[" + std::to_string(bytes) + " x i8]", true, {}, true});
+                continue;
+            }
             const bool hidden = token == "Private";
             const bool explicitAccess = hidden || token == "Public";
             if (explicitAccess) advance();
@@ -1234,9 +1859,17 @@ class Compiler {
                     if (existing.name == field)
                         throw std::runtime_error("duplicate field '" + field + "'");
                 expect(":");
-                auto fieldType = type();
+                std::string ownership;
+                if (token == "Owned" || token == "Manual") {
+                    if (structure || abstract || !hidden)
+                        throw std::runtime_error("resource fields require a private concrete class field");
+                    ownership = token;
+                    advance();
+                    expect("Int32");
+                }
+                const auto fieldType = ownership.empty() ? type() : "Ptr";
                 expect(";");
-                cls.fields.push_back({field, fieldType, hidden});
+                cls.fields.push_back({field, fieldType, hidden, ownership});
                 continue;
             }
             fieldsFinished = true;
@@ -1267,15 +1900,7 @@ class Compiler {
             if (abstractMethod) { expect(";"); continue; }
             expect("{");
             memberOwner = name;
-            if (!shared) {
-                for (size_t index = 0; index < cls.fields.size(); ++index) {
-                    const auto& field = cls.fields[index];
-                    // Inherited private fields remain part of the layout but are not in scope.
-                    if (field.hidden && index < inheritedFieldCount) continue;
-                    locals.emplace(field.name, Value{field.type, emit("extractvalue " + irType(name) +
-                                   " %self, " + std::to_string(index))});
-                }
-            }
+            if (!shared) bindMemberFields(name, cls, inheritedFieldCount, false);
             statements(result);
             expect("Return");
             auto returned = typedValue(result);
@@ -1283,14 +1908,19 @@ class Compiler {
             cleanup();
             allocations.clear();
             bodies += "define " + irType(result) + " @" + name + "." + method + "(" +
-                      (shared ? "" : irType(name) + " %self") + ") {\n" + instructions +
+                      (shared ? "" : irType(name) + " %self") + ") {\n" + entryStorage + instructions +
                       "  ret " + irType(result) + " " + returned.operand + "\n}\n";
             memberOwner.clear();
             instructions.clear();
+            entryStorage.clear();
             locals.clear();
             mutableSlots.clear();
         }
         expect("}");
+        if (std::any_of(cls.fields.begin(), cls.fields.end(), [](const Field& field) {
+                return !field.ownership.empty();
+            }) && (!cls.constructor || !cls.destructor))
+            throw std::runtime_error("resource fields require Constructor and Destructor");
         for (const auto& [method, declaration] : cls.methods)
             if (declaration.abstract && !abstract)
                 throw std::runtime_error(name + " must override abstract member " + method);
@@ -1307,7 +1937,15 @@ class Compiler {
             layout += irType(field.type);
         }
         if (!structure) layout += layout.empty() ? "i64" : ", i64";
-        definitions += irType(name) + " = type { " + layout + " }\n" + bodies;
+        definitions += irType(name) + (packed ? " = type <{ " : " = type { ") +
+                       layout + (packed ? " }>\n" : " }\n") + bodies;
+        if (cls.destructor) {
+            const auto layout = irType(name);
+            definitions += "define internal void @" + name + ".$unwind(ptr %saved) {\n"
+                           "  %object = load " + layout + ", ptr %saved\n"
+                           "  call void @" + name + ".$destructor(" + layout + " %object)\n"
+                           "  ret void\n}\n";
+        }
         const auto& stored = classes.emplace(name, std::move(cls)).first->second;
         if (stored.abstract) return;
         std::set<std::string> emitted;
@@ -1320,7 +1958,7 @@ class Compiler {
                 const auto value = emit("call " + irType(result) + " @" + implementation.owner +
                                         "." + method + "(" + irType(implementation.owner) + " " + operand + ")");
                 definitions += "define internal " + irType(result) + " " + thunkName(name, method) +
-                               "(ptr %context) {\n" + instructions + "  ret " + irType(result) +
+                               "(ptr %context) {\n" + entryStorage + instructions + "  ret " + irType(result) +
                                " " + value + "\n}\n";
                 instructions.clear();
             }
@@ -1344,12 +1982,23 @@ class Compiler {
     }
 
     bool unavailable(const std::string& name) const {
-        return statementSyntax.count(name) || expressionSyntax.count(name) ||
+        return interruptHandlers.count(name) || dmaContracts.count(name) || allocators.count(name) || statementSyntax.count(name) || expressionSyntax.count(name) ||
                declarationSyntax.count(name) || rx_kernel_primitive(name.c_str()) || rx_reserved_word(name.c_str()) || typeTemplates.count(name) || enums.count(name) || interfaces.count(name) || classes.count(name) || functions.count(name) ||
                constants.count(name);
     }
 
-    void functionDeclaration(bool package, bool infix = false, bool foreign = false, bool overload = false) {
+    void functionDeclaration(bool package, bool infix = false, bool foreign = false, bool overload = false, bool unsafeForeign = false) {
+        std::string convention;
+        if (foreign && (token == "Cdecl" || token == "Win64" || token == "SysV64")) {
+            if (token != "Cdecl") {
+#if defined(_M_X64) || defined(__x86_64__)
+                convention = token == "Win64" ? "win64cc " : "x86_64_sysvcc ";
+#else
+                throw std::runtime_error("calling convention requires an x86-64 target");
+#endif
+            }
+            advance();
+        }
         expect("Function");
         const auto declaredName = identifier();
         auto name = declaredName;
@@ -1364,6 +2013,8 @@ class Compiler {
             if (token == "<") throw std::runtime_error("generic overload declarations are unsupported");
         }
         activeFunction = name;
+        if (foreign && name.rfind("mem_", 0) == 0)
+            throw std::runtime_error("reserved internal memory-service symbol");
         if (unavailable(name) || (package && name == "Main"))
             throw std::runtime_error("unavailable function name '" + name + "'");
         std::string constantParameter;
@@ -1430,7 +2081,9 @@ class Compiler {
             expect(";");
             activeFunction.clear();
             external.insert(name);
-            definitions += "declare " + irType(sig.result) + " @" + symbol(name) + "(" + args + ")\n";
+            if (unsafeForeign) unsafeExternals.insert(name);
+            if (!convention.empty()) callingConventions.emplace(name, convention);
+            definitions += "declare " + convention + irType(sig.result) + " @" + symbol(name) + "(" + args + ")\n";
             locals.clear();
             return;
         }
@@ -1443,25 +2096,48 @@ class Compiler {
         cleanup();
         allocations.clear();
         definitions += "define " + irType(sig.result) + " @" + symbol(name) + "(" + args + ") {\n" +
-                       instructions + "  ret " + returned + "\n}\n";
+                       entryStorage + instructions + "  ret " + returned + "\n}\n";
         locals.clear();
         mutableSlots.clear();
         instructions.clear();
+        entryStorage.clear();
         parameterType.clear();
         activeFunction.clear();
     }
 
     void statements(const std::string& resultType) {
         while (token == "Var" || token == "Mut" || token == "Async" || token == "Await" ||
-               token == "Asm" || token == "Release" || token == "WriteCell" ||
-               token == "WriteRef" || (functions.count(token) && functions.at(token).result == "Void") ||
-               mutableSlots.count(token) || token == "Unsafe" || token == "If" || token == "While" ||
+               token == "Asm" || token == "Release" || token == "DropShared" || token == "WriteCell" ||
+               token == "WriteRef" || token == "BufferWrite" || token == "ScopeBudget" || (functions.count(token) && functions.at(token).result == "Void") ||
+               mutableSlots.count(token) || allocation(token) || token == "Unsafe" || token == "If" || token == "While" ||
                statementSyntax.count(token))
             statement(resultType);
     }
 
     void statement(const std::string& resultType) {
-        if (token == "Async" || token == "Await" || token == "Asm")
+        if (token == "ScopeBudget") {
+            advance();
+            expect("(");
+            const auto budget = positiveBudget();
+            expect(")"); expect("{");
+            const auto savedLocals = locals;
+            const auto savedSlots = mutableSlots;
+            const auto priorScope = allocationScope;
+            allocationScope = allocations.size();
+            entryStorage += "  ; robix.scope.budget " + std::to_string(budget) + "\n";
+            statements(resultType);
+            entryStorage += "  ; robix.scope.end\n";
+            // A budget block is lexical and closes before the enclosing return.
+            expect("}");
+            cleanup(allocationScope);
+            allocations.resize(allocationScope);
+            allocationScope = priorScope;
+            locals = savedLocals;
+            mutableSlots = savedSlots;
+            return;
+        }
+        if (token == "Asm") throw std::runtime_error("Asm syntax requires an unsafe assembly backend; instructions cannot be verified");
+        if (token == "Async" || token == "Await")
             throw std::runtime_error(token + " syntax requires its execution feature");
         const auto extension = statementSyntax.find(token);
         if (extension != statementSyntax.end())
@@ -1480,7 +2156,9 @@ class Compiler {
             auto outerSlots = mutableSlots;
             const auto outerScope = allocationScope;
             allocationScope = allocations.size();
+            if (loop) instructions += "  ; robix.loop.begin\n";
             statements(resultType);
+            if (loop) instructions += "  ; robix.loop.end\n";
             if (token == "Return") {
                 advance();
                 auto returned = irType(resultType);
@@ -1500,6 +2178,16 @@ class Compiler {
             instructions += end + ":\n";
             return;
         }
+        if (token == "BufferWrite") {
+            advance();
+            expect("(");
+            const auto address = bufferElement();
+            expect(",");
+            const auto data = typedValue("Int32");
+            expect(")"); expect(";");
+            instructions += "  store i32 " + data.operand + ", ptr " + address + "\n";
+            return;
+        }
         if (token == "WriteRef") {
             advance();
             expect("(");
@@ -1511,7 +2199,17 @@ class Compiler {
             const auto data = typedValue(referenceType(found->second));
             expect(")"); expect(";");
             instructions += "  store " + irType(data.type) + " " + data.operand +
-                            ", ptr " + found->second.operand + "\n";
+                            ", ptr " + found->second.operand + ", align 1\n";
+            return;
+        }
+        if (token == "DropShared") {
+            advance();
+            expect("(");
+            auto& item = handle(identifier(), "shared");
+            requireCurrentScope(item);
+            expect(")"); expect(";");
+            releaseAllocation(item);
+            item.address.clear();
             return;
         }
         if (token == "Release" || token == "WriteCell") {
@@ -1522,24 +2220,31 @@ class Compiler {
             if (release) {
                 requireCurrentScope(item);
                 if (!item.manual) throw std::runtime_error("Release requires a manual allocation");
-                instructions += "  call void @free(ptr " + item.address + ")\n";
+                releaseAllocation(item);
                 item.address.clear();
             } else {
+                checkCellBorrow(item.name, true);
                 expect(",");
                 const auto data = typedValue("Int32");
-                instructions += "  store i32 " + data.operand + ", ptr " + item.address + "\n";
+                instructions += "  store i32 " + data.operand + ", ptr " + item.address + ", align 1\n";
             }
             expect(")"); expect(";");
             return;
         }
         if (token == "Unsafe") {
             advance();
-            expect("("); expect("Store"); expect("(");
-            const auto address = typedValue("Ptr");
-            expect(",");
-            const auto data = typedValue("Int32");
-            expect(")"); expect(")"); expect(";");
-            instructions += "  store volatile i32 " + data.operand + ", ptr " + address.operand + ", align 1\n";
+            expect("(");
+            if (external.count(token)) {
+                if (foreignCall(true).type != "Void")
+                    throw std::runtime_error("Unsafe statement requires a Void call");
+                expect(")"); expect(";");
+                return;
+            }
+            static const std::set<std::string> operations = {"Store", "DeviceStore", "AtomicStore", "MemoryBarrier", "SimdAdd4"};
+            if (!operations.count(token)) throw std::runtime_error("expected a supported Unsafe statement");
+            const auto operation = token;
+            rawStatement(operation);
+            expect(")"); expect(";");
             return;
         }
         if (functions.count(token) && functions.at(token).result == "Void") {
@@ -1557,6 +2262,8 @@ class Compiler {
                             ", ptr " + mutableSlots.at(name) + "\n";
             return;
         }
+        if (allocation(token))
+            throw std::runtime_error("cannot reassign ownership binding '" + token + "'");
         const bool writable = token == "Mut";
         if (writable) advance();
         expect("Var");
@@ -1573,14 +2280,14 @@ class Compiler {
             expect(";");
             return;
         }
-        const bool newBorrow = token == "MutRef";
+        const bool newBorrow = token == "MutRef" || token == "MutBorrowCell";
         const auto initial = declared.empty() ? value() : typedValue(declared);
         if (classes.count(initial.type) && classes.at(initial.type).destructor) {
             if (!initial.freshOwner || writable || !declared.empty())
                 throw std::runtime_error("destructible objects require a fresh immutable local owner");
-            allocations.push_back({name, initial.operand, false,
+            trackAllocation({name, initial.operand, false,
                                    "call void @" + initial.type + ".$destructor(" +
-                                   irType(initial.type) + " " + initial.operand + ")"});
+                                   irType(initial.type) + " " + initial.operand + ")"}, initial.type);
             locals.emplace(name, Value{initial.type, initial.operand});
             expect(";");
             return;
@@ -1595,15 +2302,118 @@ class Compiler {
                 throw std::runtime_error("references require immutable bindings");
             if (initial.type == "$Unary")
                 throw std::runtime_error("mutable callable values are unsupported");
-            const auto slot = emit("alloca " + irType(initial.type));
+            const auto slot = reserveEntry(irType(initial.type));
             instructions += "  store " + irType(initial.type) + " " + initial.operand +
                             ", ptr " + slot + "\n";
             mutableSlots.emplace(name, slot);
         }
     }
 
+    uint64_t positiveBudget() {
+        if (token.empty() || token.find_first_not_of("0123456789") != std::string::npos)
+            throw std::runtime_error("memory budget requires a positive byte count");
+        const auto budget = std::stoull(token);
+        advance();
+        if (!budget) throw std::runtime_error("memory budget requires a positive byte count");
+        return budget;
+    }
+
+    void growthDeclaration(bool package) {
+        const auto directive = token;
+        advance();
+        const auto name = identifier();
+        expect("=");
+        if (directive == "MemoryBudget") {
+            const auto budget = positiveBudget();
+            const auto target = classes.count(name) ? name : symbol(name);
+            if (!localMemoryBudgets.emplace(target, budget).second)
+                throw std::runtime_error("duplicate memory budget for " + name);
+        } else if (directive == "MemoryEffect") {
+            expect("NoAllocation");
+            if (!functions.count(name) || external.count(name))
+                throw std::runtime_error("memory effect requires a defined Robix function");
+            if (!noAllocationContracts.insert(symbol(name)).second)
+                throw std::runtime_error("duplicate memory effect for " + name);
+        } else {
+            static const std::set<std::string> kinds = {
+                "Collection", "Cache", "Queue", "Task", "Thread", "File", "Socket", "NativeHandle"
+            };
+            const auto kind = token;
+            if (package || !external.count(name) || !kinds.count(kind))
+                throw std::runtime_error("GrowthRisk requires a foreign function and a resource category");
+            advance();
+            if (!growthRisks.emplace(symbol(name), kind).second)
+                throw std::runtime_error("duplicate growth risk for " + name);
+        }
+        expect(";");
+    }
+
     void declarations(bool package) {
         while (!token.empty()) declaration(package);
+    }
+
+    void interruptDeclaration(bool package) {
+#if !defined(_M_X64) && !defined(__x86_64__)
+        throw std::runtime_error("Interrupt requires an x86-64 target");
+#endif
+        if (package || !freestanding)
+            throw std::runtime_error("Interrupt requires a freestanding application");
+        requireHardware("Interrupt");
+        expect("Interrupt"); expect("Function");
+        const auto name = identifier();
+        if (name == "Main" || unavailable(name))
+            throw std::runtime_error("unavailable interrupt handler name");
+        expect("(");
+        const auto parameter = identifier();
+        expect(":"); expect("Ptr"); expect(")"); expect(":"); expect("Void"); expect("{");
+        locals.emplace(parameter, Value{"Ptr", "%frame"});
+        while (token == "Unsafe") {
+            advance(); expect("(");
+            const auto operation = token;
+            if (operation != "Store" && operation != "DeviceStore")
+                throw std::runtime_error("interrupt handlers support only volatile stores");
+            rawStatement(operation);
+            expect(")"); expect(";");
+        }
+        expect("Return"); expect(";"); expect("}");
+        if (instructions.find("call ") != std::string::npos || !entryStorage.empty())
+            throw std::runtime_error("interrupt handlers cannot call functions, trap, or reserve storage");
+        if (interruptHandlers.empty())
+            definitions += "%robix.interrupt.frame = type { i64, i64, i64, i64, i64 }\n";
+        interruptHandlers.insert(name);
+        definitions += "define x86_intrcc void @Robix." + name +
+                       "(ptr byval(%robix.interrupt.frame) %frame) noimplicitfloat noredzone nounwind {\n" +
+                       instructions + "  ret void\n}\n";
+        instructions.clear();
+        locals.clear();
+    }
+
+    void dmaDeclaration(bool package) {
+        if (package) throw std::runtime_error("DMA contracts belong to the application");
+        requireHardware("DmaContract");
+        expect("DmaContract");
+        const auto name = identifier();
+        if (unavailable(name)) throw std::runtime_error("unavailable DMA contract name");
+        expect("=");
+        const auto callback = identifier();
+        const auto found = functions.find(callback);
+        if (found == functions.end() || !unsafeExternals.count(callback) || callingConventions.count(callback) ||
+            found->second.parameters != std::vector<std::string>{"Ptr", "USize", "Int32"} ||
+            found->second.result != "Bool")
+            throw std::runtime_error("DMA contract requires Unsafe Extern Function(Ptr, USize, Int32): Bool");
+        expect(",");
+        static const std::map<std::string, unsigned> directions = {
+            {"ToDevice", 1}, {"FromDevice", 2}, {"Bidirectional", 3}
+        };
+        const auto direction = directions.find(token);
+        if (direction == directions.end()) throw std::runtime_error("invalid DMA direction");
+        advance(); expect(";");
+        dmaContracts.emplace(name, std::make_pair(callback, direction->second));
+    }
+
+    bool beginsUnsafeCall() const {
+        const auto next = source.find_first_not_of(" \t\r\n\f\v", position);
+        return next != std::string::npos && source[next] == '(';
     }
 
     void declaration(bool package) {
@@ -1612,20 +2422,74 @@ class Compiler {
             return expandSyntax(extension->second, [&] { declaration(package); });
         if (token == "[") {
             advance();
-            identifier();
+            const auto attribute = identifier();
+            if (attribute == "SuppressSafety" || attribute == "Unchecked")
+                throw std::runtime_error("mandatory safety verification cannot be suppressed");
             expect("]");
             if (token != "Class" && token != "Struct" && token != "Interface" &&
-                token != "Abstract" && token != "Sealed" && token != "Enum" &&
+                token != "Abstract" && token != "Sealed" && token != "Packed" && token != "Enum" &&
                 token != "Function" && token != "Const" && token != "Extern" && token != "[")
                 throw std::runtime_error("attribute requires a declaration");
         } else if (token == "Interface") interfaceDeclaration();
+        else if (token == "Section") {
+            if (package) throw std::runtime_error("executable section placement belongs to the application");
+            advance();
+            const auto function = identifier();
+            if ((!functions.count(function) && !interruptHandlers.count(function)) || external.count(function))
+                throw std::runtime_error("Section requires a defined function");
+            expect("=");
+            const auto section = token;
+            if (section.size() < 3 || section.front() != '"' ||
+                section.substr(1, section.size()-2).find_first_not_of(
+                    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.$") != std::string::npos)
+                throw std::runtime_error("invalid executable section name");
+            advance(); expect(";");
+            if (!executableSections.emplace(symbol(function), section).second)
+                throw std::runtime_error("function already has an executable section");
+        }
+        else if (token == "Permit") {
+            if (package) throw std::runtime_error("hardware permission must be granted by the application");
+            advance();
+            expect("Hardware"); expect(";");
+            hardwarePermission = true;
+        }
         else if (token == "Enum") enumDeclaration();
-        else if (token == "Async" || token == "Await" || token == "Asm")
+        else if (token == "Interrupt") interruptDeclaration(package);
+        else if (token == "DmaContract") dmaDeclaration(package);
+        else if (token == "MemoryEffect" || token == "MemoryBudget" || token == "GrowthRisk")
+            growthDeclaration(package);
+        else if (token == "Unsafe" && !beginsUnsafeCall()) {
+            advance();
+            expect("Extern");
+            functionDeclaration(package, false, true, false, true);
+        }
+        else if (token == "Asm") throw std::runtime_error("Asm syntax requires an unsafe assembly backend; instructions cannot be verified");
+        else if (token == "Async" || token == "Await")
             throw std::runtime_error(token + " syntax requires its execution feature");
         else if (token == "Extern") {
             advance();
             functionDeclaration(package, false, true);
-        } else if ((token == "Class" || token == "Struct" || token == "Abstract" || token == "Sealed")) classDeclaration();
+        } else if ((token == "Class" || token == "Struct" || token == "Packed" || token == "Abstract" || token == "Sealed")) classDeclaration();
+        else if (token == "Allocator") {
+            advance();
+            const auto name = identifier();
+            if (unavailable(name)) throw std::runtime_error("unavailable allocator name");
+            expect("=");
+            const auto allocate = identifier();
+            expect(",");
+            const auto release = identifier();
+            expect(";");
+            if (!external.count(allocate) || !external.count(release) ||
+                callingConventions.count(allocate) || callingConventions.count(release) ||
+                functions.at(allocate).parameters != std::vector<std::string>{"USize"} ||
+                (functions.at(allocate).result != "Ptr" && functions.at(allocate).result != "Ptr?") ||
+                functions.at(release).parameters != std::vector<std::string>{"Ptr"} ||
+                functions.at(release).result != "Void")
+                throw std::runtime_error("Allocator requires Extern allocation and release functions with compatible signatures");
+            allocators.emplace(name, std::make_pair(allocate, release));
+            allocatorCallbacks.insert(allocate);
+            allocatorCallbacks.insert(release);
+        }
         else if (token == "Overload") {
             advance();
             functionDeclaration(package, false, false, true);
@@ -1720,7 +2584,7 @@ class Compiler {
             functions.emplace("Main", Signature{{}, "Int32"});
             cleanup();
             allocations.clear();
-            definitions += "define i32 @main() {\n" + instructions + "  ret i32 " + result + "\n}\n";
+            definitions += "define i32 @main() {\n" + entryStorage + instructions + "  ret i32 " + result + "\n}\n";
         } else throw std::runtime_error("unknown declaration '" + token + "'");
     }
 
@@ -1733,32 +2597,71 @@ public:
         advance();
     }
 
-    std::string compile(bool library, bool scriptProfile) {
+    std::string compile(bool library, bool scriptProfile, bool freestandingProfile, uint64_t stackBudget, bool memoryReport, bool strictGrowth) {
+        freestanding = freestandingProfile;
         script = scriptProfile;
         declarations(false);
         if (!library && !functions.count("Main")) throw std::runtime_error("missing Main function");
-        return definitions;
+        if (!executableSections.empty()) {
+            std::istringstream input(definitions);
+            std::string changed, line;
+            while (std::getline(input, line)) {
+                if (line.rfind("define ", 0) == 0) {
+                    const auto begin = line.find('@') + 1;
+                    const auto end = line.find('(', begin);
+                    const auto match = executableSections.find(line.substr(begin, end-begin));
+                    if (match != executableSections.end()) line.insert(line.rfind('{'), "section " + match->second + " ");
+                }
+                changed += line + "\n";
+            }
+            definitions = std::move(changed);
+        }
+        const MemoryGrowth growth(definitions);
+        const auto budget = growth.verify(stackBudget, strictGrowth, localMemoryBudgets, noAllocationContracts, growthRisks);
+        if (memoryReport) growth.report(std::cerr, budget, growthRisks);
+        if (nativeHardwareUsed) definitions += "\n; robix.native.hardware\n";
+        if (budget) {
+            declareCleanupRuntime();
+            if (llvmIntrinsics.insert("@llvm.trap").second)
+                definitions += "declare void @llvm.trap()\n";
+        }
+        return growth.enforce(definitions, budget, freestanding);
     }
 };
 
 int main(int argc, char** argv) {
     int first = 1;
-    if (argc >= 3 && std::string(argv[1]) == "--edition") {
+    if (argc >= 3 && std::string(argv[1]) == "--Edition") {
         if (std::string(argv[2]) != "1") {
             std::cerr << "Unsupported Robix edition\n";
             return 1;
         }
         first = 3;
     }
-    const bool library = first < argc && std::string(argv[first]) == "--library";
+    const bool library = first < argc && std::string(argv[first]) == "--Library";
     if (library) ++first;
-    const bool script = first < argc && std::string(argv[first]) == "--script";
+    const bool script = first < argc && std::string(argv[first]) == "--Script";
     if (script) ++first;
+    const bool freestanding = first < argc && std::string(argv[first]) == "--Freestanding";
+    if (freestanding) ++first;
+    const bool memoryReport = first < argc && std::string(argv[first]) == "--MemoryReport";
+    if (memoryReport) ++first;
+    const bool strictGrowth = first < argc && std::string(argv[first]) == "--StrictGrowth";
+    if (strictGrowth) ++first;
+    std::string stackLimit;
+    if (first + 1 < argc && std::string(argv[first]) == "--StackBudget") {
+        stackLimit = argv[first + 1];
+        first += 2;
+    }
     if (argc != first + 2) {
-        std::cerr << "Usage: Robixc [--edition 1] [--library] [--script] source.rx output.ll\n";
+        std::cerr << "Usage: Robixc [--Edition 1] [--Library] [--Script] [--Freestanding] [--MemoryReport] [--StrictGrowth] [--StackBudget bytes] source.rx output.ll\n";
         return 1;
     }
     try {
+        if (!stackLimit.empty() && stackLimit.find_first_not_of("0123456789") != std::string::npos)
+            throw std::runtime_error("stack budget must be a positive byte count");
+        const uint64_t stackBudget = stackLimit.empty() ? 0 : std::stoull(stackLimit);
+        if (!stackLimit.empty() && !stackBudget) throw std::runtime_error("stack budget must be positive");
         const auto path = std::filesystem::absolute(argv[first]).lexically_normal();
         if (path.extension()==".rxu" || path.extension()==".rx3d")
             throw std::runtime_error("reserved for future development");
@@ -1780,7 +2683,7 @@ int main(int argc, char** argv) {
         }
         std::ifstream input(argv[first]);
         if (!input) throw std::runtime_error("cannot open source");
-        auto ir = Compiler(input, std::filesystem::path(argv[first]).parent_path() / "Packages", argv[first]).compile(library, script);
+        auto ir = Compiler(input, std::filesystem::path(argv[first]).parent_path() / "Packages", argv[first]).compile(library, script, freestanding, stackBudget, memoryReport, strictGrowth);
         std::ofstream output(argv[first + 1]);
         output << ir;
         output.close();

@@ -46,7 +46,7 @@ def exercise(root):
     for name in ["Syntax.rx", "Plugin.rx"]:
         (root / name).write_text("")
     cmd("check", workspace)
-    config = json.loads(cmd("check", project, "--report").stdout)
+    config = json.loads(cmd("check", project, "--Report").stdout)
     record = config["Dependency"]["Helpers"]
     assert (record["Requested"], record["Resolved"], record["Integrity"]) == ("^1", "1.0", checksum)
     assert record["Target"]["x86_64-pc-windows-msvc"]["Resolved"] == "1.1"
@@ -94,11 +94,11 @@ def exercise(root):
 
     for output, kind in [("Helpers.o", "object"), ("Helpers.s", "assembly"), ("Helpers.a", "static")]:
         dest = root / output
-        cmd("compile", package, dest, "--emit", kind, "--edition1-seed")
+        cmd("compile", package, dest, "--Emit", kind, "--Edition1Seed")
         assert dest.stat().st_size > 0
     assert b"module.o" in subprocess.check_output(["llvm-ar", "t", root / "Helpers.a"])
     library = root / ("Helpers.dll" if os.name == "nt" else "Helpers.so")
-    cmd("compile", package, library, "--emit", "shared")
+    cmd("compile", package, library, "--Emit", "shared")
     # Load in a child so Windows releases the mapped DLL before cleanup.
     subprocess.run([sys.executable, "-c",
                     "import ctypes,sys; assert ctypes.CDLL(sys.argv[1]).rx_Answer() == 42", library], check=True)

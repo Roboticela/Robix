@@ -1,0 +1,294 @@
+#ifndef ROBIX_MEMORY_GROWTH_H
+#define ROBIX_MEMORY_GROWTH_H
+
+#include <algorithm>
+#include <cstdint>
+#include <stdexcept>
+#include <functional>
+#include <limits>
+#include <map>
+#include <set>
+#include <sstream>
+#include <string>
+#include <vector>
+
+class MemoryGrowth {
+    struct Function {
+        uint64_t frame = 256; // Accounting allowance for implicit per-call state.
+        size_t heapSites = 0;
+        size_t loopSites = 0;
+        size_t boundedUpdates = 0;
+        bool indirect = false;
+        std::set<std::string> loopCalls;
+        std::set<std::string> calls;
+    };
+    std::map<std::string, Function> functions;
+    std::map<std::string, std::string> layouts;
+    std::set<std::string> recursiveFrames;
+    bool indirect = false;
+
+    static uint64_t add(uint64_t left, uint64_t right) {
+        if (left > UINT64_MAX - right) throw std::runtime_error("stack estimate overflow");
+        return left + right;
+    }
+
+    uint64_t sizeOf(const std::string& type) const {
+        if (type == "ptr") return sizeof(void*);
+        if (type == "float") return 4;
+        if (type == "double") return 8;
+        if (!type.empty() && type[0] == 'i') return add(std::stoull(type.substr(1)), 7) / 8;
+        if (!type.empty() && type[0] == '[') {
+            const auto delimiter = type.find(" x ");
+            const auto count = std::stoull(type.substr(1, delimiter - 1));
+            const auto item = sizeOf(type.substr(delimiter + 3, type.size() - delimiter - 4));
+            if (item && count > UINT64_MAX / item) throw std::runtime_error("stack estimate overflow");
+            return count * item;
+        }
+        const auto found = layouts.find(type);
+        if (found == layouts.end()) throw std::runtime_error("cannot estimate stack layout " + type);
+        uint64_t bytes = 0;
+        std::istringstream fields(found->second);
+        std::string field;
+        while (std::getline(fields, field, ',')) {
+            const auto first = field.find_first_not_of(' ');
+            if (first == std::string::npos) continue;
+            field = field.substr(first, field.find_last_not_of(' ') - first + 1);
+            bytes = add(bytes, add(sizeOf(field), 15));
+        }
+        return bytes;
+    }
+
+    static std::string functionName(const std::string& line) {
+        const auto start = line.find('@');
+        const auto end = line.find('(', start);
+        return line.substr(start + 1, end - start - 1);
+    }
+
+    static bool analyzed(const std::string& name) {
+        return name.rfind("robix.cleanup.", 0) != 0 && name.rfind("robix.growth.", 0) != 0;
+    }
+
+public:
+    explicit MemoryGrowth(const std::string& ir) {
+        std::istringstream input(ir);
+        std::string line;
+        std::string current;
+        Function* function = nullptr;
+        unsigned loopDepth = 0;
+        std::vector<std::pair<uint64_t, uint64_t>> scopeBudgets;
+        while (std::getline(input, line)) {
+            const auto structure = line.find(" = type ");
+            const auto brace = line.find('{', structure);
+            if (!line.empty() && line.front() == '%' && structure != std::string::npos && brace != std::string::npos) {
+                auto members = line.substr(brace + 1);
+                members.erase(members.find_last_of('}'));
+                layouts.emplace(line.substr(0, structure), members);
+            } else if (line.rfind("define ", 0) == 0) {
+                loopDepth = 0;
+                current = functionName(line);
+                function = analyzed(current) && line.rfind("define x86_intrcc ", 0) != 0 ? &functions[current] : nullptr;
+            } else if (line == "}") {
+                function = nullptr;
+            } else if (function) {
+                const std::string scopePrefix = "  ; robix.scope.budget ";
+                if (line.rfind(scopePrefix, 0) == 0)
+                    scopeBudgets.emplace_back(std::stoull(line.substr(scopePrefix.size())), 0);
+                if (line == "  ; robix.scope.end") {
+                    if (scopeBudgets.back().second > scopeBudgets.back().first)
+                        throw std::runtime_error("scope stack budget exceeded in " + current);
+                    scopeBudgets.pop_back();
+                }
+                if (line == "  ; robix.loop.begin") ++loopDepth;
+                if (line == "  ; robix.loop.end" && loopDepth) --loopDepth;
+                if (line == "  ; robix.heap.allocate") {
+                    ++function->heapSites;
+                    if (loopDepth) ++function->loopSites;
+                }
+                const auto storage = line.find(" = alloca ");
+                const auto call = line.find("call ");
+                if (storage != std::string::npos) {
+                    const auto alignment = line.find(", align ", storage);
+                    const auto layout = line.substr(storage + 10, alignment == std::string::npos ?
+                        std::string::npos : alignment - storage - 10);
+                    const auto overhead = alignment == std::string::npos ? UINT64_C(15) :
+                        std::max<uint64_t>(15, std::stoull(line.substr(alignment + 8)) - 1);
+                    const auto charge = add(sizeOf(layout), overhead);
+                    function->frame = add(function->frame, charge);
+                    for (auto& scope : scopeBudgets) scope.second = add(scope.second, charge);
+                } else if (call != std::string::npos) {
+                    const auto opening = line.find('(', call);
+                    const auto operand = line.find_last_of(' ', opening);
+                    const auto target = line.substr(operand + 1, opening - operand - 1);
+                    if (loopDepth && target == "@rx_mem_group_add") ++function->boundedUpdates;
+                    if (target.front() == '@') {
+                        function->calls.insert(target.substr(1));
+                        if (loopDepth) function->loopCalls.insert(target.substr(1));
+
+                    } else function->indirect = true;
+                }
+            }
+        }
+        std::map<std::string, int> visit;
+        std::vector<std::string> path;
+        std::function<void(const std::string&)> follow = [&](const std::string& name) {
+            if (visit[name] == 1) {
+                recursiveFrames.insert(std::find(path.begin(), path.end(), name), path.end());
+                return;
+            }
+            if (visit[name] == 2) return;
+            visit[name] = 1;
+            path.push_back(name);
+            for (const auto& target : functions.at(name).calls)
+                if (functions.count(target)) follow(target);
+            path.pop_back();
+            visit[name] = 2;
+        };
+        for (const auto& [name, function] : functions) {
+            follow(name);
+            if (function.indirect) indirect = true;
+        }
+    }
+
+    static bool knownRuntime(const std::string& target) {
+        return target.rfind("llvm.", 0) == 0 || target.rfind("robix.cleanup.", 0) == 0 ||
+               target.rfind("rx_mem_", 0) == 0 || target == "malloc" || target == "free";
+    }
+
+    void verifyEffect(const std::string& root) const {
+        std::set<std::string> seen;
+        std::vector<std::string> remaining{root};
+        while (!remaining.empty()) {
+            auto name = remaining.back();
+            remaining.pop_back();
+            if (!seen.insert(name).second) continue;
+            const auto found = functions.find(name);
+            if (found == functions.end())
+                throw std::runtime_error("memory effect for " + root + " cannot verify call to " + name);
+            const auto& effect = found->second;
+            if (effect.heapSites || effect.indirect)
+                throw std::runtime_error("NoAllocation contract violated by " + name);
+            for (const auto& target : effect.calls) {
+                if (target.rfind("llvm.", 0) == 0 || target.rfind("robix.cleanup.", 0) == 0)
+                    continue;
+                remaining.push_back(target);
+            }
+        }
+    }
+
+    uint64_t verify(uint64_t budget, bool strict,
+                    const std::map<std::string, uint64_t>& localBudgets,
+                    const std::set<std::string>& noAllocation,
+                    const std::map<std::string, std::string>& risks) const {
+        for (const auto& name : noAllocation) verifyEffect(name);
+        for (const auto& [name, limit] : localBudgets) {
+            bool matched = false;
+            for (const auto& [function, data] : functions) {
+                if (function != name && function.rfind(name + ".", 0) != 0) continue;
+                matched = true;
+                if (data.frame > limit) throw std::runtime_error("local stack budget exceeded by " + function);
+            }
+            if (layouts.count("%class." + name)) {
+                matched = true;
+                if (sizeOf("%class." + name) > limit)
+                    throw std::runtime_error("object storage budget exceeded by " + name);
+            }
+            if (!matched) throw std::runtime_error("unknown memory budget target " + name);
+        }
+        if (strict && !budget && !recursiveFrames.empty())
+            throw std::runtime_error("recursive growth requires an explicit StackBudget in strict growth mode");
+        for (const auto& [name, function] : functions) {
+            if (budget && function.frame > budget)
+                throw std::runtime_error("stack budget exceeded by " + name + " (" +
+                                         std::to_string(function.frame) + " estimated bytes)");
+            if (!strict) continue;
+            if (function.indirect)
+                throw std::runtime_error("unresolved indirect memory growth in " + name);
+            for (const auto& target : function.calls) {
+                const auto risk = risks.find(target);
+                if (risk != risks.end())
+                    throw std::runtime_error("unresolved " + risk->second + " growth in " + name +
+                                             " through " + target);
+                if (!functions.count(target) && !knownRuntime(target))
+                    throw std::runtime_error("unresolved external memory growth in " + name +
+                                             " through " + target);
+            }
+        }
+        return budget;
+    }
+
+    void report(std::ostream& output, uint64_t budget,
+                const std::map<std::string, std::string>& risks) const {
+        output << "Memory growth: tracked stack budget=" << budget
+               << ", recursive calls=" << (!recursiveFrames.empty() ? "yes" : "no")
+               << ", indirect calls=" << (indirect ? "yes" : "no") << '\n';
+        for (const auto& [name, function] : functions) {
+            std::set<std::string> seen;
+            std::vector<std::string> remaining{name};
+            size_t reachable = 0;
+            bool unresolved = false;
+            while (!remaining.empty()) {
+                const auto current = remaining.back();
+                remaining.pop_back();
+                if (!seen.insert(current).second) continue;
+                const auto& item = functions.at(current);
+                reachable += item.heapSites;
+                unresolved |= item.indirect || recursiveFrames.count(current) != 0;
+                for (const auto& target : item.calls) {
+                    if (functions.count(target)) remaining.push_back(target);
+                    else if (target.rfind("rx_", 0) == 0 && target.rfind("rx_mem_", 0) != 0)
+                        unresolved = true;
+                }
+            }
+            for (const auto& target : function.calls) {
+                const auto risk = risks.find(target);
+                if (risk != risks.end())
+                    output << "  " << name << ": potential " << risk->second << " growth through " << target
+                           << (function.loopCalls.count(target) ? " in a loop" : "") << '\n';
+            }
+            output << "  " << name << ": estimated frame=" << function.frame
+                   << ", direct heap allocation sites=" << function.heapSites
+                   << ", sites in loop bodies=" << function.loopSites
+                   << ", bounded group updates in loops=" << function.boundedUpdates
+                   << ", statically reachable heap sites=" << reachable
+                   << ", unresolved call effects=" << (unresolved ? "yes" : "no") << '\n';
+        }
+        output << "  Frame estimates describe explicit storage and a call allowance. "
+                  "Heap site counts are potential allocation churn, not leaked bytes. "
+                  "Group retention is limited by capacity. "
+                  "Allocator reservations and process memory are outside the estimate.\n";
+    }
+
+    std::string enforce(const std::string& ir, uint64_t budget, bool freestanding) const {
+        if (!budget) return ir;
+        std::string result = "@robix.growth.used = internal ";
+        if (!freestanding) result += "thread_local ";
+        result += "global i64 0\n";
+        std::istringstream input(ir);
+        std::string line;
+        bool guarded = false;
+        while (std::getline(input, line)) {
+            if (line.rfind("define ", 0) == 0) {
+                const auto found = functions.find(functionName(line));
+                guarded = found != functions.end();
+                result += line + '\n';
+                if (!guarded) continue;
+                const auto charge = std::to_string(found->second.frame);
+                result += "  %growth.previous = load i64, ptr @robix.growth.used\n"
+                          "  %growth.failed = icmp ugt i64 %growth.previous, " +
+                          std::to_string(budget - found->second.frame) +
+                          "\n  br i1 %growth.failed, label %growth.fail, label %growth.body\n"
+                          "growth.fail:\n  call void @robix.cleanup.unwind()\n"
+                          "  call void @llvm.trap()\n  unreachable\n"
+                          "growth.body:\n  %growth.next = add i64 %growth.previous, " + charge +
+                          "\n  store i64 %growth.next, ptr @robix.growth.used\n";
+                continue;
+            }
+            if (guarded && line.rfind("  ret ", 0) == 0)
+                result += "  store i64 %growth.previous, ptr @robix.growth.used\n";
+            result += line + '\n';
+        }
+        return result;
+    }
+};
+
+#endif

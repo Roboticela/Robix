@@ -134,11 +134,82 @@
 09.03 Support automatic memory management through ownership.
 09.04 Support explicit manual memory management.
 09.05 Allow automatic and manual memory management within the same program.
+09.06 Allow both memory-management strategies within the same function and object.
 09.07 Establish exclusive ownership as the proposed default.
 09.08 Support explicit ownership transfer.
 09.09 Support borrowed and mutable borrowed references.
 09.10 Support deterministic destruction and resource cleanup.
 09.11 Support stack, heap and static storage.
+09.12 Support arena, region and pool allocation.
+09.13 Support custom and target-specific allocators.
 09.14 Support raw pointers and direct memory addressing.
 09.15 Support explicit conversion between automatic and manual ownership.
+09.16 Support optional reference-counted shared ownership without tracing collection.
+09.17 Support weak references to address ownership cycles.
+09.18 Require allocation provenance and allocator compatibility.
+09.19 Require correct cleanup on normal returns, early exits and supported exception unwinding.
+09.20 Require safe cleanup of partially initialized objects.
 09.21 Prevent unnecessary heap allocation for value-oriented data.
+09.22 Support allocation-free and freestanding execution.
+10.01 Require compile-time ownership verification.
+10.02 Require compile-time lifetime verification.
+10.03 Require borrow checking.
+10.04 Require definite initialization analysis.
+10.05 Reject unresolved tracked manual allocations.
+10.06 Reject provable double releases.
+10.07 Reject use after release.
+10.08 Reject use after ownership transfer.
+10.09 Reject dangling and escaping references.
+10.10 Reject incompatible mutable and read-only references.
+10.11 Reject invalid allocator usage.
+10.12 Reject statically provable buffer overflows and underflows.
+10.13 Reject ownership loss through reassignment.
+10.14 Reject destruction while conflicting borrows remain active.
+10.15 Require safe native-resource ownership contracts.
+10.16 Require explicit unsafe boundaries for unrestricted pointer operations.
+10.17 Require runtime checks for safety conditions dependent on execution values.
+10.18 Prevent optimization from removing required safety guarantees.
+10.19 Prohibit suppression of mandatory safety diagnostics.
+10.20 Require the interpreter to enforce the same fundamental memory rules as the compiler.
+10.21 Define the limitations of verification across foreign code and arbitrary assembly.
+11.01 Establish Memory Growth Analysis as a mandatory verification subsystem.
+11.02 Distinguish memory leaks from valid but excessive memory retention.
+11.03 Analyze repeated allocations inside loops.
+11.04 Analyze allocations retained across loop iterations.
+11.05 Analyze unbounded collection growth.
+11.06 Analyze unbounded arena and region growth.
+11.07 Analyze cache growth and missing eviction policies.
+11.08 Analyze queue growth and missing backpressure.
+11.09 Analyze recursive stack and heap growth.
+11.10 Analyze unbounded task and thread creation.
+11.11 Analyze increasing numbers of files, sockets and native handles.
+11.12 Support interprocedural memory-effect analysis.
+11.13 Support verified package-defined memory-effect contracts.
+11.14 Support bounded collections and bounded allocation strategies.
+11.15 Support symbolic memory-consumption estimates where possible.
+11.16 Support project, function, object and scope memory budgets.
+11.17 Require runtime enforcement of applicable dynamic memory limits.
+11.18 Reject proven prohibited memory growth and unresolved mandatory growth obligations.
+11.19 Distinguish intentional bounded growth from uncontrolled growth.
+11.20 Distinguish allocation churn from actual memory leaks.
+11.21 Distinguish live memory, reserved allocator memory and process memory.
+11.22 Support memory-regression testing and allocation diagnostics.
+11.23 Define conservative analysis policies for cases that cannot be proven statically.
+12.01 Support pointer arithmetic and raw memory addresses.
+12.02 Support explicit memory allocation and deallocation.
+12.03 Support volatile memory reads and writes.
+12.04 Support memory-mapped device access.
+12.05 Support explicit object and struct layouts.
+12.06 Support configurable alignment, padding and field offsets.
+12.07 Support packed structs and bit fields.
+12.08 Support endianness control.
+12.09 Support native function pointers and callbacks.
+12.10 Support target-specific calling conventions.
+12.11 Support processor intrinsics and SIMD.
+12.12 Support atomic memory operations and memory barriers.
+12.13 Support interrupt handling and native startup routines.
+12.14 Support custom linker scripts and executable sections.
+12.15 Support direct memory access contracts and pinned memory.
+12.16 Support operating-system-independent allocation facilities.
+12.17 Support freestanding programs without a mandatory hosted runtime.
+12.18 Require explicit hardware permissions and unsafe boundaries where applicable.

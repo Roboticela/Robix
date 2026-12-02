@@ -4,11 +4,11 @@ Recovery: install matching clang, clang++, llvm-config, LLVM C headers/library
 and your platform linker/SDK. Windows builds use lld-link. Run
     python Bootstrap/Build.py build
 to regenerate all stages from tracked source in Build/Bootstrap. No previous
-Robix executable is needed. Use --build-dir to select another output tree.
+Robix executable is needed. Use --BuildDir to select another output tree.
     python Bootstrap/Build.py compile input.rx output.exe
-uses the self-hosted frontend. Add --edition1-seed for the broader original
+uses the self-hosted frontend. Add --Edition1Seed for the broader original
 edition-1 grammar. A project or package .rxp can also supply the entry point.
-Run 'check App.rxp --report' to validate a manifest and write Build/Reports,
+Run 'check App.rxp --Report' to validate a manifest and write Build/Reports,
 or 'test App.rxp' to run its declared .test.rx files. Run 'verify' for two independent builds and native checks.
 
 The ordered source units below define the self-hosting translation unit.
@@ -23,6 +23,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shlex
 import subprocess
@@ -100,8 +101,13 @@ def build(directory):
     with tempfile.TemporaryDirectory(dir=directory) as tmp:
         work = Path(tmp)
         host_ir = lower((HERE / "Host.c").read_bytes(), work, ["-I", ROOT / "Source"])
-        (directory / "Host.ll").write_bytes(host_ir.read_bytes())
         run([exe(directory, "EmitObject"), host_ir, directory / "Host.o"])
+        # Keep runtime helpers in interpreter-supported IR. Optimizing these C
+        # helpers can introduce freeze and vector operations unsupported by lli.
+        interpreter_host = lower((HERE / "Host.c").read_bytes(), work, ["-I", ROOT / "Source", "-O0"])
+        (directory / "Host.ll").write_bytes(interpreter_host.read_bytes())
+        interpreter_ir = lower((HERE / "InterpreterMemory.c").read_bytes(), work, ["-O0"])
+        (directory / "InterpreterMemory.ll").write_bytes(interpreter_ir.read_bytes())
         ir = work / "module.ll"
         run([exe(directory, "Seed"), unit, ir])
         frontend = exe(directory, "Stage1")
@@ -111,7 +117,7 @@ def build(directory):
             (directory / (name + ".c")).write_bytes(generated)
             frontend = exe(directory, name)
             native(lower(generated, work), frontend, directory, work)
-    artifacts = ["Compiler.rx", "Stage2.c", "Robixc.c", "Host.ll", "Host.o"]
+    artifacts = ["Compiler.rx", "Stage2.c", "Robixc.c", "Host.ll", "Host.o", "InterpreterMemory.ll"]
     artifacts += [name + EXT for name in ("Seed", "EmitObject", "Stage1", "Stage2", "Robixc")]
     hashes = {name: digest(directory / name) for name in artifacts}
     if hashes["Stage2.c"] != hashes["Robixc.c"] or hashes["Stage2" + EXT] != hashes["Robixc" + EXT]:
@@ -121,28 +127,78 @@ def build(directory):
     return manifest
 
 
-def program_ir(source, build_dir, work, seed, library=False, script=False):
+def program_ir(source, build_dir, work, seed, library=False, script=False, freestanding=False,
+               stack_budget=None, memory_report=False, strict_growth=False):
+    if source.suffix == ".rxp":
+        manifest = load(source)
+        strict_growth = strict_growth or manifest.get("GrowthPolicy") == "Strict"
+        manifest_budget = manifest.get("StackBudget")
+        if manifest_budget:
+            configured = int(manifest_budget)
+            stack_budget = min(stack_budget, configured) if stack_budget is not None else configured
     source = entry(source)
-    if seed or script:
+    if seed or script or freestanding or stack_budget is not None or memory_report or strict_growth:
         ir = work / "module.ll"
-        run([exe(build_dir, "Seed"), *(["--library"] if library else []), *(["--script"] if script else []), source, ir])
+        run([exe(build_dir, "Seed"), *(["--Library"] if library else []), *(["--Script"] if script else []),
+             *(["--Freestanding"] if freestanding else []),
+             *(["--MemoryReport"] if memory_report else []),
+             *(["--StrictGrowth"] if strict_growth else []),
+             *(["--StackBudget", str(stack_budget)] if stack_budget is not None else []), source, ir])
         return ir
     return lower(translate(exe(build_dir, "Robixc"), source.read_bytes(), source), work)
 
 
-def interpret_program(source, build_dir, seed=False, script=False):
+def interpret_ir(ir, work, runtime, host=None):
+    if b"; robix.native.hardware" in ir.read_bytes().splitlines():
+        raise FormatError("hardware operations require native execution")
+    linked = work / "program.bc"
+    modules = [ir, host] if host else [ir]
+    run(["llvm-link", "--only-needed", *modules, "-o", linked])
+    textual = work / "interpreter.ll"
+    run(["llvm-dis", linked, "-o", textual])
+    data = textual.read_bytes()
+    # The LLVM interpreter executes one thread and has no TLS support.
+    for name in [b"robix.cleanup.head", b"robix.growth.used"]:
+        data = data.replace(b"@" + name + b" = internal thread_local global",
+                            b"@" + name + b" = internal global")
+    replacements = {b"llvm.trap": b"rx_interpreter_trap"}
+    if WINDOWS:
+        replacements.update({b"malloc": b"rx_interpreter_malloc", b"free": b"rx_interpreter_free"})
+    # Rewrite both calls and stored function pointers, preserving string literals.
+    names = b"|".join(re.escape(name) for name in replacements)
+    symbols = re.compile(rb'"(?:[^"\\]|\\.)*"|@(' + names + rb')(?![A-Za-z0-9_.$-])')
+    textual.write_bytes(symbols.sub(lambda m: b"@" + replacements[m[1]] if m[1] else m[0], data))
+    run(["llvm-link", "--only-needed", textual, runtime, "-o", linked])
+    executable_ir = work / "interpreted.bc"
+    # lli's single-threaded interpreter cannot execute atomicrmw.
+    run(["opt", "-passes=function(loweratomic),default<O2>", linked, "-o", executable_ir])
+    return subprocess.run(["lli", "--force-interpreter", executable_ir]).returncode
+
+
+def interpret_program(source, build_dir, seed=False, script=False, stack_budget=None, memory_report=False, strict_growth=False):
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        ir = program_ir(source, build_dir, work, seed, script=script)
-        linked = work / "program.bc"
-        run(["llvm-link", "--only-needed", ir, build_dir / "Host.ll", "-o", linked])
-        executable_ir = work / "interpreted.bc"
-        # lli's single-threaded interpreter cannot execute atomicrmw.
-        run(["opt", "-passes=function(loweratomic),default<O2>", linked, "-o", executable_ir])
-        return subprocess.run(["lli", "--force-interpreter", executable_ir]).returncode
+        ir = program_ir(source, build_dir, work, seed, script=script,
+                        stack_budget=stack_budget, memory_report=memory_report, strict_growth=strict_growth)
+        return interpret_ir(ir, work, build_dir / "InterpreterMemory.ll", build_dir / "Host.ll")
 
 
-def compile_program(source, output, build_dir, seed=False, emit="executable", script=False):
+def compile_program(source, output, build_dir, seed=False, emit="executable", script=False, freestanding=False,
+                    stack_budget=None, memory_report=False, strict_growth=False,
+                    entry_point=None, linker_script=None, link_objects=()):
+    if link_objects and (emit != "executable" or any(not x.is_file() for x in link_objects)):
+        raise FormatError("LinkObject requires existing files and executable output")
+    if entry_point and (not freestanding or emit != "executable" or
+                        not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.$]*", entry_point)):
+        raise FormatError("EntryPoint requires a valid symbol and freestanding executable output")
+    if freestanding and emit == "executable" and not entry_point:
+        raise FormatError("freestanding executable output requires --EntryPoint")
+    if freestanding and emit == "shared":
+        raise FormatError("freestanding shared libraries are unsupported")
+    if linker_script and (emit != "executable" or WINDOWS or sys.platform == "darwin"):
+        raise FormatError("LinkerScript requires executable output with an ELF linker")
+    if linker_script and not linker_script.is_file():
+        raise FormatError(f"cannot read linker script {linker_script}")
     protected = {".rx", ".rxp", ".rxu", ".rx3d", ".rxlock", ".lock"}
     formats = {"executable": {"", ".exe", ".out", ".elf"}, "object": {".o", ".obj"},
                "assembly": {".s", ".asm"}, "static": {".a", ".lib"},
@@ -151,9 +207,26 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
         raise FormatError(f"{output}: invalid destination for {emit} output")
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         work = Path(tmp)
-        ir = program_ir(source, build_dir, work, seed, library=emit != "executable", script=script)
+        ir = program_ir(source, build_dir, work, seed, library=emit != "executable" or bool(entry_point), script=script, freestanding=freestanding,
+                        stack_budget=stack_budget, memory_report=memory_report, strict_growth=strict_growth)
         result = work / ("artifact" + output.suffix)
-        if emit == "executable":
+        if emit == "executable" and (freestanding or linker_script or link_objects):
+            obj = work / "module.o"
+            run([exe(build_dir, "EmitObject"), ir, obj])
+            link_flags = list(LINK)
+            objects = [obj, *(path.resolve() for path in link_objects)]
+            if freestanding:
+                link_flags += ["-nostdlib"]
+                if WINDOWS:
+                    link_flags += [f"-Wl,/entry:{entry_point}", "-Wl,/subsystem:console", "-Wl,/nodefaultlib"]
+                else:
+                    link_flags += ["-static", "-Xlinker", "-e", "-Xlinker", entry_point]
+            else:
+                objects.append(build_dir / "Host.o")
+            if linker_script:
+                link_flags += ["-Xlinker", "-T", "-Xlinker", linker_script.resolve()]
+            run(["clang", *objects, *link_flags, "-o", result])
+        elif emit == "executable":
             native(ir, result, build_dir, work)
         elif emit == "assembly":
             run(["llc", "-filetype=asm", ir, "-o", result])
@@ -216,6 +289,166 @@ Function Main(): Int32 {
         compile_program(typed, typed_app, first, seed=True)
         if subprocess.run([typed_app]).returncode != 42 or interpret_program(typed, first, seed=True) != 42:
             raise RuntimeError("compile and interpret disagree on the Edition 1 type system")
+        memory = root / "Memory.rx"
+        memory.write_text("""
+Function Main(): Int32 {
+    Var arena = Arena(2);
+    Var region = Region(2);
+    Var pool = Pool(1);
+    Var first = GroupAdd(arena, 10);
+    Var second = GroupAdd(region, 12);
+    Var oldSlot = GroupAdd(pool, 0);
+    If (GroupRemove(pool, oldSlot) == False) { Return 1; }
+    Var slot = GroupAdd(pool, 20);
+    Var shared = Share(GroupRead(arena, first) + GroupRead(region, second) + GroupRead(pool, slot));
+    Var weak = Weak(shared);
+    Var clone = CloneShared(shared);
+    DropShared(shared);
+    If (WeakAlive(weak) == False) { Return 2; }
+    Var locked = LockWeak(weak);
+    Var result = ReadShared(locked);
+    DropShared(clone);
+    DropShared(locked);
+    If (WeakAlive(weak)) { Return 3; }
+    Return result;
+}
+""")
+        compile_program(memory, typed_app, first, seed=True)
+        if subprocess.run([typed_app]).returncode != 42 or interpret_program(memory, first, seed=True) != 42:
+            raise RuntimeError("group, shared or weak ownership returned the wrong result")
+        memory.write_text("Function Answer(): Int32 { Var value = 42; Return value; }")
+        freestanding = root / "answer.o"
+        compile_program(memory, freestanding, first, emit="object", freestanding=True)
+        if subprocess.check_output(["llvm-nm", "--undefined-only", freestanding]).strip():
+            raise RuntimeError("freestanding object depends on a runtime")
+        memory.write_text("Function Answer(): Int32 { Var cell = Own(42); Return ReadCell(cell); }")
+        rejected = subprocess.run([exe(first, "Seed"), "--Library", "--Freestanding",
+                                   memory, root / "memory.ll"], capture_output=True)
+        if rejected.returncode == 0 or b"hosted allocation" not in rejected.stderr:
+            raise RuntimeError("freestanding profile accepted hosted allocation")
+        budgeted = root / "Budgeted.rx"
+        budgeted.write_text("Function Main(): Int32 { Return 42; }")
+        budget_manifest = root / "Budgeted.rxp"
+        budget_manifest.write_text('Project Budgeted { Entry = "Budgeted.rx"; StackBudget = "2048"; }')
+        compile_program(budget_manifest, typed_app, first)
+        if subprocess.run([typed_app]).returncode != 42 or interpret_program(budget_manifest, first) != 42:
+            raise RuntimeError("manifest stack budget changed program behavior")
+        budget_manifest.write_text('Project Budgeted { Entry = "Budgeted.rx"; StackBudget = "100"; }')
+        with tempfile.TemporaryDirectory(dir=root) as budget_tmp:
+            try:
+                program_ir(budget_manifest, first, Path(budget_tmp), False)
+            except subprocess.CalledProcessError:
+                pass
+            else:
+                raise RuntimeError("manifest stack budget was bypassed")
+        bounded = root / "Bounded.rx"
+        bounded.write_text("""
+Function Main(): Int32 {
+    Var cache = Cache(1);
+    Var old = GroupAdd(cache, 0);
+    Var latest = GroupAdd(cache, 21);
+    If (GroupRemove(cache, old)) { Return 1; }
+    Var queue = Queue(1);
+    If (QueueOffer(queue, 21) == False) { Return 2; }
+    If (QueueOffer(queue, 99)) { Return 3; }
+    If (GroupLiveBytes(queue) != UInt64(4)) { Return 4; }
+    Var stored = QueueTake(queue);
+    If (GroupLiveBytes(queue) != UInt64(0)) { Return 5; }
+    If (GroupReservedBytes(queue) == UInt64(0)) { Return 6; }
+    Return GroupRead(cache, latest) + stored;
+}
+""")
+        compile_program(bounded, typed_app, first, strict_growth=True)
+        if subprocess.run([typed_app]).returncode != 42 or interpret_program(bounded, first, strict_growth=True) != 42:
+            raise RuntimeError("bounded containers disagreed in native or interpreted execution")
+        if WINDOWS:
+            startup = root / "Startup.rx"
+            startup.write_text("""
+Extern Function Reserve(bytes: USize): Ptr?;
+Extern Function Dispose(address: Ptr): Void;
+Allocator Portable = Reserve, Dispose;
+Function Start(): Int32 {
+    Var cell = OwnWith(Portable, 42);
+    Return ReadCell(cell);
+}
+Section Start = ".rxcode";
+""")
+            allocator = root / "Allocation.c"
+            allocator.write_text("""
+#include <stddef.h>
+#include <stdint.h>
+static uint32_t cell;
+static int used;
+void *rx_Reserve(size_t bytes) {
+    if (used || bytes != sizeof cell) return 0;
+    used = 1;
+    return &cell;
+}
+void rx_Dispose(void *address) {
+    if (address == &cell) used = 0;
+}
+""")
+            portable = root / "Allocation.o"
+            run(["clang", "-ffreestanding", "-fno-stack-protector", "-c", allocator, "-o", portable])
+            bare = exe(root, "startup")
+            compile_program(startup, bare, first, freestanding=True, entry_point="Robix.Start",
+                            link_objects=[portable])
+            imports = subprocess.check_output(["llvm-readobj", "--coff-imports", "--sections", bare], text=True)
+            if "Import {" in imports or ".rxcode" not in imports:
+                raise RuntimeError("freestanding program imported a hosted runtime or lost its section")
+            if subprocess.run([bare]).returncode != 42:
+                raise RuntimeError("freestanding startup returned the wrong result")
+        if subprocess.check_output(["clang", "-dumpmachine"], text=True).startswith("x86_64"):
+            interrupt = root / "Handler.rx"
+            interrupt.write_text("""
+Permit Hardware;
+Interrupt Function Tick(frame: Ptr): Void { Return; }
+Section Tick = ".rxirq";
+""")
+            handler = root / "Handler.o"
+            compile_program(interrupt, handler, first, emit="object", freestanding=True,
+                            stack_budget=2048)
+            assembly = subprocess.check_output(["llvm-objdump", "-d", handler], text=True)
+            if "iretq" not in assembly or ".rxirq" not in assembly:
+                raise RuntimeError("interrupt handler lost its native return or section")
+
+        if WINDOWS or sys.platform.startswith(("linux", "darwin")):
+            dma = root / "Transfer.rx"
+            dma.write_text("""
+Permit Hardware;
+Unsafe Extern Function Submit(address: Ptr, bytes: USize, direction: Int32): Bool;
+DmaContract CopyBack = Submit, Bidirectional;
+Function Main(): Int32 {
+    Var storage = PinnedBuffer(2);
+    BufferWrite(storage, 0, 19);
+    BufferWrite(storage, 1, 23);
+    If (Unsafe(DmaTransfer(CopyBack, storage)) == False) { Return 1; }
+    Return BufferRead(storage, 0);
+}
+""")
+            callback = root / "Driver.c"
+            callback.write_text("""
+#include <stddef.h>
+#include <stdint.h>
+_Bool rx_Submit(void *address, size_t bytes, int32_t direction) {
+    if (!address || bytes != 2 * sizeof(int32_t) || direction != 3) return 0;
+    int32_t *cells = address;
+    cells[0] += cells[1];
+    return 1;
+}
+""")
+            driver = root / "Driver.o"
+            run(["clang", "-c", callback, "-o", driver])
+            compile_program(dma, typed_app, first, seed=True, link_objects=[driver])
+            if subprocess.run([typed_app]).returncode != 42:
+                raise RuntimeError("DMA test callback did not receive usable pinned storage")
+            try:
+                interpret_program(dma, first, seed=True)
+            except FormatError as error:
+                if "hardware operations require native execution" not in str(error):
+                    raise
+            else:
+                raise RuntimeError("interpreter accepted native hardware operations")
         for invalid in [b"Function Main(): Int32 { Return 2147483648; }",
                         b"Function Main(): Int32 { Return Main(1 2); }"]:
             rejected = subprocess.run([exe(first, "Robixc")], input=invalid, capture_output=True)
@@ -252,26 +485,33 @@ Function Main(): Int32 {
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--build-dir", type=Path, default=ROOT / "Build/Bootstrap")
+    parser.add_argument("--BuildDir", dest="build_dir", type=Path, default=ROOT / "Build/Bootstrap")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("build")
     sub.add_parser("verify")
     compile_cmd = sub.add_parser("compile")
     compile_cmd.add_argument("source", type=Path)
     compile_cmd.add_argument("output", type=Path, nargs="?", help="defaults to Build/ next to the input")
-    compile_cmd.add_argument("--edition1-seed", action="store_true")
-    compile_cmd.add_argument("--emit", choices=("executable", "object", "assembly", "static", "shared"), default="executable")
+    compile_cmd.add_argument("--Edition1Seed", dest="edition1_seed", action="store_true")
+    compile_cmd.add_argument("--EntryPoint", dest="entry_point", help="native symbol for freestanding startup")
+    compile_cmd.add_argument("--LinkObject", dest="link_objects", type=Path, action="append", default=[], help="link an additional native object")
+    compile_cmd.add_argument("--LinkerScript", dest="linker_script", type=Path, help="ELF linker script")
+    compile_cmd.add_argument("--Freestanding", dest="freestanding", action="store_true", help="emit without hosted allocation services")
+    compile_cmd.add_argument("--Emit", dest="emit", choices=("executable", "object", "assembly", "static", "shared"), default="executable")
     check_cmd = sub.add_parser("check", help="validate a project, package or workspace .rxp")
     check_cmd.add_argument("manifest", type=Path)
-    check_cmd.add_argument("--report", action="store_true", help="also write a disposable report under Build/Reports")
+    check_cmd.add_argument("--Report", dest="report", action="store_true", help="also write a disposable report under Build/Reports")
     test_cmd = sub.add_parser("test", help="interpret selected .test.rx files")
     test_cmd.add_argument("source", type=Path)
-    test_cmd.add_argument("--edition1-seed", action="store_true")
+    test_cmd.add_argument("--Edition1Seed", dest="edition1_seed", action="store_true")
     interpret_cmd = sub.add_parser("interpret", help="run a Robix source file using the LLVM interpreter")
     interpret_cmd.add_argument("source", type=Path)
-    interpret_cmd.add_argument("--edition1-seed", action="store_true")
+    interpret_cmd.add_argument("--Edition1Seed", dest="edition1_seed", action="store_true")
     for command in (compile_cmd, interpret_cmd):
-        command.add_argument("--script", action="store_true", help="enable top-level executable statements")
+        command.add_argument("--StackBudget", dest="stack_budget", type=int, help="enforce a tracked stack budget in bytes")
+        command.add_argument("--StrictGrowth", dest="strict_growth", action="store_true", help="reject unresolved memory effects")
+        command.add_argument("--MemoryReport", dest="memory_report", action="store_true", help="show memory estimates")
+        command.add_argument("--Script", dest="script", action="store_true", help="enable top-level executable statements")
     args = parser.parse_args()
     if args.command == "build":
         print(json.dumps(build(args.build_dir.resolve()), indent=2))
@@ -293,7 +533,8 @@ def main():
             if status:
                 raise SystemExit(status)
     elif args.command == "interpret":
-        raise SystemExit(interpret_program(args.source, args.build_dir.resolve(), args.edition1_seed, args.script))
+        raise SystemExit(interpret_program(args.source, args.build_dir.resolve(), args.edition1_seed, args.script,
+                                           args.stack_budget, args.memory_report, args.strict_growth))
     else:
         output = args.output
         if output is None:
@@ -303,7 +544,8 @@ def main():
                       (".dylib" if sys.platform == "darwin" else ".so")}[args.emit]
             output = args.source.parent / "Build" / (args.source.stem + suffix)
             output.parent.mkdir(parents=True, exist_ok=True)
-        compile_program(args.source, output.absolute(), args.build_dir.resolve(), args.edition1_seed, args.emit, args.script)
+        compile_program(args.source, output.absolute(), args.build_dir.resolve(), args.edition1_seed, args.emit, args.script, args.freestanding,
+                        args.stack_budget, args.memory_report, args.strict_growth, args.entry_point, args.linker_script, args.link_objects)
 
 
 if __name__ == "__main__":

@@ -21,8 +21,8 @@ TOKEN = re.compile(r'\s+|//[^\n]*|"(?:[^"\\\x00-\x1f]|\\.)*"|[A-Za-z_][A-Za-z_0-
 IDENT = re.compile(r"[A-Za-z_][A-Za-z_0-9]*\Z")
 REPEATED = {"Test", "SyntaxExtension", "CompilerExtension", "Member"}
 ROLES = {
-    "Project": {"Entry", "Test", "SyntaxExtension", "CompilerExtension", "Dependency"},
-    "Package": {"Entry", "Test", "SyntaxExtension", "CompilerExtension", "Dependency", "Version"},
+    "Project": {"Entry", "Test", "SyntaxExtension", "CompilerExtension", "Dependency", "StackBudget", "GrowthPolicy"},
+    "Package": {"Entry", "Test", "SyntaxExtension", "CompilerExtension", "Dependency", "Version", "StackBudget", "GrowthPolicy"},
     "Workspace": {"Member"},
     "Dependency": {"Requested", "Resolved", "Integrity", "Target"},
     "Target": {"Requested", "Resolved", "Integrity"},
@@ -146,6 +146,10 @@ def load(path, ancestors=()):
         raise FormatError(f"{path}: cyclic workspace membership")
     check_sidecars(path.parent)
     config = Parser(path).manifest()
+    if "GrowthPolicy" in config and config["GrowthPolicy"] != "Strict":
+        raise FormatError(f"{path}: GrowthPolicy must be Strict")
+    if "StackBudget" in config and not re.fullmatch(r"[1-9][0-9]{0,18}", config["StackBudget"]):
+        raise FormatError(f"{path}: StackBudget requires a positive byte count")
     for key in ("Entry", "Test", "SyntaxExtension", "CompilerExtension"):
         values = config.get(key, [])
         for value in [values] if isinstance(values, str) else values:

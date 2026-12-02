@@ -4,8 +4,12 @@ import os
 import re
 import subprocess
 import tempfile
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "Bootstrap"))
+from Build import interpret_ir
+
 EXAMPLES = ROOT / "Examples"
 EXE = ".exe" if os.name == "nt" else ""
 
@@ -26,11 +30,11 @@ def verify(build):
     for file, status in [("ExitStatus.rx", 42), ("ObjectExitCode.rx", 7), ("Functions.rx", 42)]:
         run(compiler, EXAMPLES / file, ir)
         default = ir.read_bytes()
-        run(compiler, "--edition", "1", EXAMPLES / file, ir)
+        run(compiler, "--Edition", "1", EXAMPLES / file, ir)
         assert ir.read_bytes() == default
         run("clang", ir, "-o", app)
         run(app, expected=status)
-    run(compiler, "--edition", "2", EXAMPLES / "ExitStatus.rx", ir,
+    run(compiler, "--Edition", "2", EXAMPLES / "ExitStatus.rx", ir,
         expected=1, diagnostic="Unsupported Robix edition")
 
     src = build / "Case.rx"
@@ -111,17 +115,17 @@ When (True) { result = 42; }
 Return result;
 """
     src.write_text(script)
-    run(compiler, "--script", src, ir)
+    run(compiler, "--Script", src, ir)
     run("clang", ir, "-o", app)
     run(app, expected=42)
     src.write_text(script.replace("When (True)", "When (1)"))
-    run(compiler, "--script", src, ir, expected=1, diagnostic=":3:1: When: expected Bool")
+    run(compiler, "--Script", src, ir, expected=1, diagnostic=":3:1: When: expected Bool")
     src.write_text(script.replace("Import Flow;", ""))
-    run(compiler, "--script", src, ir, expected=1)
+    run(compiler, "--Script", src, ir, expected=1)
     (packages / "OtherFlow.rx").write_text("Syntax When = While;")
     for imports in ["Import Flow; Import OtherFlow;", "Import OtherFlow; Import Flow;"]:
         src.write_text(script.replace("Import Flow;", imports))
-        run(compiler, "--script", src, ir, expected=1, diagnostic="conflicting syntax name")
+        run(compiler, "--Script", src, ir, expected=1, diagnostic="conflicting syntax name")
 
     src.write_text("""
 Struct Answer {
@@ -159,9 +163,9 @@ Function Main(): Int32 {
     run(compiler, src, ir)
     run("clang", ir, "-o", app)
     run(app, expected=42)
-    lowered = build / "types.bc"
-    run("opt", "-passes=function(loweratomic),default<O2>", ir, "-o", lowered)
-    run("lli", "--force-interpreter", lowered, expected=42)
+    runtime = build / "InterpreterMemory.ll"
+    run("clang", "-O0", "-S", "-emit-llvm", ROOT / "Bootstrap/InterpreterMemory.c", "-o", runtime)
+    assert interpret_ir(ir, build, runtime) == 42
     for body, diagnostic in [
         ("Var value: Int8 = 1; Return 0;", "expected Int8, found Int32"),
         ("Var value: Int8 = Int8(128); Return 0;", "literal exceeds Int8 range"),
@@ -206,8 +210,7 @@ Function Main(): Int32 {
     run(compiler, src, ir)
     run("clang", ir, "-o", app)
     run(app, expected=42)
-    run("opt", "-passes=function(loweratomic),default<O2>", ir, "-o", lowered)
-    run("lli", "--force-interpreter", lowered, expected=42)
+    assert interpret_ir(ir, build, runtime) == 42
     for source, diagnostic in [
         (model.replace("Return ReadThrough(counter);", "Return counter.adjustment;"), "private field"),
         (model.replace("Var counter = Counter(40, 2);", "Var counter = Base(40);"), "cannot construct abstract"),
@@ -243,11 +246,10 @@ Function Main(): Int32 {
     run(compiler, src, ir)
     run("clang", ir, "-o", app)
     run(app, expected=42)
-    run("opt", "-passes=function(loweratomic),default<O2>", ir, "-o", lowered)
-    run("lli", "--force-interpreter", lowered, expected=42)
+    assert interpret_ir(ir, build, runtime) == 42
     instrumented = build / "ownership.ll"
     instrumented.write_text(ir.read_text().replace("@main(", "@robix_entry(")
-                            .replace("@malloc(", "@track_alloc(").replace("@free(", "@track_release("))
+                            .replace("@malloc", "@track_alloc").replace("@free", "@track_release"))
     tracking = build / "ownership.c"
     tracking.write_text("""
 #include <stddef.h>
@@ -303,8 +305,7 @@ Function Main(): Int32 {
     run(compiler, src, ir)
     run("clang", ir, "-o", app)
     run(app, expected=42)
-    run("opt", "-passes=function(loweratomic),default<O2>", ir, "-o", lowered)
-    run("lli", "--force-interpreter", lowered, expected=42)
+    assert interpret_ir(ir, build, runtime) == 42
     for source, diagnostic in [
         (extensions.replace("Evaluate(ANSWER ToggleBy 0)", "Evaluate(True)"),
          ":7:46: Evaluate: expected Int32"),
@@ -350,8 +351,7 @@ Function Main(): Int32 {
     run(compiler, src, ir)
     run("clang", ir, "-o", app)
     run(app, expected=42)
-    run("opt", "-passes=function(loweratomic),default<O2>", ir, "-o", lowered)
-    run("lli", "--force-interpreter", lowered, expected=42)
+    assert interpret_ir(ir, build, runtime) == 42
     for source, diagnostic in [
         (generics.replace("Offset<DELTA>", "Offset<ReadThrough(box)>"), "compile-time Int32"),
         (generics.replace("Choose(False)", "Choose(UInt8(1))"), "no exact overload"),
@@ -403,8 +403,7 @@ int main(void) {
     run(app)
     src.write_text(lifecycle.replace("Record(stored); ", ""))
     run(compiler, src, ir)
-    run("opt", "-passes=function(loweratomic),default<O2>", ir, "-o", lowered)
-    run("lli", "--force-interpreter", lowered, expected=42)
+    assert interpret_ir(ir, build, runtime) == 42
     for source, diagnostic in [
         (lifecycle.replace("Var outer = Resource(1);", "Var outer = Resource(1); Var copy = outer;"),
          "fresh immutable local owner"),
@@ -416,6 +415,312 @@ int main(void) {
     ]:
         src.write_text(source)
         run(compiler, src, ir, expected=1, diagnostic=diagnostic)
+
+    resources = """
+Class Cells {
+    Private Var automatic: Owned Int32;
+    Private Var explicit: Manual Int32;
+    Constructor() { Return Fields(19, 23); }
+    Destructor() { Release(explicit); Return; }
+    Function Read(): Int32 { Return ReadCell(automatic) + ReadCell(explicit); }
+}
+Function Main(): Int32 { Var cells = Cells(); Return cells.Read(); }
+"""
+    src.write_text(resources)
+    run(compiler, src, ir)
+    run("clang", ir, "-o", app)
+    run(app, expected=42)
+    broken = build / "partial.ll"
+    broken.write_text(ir.read_text().replace("@malloc(", "@checked_malloc(")
+                      .replace("@free", "@checked_free").replace("@llvm.trap(", "@construction_failed("))
+    allocator = build / "partial.c"
+    allocator.write_text("""
+#include <stdlib.h>
+static void *first;
+void *checked_malloc(size_t size) {
+    if (first) return NULL;
+    first = malloc(size);
+    return first;
+}
+void checked_free(void *p) {
+    if (!first || first != p) exit(1);
+    free(p);
+    first = NULL;
+}
+void construction_failed(void) { exit(first != NULL); }
+""")
+    run("clang", allocator, broken, "-o", app)
+    run(app)
+    for source, diagnostic in [
+        (resources.replace("Release(explicit); ", ""), "requires Release"),
+        (resources.replace("Return ReadCell(automatic)", "Release(explicit); Return ReadCell(automatic)"),
+         "cannot transfer a borrowed resource field"),
+        ("Function Main(): Int32 { Var a = Arena(1); Var b = Arena(1); "
+         "Var ticket = GroupAdd(a, 42); Return GroupRead(b, ticket); }", "expected $Ticket:"),
+    ]:
+        src.write_text(source)
+        run(compiler, src, ir, expected=1, diagnostic=diagnostic)
+
+    src.write_text("""
+Extern Function Reserve(bytes: USize): Ptr?;
+Extern Function Dispose(address: Ptr): Void;
+Allocator Custom = Reserve, Dispose;
+Function Main(): Int32 {
+    Var owned = OwnWith(Custom, 42);
+    Var manual = Detach(owned);
+    Var adopted = Adopt(manual);
+    Return ReadCell(adopted);
+}
+""")
+    run(compiler, src, ir)
+    assert "call void @rx_Dispose" in ir.read_text()
+    assert "declare void @free" not in ir.read_text()
+
+    unwind = """
+Extern Function Record(value: Int32): Void;
+Class Resource {
+    Private Var value: Int32;
+    Destructor() { Record(value); Return; }
+}
+Function Descend(depth: Int32): Int32 {
+    Var resource = Resource(depth);
+    If (depth == 1) {
+        Var absent = Require(Null);
+        Return 0;
+    }
+    Return Descend(depth - 1);
+}
+Function Main(): Int32 {
+    Return Descend(3);
+}
+"""
+    src.write_text(unwind)
+    run(compiler, src, ir)
+    checked = build / "Unwind.ll"
+    instrumented_ir = ir.read_text().replace("declare void @rx_Record(i32 %arg.value)", "")
+    instrumented_ir = instrumented_ir.replace("@llvm.trap", "@check_unwind")
+    instrumented_ir = instrumented_ir.replace("declare void @check_unwind()", "")
+    checked.write_text(instrumented_ir + """
+@release_order = internal global i32 0
+declare void @exit(i32)
+define void @rx_Record(i32 %value) {
+    %prior = load i32, ptr @release_order
+    %shift = mul i32 %prior, 10
+    %next = add i32 %shift, %value
+    store i32 %next, ptr @release_order
+    ret void
+}
+define void @check_unwind() {
+    %order = load i32, ptr @release_order
+    %correct = icmp eq i32 %order, 123
+    %status = select i1 %correct, i32 42, i32 1
+    call void @exit(i32 %status)
+    unreachable
+}
+""")
+    run("clang", checked, "-o", app)
+    run(app, expected=42)
+    assert interpret_ir(checked, build, runtime) == 42
+    failure = build / "Failure.ll"
+    failure.write_text(checked.read_text().replace("call void @check_unwind()", "call void @llvm.trap()")
+                       + "\ndeclare void @llvm.trap()\n")
+    assert interpret_ir(failure, build, runtime) == 1
+
+    bounds = """
+Function Access(index: Int32): Int32 {
+    Var buffer = Buffer(3);
+    BufferWrite(buffer, index, 42);
+    Return BufferRead(buffer, index);
+}
+Function Main(): Int32 { Return Access(2); }
+"""
+    src.write_text(bounds)
+    run(compiler, src, ir)
+    run("clang", "-O2", ir, "-o", app)
+    run(app, expected=42)
+    assert interpret_ir(ir, build, runtime) == 42
+    for index in [-1, 3]:
+        src.write_text(bounds.replace("Access(2)", f"Access({index})"))
+        run(compiler, src, ir)
+        assert interpret_ir(ir, build, runtime) == 1
+        optimized_check = build / "BoundsCheck.ll"
+        optimized_check.write_text(ir.read_text().replace("@llvm.trap", "@bounds_failure")
+                                   .replace("declare void @bounds_failure()", "") + """
+declare void @exit(i32)
+define void @bounds_failure() {
+    call void @exit(i32 1)
+    unreachable
+}
+""")
+        run("clang", "-O2", optimized_check, "-o", app)
+        run(app, expected=1)
+    src.write_text("""
+Function Main(): Int32 {
+    Var heap = Allocate(1);
+    If (True) {
+        Var loan = MutBorrowCell(heap);
+        WriteRef(loan, 42);
+    }
+    Var answer = ReadCell(heap);
+    Release(heap);
+    Return answer;
+}
+""")
+    run(compiler, src, ir)
+    assert interpret_ir(ir, build, runtime) == 42
+    for source, diagnostic in [
+        (bounds.replace("BufferRead(buffer, index)", "BufferRead(buffer, -1)"), "buffer index -1 out of bounds"),
+        (bounds.replace("BufferWrite(buffer, index", "BufferWrite(buffer, 3"), "buffer index 3 out of bounds"),
+        ("Function Main(): Int32 { Var a = Allocate(1); Var loan = BorrowCell(a); Release(a); Return 0; }",
+         "conflicting access to borrowed binding 'a'"),
+        ("Function Main(): Int32 { Var a = Own(1); Var loan = BorrowCell(a); Var next = Move(a); Return 0; }",
+         "conflicting access to borrowed binding 'a'"),
+        ("Function Main(): Int32 { Var a = Own(1); a = Own(2); Return 0; }",
+         "cannot reassign ownership binding"),
+        ("[SuppressSafety] Function Main(): Int32 { Return 0; }", "cannot be suppressed"),
+        ("Unsafe Extern Function ReadNative(): Int32; Function Main(): Int32 { Return ReadNative(); }",
+         "native resource call 'ReadNative' requires Unsafe"),
+    ]:
+        src.write_text(source)
+        run(compiler, src, ir, expected=1, diagnostic=diagnostic)
+    src.write_text("Unsafe Extern Function ReadNative(): Int32; "
+                   "Function Main(): Int32 { Return Unsafe(ReadNative()); }")
+    run(compiler, src, ir)
+    assert "call i32 @rx_ReadNative()" in ir.read_text()
+
+    growth = """
+Function Visiting(depth: Int32): Int32 {
+    Var scratch = Buffer(4);
+    BufferWrite(scratch, 0, 42);
+    If (depth == 0) { Return BufferRead(scratch, 0); }
+    Return Visiting(depth - 1);
+}
+Function Main(): Int32 {
+    Mut Var remaining = 3;
+    While (remaining != 0) {
+        Var scoped = Own(remaining);
+        remaining = ReadCell(scoped) - 1;
+    }
+    Return Visiting(3);
+}
+"""
+    src.write_text(growth)
+    analysis = subprocess.run([compiler, "--MemoryReport", "--StackBudget", "8192", src, ir],
+                              capture_output=True, text=True, check=True).stderr
+    assert "recursive calls=yes" in analysis and "sites in loop bodies=1" in analysis, analysis
+    run("clang", "-O2", ir, "-o", app)
+    run(app, expected=42)
+    assert interpret_ir(ir, build, runtime) == 42
+    run(compiler, "--StackBudget", "100", src, ir, expected=1, diagnostic="stack budget exceeded")
+    run(compiler, "--StackBudget", "1300", src, ir)
+    assert interpret_ir(ir, build, runtime) == 1
+
+    (packages / "Effects.rx").write_text("""
+Function Bump(value: Int32): Int32 { Return value + 1; }
+MemoryEffect Bump = NoAllocation;
+""")
+    contracts = """
+Import Effects;
+Function Compute(): Int32 {
+    Mut Var value = Bump(41);
+    ScopeBudget(128) {
+        Var scratch = Buffer(2);
+        BufferWrite(scratch, 0, value);
+        value = BufferRead(scratch, 0);
+    }
+    Return value;
+}
+MemoryBudget Compute = 1024;
+Struct Pair { Var first: Int32; Var second: Int32; }
+MemoryBudget Pair = 128;
+Function Main(): Int32 { Return Compute(); }
+"""
+    src.write_text(contracts)
+    run(compiler, "--StrictGrowth", src, ir)
+    assert interpret_ir(ir, build, runtime) == 42
+    for source, diagnostic in [
+        (contracts.replace("ScopeBudget(128)", "ScopeBudget(1)"), "scope stack budget exceeded"),
+        (contracts.replace("MemoryBudget Compute = 1024", "MemoryBudget Compute = 1"),
+         "local stack budget exceeded"),
+        (contracts.replace("MemoryBudget Pair = 128", "MemoryBudget Pair = 1"),
+         "object storage budget exceeded"),
+        (growth, "recursive growth requires"),
+        ("Extern Function Start(): Int32; GrowthRisk Start = Task; "
+         "Function Main(): Int32 { Return Start(); }", "unresolved Task growth"),
+        ("Extern Function Open(): Int32; GrowthRisk Open = File; "
+         "Function Main(): Int32 { Return Open(); }", "unresolved File growth"),
+        ("Extern Function External(): Int32; Function Main(): Int32 { Return External(); }",
+         "unresolved external memory growth"),
+        ("Function Grow(): Int32 { Var allocation = Own(1); Return ReadCell(allocation); } "
+         "Function CallGrow(): Int32 { Return Grow(); } MemoryEffect CallGrow = NoAllocation; "
+         "Function Main(): Int32 { Return CallGrow(); }", "NoAllocation contract violated"),
+    ]:
+        src.write_text(source)
+        run(compiler, "--StrictGrowth", src, ir, expected=1, diagnostic=diagnostic)
+    src.write_text(growth)
+    run(compiler, "--StrictGrowth", "--StackBudget", "8192", src, ir)
+    assert interpret_ir(ir, build, runtime) == 42
+
+    hardware = """
+Permit Hardware;
+Packed Struct Packet {
+    Var tag: UInt8;
+    Padding 2;
+    Var payload: Int32;
+}
+Function Callback(value: Int32): Int32 { Return value + 1; }
+Extern SysV64 Function Foreign(value: Int32): Int32;
+Function Main(): Int32 {
+    If (OffsetOf(Packet, payload) != USize(3)) { Return 1; }
+    If (SizeOf(Packet) != USize(7)) { Return 2; }
+    If (AlignOf(Packet) != USize(1)) { Return 3; }
+    Var packet = Packet(UInt8(1), 41);
+    If (SwapEndian(UInt16(4660)) != UInt16(13330)) { Return 4; }
+    If (ReadBits(WriteBits(UInt32(0), 4, 5, UInt32(19)), 4, 5) != UInt32(19)) { Return 5; }
+    Var data = Buffer(4, 16);
+    Var other = Buffer(4, 16);
+    Var result = Buffer(4, 16);
+    Var base = Unsafe(BufferAddress(data));
+    Var byteAddress = Unsafe(Offset(base, ISize(4)));
+    Var bits = Unsafe(AddressOf(byteAddress));
+    Var roundTrip = Unsafe(AddressFrom(bits));
+    Unsafe(DeviceStore(roundTrip, packet.payload));
+    Var prior = Unsafe(AtomicAdd(roundTrip, 1));
+    Unsafe(MemoryBarrier());
+    If (prior != 41) { Return 6; }
+    If (Unsafe(AtomicLoad(roundTrip)) != 42) { Return 7; }
+    Unsafe(AtomicStore(roundTrip, 40));
+    BufferWrite(other, 1, 1);
+    Unsafe(SimdAdd4(result, data, other));
+    Var callback = Unsafe(FunctionAddress(Callback));
+    Return Foreign(Unsafe(CallNative(callback, BufferRead(result, 1))));
+}
+Section Main = ".rxcode";
+"""
+    if subprocess.check_output(["clang", "-dumpmachine"], text=True).startswith("x86_64"):
+        src.write_text(hardware)
+        run(compiler, src, ir)
+        support = build / "calling.c"
+        support.write_text("__attribute__((sysv_abi)) int rx_Foreign(int value) { return value; }")
+        run("clang", ir, support, "-o", app)
+        run(app, expected=42)
+        assert ".rxcode" in run("llvm-readobj", "--sections", app)
+        assert "atomicrmw add" in ir.read_text() and "<4 x i32>" in ir.read_text()
+        src.write_text(hardware.replace("Permit Hardware;", ""))
+        run(compiler, src, ir, expected=1, diagnostic="requires Permit Hardware")
+        src.write_text(hardware.replace("ReadBits(WriteBits(UInt32(0), 4, 5, UInt32(19)), 4, 5)",
+                                        "ReadBits(UInt32(0), 30, 5)"))
+        run(compiler, src, ir, expected=1, diagnostic="bit field lies outside")
+
+    for source, diagnostic in [
+        ("Interrupt Function Tick(frame: Ptr): Void { Return; }", "requires Permit Hardware"),
+        ("Permit Hardware; Function Main(): Int32 { Var data = PinnedBuffer(1); Return 0; }",
+         "hosted memory service in freestanding profile"),
+        ("Permit Hardware; Extern Function Submit(address: Ptr, bytes: USize, mode: Int32): Bool; "
+         "DmaContract Transfer = Submit, FromDevice;", "requires Unsafe Extern"),
+    ]:
+        src.write_text(source)
+        run(compiler, "--Library", "--Freestanding", src, ir, expected=1, diagnostic=diagnostic)
 
     # Exercise the raw memory boundary from C with storage owned by the caller.
     src.write_text("""

@@ -32,7 +32,7 @@ function get_cfg(First_value: Int32): Int32 {
 Function Main(): Int32 { Return get_cfg(42); }
 """)
     app = root / "app.exe"
-    for options in [[], ["--edition1-seed"]]:
+    for options in [[], ["--Edition1Seed"]]:
         native = warning_lines(command("compile", source, app, *options))
         interpreted = warning_lines(command("interpret", source, *options, status=42))
         assert native == interpreted, (native, interpreted)
@@ -54,15 +54,15 @@ Function Main(): Int32 { Return ReadHTTPStatus(42); }
     packages.mkdir()
     (packages / "NetTools.rx").write_text("Const maskValue = 42;")
     clean.write_text("Import NetTools; Function Main(): Int32 { Return maskValue; }")
-    warnings = command("interpret", clean, "--edition1-seed", status=42)
+    warnings = command("interpret", clean, "--Edition1Seed", status=42)
     assert re.search(r"NetTools\.rx:1:7: warning \[03.10\]", warnings), warnings
     clean.write_text(clean.read_text().replace("NetTools", "netTools"))
-    rejected = command("interpret", clean, "--edition1-seed", status=1)
+    rejected = command("interpret", clean, "--Edition1Seed", status=1)
     assert "exact spelling" in rejected and "[03.05]" in rejected and "[03.18]" in rejected
     clean.write_text("Function Main(): Int32 { Var code = 1; Return Code; }")
     for mode in ["compile", "interpret"]:
         args = [app] if mode == "compile" else []
-        error = command(mode, clean, *args, "--edition1-seed", status=1)
+        error = command(mode, clean, *args, "--Edition1Seed", status=1)
         assert "unknown value 'Code'" in error and "[03.18]" in error
 
     clean.write_text("""Class bad_type {
@@ -72,7 +72,7 @@ Function read_code(): Int32 { Return Bad_field; }
 Function identity<t>(value: t): t { Return value; }
 Function Main(): Int32 { Return identity<Int32>(bad_type(42).read_code()); }
 """)
-    output = command("interpret", clean, "--edition1-seed", status=42)
+    output = command("interpret", clean, "--Edition1Seed", status=42)
     for rule in ["02", "03", "04", "09"]:
         assert "[03." + rule + "]" in output, output
 
@@ -87,15 +87,15 @@ Asm { var bad_assembly; Function bad_instruction() }
 Function Z(): Int32 { Return 0; }
 }
 """)
-    diagnostics = command("interpret", clean, "--edition1-seed", status=1)
+    diagnostics = command("interpret", clean, "--Edition1Seed", status=1)
     for name in ["bad_space", "bad_struct", "bad_interface", "bad_enum", "bad_member",
                  "bad_attribute", "bad_property", "Bad_parameter", "Bad_field", "'Z'"]:
         assert name in "\n".join(warning_lines(diagnostics)), (name, diagnostics)
     assert "bad_instruction" not in diagnostics and "bad_assembly" not in diagnostics
     for abbreviation in ["Var", "Const", "Mut", "Ref", "Ptr", "Async", "Struct", "Enum",
                          "Extern", "Asm", "Int", "UInt", "Bool", "Char", "LLVM", "HTTP", "SIMD"]:
-        clean.write_text(f"Function Read{abbreviation}(): Int32 {{ Return 42; }}\n"
-                         f"Function Main(): Int32 {{ Return Read{abbreviation}(); }}")
+        clean.write_text(f"Function Inspect{abbreviation}(): Int32 {{ Return 42; }}\n"
+                         f"Function Main(): Int32 {{ Return Inspect{abbreviation}(); }}")
         assert not warning_lines(command("interpret", clean, status=42))
 
 

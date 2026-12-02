@@ -2,6 +2,7 @@
    User symbols retain their exact bytes for declaration and lookup. */
 #ifndef ROBIX_NAMING_H
 #define ROBIX_NAMING_H
+#include "Kernel.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -167,7 +168,7 @@ static void rx_reference_case(RxToken *t,size_t n,const char *file) {
     qsort(names,count,sizeof *names,rx_exact_order);
     for(size_t i=1;i<n;++i) {
         const char *word=t[i].word, *prev=t[i-1].word;
-        if(t[i].handled || !(rx_letter(*word) || *word=='_') || rx_keyword(word)) continue;
+        if(t[i].handled || !(rx_letter(*word) || *word=='_') || rx_keyword(word) || rx_kernel_primitive(word)) continue;
         if(strcmp(prev,"Return") && strcmp(prev,"=") && strcmp(prev,"(") && strcmp(prev,",") && strcmp(prev,".")) continue;
         if(bsearch(&word,names,count,sizeof *names,rx_exact_order)) continue;
         const char *const *match=(const char *const*)bsearch(&word,names,count,sizeof *names,rx_fold_order);

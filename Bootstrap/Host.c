@@ -1,3 +1,13 @@
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#elif defined(__unix__) || defined(__APPLE__)
+#ifndef _DEFAULT_SOURCE
+#define _DEFAULT_SOURCE
+#endif
+#include <sys/mman.h>
+#endif
+
 #include "Kernel.h"
 #include "Naming.h"
 #include <stdint.h>
@@ -133,4 +143,201 @@ _Bool rx_IsKernelPrimitive(void *name) {
 
 _Bool rx_IsReservedWord(void *name) {
     return rx_reserved_word((const char *)name);
+}
+
+/* Scope-owned fixed-capacity groups. Pool tickets are never reused, even
+   when the backing slot is recycled. Arena/region tickets remain live until
+   the whole group is released. */
+typedef struct MemorySlot {
+    int32_t ticket;
+    int32_t value;
+} MemorySlot;
+
+typedef struct MemoryGroup {
+    int32_t capacity;
+    int32_t next;
+    int32_t mode;
+    MemorySlot slots[];
+} MemoryGroup;
+
+void *rx_mem_group(int32_t capacity, int32_t mode) {
+    if (capacity <= 0 || (size_t)capacity > (SIZE_MAX - sizeof(MemoryGroup)) / sizeof(MemorySlot))
+        return NULL;
+    MemoryGroup *group = malloc(sizeof *group + (size_t)capacity * sizeof(MemorySlot));
+    if (group) {
+        group->capacity = capacity;
+        group->next = 1;
+        group->mode = mode;
+        // Zero only the occupancy markers. Volatile keeps the portable
+        // interpreter path free of vector stores and libc memset calls.
+        volatile MemorySlot *slots = group->slots;
+        for (int32_t index = 0; index < capacity; ++index) slots[index].ticket = 0;
+    }
+    return group;
+}
+
+static MemorySlot *oldest_slot(MemoryGroup *group) {
+    MemorySlot *oldest = NULL;
+    for (int32_t index = 0; index < group->capacity; ++index) {
+        MemorySlot *slot = &group->slots[index];
+        if (slot->ticket && (!oldest || slot->ticket < oldest->ticket)) oldest = slot;
+    }
+    return oldest;
+}
+
+int32_t rx_mem_group_add(void *handle, int32_t value) {
+    MemoryGroup *group = handle;
+    if (group->next == INT32_MAX) return 0;
+    for (int32_t index = 0; index < group->capacity; ++index) {
+        if (group->slots[index].ticket) continue;
+        group->slots[index].value = value;
+        return group->slots[index].ticket = group->next++;
+    }
+    if (group->mode == 2) {
+        MemorySlot *slot = oldest_slot(group);
+        slot->value = value;
+        return slot->ticket = group->next++;
+    }
+    return 0;
+}
+
+_Bool rx_mem_queue_offer(void *handle, int32_t value) {
+    return rx_mem_group_add(handle, value) != 0;
+}
+
+uint64_t rx_mem_queue_take(void *handle) {
+    MemorySlot *slot = oldest_slot(handle);
+    if (!slot) return UINT64_C(4294967296);
+    slot->ticket = 0;
+    return (uint32_t)slot->value;
+}
+
+static MemorySlot *memory_slot(MemoryGroup *group, int32_t ticket) {
+    if (ticket <= 0) return NULL;
+    for (int32_t index = 0; index < group->capacity; ++index)
+        if (group->slots[index].ticket == ticket) return &group->slots[index];
+    return NULL;
+}
+
+uint64_t rx_mem_group_read(void *handle, int32_t ticket) {
+    const MemorySlot *slot = memory_slot(handle, ticket);
+    return slot ? (uint32_t)slot->value : UINT64_C(4294967296);
+}
+
+_Bool rx_mem_group_remove(void *handle, int32_t ticket) {
+    MemoryGroup *group = handle;
+    if (group->mode != 1 && group->mode != 2) return 0;
+    MemorySlot *slot = memory_slot(group, ticket);
+    if (!slot) return 0;
+    slot->ticket = 0;
+    return 1;
+}
+
+void rx_mem_drop_group(void *group) { free(group); }
+
+/* The weak count includes one implicit weak reference while strong owners
+   exist. Both counts are local to the current single-threaded runtime. */
+typedef struct SharedCell {
+    size_t strong;
+    size_t weak;
+    int32_t value;
+} SharedCell;
+
+void *rx_mem_share(int32_t value) {
+    SharedCell *cell = malloc(sizeof *cell);
+    if (cell) {
+        cell->strong = 1;
+        cell->weak = 1;
+        cell->value = value;
+    }
+    return cell;
+}
+
+void *rx_mem_weak(void *handle) {
+    SharedCell *cell = handle;
+    if (cell->weak == SIZE_MAX) return NULL;
+    ++cell->weak;
+    return cell;
+}
+
+void *rx_mem_lock(void *handle) {
+    SharedCell *cell = handle;
+    if (!cell->strong || cell->strong == SIZE_MAX) return NULL;
+    ++cell->strong;
+    return cell;
+}
+
+_Bool rx_mem_alive(void *handle) { return ((SharedCell *)handle)->strong != 0; }
+int32_t rx_mem_shared_value(void *handle) { return ((SharedCell *)handle)->value; }
+
+void rx_mem_drop_weak(void *handle) {
+    SharedCell *cell = handle;
+    if (!--cell->weak) free(cell);
+}
+
+void rx_mem_drop_shared(void *handle) {
+    SharedCell *cell = handle;
+    if (!--cell->strong) rx_mem_drop_weak(cell);
+}
+
+uint64_t rx_mem_group_live_bytes(void *handle) {
+    const MemoryGroup *group = handle;
+    uint64_t bytes = 0;
+    for (int32_t index = 0; index < group->capacity; ++index)
+        if (group->slots[index].ticket) bytes += sizeof(group->slots[index].value);
+    return bytes;
+}
+
+uint64_t rx_mem_group_reserved_bytes(void *handle) {
+    const MemoryGroup *group = handle;
+    return sizeof *group + (uint64_t)group->capacity * sizeof(MemorySlot);
+}
+
+/* The OS locks the CPU pages. A device driver still owns DMA mapping,
+   cache synchronization, and completion before it returns to Robix. */
+typedef struct PinnedMemory {
+    void *address;
+    size_t bytes;
+} PinnedMemory;
+
+void *rx_mem_pin(size_t bytes) {
+#if defined(_WIN32) || defined(__unix__) || defined(__APPLE__)
+    PinnedMemory *memory = malloc(sizeof *memory);
+    if (!memory) return NULL;
+#if defined(_WIN32)
+    void *address = VirtualAlloc(NULL, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    if (address && !VirtualLock(address, bytes)) {
+        VirtualFree(address, 0, MEM_RELEASE);
+        address = NULL;
+    }
+#else
+    void *address = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (address == MAP_FAILED) address = NULL;
+    if (address && mlock(address, bytes)) {
+        munmap(address, bytes);
+        address = NULL;
+    }
+#endif
+    if (!address) { free(memory); return NULL; }
+    memory->address = address;
+    memory->bytes = bytes;
+    return memory;
+#else
+    (void)bytes;
+    return NULL;
+#endif
+}
+
+void *rx_mem_pinned_data(void *handle) { return ((PinnedMemory *)handle)->address; }
+
+void rx_mem_unpin(void *handle) {
+    PinnedMemory *memory = handle;
+#if defined(_WIN32)
+    VirtualUnlock(memory->address, memory->bytes);
+    VirtualFree(memory->address, 0, MEM_RELEASE);
+#elif defined(__unix__) || defined(__APPLE__)
+    munlock(memory->address, memory->bytes);
+    munmap(memory->address, memory->bytes);
+#endif
+    free(memory);
 }
