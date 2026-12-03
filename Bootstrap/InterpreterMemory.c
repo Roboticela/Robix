@@ -35,3 +35,42 @@ void rx_interpreter_free(void *address) {
 }
 
 _Noreturn void rx_interpreter_trap(void) { exit(1); }
+
+/* lli resolves printf directly. The Windows stdio header can substitute CRT
+   helpers that are unavailable in interpreted code. */
+extern int printf(const char *format, ...);
+void rx_SessionPrint(int32_t value) { printf("%d\n", (int)value); }
+
+#include "RuntimeDiagnostic.h"
+
+void rx_interpreter_diagnostic(const char *check, const char *file, uint32_t line, uint32_t column,
+                               const RobixTraceFrame *frame) {
+    RX_RUNTIME_RENDER(printf);
+}
+
+void rx_interpreter_record(const char *check, const char *file, uint32_t line, uint32_t column,
+                           const RobixTraceFrame *frame) {
+    printf("\nRobixFatal\t%s\t%s\t%u\t%u\t%s\n", rx_runtime_code(check), file, line, column, check);
+    for (unsigned depth = 0; frame && depth < 32; ++depth, frame = frame->previous)
+        printf("RobixFrame\t%s\t%u\t%u\t%s\n", frame->file, frame->line, frame->column, frame->function);
+    printf("RobixTraceEnd\t%u\n", 0u);
+}
+
+#include "ExitReport.h"
+
+void rx_interpreter_exit_start(unsigned settings) { (void)settings; }
+void rx_interpreter_exit_silent(unsigned code, const char *name, const char *message, unsigned settings) {
+    (void)code; (void)name; (void)message; (void)settings;
+}
+void rx_interpreter_exit_plain(unsigned code, const char *name, const char *message, unsigned settings) {
+    (void)settings;
+    printf(ROBIX_EXIT_PLAIN, name, code, message);
+}
+void rx_interpreter_exit_color(unsigned code, const char *name, const char *message, unsigned settings) {
+    (void)settings;
+    printf(ROBIX_EXIT_COLOR, code ? "\x1b[91m" : "\x1b[92m", name, code, message);
+}
+void rx_interpreter_exit_record(unsigned code, const char *name, const char *message, unsigned settings) {
+    (void)settings;
+    printf("\nRobixExit\t%u\t%s\t%s\n", code, name, message);
+}

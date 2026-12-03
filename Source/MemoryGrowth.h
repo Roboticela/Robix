@@ -65,7 +65,9 @@ class MemoryGrowth {
     }
 
     static bool analyzed(const std::string& name) {
-        return name.rfind("robix.cleanup.", 0) != 0 && name.rfind("robix.growth.", 0) != 0;
+        return name.rfind("robix.cleanup.", 0) != 0 && name.rfind("robix.growth.", 0) != 0 &&
+               name != "rx_RobixFatal" && name != "rx_RobixExitStart" && name != "rx_RobixExit" &&
+               name != "robix.terminate";
     }
 
 public:
@@ -120,11 +122,12 @@ public:
                     const auto operand = line.find_last_of(' ', opening);
                     const auto target = line.substr(operand + 1, opening - operand - 1);
                     if (loopDepth && target == "@rx_mem_group_add") ++function->boundedUpdates;
-                    if (target.front() == '@') {
+                    if (target.front() == '@' && target != "@rx_RobixFatal" && target != "@rx_RobixExitStart" &&
+                        target != "@rx_RobixExit" && target != "@robix.terminate") {
                         function->calls.insert(target.substr(1));
                         if (loopDepth) function->loopCalls.insert(target.substr(1));
 
-                    } else function->indirect = true;
+                    } else if (target.front() != '@') function->indirect = true;
                 }
             }
         }

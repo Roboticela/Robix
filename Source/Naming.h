@@ -4,9 +4,23 @@
 #define ROBIX_NAMING_H
 #include "Kernel.h"
 #include <ctype.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static void (*rx_name_diagnostic)(const char *, size_t, size_t, size_t, int, const char *);
+
+static void rx_name_warning(const char *file, size_t line, size_t column, size_t width,
+                            int rule, const char *format, ...) {
+    char message[512];
+    va_list arguments;
+    va_start(arguments, format);
+    vsnprintf(message, sizeof message, format, arguments);
+    va_end(arguments);
+    if (rx_name_diagnostic) rx_name_diagnostic(file, line, column, width, rule, message);
+    else fprintf(stderr, "%s:%zu:%zu: warning [03.%02d] %s\n", file, line, column, rule, message);
+}
 
 typedef struct {
     char *word;
@@ -82,15 +96,13 @@ static void rx_name(const char *file, RxToken *t, const char *role, int rule, in
     if(t->handled==2) return; /* Explicit external spelling. */
     t->handled=1;
     if (!rx_style_ok(word,style))
-        fprintf(stderr,"%s:%zu:%zu: warning [03.%02d] %s '%s' should use %s\n",
-            file,t->line,t->column,rule,role,word,style==0?"PascalCase":style==1?"camelCase":"UPPER_SNAKE_CASE");
+        rx_name_warning(file,t->line,t->column,strlen(word),rule,"%s '%s' should use %s",
+            role,word,style==0?"PascalCase":style==1?"camelCase":"UPPER_SNAKE_CASE");
     const char *replacement=rx_unclear(word);
     if (replacement)
-        fprintf(stderr,"%s:%zu:%zu: warning [03.16] %s '%s': spell out '%s'\n",
-            file,t->line,t->column,role,word,replacement);
+        rx_name_warning(file,t->line,t->column,strlen(word),16,"%s '%s': spell out '%s'",role,word,replacement);
     else if (word[0] && !word[1] && rule!=4 && rule!=7 && rule!=8)
-        fprintf(stderr,"%s:%zu:%zu: warning [03.13] choose a descriptive %s name instead of '%s'\n",
-            file,t->line,t->column,role,word);
+        rx_name_warning(file,t->line,t->column,strlen(word),13,"choose a descriptive %s name instead of '%s'",role,word);
 }
 static void rx_filename(const char *path) {
     const char *base=path;
@@ -102,19 +114,20 @@ static void rx_filename(const char *path) {
     char *stem=(char*)rx_resize(NULL,n+1);
     memcpy(stem,base,n); stem[n]=0;
     if(!rx_style_ok(stem,0))
-        fprintf(stderr,"%s:1:1: warning [03.11] source filename '%s' should use PascalCase\n",path,base);
+        rx_name_warning(path,1,1,n,11,"source filename '%s' should use PascalCase",base);
     free(stem);
 }
 static const char *rx_keyword(const char *word) {
     static const char *const words[]={"Class","Struct","Interface","Enum","Function","Constructor","Destructor",
         "Property","Abstract","Sealed","Virtual","Override","Static","Private","Public","Namespace","Package","Import","Project","Attribute","Var","Const","Mut","Ref","Ptr",
-        "Async","Await","Extern","Asm","Infix","Return","If","While","Unsafe","Store","Load","True","False",NULL};
+        "Async","Await","Extern","Asm","Infix","Return","If","While","Try","Catch","Throw","Throws","Panic","Diagnostic","Report",
+        "ExitCatalog","ExitMessage","TerminationHandler","Terminate","Unsafe","Store","Load","True","False",NULL};
     for(int i=0;words[i];++i) if(rx_equal_fold(word,words[i])) return words[i];
     return NULL;
 }
 static void rx_keyword_case(const char *file, char *source, RxToken *t, const char *kw) {
     if (strcmp(t->word,kw)) {
-        fprintf(stderr,"%s:%zu:%zu: warning [03.01] keyword '%s' should be '%s'\n",file,t->line,t->column,t->word,kw);
+        rx_name_warning(file,t->line,t->column,strlen(t->word),1,"keyword '%s' should be '%s'",t->word,kw);
         memcpy(source+t->offset,kw,strlen(kw));
         memcpy(t->word,kw,strlen(kw)+1);
     }
@@ -172,8 +185,8 @@ static void rx_reference_case(RxToken *t,size_t n,const char *file) {
         if(strcmp(prev,"Return") && strcmp(prev,"=") && strcmp(prev,"(") && strcmp(prev,",") && strcmp(prev,".")) continue;
         if(bsearch(&word,names,count,sizeof *names,rx_exact_order)) continue;
         const char *const *match=(const char *const*)bsearch(&word,names,count,sizeof *names,rx_fold_order);
-        if(match) fprintf(stderr,"%s:%zu:%zu: warning [03.18] '%s' differs in case from '%s'; lookup is case-sensitive\n",
-            file,t[i].line,t[i].column,word,*match);
+        if(match) rx_name_warning(file,t[i].line,t[i].column,strlen(word),18,
+            "'%s' differs in case from '%s'; lookup is case-sensitive",word,*match);
     }
     free(names);
 }
@@ -314,7 +327,7 @@ static void rx_project(const char *source_path,const char *manifest) {
         char *dir=(char*)rx_resize(NULL,len+1);
         memcpy(dir,part,len); dir[len]=0;
         if(!rx_style_ok(dir,0))
-            fprintf(stderr,"%s:1:1: warning [03.12] managed directory '%s' should use PascalCase\n",source_path,dir);
+            rx_name_warning(source_path,1,1,len,12,"managed directory '%s' should use PascalCase",dir);
         free(dir);
         part=slash+1;
     }

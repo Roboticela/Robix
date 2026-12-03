@@ -6,8 +6,9 @@ and your platform linker/SDK. Windows builds use lld-link. Run
 to regenerate all stages from tracked source in Build/Bootstrap. No previous
 Robix executable is needed. Use --BuildDir to select another output tree.
     python Bootstrap/Build.py compile input.rx output.exe
-uses the self-hosted frontend. Add --Edition1Seed for the broader original
-edition-1 grammar. A project or package .rxp can also supply the entry point.
+uses the shared Edition 1 frontend, as do the native Robixc and Robix tools
+in Build/Bootstrap. SelfHost remains the smaller self-hosting bootstrap stage.
+A project or package .rxp can also supply the entry point.
 Run 'check App.rxp --Report' to validate a manifest and write Build/Reports,
 or 'test App.rxp' to run its declared .test.rx files. Run 'verify' for two independent builds and native checks.
 
@@ -112,21 +113,25 @@ def build(directory):
         # helpers can introduce freeze and vector operations unsupported by lli.
         interpreter_host = lower((HERE / "Host.c").read_bytes(), work, ["-I", ROOT / "Source", "-O0"])
         (directory / "Host.ll").write_bytes(interpreter_host.read_bytes())
-        interpreter_ir = lower((HERE / "InterpreterMemory.c").read_bytes(), work, ["-O0"])
+        interpreter_ir = lower((HERE / "InterpreterMemory.c").read_bytes(), work, ["-I", ROOT / "Source", "-O0"])
         (directory / "InterpreterMemory.ll").write_bytes(interpreter_ir.read_bytes())
         ir = work / "module.ll"
         run([exe(directory, "Seed"), unit, ir])
         frontend = exe(directory, "Stage1")
         native(ir, frontend, directory, work)
-        for name in ["Stage2", "Robixc"]:
+        for name in ["Stage2", "SelfHost"]:
             generated = translate(frontend, source)
             (directory / (name + ".c")).write_bytes(generated)
             frontend = exe(directory, name)
             native(lower(generated, work), frontend, directory, work)
-    artifacts = ["Compiler.rx", "Stage2.c", "Robixc.c", "Host.ll", "Host.o", "InterpreterMemory.ll"]
-    artifacts += [name + EXT for name in ("Seed", "EmitObject", "Stage1", "Stage2", "Robixc")]
+    for name in ("Robix", "Robixc"):
+        compiler_tool = ["-DROBIX_COMPILER_TOOL"] if name == "Robixc" else []
+        run(["clang++", "-std=c++17", "-O2", *compiler_tool, ROOT / "Source/ToolDriver.cpp",
+             *LINK, "-o", exe(directory, name)])
+    artifacts = ["Compiler.rx", "Stage2.c", "SelfHost.c", "Host.ll", "Host.o", "InterpreterMemory.ll"]
+    artifacts += [name + EXT for name in ("Seed", "EmitObject", "Stage1", "Stage2", "SelfHost", "Robix", "Robixc")]
     hashes = {name: digest(directory / name) for name in artifacts}
-    if hashes["Stage2.c"] != hashes["Robixc.c"] or hashes["Stage2" + EXT] != hashes["Robixc" + EXT]:
+    if hashes["Stage2.c"] != hashes["SelfHost.c"] or hashes["Stage2" + EXT] != hashes["SelfHost" + EXT]:
         raise RuntimeError("self-compilation failed to reach a native fixed point")
     manifest = {"llvm": tool_info("--version"), "target": tool_info("--host-target"), "sha256": hashes}
     (directory / "Hashes.json").write_text(json.dumps(manifest, indent=2) + "\n")
@@ -134,7 +139,8 @@ def build(directory):
 
 
 def program_ir(source, build_dir, work, seed, library=False, script=False, freestanding=False,
-               stack_budget=None, memory_report=False, strict_growth=False, frontend_flags=()):
+               stack_budget=None, memory_report=False, strict_growth=False, warn_raw_exit=False,
+               exit_settings=0):
     if source.suffix == ".rxp":
         manifest = load(source)
         strict_growth = strict_growth or manifest.get("GrowthPolicy") == "Strict"
@@ -143,16 +149,15 @@ def program_ir(source, build_dir, work, seed, library=False, script=False, frees
             configured = int(manifest_budget)
             stack_budget = min(stack_budget, configured) if stack_budget is not None else configured
     source = entry(source)
-    if seed or script or freestanding or stack_budget is not None or memory_report or strict_growth:
-        ir = work / "module.ll"
-        run([exe(build_dir, "Seed"), *(["--Library"] if library else []), *(["--Script"] if script else []),
-             *(["--Freestanding"] if freestanding else []),
-             *(["--MemoryReport"] if memory_report else []),
-             *(["--StrictGrowth"] if strict_growth else []),
-             *(["--StackBudget", str(stack_budget)] if stack_budget is not None else []), source, ir])
-        return ir
-    return lower(translate(exe(build_dir, "Robixc"), source.read_bytes(), source), work, frontend_flags)
-
+    ir = work / "module.ll"
+    run([exe(build_dir, "Seed"), *(["--Library"] if library else []), *(["--Script"] if script else []),
+         *(["--Freestanding"] if freestanding else []),
+         *(["--MemoryReport"] if memory_report else []),
+         *(["--StrictGrowth"] if strict_growth else []),
+         *(["--StackBudget", str(stack_budget)] if stack_budget is not None else []),
+         *(["--WarnRawExit"] if warn_raw_exit else []),
+         *(["--ExitSettings", str(exit_settings)] if exit_settings else []), source, ir])
+    return ir
 
 def interpret_ir(ir, work, runtime, host=None):
     if b"; robix.native.hardware" in ir.read_bytes().splitlines():
@@ -181,18 +186,23 @@ def interpret_ir(ir, work, runtime, host=None):
     return subprocess.run(["lli", "--force-interpreter", executable_ir]).returncode
 
 
-def interpret_program(source, build_dir, seed=False, script=False, stack_budget=None, memory_report=False, strict_growth=False):
+def interpret_program(source, build_dir, seed=False, script=False, stack_budget=None, memory_report=False,
+                      strict_growth=False, exit_report="Auto", exit_time=False):
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         ir = program_ir(source, build_dir, work, seed, script=script,
                         stack_budget=stack_budget, memory_report=memory_report, strict_growth=strict_growth)
-        return interpret_ir(ir, work, build_dir / "InterpreterMemory.ll", build_dir / "Host.ll")
+        if b"; robix.native.hardware" in ir.read_bytes().splitlines():
+            raise FormatError("hardware operations require native execution")
+        return subprocess.run([exe(build_dir, "Robix"), "--RunIR", ir, "--ExitReport", exit_report,
+                               *(["--ExitTime"] if exit_time else [])]).returncode
 
 
 def compile_program(source, output, build_dir, seed=False, emit="executable", script=False, freestanding=False,
                     stack_budget=None, memory_report=False, strict_growth=False,
                     entry_point=None, linker_script=None, link_objects=(), assembly_sources=(),
-                    trusted_assembly=False, target=None, dialect="Gnu", options=None):
+                    trusted_assembly=False, target=None, dialect="Gnu", options=None,
+                    exit_report="Auto", exit_time=False):
     if options is None:
         manifest_profile = load(source).get("NativeProfile") if source.suffix == ".rxp" else None
         options = NativeOptions(profile=manifest_profile or "Development")
@@ -234,7 +244,8 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
         ir = program_ir(source, build_dir, work, seed, library=emit != "executable" or bool(entry_point), script=script, freestanding=freestanding,
                         stack_budget=stack_budget, memory_report=memory_report,
                         strict_growth=strict_growth or options.profile == "RealTime",
-                        frontend_flags=options.frontend_flags())
+                        warn_raw_exit=emit == "executable" and not freestanding,
+                        exit_settings={"Auto": 0, "Always": 1, "Never": 2}[exit_report] | (4 if exit_time else 0))
         if options.profile == "RealTime" and b"; robix.heap.allocate" in ir.read_bytes():
             raise FormatError("RealTime profile requires allocation-free Robix code")
         additional = list(link_objects)
@@ -591,9 +602,93 @@ Function Main(): Int32 { Return Fixed(); }
                             options=NativeOptions("Release", cpu="Native", lto=True, profile_use=profile))
             if subprocess.run([typed_app]).returncode != 42:
                 raise RuntimeError("LTO with PGO changed program behavior")
+        compiler_tool = exe(first, "Robixc")
+        interpreter_tool = exe(first, "Robix")
+        source = ROOT / "Examples/Functions.rx"
+        same = exe(root, "Same")
+        run([compiler_tool, source, same, "--Cpu", "Native"])
+        if subprocess.run([same]).returncode != 42 or subprocess.run([interpreter_tool, source]).returncode != 42:
+            raise RuntimeError("native compiler and interpreter disagreed on a common source file")
+        run([compiler_tool, source, "--Verify"])
+        invalid = root / "Rejected.rx"
+        for program, code in [
+            ("Function Main(): Int32 { Return True; }", "Type001"),
+            ("Function Main(): Int32 { Var cell = Allocate(42); Return ReadCell(cell); }", "Ownership002"),
+        ]:
+            invalid.write_text(program)
+            outputs = [subprocess.run([tool, invalid, "--Verify", "--Json"], capture_output=True)
+                       for tool in (compiler_tool, interpreter_tool)]
+            records = [[entry for entry in map(json.loads, output.stderr.splitlines()) if entry["Code"] != "Exit001"]
+                       for output in outputs]
+            if any(output.returncode != 1 or not any(entry["Code"] == code for entry in entries)
+                   for output, entries in zip(outputs, records)):
+                raise RuntimeError("native tools accepted unverified Robix code")
+            if records[0] != records[1]:
+                raise RuntimeError("native tools produced different frontend diagnostics")
+        run([sys.executable, "-B", ROOT / "Tests/Diagnostics.py", compiler_tool, interpreter_tool, root / "Diagnostics"])
+        run([sys.executable, "-B", ROOT / "Tests/ExitCodes.py", compiler_tool, interpreter_tool, root / "ExitCodes"])
+        session_root = root / "Session"
+        (session_root / "Packages").mkdir(parents=True)
+        (session_root / "Packages/MathTools.rx").write_text(
+            "Function Increment(value: Int32): Int32 { Return value + 1; }")
+        session = run([interpreter_tool, "--Json", "--Color", "Always"], cwd=session_root, input=(
+            "Import MathTools;\n"
+            ":Define Const VALUE = 41;\n"
+            "Function Next(value: Int32): Int32 {\n"
+            "    Return Increment(value);\n"
+            "}\n"
+            ":Eval Next(VALUE)\n"
+            "Mut Var counter: Int32 = 100000;\n"
+            "counter = counter + 1\n"
+            ":Inspect counter\n"
+            ":Type counter\n"
+            ":Define Function Rejected(): Int32 { Return False; }\n"
+            ":Eval (counter +\n"
+            ":Cancel\n"
+            ":Eval True\n"
+            ":Eval 0 - 2147483647 - 1\n"
+            ":Memory\n"
+            ":Reset\n"
+            ":Eval counter\n"
+            ":Quit\n"
+        ), capture_output=True, text=True)
+        if "\x1b" in session.stdout + session.stderr:
+            raise RuntimeError("machine-readable session included ANSI codes")
+        events = {(event["Event"], event["Value"]) for event in map(json.loads, session.stdout.splitlines())}
+        diagnostics = [event["Message"] for event in map(json.loads, session.stderr.splitlines())
+                       if event["Severity"] == "Error"]
+        expected_events = {("Result", "42"), ("Inspection", "Int32 (4-byte scalar) = 100001"),
+                           ("Type", "Int32"), ("Cancelled", "Input cancelled"), ("Result", "True"),
+                           ("Result", "-2147483648"), ("Reset", "Session reset")}
+        if (not expected_events <= events or len(diagnostics) != 2 or
+                not any("unknown value 'counter'" in error for error in diagnostics)):
+            raise RuntimeError(f"interactive session state, inspection or cancellation failed\n"
+                               f"{session.stdout}{session.stderr}")
+        prompts = run([interpreter_tool, "--Color", "Never"], input=":Eval (1 +\n 2)\n:Quit\n",
+                      capture_output=True, text=True).stdout
+        if "> . 3" not in prompts or "\x1b" in prompts:
+            raise RuntimeError("primary or continuation prompt ignored monochrome mode")
+        for command, name in [(interpreter_tool, "Robix"), (compiler_tool, "Robixc")]:
+            colored = run([command, "--Version", "--Color", "Always"], capture_output=True, text=True).stdout
+            plain = run([command, "--Version", "--Color", "Never"], capture_output=True, text=True).stdout
+            if colored.count("\x1b[") < len(name) * 2 or "\x1b" in plain or name + " Edition 1" not in plain:
+                raise RuntimeError("terminal branding or color mode failed")
+        trace = root / "Trace.rx"
+        trace.write_text("""
+Function Main(): Int32 {
+    Var counter = Own(42);
+    Var rawPointer = Unsafe(Address(counter));
+    Return Unsafe(Load(rawPointer));
+}
+""")
+        observed = subprocess.run([interpreter_tool, trace, "--Debug"], capture_output=True, text=True)
+        if observed.returncode != 42 or "[Interpreter001]" not in observed.stderr or (
+            "Volatile load" not in observed.stdout + observed.stderr
+        ):
+            raise RuntimeError("interpreter trace did not preserve the result or show volatile loads")
         for invalid in [b"Function Main(): Int32 { Return 2147483648; }",
                         b"Function Main(): Int32 { Return Main(1 2); }"]:
-            rejected = subprocess.run([exe(first, "Robixc")], input=invalid, capture_output=True)
+            rejected = subprocess.run([exe(first, "SelfHost")], input=invalid, capture_output=True)
             if rejected.returncode == 0:
                 raise RuntimeError("accepted invalid seed syntax")
         # A native binding is still an API declaration. It cannot replace a
@@ -602,7 +697,7 @@ Function Main(): Int32 { Return Fixed(); }
         for declaration in ["Function Load(): Int32 { Return 1; }",
                             "Extern Function Ptr(): Int32;"]:
             case.write_text(declaration + " Function Main(): Int32 { Return 0; }")
-            for command in [[exe(first, "Seed"), case, root / "boundary.ll"], [exe(first, "Robixc")]]:
+            for command in [[exe(first, "Seed"), case, root / "boundary.ll"], [exe(first, "SelfHost")]]:
                 rejected = subprocess.run(command, input=case.read_bytes(), capture_output=True)
                 if rejected.returncode == 0:
                     raise RuntimeError("accepted a redeclaration of a compiler primitive")
@@ -617,7 +712,7 @@ Function Main(): Int32 { Return Fixed(); }
         if interpret_program(case, first, seed=True) != 32:
             raise RuntimeError("imported Bits.Toggle returned the wrong result")
         invalid_type = b"Function Main(): Int32 { Return True; }"
-        generated = translate(exe(first, "Robixc"), invalid_type)
+        generated = translate(exe(first, "SelfHost"), invalid_type)
         rejected = subprocess.run(["clang", *CFLAGS, "-x", "c", "-", "-fsyntax-only"],
                                   input=generated, capture_output=True)
         if rejected.returncode == 0:
@@ -669,6 +764,9 @@ def main():
     debug_cmd.add_argument("--Debugger", dest="debugger")
     debug_cmd.add_argument("--Breakpoint", dest="breakpoint")
     for command in (compile_cmd, interpret_cmd):
+        command.add_argument("--ExitReport", dest="exit_report", choices=("Auto", "Always", "Never"), default="Auto",
+                             help="control application exit summaries")
+        command.add_argument("--ExitTime", dest="exit_time", action="store_true", help="report elapsed execution time")
         command.add_argument("--TrustedAssembly", dest="trusted_assembly", action="store_true",
                              help="trust native code and its declared memory and ownership effects")
         command.add_argument("--Target", dest="target", help="assembly target triple")
@@ -696,7 +794,7 @@ def main():
         print(report)
     elif args.command == "test":
         for test in test_sources(args.source):
-            status = interpret_program(test, args.build_dir.resolve(), args.edition1_seed)
+            status = interpret_program(test, args.build_dir.resolve(), args.edition1_seed, exit_report="Never")
             if status:
                 raise SystemExit(status)
     elif args.command == "disassemble":
@@ -711,7 +809,8 @@ def main():
         if args.target or args.emulator or args.emulator_args or args.entry_point or args.linker_script:
             raise FormatError("Target, Emulator and EntryPoint require assembly input")
         raise SystemExit(interpret_program(args.source, args.build_dir.resolve(), args.edition1_seed, args.script,
-                                           args.stack_budget, args.memory_report, args.strict_growth))
+                                           args.stack_budget, args.memory_report, args.strict_growth,
+                                           args.exit_report, args.exit_time))
     else:
         output = args.output
         if output is None:
@@ -727,7 +826,8 @@ def main():
                                 args.profile_generate, args.profile_use)
         compile_program(args.source, output.absolute(), args.build_dir.resolve(), args.edition1_seed, args.emit, args.script, args.freestanding,
                         args.stack_budget, args.memory_report, args.strict_growth, args.entry_point, args.linker_script, args.link_objects,
-                        args.assembly_sources, args.trusted_assembly, args.target, args.dialect, options)
+                        args.assembly_sources, args.trusted_assembly, args.target, args.dialect, options,
+                        args.exit_report, args.exit_time)
 
 
 if __name__ == "__main__":

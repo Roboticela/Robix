@@ -12,7 +12,8 @@ static int rx_reserved_word(const char *name) {
     static const char *const words[] = {
         "Class", "Struct", "Enum", "Interface", "Function", "Var", "Const",
         "Constructor", "Destructor", "Async", "Await", "Asm",
-        "Return", "Import", "If", "While", "True", "False", NULL
+        "Return", "Import", "If", "While", "Try", "Catch", "Throw", "Throws", "Panic", "Diagnostic", "Report",
+        "ExitCatalog", "ExitMessage", "TerminationHandler", "Terminate", "True", "False", NULL
     };
     for (int index = 0; words[index]; ++index)
         if (!strcmp(name, words[index])) return 1;

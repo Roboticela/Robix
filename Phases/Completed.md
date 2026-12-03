@@ -247,3 +247,79 @@
 14.17 Keep expensive runtime profiling optional where safety permits.
 14.18 Define fair C-performance comparison criteria.
 14.19 Prohibit unsupported claims of proven C-equivalent performance.
+15.01 Establish Robix as the interpreter executable.
+15.02 Establish Robixc as the native compiler executable.
+15.03 Require native executables for both tools.
+15.04 Require shared lexical and parsing rules.
+15.05 Require shared type and semantic verification.
+15.06 Require shared ownership and lifetime verification.
+15.07 Require shared memory-growth verification.
+15.08 Require shared diagnostic representations.
+15.09 Support interpreted source-file execution.
+15.10 Support an interactive persistent interpreter session.
+15.11 Support compiler-level verification without native generation.
+15.12 Support native compilation through LLVM.
+15.13 Support target-specific native code generation.
+15.14 Support interpreted and native debugging.
+15.15 Define explicitly permitted tool-specific warnings.
+15.16 Require equivalent observable language semantics in interpretation and compilation.
+15.17 Prevent duplication of incompatible frontend implementations.
+16.01 Establish the Python-like interactive REPL.
+16.02 Use > as the primary input prompt.
+16.03 Use . as the multiline continuation prompt.
+16.04 Use colon-prefixed interactive session commands.
+16.05 Support persistent session declarations and imports.
+16.06 Require verification before executing completed interactive input.
+16.07 Support multiline declarations and incomplete-expression detection.
+16.08 Support interactive syntax highlighting.
+16.09 Support autocompletion, history and input editing.
+16.10 Support interactive variable, type and memory inspection.
+16.11 Support cancellation and controlled session reset.
+16.12 Adopt the supplied rainbow-colored Robix startup branding.
+16.13 Use individually colored Robix and Robixc title letters.
+16.14 Use multicolored major separators.
+16.15 Use golden-yellow version numbers and cyan platform information.
+16.16 Use green primary prompts and violet continuation prompts.
+16.17 Use semantic colors consistently for errors, warnings and successes.
+16.18 Support automatic, enabled and disabled terminal color modes.
+16.19 Support monochrome and machine-readable output without ANSI interference.
+17.01 Establish one shared diagnostic engine for both tools.
+17.02 Require stable official diagnostic identifiers.
+17.03 Distinguish fatal errors, errors, warnings, notes and suggestions.
+17.04 Require accurate source filenames, lines, columns and spans.
+17.05 Require meaningful diagnostic titles and explanations.
+17.06 Report expected and actual values or types where relevant.
+17.07 Provide related source locations for multi-location failures.
+17.08 Provide actionable corrections wherever reliably established.
+17.09 Support syntax-highlighted source excerpts.
+17.10 Support source mappings for package-generated syntax.
+17.11 Prevent misleading cascading errors.
+17.12 Separate programmer errors from internal compiler defects.
+17.13 Support runtime call stacks and execution context.
+17.14 Support allocation origins and ownership traces.
+17.15 Support user-defined typed errors and exceptions.
+17.16 Support Result and Option for expected recoverable failures.
+17.17 Support exception handling with deterministic cleanup.
+17.18 Support fatal safety failures and panic handling.
+17.19 Protect sensitive information from automatic diagnostic disclosure.
+17.20 Support structured machine-readable diagnostics.
+17.21 Allow package-defined namespaced diagnostic identifiers.
+17.22 Prevent third-party extensions from suppressing kernel safety errors.
+18.01 Establish ExitCode as the preferred hosted application return type.
+18.02 Provide standard exit codes through Robix.Core.
+18.03 Associate each standard exit code with a numeric value, name and message.
+18.04 Support user-defined exit-code catalogs.
+18.05 Support application-specific exit messages.
+18.06 Support customization of standard exit-code messages.
+18.07 Return the numeric status to the operating system.
+18.08 Display the associated exit-code name and message in hosted console applications by default.
+18.09 Support multicolored application exit summaries.
+18.10 Support configurable execution-time reporting.
+18.11 Require Robixc to warn about raw integer application exit codes.
+18.12 Do not emit that particular warning in Robix.
+18.13 Do not warn about ordinary integer-returning functions.
+18.14 Reject invalid return types according to normal type rules.
+18.15 Define portable exit-code ranges and reserved values.
+18.16 Support platform-specific exit statuses where appropriate.
+18.17 Allow exit reporting to be disabled for pipelines and machine-readable applications.
+18.18 Provide custom termination handlers for Bedrock and freestanding programs.

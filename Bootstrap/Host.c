@@ -6,14 +6,18 @@
 #define _DEFAULT_SOURCE
 #endif
 #include <sys/mman.h>
+#include <unistd.h>
 #endif
 
+#include "ExitCode.h"
+#include "ExitReport.h"
 #include "Kernel.h"
 #include "Naming.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 typedef struct Text {
     struct Text *next;
@@ -340,4 +344,86 @@ void rx_mem_unpin(void *handle) {
     munmap(memory->address, memory->bytes);
 #endif
     free(memory);
+}
+#include "RuntimeDiagnostic.h"
+
+#define RX_NATIVE_TRACE(...) fprintf(stderr, __VA_ARGS__)
+void rx_RobixFatal(const char *check, const char *file, uint32_t line, uint32_t column,
+                   const RobixTraceFrame *frame) {
+    RX_RUNTIME_RENDER(RX_NATIVE_TRACE);
+}
+
+static uint64_t exit_started;
+
+static uint64_t exit_milliseconds(void) {
+#if defined(_WIN32)
+    LARGE_INTEGER ticks, frequency;
+    if (!QueryPerformanceCounter(&ticks) || !QueryPerformanceFrequency(&frequency)) return 0;
+    return (uint64_t)(ticks.QuadPart / frequency.QuadPart) * 1000u +
+           (uint64_t)(ticks.QuadPart % frequency.QuadPart) * 1000u / (uint64_t)frequency.QuadPart;
+#else
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return 0;
+    return (uint64_t)now.tv_sec * 1000u + (uint64_t)now.tv_nsec / 1000000u;
+#endif
+}
+
+static unsigned exit_options(unsigned settings) {
+    const char *report = getenv("ROBIX_EXIT_REPORT");
+    const char *timing = getenv("ROBIX_EXIT_TIME");
+    const char *color = getenv("ROBIX_COLOR");
+    if (report) {
+        if (!strcmp(report, "Auto")) settings &= ~RobixExitModeMask;
+        else if (!strcmp(report, "Always")) settings = (settings & ~RobixExitModeMask) | RobixExitAlways;
+        else if (!strcmp(report, "Never")) settings = (settings & ~RobixExitModeMask) | RobixExitNever;
+    }
+    if (timing) {
+        if (!strcmp(timing, "Always")) settings |= RobixExitTime;
+        else if (!strcmp(timing, "Never")) settings &= ~RobixExitTime;
+    }
+    if (color) {
+        const unsigned mask = RobixExitColorAlways | RobixExitColorNever;
+        if (!strcmp(color, "Auto")) settings &= ~mask;
+        else if (!strcmp(color, "Always")) settings = (settings & ~mask) | RobixExitColorAlways;
+        else if (!strcmp(color, "Never")) settings = (settings & ~mask) | RobixExitColorNever;
+    }
+    return settings;
+}
+
+static int exit_console(void) {
+#if defined(_WIN32)
+    DWORD mode;
+    return GetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), &mode) &&
+           GetConsoleMode(GetStdHandle(STD_ERROR_HANDLE), &mode);
+#else
+    return isatty(STDOUT_FILENO) && isatty(STDERR_FILENO);
+#endif
+}
+
+void rx_RobixExitStart(unsigned settings) {
+    if (exit_options(settings) & RobixExitTime) exit_started = exit_milliseconds();
+}
+
+void rx_RobixExit(unsigned code, const char *name, const char *message, unsigned settings) {
+    settings = exit_options(settings);
+    const unsigned mode = settings & RobixExitModeMask;
+    const int console = exit_console();
+    if (mode == RobixExitNever || (mode == RobixExitAuto && !console)) return;
+    const int color = (settings & RobixExitColorAlways) ||
+        (console && !(settings & RobixExitColorNever) && !getenv("NO_COLOR"));
+#if defined(_WIN32)
+    if (color) {
+        DWORD previous;
+        const HANDLE stream = GetStdHandle(STD_ERROR_HANDLE);
+        if (GetConsoleMode(stream, &previous))
+            SetConsoleMode(stream, previous | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    }
+#endif
+    if (color) fprintf(stderr, ROBIX_EXIT_COLOR, code ? "\x1b[91m" : "\x1b[92m", name, code, message);
+    else fprintf(stderr, ROBIX_EXIT_PLAIN, name, code, message);
+    if ((settings & RobixExitTime) && exit_started) {
+        const uint64_t finish = exit_milliseconds();
+        if (finish >= exit_started)
+            fprintf(stderr, "Elapsed %llu ms\n", (unsigned long long)(finish - exit_started));
+    }
 }

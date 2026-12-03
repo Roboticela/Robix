@@ -39,13 +39,6 @@ class NativeOptions:
     def clang_backend(self):
         return self.lto or self.profile_generate or self.profile_use is not None
 
-    def frontend_flags(self):
-        if self.profile == "Debug":
-            return ["-O0"]
-        if self.profile != "Development" or self.clang_backend:
-            return ["-O0", "-Xclang", "-disable-O0-optnone"]
-        return []
-
     def optimize(self, ir, work):
         passes = PRESETS[self.profile][1]
         if not passes or self.clang_backend:

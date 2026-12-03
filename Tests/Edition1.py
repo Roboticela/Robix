@@ -119,7 +119,7 @@ Return result;
     run("clang", ir, "-o", app)
     run(app, expected=42)
     src.write_text(script.replace("When (True)", "When (1)"))
-    run(compiler, "--Script", src, ir, expected=1, diagnostic=":3:1: When: expected Bool")
+    run(compiler, "--Script", src, ir, expected=1, diagnostic=":3:1: note Expanded package syntax When")
     src.write_text(script.replace("Import Flow;", ""))
     run(compiler, "--Script", src, ir, expected=1)
     (packages / "OtherFlow.rx").write_text("Syntax When = While;")
@@ -164,7 +164,7 @@ Function Main(): Int32 {
     run("clang", ir, "-o", app)
     run(app, expected=42)
     runtime = build / "InterpreterMemory.ll"
-    run("clang", "-O0", "-S", "-emit-llvm", ROOT / "Bootstrap/InterpreterMemory.c", "-o", runtime)
+    run("clang", "-I", ROOT / "Source", "-O0", "-S", "-emit-llvm", ROOT / "Bootstrap/InterpreterMemory.c", "-o", runtime)
     assert interpret_ir(ir, build, runtime) == 42
     for body, diagnostic in [
         ("Var value: Int8 = 1; Return 0;", "expected Int8, found Int32"),
@@ -308,9 +308,9 @@ Function Main(): Int32 {
     assert interpret_ir(ir, build, runtime) == 42
     for source, diagnostic in [
         (extensions.replace("Evaluate(ANSWER ToggleBy 0)", "Evaluate(True)"),
-         ":7:46: Evaluate: expected Int32"),
-        (extensions.replace("ANSWER ToggleBy 0", "ANSWER ToggleBy True"), ":7:62: operand type mismatch"),
-        (extensions.replace("Define ANSWER = 42;", "Define ANSWER = Pass(42);"), ":2:1: Define: expected a compile-time"),
+         "Expanded package syntax Evaluate"),
+        (extensions.replace("ANSWER ToggleBy 0", "ANSWER ToggleBy True"), "Package operator declared here"),
+        (extensions.replace("Define ANSWER = 42;", "Define ANSWER = Pass(42);"), "Expanded package syntax Define"),
         ("Async Function Main(): Int32 { Return 0; }", "Async syntax requires"),
         ("Function Main(): Int32 { Return Await(0); }", "Await syntax requires"),
         ("Function Main(): Int32 { Asm {} Return 0; }", "Asm syntax requires"),

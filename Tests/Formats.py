@@ -101,7 +101,7 @@ def exercise(root):
     cmd("compile", package, library, "--Emit", "shared")
     # Load in a child so Windows releases the mapped DLL before cleanup.
     subprocess.run([sys.executable, "-c",
-                    "import ctypes,sys; assert ctypes.CDLL(sys.argv[1]).rx_Answer() == 42", library], check=True)
+                    "import ctypes,sys; assert getattr(ctypes.CDLL(sys.argv[1]), 'Robix.Answer')() == 42", library], check=True)
     assert project.read_text() == manifest
 
 

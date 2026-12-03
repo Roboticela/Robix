@@ -1,0 +1,26 @@
+Struct Option<T> {
+    Private Var present: Bool;
+    Private Var stored: T;
+
+    Property Present: Bool { Return present; }
+    Function Value(): T {
+        If (present == False) { Panic; }
+        Return stored;
+    }
+}
+
+Struct Result<T, E> {
+    Private Var succeeded: Bool;
+    Private Var stored: T;
+    Private Var failure: E;
+
+    Property Succeeded: Bool { Return succeeded; }
+    Function Value(): T {
+        If (succeeded == False) { Panic; }
+        Return stored;
+    }
+    Function Error(): E {
+        If (succeeded) { Panic; }
+        Return failure;
+    }
+}
