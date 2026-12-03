@@ -2,6 +2,8 @@
 
 The [source encoding and character model](SourceEncoding.md) defines the UTF-8 input and coordinate rules used by the grammar.
 
+The [lexical token model](LexicalTokens.md) defines token kinds, trivia, maximal munch, and recovery.
+
 This directory is the authoritative grammar registry for both the C++ bootstrap and the self-hosted Robix implementation. It follows the [Phase 1 acceptance record](../Phase1Acceptance.md). Edition 1 grammar version 1.0 establishes the notation and entry points. Subsequent Phase 2 work will expand the delegated source, statement, expression, and extension units into complete productions.
 
 ## EBNF notation

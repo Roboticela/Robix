@@ -492,3 +492,24 @@
 02.14 Define source offsets, character positions and display columns independently.
 02.15 Establish one-based diagnostic line and column numbering.
 02.16 Define diagnostic highlighting for tabs, Unicode and multibyte characters.
+03.01 Define Identifier tokens.
+03.02 Define ReservedKeyword tokens.
+03.03 Define contextual keyword recognition.
+03.04 Define IntegerLiteral tokens.
+03.05 Define FloatingPointLiteral tokens.
+03.06 Define StringLiteral tokens.
+03.07 Define CharacterLiteral tokens.
+03.08 Define generic Operator tokens.
+03.09 Define opening and closing parenthesis tokens.
+03.10 Define opening and closing bracket tokens.
+03.11 Define opening and closing brace tokens.
+03.12 Define comma, colon, semicolon and dot tokens.
+03.13 Define attribute marker tokens.
+03.14 Define interpolation-related token representation.
+03.15 Define comment and whitespace trivia.
+03.16 Define invalid and unknown token representation.
+03.17 Define EndOfFile tokens.
+03.18 Define maximal-munch tokenization rules.
+03.19 Define how adjacent operators are separated.
+03.20 Prevent package-defined keywords from requiring new hardcoded lexer token kinds.
+03.21 Define lexical recovery after invalid characters or malformed literals.

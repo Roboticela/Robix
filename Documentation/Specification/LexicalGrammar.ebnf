@@ -2,3 +2,11 @@
 L001 identifier = <identifier-token> ;
 L002 qualified-name = <qualified-token> ;
 L003 quoted-string = <string-token> ;
+L004 integer-literal = <integer-token> ;
+L005 floating-point-literal = <float-token> ;
+L006 character-literal = <character-token> ;
+L007 operator = <operator-token> ;
+L008 delimiter = "(" | ")" | "[" | "]" | "{" | "}" | "," | ":" | ";" | "." | "@" ;
+L009 trivia = <trivia-token> ;
+L010 invalid-token = <invalid-token> ;
+L011 end-of-file = <eof-token> ;

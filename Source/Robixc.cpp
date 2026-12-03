@@ -6,6 +6,7 @@
 #include "Naming.h"
 #include "Kernel.h"
 #include "Diagnostic.h"
+#include "Lexer.h"
 #include "ToolchainLayout.h"
 #include "CoreExitCodes.h"
 #include "Package.h"
@@ -910,68 +911,13 @@ done:
     void advance() {
         if (++tokensRead > 500000)
             throw robix::DiagnosticFailure(error("Syntax004", "Compiler token limit", "compile-time token budget exhausted"));
-        while (position < source.size()) {
-            if (source[position] == ' ' || source[position] == '\t' || source[position] == '\n' || source[position] == '\r') {
-                ++position; continue;
-            }
-            if (source.compare(position, 2, "//") == 0) {
-                const auto end = source.find('\n', position + 2);
-                position = end == std::string::npos ? source.size() : end;
-                continue;
-            }
-            if (source.compare(position, 2, "/*") == 0) {
-                tokenStart = position;
-                const auto end = source.find("*/", position + 2);
-                if (end == std::string::npos)
-                    throw robix::DiagnosticFailure(error("Syntax003", "Invalid comment", "unterminated block comment"));
-                position = end + 2;
-                continue;
-            }
-            break;
-        }
-        const size_t start = position;
-        tokenStart = start;
-        if (position < source.size()) {
-            const char first = source[position++];
-            if (static_cast<unsigned char>(first) >= 0x80) {
-                uint32_t scalar;
-                position = start + rx_scalar(source.data() + start, source.size() - start, &scalar);
-                throw robix::DiagnosticFailure(error("Encoding004", "Unsupported source character",
-                                                    "Edition 1 identifiers and tokens outside comments use ASCII"));
-            }
-            if ((first == '=' || first == '!') && position < source.size() && source[position] == '=') {
-                ++position;
-            } else if (first == 39) {
-                if (position + 1 >= source.size() || source[position+1] != 39 ||
-                    source[position] < 32 || source[position] > 126)
-                    throw robix::DiagnosticFailure(error("Syntax003", "Invalid character literal",
-                                                        "expected one printable ASCII character"));
-                position += 2;
-            } else if (first == '"') {
-                while (position < source.size() && source[position] != '"') {
-                    unsigned char byte = source[position++];
-                    if (byte < 32 || byte > 126 || byte == 92)
-                        throw robix::DiagnosticFailure(error("Syntax003", "Invalid string literal",
-                                                            "invalid bootstrap string literal"));
-                }
-                if (position == source.size())
-                    throw robix::DiagnosticFailure(error("Syntax003", "Invalid string literal", "unterminated string"));
-                ++position;
-            } else if (rx_digit(first)) {
-                while (position < source.size() && rx_digit(source[position])) ++position;
-                if (position + 1 < source.size() && source[position] == '.' && rx_digit(source[position+1])) {
-                    ++position;
-                    while (position < source.size() && rx_digit(source[position])) ++position;
-                }
-                if (position < source.size() && (rx_letter(source[position]) || source[position] == '_'))
-                    throw robix::DiagnosticFailure(error("Syntax003", "Invalid numeric literal", "invalid numeric literal"));
-            } else if (rx_ident(first)) {
-                while (position < source.size() &&
-                       rx_ident(source[position]))
-                    ++position;
-            }
-        }
-        token = source.substr(start, position - start);
+        robix::Lexeme next = robix::lex(source, position);
+        while (next.trivia()) next = robix::lex(source, next.end);
+        tokenStart = next.start;
+        position = next.end;
+        if (next.kind == robix::TokenKind::Invalid)
+            throw robix::DiagnosticFailure(error(next.code, next.title, next.message));
+        token = source.substr(next.start, next.end - next.start);
     }
 
     void expect(const std::string& expected) {
@@ -4174,7 +4120,47 @@ public:
     }
 };
 
+static int inspectTokens(const std::filesystem::path& path) {
+    if (path.extension() != ".rx" || !std::filesystem::is_regular_file(path) ||
+        std::filesystem::file_size(path) > 8 * 1024 * 1024)
+        throw std::runtime_error("Tokens requires a regular .rx source file of at most eight MiB");
+    std::ifstream file(path, std::ios::binary);
+    if (!file) throw std::runtime_error("cannot open source");
+    const std::string source{std::istreambuf_iterator<char>(file), {}};
+    size_t offset, width;
+    if (const auto reason = rx_source_encoding(source.data(), source.size(), &offset, &width)) {
+        robix::Diagnostic issue{robix::Severity::Error, {}, "Encoding001", reason, "Invalid source encoding"};
+        issue.span = robix::SourceSpan::at(path.string(), source, offset, offset + width);
+        issue.print(std::cerr);
+        return 1;
+    }
+    offset = rx_bom(source.data(), source.size());
+    int status = 0;
+    for (size_t count = 0; count <= 500000; ++count) {
+        const auto next = robix::lex(source, offset);
+        std::cout << "{\"Kind\":" << robix::jsonString(robix::tokenKindName(next.kind))
+                  << ",\"ByteStart\":" << next.start << ",\"ByteEnd\":" << next.end
+                  << ",\"Text\":" << robix::jsonString(robix::redact(source.substr(next.start, next.end - next.start)));
+        if (next.code) {
+            status = 1;
+            std::cout << ",\"Code\":" << robix::jsonString(next.code) << ",\"Message\":" << robix::jsonString(next.message);
+        }
+        std::cout << "}\n";
+        if (next.kind == robix::TokenKind::EndOfFile) return status;
+        offset = next.end;
+    }
+    std::cerr << "error [Syntax004] lexical token limit exhausted\n";
+    return 1;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--Tokens") {
+        try { return inspectTokens(argv[2]); }
+        catch (const std::exception& error) {
+            std::cerr << robix::diagnosticText(error.what()) << '\n';
+            return 1;
+        }
+    }
     int first = 1;
     if (argc >= 3 && std::string(argv[1]) == "--Edition") {
         if (std::string(argv[2]) != "1") {
