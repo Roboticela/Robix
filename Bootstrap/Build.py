@@ -16,7 +16,10 @@ Its subset is ASCII functions, extern functions, typed parameters, Int32,
 Bool, Ptr, immutable locals, calls, printable unescaped string literals,
 If, While and Return. The compiler reads stdin and writes GNU C11 to stdout.
 Clang type-checks that intermediate and lowers it to LLVM IR. EmitObject uses
-the native LLVM target through its C API. Host.c supplies the bootstrap I/O
+the native LLVM target through its C API. Native assembly requires explicit
+trust. LLVM checks encodings and constraints. The author is responsible for
+the actual register, memory and ownership behavior. Foreign execution uses
+an external emulator selected with --Emulator. Host.c supplies bootstrap I/O
 and text primitives. Python orchestrates builds only.
 """
 import argparse
@@ -32,6 +35,9 @@ import shutil
 import sys
 
 from Formats import FormatError, entry, load, source_role
+import Assembly
+import Benchmark
+from Performance import NativeOptions, PRESETS
 
 ROOT = Path(__file__).resolve().parents[1]
 HERE = ROOT / "Bootstrap"
@@ -128,7 +134,7 @@ def build(directory):
 
 
 def program_ir(source, build_dir, work, seed, library=False, script=False, freestanding=False,
-               stack_budget=None, memory_report=False, strict_growth=False):
+               stack_budget=None, memory_report=False, strict_growth=False, frontend_flags=()):
     if source.suffix == ".rxp":
         manifest = load(source)
         strict_growth = strict_growth or manifest.get("GrowthPolicy") == "Strict"
@@ -145,7 +151,7 @@ def program_ir(source, build_dir, work, seed, library=False, script=False, frees
              *(["--StrictGrowth"] if strict_growth else []),
              *(["--StackBudget", str(stack_budget)] if stack_budget is not None else []), source, ir])
         return ir
-    return lower(translate(exe(build_dir, "Robixc"), source.read_bytes(), source), work)
+    return lower(translate(exe(build_dir, "Robixc"), source.read_bytes(), source), work, frontend_flags)
 
 
 def interpret_ir(ir, work, runtime, host=None):
@@ -185,8 +191,26 @@ def interpret_program(source, build_dir, seed=False, script=False, stack_budget=
 
 def compile_program(source, output, build_dir, seed=False, emit="executable", script=False, freestanding=False,
                     stack_budget=None, memory_report=False, strict_growth=False,
-                    entry_point=None, linker_script=None, link_objects=()):
-    if link_objects and (emit != "executable" or any(not x.is_file() for x in link_objects)):
+                    entry_point=None, linker_script=None, link_objects=(), assembly_sources=(),
+                    trusted_assembly=False, target=None, dialect="Gnu", options=None):
+    if options is None:
+        manifest_profile = load(source).get("NativeProfile") if source.suffix == ".rxp" else None
+        options = NativeOptions(profile=manifest_profile or "Development")
+    options.validate(emit, freestanding)
+    if source.suffix.lower() in Assembly.SOURCES:
+        if options != NativeOptions():
+            raise FormatError("Robix optimization options require Robix source")
+        if emit not in {"object", "executable"} or link_objects or assembly_sources:
+            raise FormatError("standalone assembly supports object or executable output")
+        Assembly.assemble(source, output, emit=emit, target=target, dialect=dialect,
+                          trusted=trusted_assembly, entry_point=entry_point, linker_script=linker_script)
+        return
+    if target:
+        raise FormatError("Target currently applies to standalone assembly")
+    if assembly_sources and (emit != "executable" or not trusted_assembly):
+        raise FormatError("AssemblySource requires executable output and --TrustedAssembly")
+    if link_objects and (emit != "executable" or any(
+            not x.is_file() or x.suffix.lower() not in {".o", ".obj", ".a", ".lib"} for x in link_objects)):
         raise FormatError("LinkObject requires existing files and executable output")
     if entry_point and (not freestanding or emit != "executable" or
                         not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.$]*", entry_point)):
@@ -208,13 +232,32 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         work = Path(tmp)
         ir = program_ir(source, build_dir, work, seed, library=emit != "executable" or bool(entry_point), script=script, freestanding=freestanding,
-                        stack_budget=stack_budget, memory_report=memory_report, strict_growth=strict_growth)
+                        stack_budget=stack_budget, memory_report=memory_report,
+                        strict_growth=strict_growth or options.profile == "RealTime",
+                        frontend_flags=options.frontend_flags())
+        if options.profile == "RealTime" and b"; robix.heap.allocate" in ir.read_bytes():
+            raise FormatError("RealTime profile requires allocation-free Robix code")
+        additional = list(link_objects)
+        if assembly_sources:
+            contracts = set(re.findall(rb"(?m)^; robix\.assembly\.contract ([^\r\n]+)\r?$", ir.read_bytes()))
+            if not contracts:
+                raise FormatError("linked assembly requires a Robix AssemblyContract")
+            for index, asm in enumerate(assembly_sources):
+                addition = work / f"assembly{index}.o"
+                Assembly.assemble(asm, addition, trusted=True, dialect=dialect)
+                symbols = subprocess.check_output(["llvm-nm", "--format=posix", "--extern-only",
+                                                   "--defined-only", addition])
+                exports = {line.split()[0] for line in symbols.splitlines() if line.split()}
+                if not exports or not exports <= contracts:
+                    raise FormatError(f"{asm}: every exported assembly symbol requires an AssemblyContract")
+                additional.append(addition)
+        ir = options.optimize(ir, work)
         result = work / ("artifact" + output.suffix)
-        if emit == "executable" and (freestanding or linker_script or link_objects):
+        if emit == "executable":
             obj = work / "module.o"
-            run([exe(build_dir, "EmitObject"), ir, obj])
-            link_flags = list(LINK)
-            objects = [obj, *(path.resolve() for path in link_objects)]
+            run(options.object_command(exe(build_dir, "EmitObject"), ir, obj))
+            link_flags = options.linker_flags(LINK)
+            objects = [obj, *(path.resolve() for path in additional)]
             if freestanding:
                 link_flags += ["-nostdlib"]
                 if WINDOWS:
@@ -226,13 +269,11 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
             if linker_script:
                 link_flags += ["-Xlinker", "-T", "-Xlinker", linker_script.resolve()]
             run(["clang", *objects, *link_flags, "-o", result])
-        elif emit == "executable":
-            native(ir, result, build_dir, work)
         elif emit == "assembly":
-            run(["llc", "-filetype=asm", ir, "-o", result])
+            run(["llc", *options.assembly_flags(), "-filetype=asm", ir, "-o", result])
         else:
             obj = work / "module.o"
-            run([exe(build_dir, "EmitObject"), ir, obj])
+            run(options.object_command(exe(build_dir, "EmitObject"), ir, obj))
             if emit == "object":
                 shutil.copyfile(obj, result)
             elif emit == "static":
@@ -449,6 +490,107 @@ _Bool rx_Submit(void *address, size_t bytes, int32_t direction) {
                     raise
             else:
                 raise RuntimeError("interpreter accepted native hardware operations")
+        if Assembly.host_target().startswith("x86_64") and sys.platform != "darwin":
+            external_asm = root / "Answer.s"
+            external_asm.write_text(".text\n.globl rx_Answer\nrx_Answer:\n movl $42, %eax\n retq\n")
+            bridge = root / "Bridge.rx"
+            bridge.write_text("""
+Permit Hardware;
+Unsafe Extern Function Answer(): Int32;
+AssemblyContract Answer = NoMemory, NoOwnership;
+Function Main(): Int32 { Return Unsafe(Answer()); }
+""")
+            compile_program(bridge, typed_app, first, seed=True, assembly_sources=[external_asm],
+                            trusted_assembly=True)
+            if subprocess.run([typed_app]).returncode != 42:
+                raise RuntimeError("linked native assembly returned the wrong result")
+            external_asm.write_text(external_asm.read_text().replace("rx_Answer", "main"))
+            if Assembly.run_assembly(external_asm, trusted=True) != 42:
+                raise RuntimeError("standalone native assembly returned the wrong result")
+            obj = root / "Answer.o"
+            Assembly.assemble(external_asm, obj, trusted=True)
+            if "retq" not in subprocess.check_output(["llvm-objdump", "-d", obj], text=True):
+                raise RuntimeError("standalone assembly did not emit the expected instructions")
+
+        foreign_asm = root / "Foreign.s"
+        foreign_asm.write_text(".text\n.globl _start\n_start:\n mov x0, #42\n mov x8, #93\n svc #0\n")
+        foreign_exec = root / "Foreign.elf"
+        Assembly.assemble(foreign_asm, foreign_exec, emit="executable", target="aarch64-unknown-linux-gnu",
+                          trusted=True, entry_point="_start")
+        headers = subprocess.check_output(["llvm-readobj", "--file-headers", foreign_exec], text=True)
+        if "EM_AARCH64" not in headers:
+            raise RuntimeError("foreign assembly did not produce an AArch64 executable")
+        emulator = shutil.which("qemu-aarch64")
+        if emulator and Assembly.run_assembly(foreign_asm, trusted=True, target="aarch64-unknown-linux-gnu",
+                                              entry_point="_start", emulator=emulator) != 42:
+            raise RuntimeError("foreign assembly returned the wrong result under QEMU")
+        system_emulator = shutil.which("qemu-system-aarch64")
+        if WINDOWS and system_emulator:
+            firmware = root / "Firmware.s"
+            firmware.write_text("""
+.text
+.globl _start
+_start:
+    mov x0, #0x20
+    adr x1, result
+    hlt #0xf000
+1:  b 1b
+.balign 8
+result:
+    .quad 0x20026
+    .quad 42
+""")
+            script = root / "Firmware.ld"
+            script.write_text("ENTRY(_start) SECTIONS { . = 0x40080000; .text : { *(.text*) } }")
+            options = ["-machine", "virt", "-cpu", "cortex-a57", "-nographic", "-semihosting", "-kernel"]
+            if Assembly.run_assembly(firmware, trusted=True, target="aarch64-none-elf",
+                                     entry_point="_start", emulator=system_emulator,
+                                     emulator_args=options, linker_script=script) != 42:
+                raise RuntimeError("AArch64 firmware returned the wrong result under QEMU")
+        optimized = root / "Optimized.rx"
+        optimized.write_text("""
+Function Identity(value: Int32): Int32 { Return value; }
+Function Fixed(): Int32 {
+    Var scratch = Buffer(4);
+    BufferWrite(scratch, 2, 42);
+    Return Identity(BufferRead(scratch, 2));
+}
+Function Checked(index: Int32): Int32 {
+    Var scratch = Buffer(4);
+    BufferWrite(scratch, index, 42);
+    Return BufferRead(scratch, index);
+}
+Function Main(): Int32 { Return Fixed(); }
+""")
+        for profile in PRESETS:
+            compile_program(optimized, typed_app, first, seed=True, options=NativeOptions(profile))
+            if subprocess.run([typed_app]).returncode != 42:
+                raise RuntimeError("native profile changed program behavior: " + profile)
+        with tempfile.TemporaryDirectory(dir=root) as directory:
+            work = Path(directory)
+            ir = program_ir(optimized, first, work, True)
+            lowered = NativeOptions("Release").optimize(ir, work).read_text()
+            fixed = lowered.split("@Robix.Fixed(", 1)[1].split("}", 1)[0]
+            checked = lowered.split("@Robix.Checked(", 1)[1].split("}", 1)[0]
+            if "alloca" in fixed or "call i32 @Robix.Identity" in fixed or "ret i32 42" not in fixed:
+                raise RuntimeError("optimization missed scalar promotion or inlining")
+            if "llvm.trap" not in checked or "br i1" not in checked:
+                raise RuntimeError("optimization removed a required dynamic bounds check")
+        resource_dir = Path(subprocess.check_output(["clang", "--print-resource-dir"], text=True).strip())
+        if shutil.which("llvm-profdata") and any(resource_dir.rglob("*clang_rt.profile*")):
+            training = exe(root, "training")
+            compile_program(optimized, training, first, seed=True,
+                            options=NativeOptions("Release", profile_generate=True))
+            raw = root / "Training.profraw"
+            environment = dict(os.environ, LLVM_PROFILE_FILE=str(raw))
+            if subprocess.run([training], env=environment).returncode != 42:
+                raise RuntimeError("PGO training changed program behavior")
+            profile = root / "Training.profdata"
+            run(["llvm-profdata", "merge", raw, "-o", profile])
+            compile_program(optimized, typed_app, first, seed=True,
+                            options=NativeOptions("Release", cpu="Native", lto=True, profile_use=profile))
+            if subprocess.run([typed_app]).returncode != 42:
+                raise RuntimeError("LTO with PGO changed program behavior")
         for invalid in [b"Function Main(): Int32 { Return 2147483648; }",
                         b"Function Main(): Int32 { Return Main(1 2); }"]:
             rejected = subprocess.run([exe(first, "Robixc")], input=invalid, capture_output=True)
@@ -489,6 +631,9 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("build")
     sub.add_parser("verify")
+    benchmark_cmd = sub.add_parser("benchmark", help="compare the same native scalar workload in C and Robix")
+    benchmark_cmd.add_argument("--Rounds", type=int, default=7, dest="rounds")
+    benchmark_cmd.add_argument("--Iterations", type=int, default=4_000_000, dest="iterations")
     compile_cmd = sub.add_parser("compile")
     compile_cmd.add_argument("source", type=Path)
     compile_cmd.add_argument("output", type=Path, nargs="?", help="defaults to Build/ next to the input")
@@ -497,6 +642,11 @@ def main():
     compile_cmd.add_argument("--LinkObject", dest="link_objects", type=Path, action="append", default=[], help="link an additional native object")
     compile_cmd.add_argument("--LinkerScript", dest="linker_script", type=Path, help="ELF linker script")
     compile_cmd.add_argument("--Freestanding", dest="freestanding", action="store_true", help="emit without hosted allocation services")
+    compile_cmd.add_argument("--Profile", choices=tuple(PRESETS), dest="profile")
+    compile_cmd.add_argument("--Cpu", choices=("Generic", "Native"), dest="cpu", default="Generic")
+    compile_cmd.add_argument("--Lto", action="store_true", dest="lto")
+    compile_cmd.add_argument("--ProfileGenerate", action="store_true", dest="profile_generate")
+    compile_cmd.add_argument("--ProfileUse", type=Path, dest="profile_use")
     compile_cmd.add_argument("--Emit", dest="emit", choices=("executable", "object", "assembly", "static", "shared"), default="executable")
     check_cmd = sub.add_parser("check", help="validate a project, package or workspace .rxp")
     check_cmd.add_argument("manifest", type=Path)
@@ -507,7 +657,22 @@ def main():
     interpret_cmd = sub.add_parser("interpret", help="run a Robix source file using the LLVM interpreter")
     interpret_cmd.add_argument("source", type=Path)
     interpret_cmd.add_argument("--Edition1Seed", dest="edition1_seed", action="store_true")
+    compile_cmd.add_argument("--AssemblySource", dest="assembly_sources", type=Path, action="append", default=[])
+    interpret_cmd.add_argument("--EntryPoint", dest="entry_point", help="assembler startup symbol")
+    interpret_cmd.add_argument("--LinkerScript", dest="linker_script", type=Path, help="ELF assembly linker script")
+    interpret_cmd.add_argument("--Emulator", dest="emulator", help="external user-mode emulator executable")
+    interpret_cmd.add_argument("--EmulatorArg", dest="emulator_args", action="append", default=[])
+    disassemble_cmd = sub.add_parser("disassemble", help="display native machine instructions")
+    disassemble_cmd.add_argument("object", type=Path)
+    debug_cmd = sub.add_parser("debug", help="inspect registers, memory and instructions using GDB")
+    debug_cmd.add_argument("executable", type=Path)
+    debug_cmd.add_argument("--Debugger", dest="debugger")
+    debug_cmd.add_argument("--Breakpoint", dest="breakpoint")
     for command in (compile_cmd, interpret_cmd):
+        command.add_argument("--TrustedAssembly", dest="trusted_assembly", action="store_true",
+                             help="trust native code and its declared memory and ownership effects")
+        command.add_argument("--Target", dest="target", help="assembly target triple")
+        command.add_argument("--Dialect", dest="dialect", choices=("Gnu", "Masm"), default="Gnu")
         command.add_argument("--StackBudget", dest="stack_budget", type=int, help="enforce a tracked stack budget in bytes")
         command.add_argument("--StrictGrowth", dest="strict_growth", action="store_true", help="reject unresolved memory effects")
         command.add_argument("--MemoryReport", dest="memory_report", action="store_true", help="show memory estimates")
@@ -517,6 +682,8 @@ def main():
         print(json.dumps(build(args.build_dir.resolve()), indent=2))
     elif args.command == "verify":
         verify()
+    elif args.command == "benchmark":
+        Benchmark.compare(exe(args.build_dir.resolve(), "Seed"), args.rounds, args.iterations)
     elif args.command == "check":
         report = json.dumps(load(args.manifest), indent=2)
         if args.report:
@@ -532,25 +699,40 @@ def main():
             status = interpret_program(test, args.build_dir.resolve(), args.edition1_seed)
             if status:
                 raise SystemExit(status)
+    elif args.command == "disassemble":
+        Assembly.disassemble(args.object)
+    elif args.command == "debug":
+        Assembly.debug(args.executable, args.debugger, args.breakpoint)
     elif args.command == "interpret":
+        if args.source.suffix.lower() in Assembly.SOURCES:
+            raise SystemExit(Assembly.run_assembly(args.source, trusted=args.trusted_assembly,
+                target=args.target, dialect=args.dialect, entry_point=args.entry_point, emulator=args.emulator, emulator_args=args.emulator_args,
+                linker_script=args.linker_script))
+        if args.target or args.emulator or args.emulator_args or args.entry_point or args.linker_script:
+            raise FormatError("Target, Emulator and EntryPoint require assembly input")
         raise SystemExit(interpret_program(args.source, args.build_dir.resolve(), args.edition1_seed, args.script,
                                            args.stack_budget, args.memory_report, args.strict_growth))
     else:
         output = args.output
         if output is None:
-            entry(args.source)
+            if args.source.suffix.lower() not in Assembly.SOURCES:
+                entry(args.source)
             suffix = {"executable": EXT, "object": ".obj" if WINDOWS else ".o", "assembly": ".s",
                       "static": ".lib" if WINDOWS else ".a", "shared": ".dll" if WINDOWS else
                       (".dylib" if sys.platform == "darwin" else ".so")}[args.emit]
             output = args.source.parent / "Build" / (args.source.stem + suffix)
             output.parent.mkdir(parents=True, exist_ok=True)
+        manifest_profile = load(args.source).get("NativeProfile") if args.source.suffix == ".rxp" else None
+        options = NativeOptions(args.profile or manifest_profile or "Development", args.cpu, args.lto,
+                                args.profile_generate, args.profile_use)
         compile_program(args.source, output.absolute(), args.build_dir.resolve(), args.edition1_seed, args.emit, args.script, args.freestanding,
-                        args.stack_budget, args.memory_report, args.strict_growth, args.entry_point, args.linker_script, args.link_objects)
+                        args.stack_budget, args.memory_report, args.strict_growth, args.entry_point, args.linker_script, args.link_objects,
+                        args.assembly_sources, args.trusted_assembly, args.target, args.dialect, options)
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (FormatError, OSError) as error:
+    except (ValueError, OSError) as error:
         print(error, file=sys.stderr)
         raise SystemExit(1)

@@ -213,3 +213,37 @@
 12.16 Support operating-system-independent allocation facilities.
 12.17 Support freestanding programs without a mandatory hosted runtime.
 12.18 Require explicit hardware permissions and unsafe boundaries where applicable.
+13.01 Support inline assembly through Asm syntax.
+13.02 Keep specialized assembly grammar in the language-extension ecosystem.
+13.03 Support external conventional .asm and .s files.
+13.04 Support direct execution of compatible assembly through Robix.
+13.05 Support standalone assembly compilation through Robixc.
+13.06 Support architecture-specific assembly instruction sets.
+13.07 Support assembly input and output operand constraints.
+13.08 Support register and processor-flag clobber declarations.
+13.09 Require assembly memory-effect contracts.
+13.10 Require ownership contracts when assembly allocates or releases memory.
+13.11 Support register, memory and instruction inspection during debugging.
+13.12 Support object emission and disassembly.
+13.13 Support foreign-architecture emulation through an appropriate emulator.
+13.14 Document the trusted boundary of arbitrary native assembly.
+13.15 Keep processor emulation distinct from LLVM code generation.
+14.01 Establish LLVM as the native code-generation backend.
+14.02 Maintain a Robix-owned typed intermediate representation.
+14.03 Preserve ownership and cleanup information before LLVM lowering.
+14.04 Require native object-file generation.
+14.05 Support static and dynamic native linking.
+14.06 Avoid mandatory boxing of primitive values.
+14.07 Avoid unnecessary runtime type metadata.
+14.08 Prefer static dispatch where dynamic dispatch is unnecessary.
+14.09 Support generic specialization.
+14.10 Support function inlining and copy elimination.
+14.11 Support escape analysis and stack allocation optimization.
+14.12 Support safe bounds-check elimination.
+14.13 Support link-time and profile-guided optimization.
+14.14 Support SIMD and target-specific optimization.
+14.15 Support debug, development, release, minimum-size and real-time configurations.
+14.16 Require semantics-preserving optimization.
+14.17 Keep expensive runtime profiling optional where safety permits.
+14.18 Define fair C-performance comparison criteria.
+14.19 Prohibit unsupported claims of proven C-equivalent performance.

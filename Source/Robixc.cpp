@@ -6,6 +6,8 @@
 #include "Naming.h"
 #include "Kernel.h"
 #include "MemoryGrowth.h"
+#include "RobixIR.h"
+#include "AssemblyExtension.h"
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -52,6 +54,8 @@ class Compiler {
     std::map<std::string, std::string> callingConventions;
     std::map<std::string, std::string> executableSections;
     std::set<std::string> interruptHandlers;
+    std::map<std::string, std::string> assemblyOwnership;
+    std::set<std::string> directForeignCalls;
     std::map<std::string, std::pair<std::string, unsigned>> dmaContracts;
     std::map<std::string, uint64_t> localMemoryBudgets;
     std::set<std::string> noAllocationContracts;
@@ -172,7 +176,7 @@ done:
 
     void unregisterCleanup(const Allocation& item) {
         if (!item.cleanupNode.empty())
-            instructions += "  call void @robix.cleanup.remove(ptr " + item.cleanupNode + ")\n";
+            instructions.append(robix::ir::RemoveCleanup{item.cleanupNode});
     }
 
     void trackAllocation(Allocation item, const std::string& objectType = {}) {
@@ -187,8 +191,9 @@ done:
                 action = "@" + objectType + ".$unwind";
             }
             if (item.cleanupNode.empty()) item.cleanupNode = reserveEntry("%robix.cleanup");
-            instructions += "  call void @robix.cleanup.push(ptr " + item.cleanupNode +
-                            ", ptr " + context + ", ptr " + action + ")\n";
+            auto ownership = !objectType.empty() ? robix::ir::Ownership::Object :
+                             item.manual ? robix::ir::Ownership::Manual : robix::ir::Ownership::Automatic;
+            instructions.append(robix::ir::RegisterCleanup{item.cleanupNode, context, action, ownership});
         }
         allocations.push_back(std::move(item));
     }
@@ -196,7 +201,7 @@ done:
     void releaseAllocation(const Allocation& item) {
         unregisterCleanup(item);
         if (!item.destructorCall.empty()) instructions += "  " + item.destructorCall + "\n";
-        else instructions += "  call void " + item.release + "(ptr " + item.address + ")\n";
+        else instructions.append(robix::ir::FreeResource{item.address, item.release});
     }
 
     void cleanup(size_t first = 0) {
@@ -222,7 +227,7 @@ done:
         instructions += "  br i1 " + failed + ", label %" + label + "Fail" + id +
                         ", label %" + label + "Okay" + id + "\n" + label + "Fail" + id + ":\n";
         declareCleanupRuntime();
-        instructions += "  call void @robix.cleanup.unwind()\n";
+        instructions.append(robix::ir::Unwind{});
         instructions += "  call void @llvm.trap()\n  unreachable\n" + label + "Okay" + id + ":\n";
     }
 
@@ -286,7 +291,7 @@ done:
         instructions += "  ; robix.heap.allocate\n";
         const auto address = emit("call ptr @malloc(" + size + " 4)");
         trapUnless(emit("icmp eq ptr " + address + ", null"), "field");
-        instructions += "  store i32 " + initial.operand + ", ptr " + address + ", align 1\n";
+        storeValue(initial, address, 1);
         return address;
     }
 
@@ -359,7 +364,7 @@ done:
             instructions += "  ; robix.heap.allocate\n";
             const auto address = emit("call ptr " + allocate + "(" + size + " 4)");
             trapUnless(emit("icmp eq ptr " + address + ", null"), "allocation");
-            instructions += "  store i32 " + initial.operand + ", ptr " + address + ", align 1\n";
+            storeValue(initial, address, 1);
             trackAllocation({name, address, manual, {}, release});
             return;
         }
@@ -422,7 +427,7 @@ done:
     std::map<std::string, std::map<std::string, int32_t>> enums;
     std::map<std::string, std::map<std::string, std::string>> interfaces;
     std::string definitions;
-    std::string instructions;
+    robix::ir::Body instructions;
     std::string entryStorage;
     unsigned nextRegister = 0;
     std::set<std::string> llvmIntrinsics;
@@ -431,6 +436,19 @@ done:
         const auto reg = "%v" + std::to_string(nextRegister++);
         instructions += "  " + reg + " = " + instruction + "\n";
         return reg;
+    }
+
+    Value loadValue(const std::string& type, const std::string& address, uint64_t alignment = 0,
+                    robix::ir::Access access = robix::ir::Access::Ordinary) {
+        const auto result = "%v" + std::to_string(nextRegister++);
+        instructions.append(robix::ir::Load{result, {type, irType(type)}, address, alignment, access});
+        return {type, result};
+    }
+
+    void storeValue(const Value& value, const std::string& address, uint64_t alignment = 0,
+                    robix::ir::Access access = robix::ir::Access::Ordinary) {
+        instructions.append(robix::ir::Store{{value.type, irType(value.type)}, value.operand,
+                                             address, alignment, access});
     }
 
     std::string irType(const std::string& name) {
@@ -814,6 +832,50 @@ done:
         return emit("call ptr @rx_mem_pinned_data(ptr " + storage.address + ")");
     }
 
+    std::string assemblyString() {
+        if (token.size() < 2 || token.front() != '"')
+            throw std::runtime_error("expected quoted assembly text or constraints");
+        const auto text = token.substr(1, token.size() - 2);
+        advance();
+        return text;
+    }
+
+    Value inlineAssembly(bool statement) {
+        requireHardware("Asm");
+        expect("Asm"); expect("(");
+        const auto text = assemblyString();
+        expect(",");
+        const auto constraints = assemblyString();
+        expect(",");
+        const auto effects = token;
+        advance();
+        expect(",");
+        if (token != "NoOwnership")
+            throw std::runtime_error("inline Asm requires NoOwnership; use an assembly allocator contract");
+        advance();
+        const AssemblyExtension assembly(constraints, effects, !statement);
+        std::string arguments;
+        for (const auto& constraint : assembly.inputs) {
+            expect(",");
+            const auto operand = value();
+            if (operand.type != "Int32" && (operand.type != "Ptr" || !assembly.memory))
+                throw std::runtime_error("Asm operands require Int32 or a Ptr with a memory contract");
+            if (constraint == "i" && (operand.type != "Int32" ||
+                operand.operand.empty() || operand.operand.find_first_not_of("-0123456789") != std::string::npos))
+                throw std::runtime_error("Asm immediate constraint requires a compile-time Int32");
+            if (constraint == "0" && operand.type != "Int32")
+                throw std::runtime_error("Asm tied input must match the Int32 output");
+            if (!arguments.empty()) arguments += ", ";
+            arguments += irType(operand.type) + " " + operand.operand;
+        }
+        expect(")");
+        const auto call = std::string("call ") + (statement ? "void" : "i32") +
+            " asm sideeffect alignstack \"" + text + "\", \"" + constraints + "\"(" + arguments + ")";
+        if (!statement) return {"Int32", emit(call)};
+        instructions += "  " + call + "\n";
+        return {"Void", ""};
+    }
+
     Value rawExpression(std::string operation) {
         expect(operation);
         expect("(");
@@ -893,7 +955,7 @@ done:
             checkAtomicAlignment(address);
             return {"Int32", emit("load atomic i32, ptr " + address + " seq_cst, align 4")};
         }
-        return {"Int32", emit("load volatile i32, ptr " + address + ", align 1")};
+        return loadValue("Int32", address, 1, robix::ir::Access::Volatile);
     }
 
     void rawStatement(const std::string& operation) {
@@ -928,7 +990,7 @@ done:
         if (operation == "AtomicStore") {
             checkAtomicAlignment(address);
             instructions += "  store atomic i32 " + data + ", ptr " + address + " seq_cst, align 4\n";
-        } else instructions += "  store volatile i32 " + data + ", ptr " + address + ", align 1\n";
+        } else storeValue({"Int32", data}, address, 1, robix::ir::Access::Volatile);
     }
 
     Value swapEndian(const Value& data) {
@@ -1022,7 +1084,7 @@ done:
             const auto reference = value();
             expect(")");
             const auto type = referenceType(reference);
-            return {type, emit("load " + irType(type) + ", ptr " + reference.operand + ", align 1")};
+            return loadValue(type, reference.operand, 1);
         }
         if (spelling == "SizeOf" || spelling == "AlignOf" || spelling == "OffsetOf") {
             expect("(");
@@ -1234,7 +1296,7 @@ done:
             expect("(");
             const auto address = bufferElement();
             expect(")");
-            return {"Int32", emit("load i32, ptr " + address)};
+            return loadValue("Int32", address);
         }
         if (spelling == "BorrowCell" || spelling == "MutBorrowCell") {
             expect("(");
@@ -1251,12 +1313,17 @@ done:
             const auto address = liveAllocation(name).address;
             checkCellBorrow(name, false);
             expect(")");
-            return {"Int32", emit("load i32, ptr " + address + ", align 1")};
+            return loadValue("Int32", address, 1);
         }
         if (allocation(spelling) && !locals.count(spelling))
             throw std::runtime_error("allocation '" + spelling + "' requires an explicit ownership operation");
         if (spelling == "Unsafe") {
             expect("(");
+            if (token == "Asm") {
+                auto result = inlineAssembly(statement);
+                expect(")");
+                return result;
+            }
             static const std::set<std::string> raw = {"Offset", "AddressFrom", "AddressOf",
                 "FunctionAddress", "BufferAddress", "InterruptAddress", "DmaTransfer", "CallNative", "DeviceLoad", "AtomicLoad", "AtomicAdd"};
             if (raw.count(token)) {
@@ -1281,7 +1348,7 @@ done:
             auto address = typedValue("Ptr");
             expect(")");
             expect(")");
-            return {"Int32", emit("load volatile i32, ptr " + address.operand + ", align 1")};
+            return loadValue("Int32", address.operand, 1, robix::ir::Access::Volatile);
         }
         auto constant = constants.find(spelling);
         if (constant != constants.end()) return constant->second;
@@ -1312,6 +1379,8 @@ done:
         }
         auto fn = functions.find(spelling);
         if (fn != functions.end()) {
+            if (assemblyOwnership.count(spelling) && assemblyOwnership.at(spelling) != "NoOwnership")
+                throw std::runtime_error("assembly ownership callback requires a tracked Allocator");
             if ((unsafeExternals.count(spelling) || allocatorCallbacks.count(spelling)) && !unsafeForeignCall)
                 throw std::runtime_error("native resource call '" + spelling + "' requires Unsafe");
             // The boundary covers the named call, so nested argument expressions
@@ -1360,6 +1429,7 @@ done:
                 args += irType(formal) + " " + arg.operand;
             }
             expect(")");
+            if (external.count(spelling)) directForeignCalls.insert(spelling);
             const auto call = "call " + (callingConventions.count(spelling) ? callingConventions.at(spelling) : "") + irType(signature.result) + " @" + symbol(spelling) + "(" + args + ")";
             if (signature.result == "Void") {
                 if (!statement) throw std::runtime_error("Void call requires statement position");
@@ -1368,7 +1438,7 @@ done:
             }
             auto result = emit(call);
             if (signature.result == "$T" && concrete != "$T")
-                return {concrete, emit("load " + irType(concrete) + ", ptr " + result)};
+                return loadValue(concrete, result);
             return {signature.result, result};
         }
         auto cls = classes.find(spelling);
@@ -1424,8 +1494,7 @@ done:
             return {"Int32", emit("call i32 " + code + "(i32 " + capture + ", i32 " + arg.operand + ")")};
         }
         if (mutableSlots.count(spelling))
-            return {found->second.type, emit("load " + irType(found->second.type) +
-                                             ", ptr " + mutableSlots.at(spelling))};
+            return loadValue(found->second.type, mutableSlots.at(spelling));
         return found->second;
     }
 
@@ -1764,7 +1833,7 @@ done:
         allocations.clear();
         const auto body = "define internal " + (constructor ? irType(name) : "void") + " @" +
                           name + (constructor ? ".$constructor(" : ".$destructor(") + arguments +
-                          ") {\n" + entryStorage + instructions + "  ret " + result + "\n}\n";
+                          ") {\n" + entryStorage + instructions.lower() + "  ret " + result + "\n}\n";
         memberOwner.clear();
         instructions.clear();
         entryStorage.clear();
@@ -1908,7 +1977,7 @@ done:
             cleanup();
             allocations.clear();
             bodies += "define " + irType(result) + " @" + name + "." + method + "(" +
-                      (shared ? "" : irType(name) + " %self") + ") {\n" + entryStorage + instructions +
+                      (shared ? "" : irType(name) + " %self") + ") {\n" + entryStorage + instructions.lower() +
                       "  ret " + irType(result) + " " + returned.operand + "\n}\n";
             memberOwner.clear();
             instructions.clear();
@@ -1958,7 +2027,7 @@ done:
                 const auto value = emit("call " + irType(result) + " @" + implementation.owner +
                                         "." + method + "(" + irType(implementation.owner) + " " + operand + ")");
                 definitions += "define internal " + irType(result) + " " + thunkName(name, method) +
-                               "(ptr %context) {\n" + entryStorage + instructions + "  ret " + irType(result) +
+                               "(ptr %context) {\n" + entryStorage + instructions.lower() + "  ret " + irType(result) +
                                " " + value + "\n}\n";
                 instructions.clear();
             }
@@ -2096,7 +2165,7 @@ done:
         cleanup();
         allocations.clear();
         definitions += "define " + irType(sig.result) + " @" + symbol(name) + "(" + args + ") {\n" +
-                       entryStorage + instructions + "  ret " + returned + "\n}\n";
+                       entryStorage + instructions.lower() + "  ret " + returned + "\n}\n";
         locals.clear();
         mutableSlots.clear();
         instructions.clear();
@@ -2185,7 +2254,7 @@ done:
             expect(",");
             const auto data = typedValue("Int32");
             expect(")"); expect(";");
-            instructions += "  store i32 " + data.operand + ", ptr " + address + "\n";
+            storeValue(data, address);
             return;
         }
         if (token == "WriteRef") {
@@ -2226,7 +2295,7 @@ done:
                 checkCellBorrow(item.name, true);
                 expect(",");
                 const auto data = typedValue("Int32");
-                instructions += "  store i32 " + data.operand + ", ptr " + item.address + ", align 1\n";
+                storeValue(data, item.address, 1);
             }
             expect(")"); expect(";");
             return;
@@ -2234,6 +2303,11 @@ done:
         if (token == "Unsafe") {
             advance();
             expect("(");
+            if (token == "Asm") {
+                inlineAssembly(true);
+                expect(")"); expect(";");
+                return;
+            }
             if (external.count(token)) {
                 if (foreignCall(true).type != "Void")
                     throw std::runtime_error("Unsafe statement requires a Void call");
@@ -2376,14 +2450,14 @@ done:
             expect(")"); expect(";");
         }
         expect("Return"); expect(";"); expect("}");
-        if (instructions.find("call ") != std::string::npos || !entryStorage.empty())
+        if (instructions.lower().find("call ") != std::string::npos || !entryStorage.empty())
             throw std::runtime_error("interrupt handlers cannot call functions, trap, or reserve storage");
         if (interruptHandlers.empty())
             definitions += "%robix.interrupt.frame = type { i64, i64, i64, i64, i64 }\n";
         interruptHandlers.insert(name);
         definitions += "define x86_intrcc void @Robix." + name +
                        "(ptr byval(%robix.interrupt.frame) %frame) noimplicitfloat noredzone nounwind {\n" +
-                       instructions + "  ret void\n}\n";
+                       instructions.lower() + "  ret void\n}\n";
         instructions.clear();
         locals.clear();
     }
@@ -2454,6 +2528,26 @@ done:
             hardwarePermission = true;
         }
         else if (token == "Enum") enumDeclaration();
+        else if (token == "AssemblyContract") {
+            requireHardware("AssemblyContract");
+            advance();
+            const auto function = identifier();
+            if (!unsafeExternals.count(function)) throw std::runtime_error("AssemblyContract requires Unsafe Extern");
+            expect("=");
+            const auto effects = token;
+            advance();
+            if (effects != "NoMemory" && effects != "ReadMemory" && effects != "WriteMemory" &&
+                effects != "ReadWriteMemory") throw std::runtime_error("invalid assembly memory effect");
+            expect(",");
+            const auto ownership = token;
+            advance(); expect(";");
+            if (ownership != "NoOwnership" && ownership != "Allocates" && ownership != "Releases")
+                throw std::runtime_error("invalid assembly ownership effect");
+            if (ownership != "NoOwnership" && effects != "ReadWriteMemory")
+                throw std::runtime_error("assembly ownership effects require ReadWriteMemory");
+            if (!assemblyOwnership.emplace(function, ownership).second)
+                throw std::runtime_error("duplicate assembly contract");
+        }
         else if (token == "Interrupt") interruptDeclaration(package);
         else if (token == "DmaContract") dmaDeclaration(package);
         else if (token == "MemoryEffect" || token == "MemoryBudget" || token == "GrowthRisk")
@@ -2584,7 +2678,7 @@ done:
             functions.emplace("Main", Signature{{}, "Int32"});
             cleanup();
             allocations.clear();
-            definitions += "define i32 @main() {\n" + entryStorage + instructions + "  ret i32 " + result + "\n}\n";
+            definitions += "define i32 @main() {\n" + entryStorage + instructions.lower() + "  ret i32 " + result + "\n}\n";
         } else throw std::runtime_error("unknown declaration '" + token + "'");
     }
 
@@ -2616,9 +2710,21 @@ public:
             }
             definitions = std::move(changed);
         }
+        for (const auto& [function, effect] : assemblyOwnership) {
+            if (effect == "NoOwnership") continue;
+            if (directForeignCalls.count(function))
+                throw std::runtime_error("assembly ownership callback requires a tracked Allocator: " + function);
+            bool paired = false;
+            for (const auto& [name, callbacks] : allocators)
+                if (effect == "Allocates" ? callbacks.first == function : callbacks.second == function)
+                    paired = true;
+            if (!paired) throw std::runtime_error("assembly ownership effect requires a matching Allocator: " + function);
+        }
         const MemoryGrowth growth(definitions);
         const auto budget = growth.verify(stackBudget, strictGrowth, localMemoryBudgets, noAllocationContracts, growthRisks);
         if (memoryReport) growth.report(std::cerr, budget, growthRisks);
+        for (const auto& [function, effect] : assemblyOwnership)
+            definitions += "; robix.assembly.contract " + symbol(function) + "\n";
         if (nativeHardwareUsed) definitions += "\n; robix.native.hardware\n";
         if (budget) {
             declareCleanupRuntime();

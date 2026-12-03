@@ -3,12 +3,22 @@
 #include <llvm-c/IRReader.h>
 #include <llvm-c/TargetMachine.h>
 #include <stdio.h>
+#include <string.h>
 
 // Short-lived native code generator. LLVM owns the parsed IR buffer.
 int main(int argc, char **argv) {
-    if (argc != 3) {
-        fprintf(stderr, "Usage: EmitObject module.ll output.o\n");
+    if (argc != 3 && argc != 5) {
+        fprintf(stderr, "Usage: EmitObject module.ll output.o [None|Default|Aggressive Generic|Native]\n");
         return 1;
+    }
+    LLVMCodeGenOptLevel level = LLVMCodeGenLevelDefault;
+    int native = 0;
+    if (argc == 5) {
+        if (!strcmp(argv[3], "None")) level = LLVMCodeGenLevelNone;
+        else if (!strcmp(argv[3], "Aggressive")) level = LLVMCodeGenLevelAggressive;
+        else if (strcmp(argv[3], "Default")) return 1;
+        native = !strcmp(argv[4], "Native");
+        if (!native && strcmp(argv[4], "Generic")) return 1;
     }
     if (LLVMInitializeNativeTarget() || LLVMInitializeNativeAsmPrinter()) return 1;
     LLVMContextRef context = LLVMContextCreate();
@@ -23,8 +33,12 @@ int main(int argc, char **argv) {
     char *triple = LLVMGetDefaultTargetTriple();
     LLVMTargetRef target;
     if (LLVMGetTargetFromTriple(triple, &target, &error)) goto failed;
-    LLVMTargetMachineRef machine = LLVMCreateTargetMachine(target, triple, "generic", "",
-        LLVMCodeGenLevelDefault, LLVMRelocPIC, LLVMCodeModelDefault);
+    char *cpu = native ? LLVMGetHostCPUName() : NULL;
+    char *features = native ? LLVMGetHostCPUFeatures() : NULL;
+    LLVMTargetMachineRef machine = LLVMCreateTargetMachine(target, triple, cpu ? cpu : "generic",
+        features ? features : "", level, LLVMRelocPIC, LLVMCodeModelDefault);
+    if (cpu) LLVMDisposeMessage(cpu);
+    if (features) LLVMDisposeMessage(features);
     if (!machine) return 1;
     LLVMSetTarget(module, triple);
     LLVMTargetDataRef layout = LLVMCreateTargetDataLayout(machine);

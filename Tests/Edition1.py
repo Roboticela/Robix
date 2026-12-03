@@ -722,6 +722,35 @@ Section Main = ".rxcode";
         src.write_text(source)
         run(compiler, "--Library", "--Freestanding", src, ir, expected=1, diagnostic=diagnostic)
 
+    if subprocess.check_output(["clang", "-dumpmachine"], text=True).startswith("x86_64"):
+        inline = """
+Permit Hardware;
+Function Main(): Int32 {
+    Unsafe(Asm("nop", "", NoMemory, NoOwnership));
+    Return Unsafe(Asm("movl $1, $0; addl $$1, $0", "=r,r,~{cc}", NoMemory, NoOwnership, 41));
+}
+"""
+        src.write_text(inline)
+        run(compiler, src, ir)
+        run("clang", ir, "-o", app)
+        run(app, expected=42)
+        for variant, diagnostic in [
+            (inline.replace("Permit Hardware;", ""), "requires Permit Hardware"),
+            (inline.replace("NoMemory, NoOwnership, 41", "ReadMemory, NoOwnership, 41"),
+             "memory effects must match"),
+            (inline.replace("NoOwnership, 41", "Allocates, 41"), "requires NoOwnership"),
+            (inline.replace("=r,r,~{cc}", "r,~{cc}"), "output constraint"),
+        ]:
+            src.write_text(variant)
+            run(compiler, src, ir, expected=1, diagnostic=diagnostic)
+    src.write_text("""
+Permit Hardware;
+Unsafe Extern Function Reserve(bytes: USize): Ptr?;
+AssemblyContract Reserve = ReadWriteMemory, Allocates;
+Function Main(): Int32 { Return 0; }
+""")
+    run(compiler, src, ir, expected=1, diagnostic="requires a matching Allocator")
+
     # Exercise the raw memory boundary from C with storage owned by the caller.
     src.write_text("""
 Function Exchange(p: Ptr, n: Int32): Int32 {
