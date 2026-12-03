@@ -1,6 +1,8 @@
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <fcntl.h>
+#include <io.h>
 #elif defined(__unix__) || defined(__APPLE__)
 #ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE
@@ -13,6 +15,7 @@
 #include "ExitReport.h"
 #include "Kernel.h"
 #include "Naming.h"
+#include "SourceEncoding.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -67,19 +70,36 @@ void *rx_FinishText(void *handle) {
 static char *frontend_source;
 static size_t frontend_position;
 static void release_source(void) { free(frontend_source); }
+static void source_error(const char *path, size_t offset, const char *code, const char *reason) {
+    size_t line = 1, column = 1;
+    for (size_t index = rx_bom(frontend_source, offset); index < offset; ++index) {
+        const unsigned char byte = (unsigned char)frontend_source[index];
+        if (byte == '\n') { ++line; column = 1; }
+        else if (byte != '\r' && (byte & 0xc0) != 0x80) ++column;
+    }
+    fprintf(stderr, "%s:%zu:%zu: error [%s] %s (byte %zu)\n", path, line, column, code, reason, offset);
+    exit(1);
+}
+
 int32_t rx_PrepareSource(void) {
+#ifdef _WIN32
+    if (_setmode(_fileno(stdin), _O_BINARY) == -1) rx_Fail("cannot read source as binary");
+#endif
     size_t size=0, capacity=4096;
     frontend_source=rx_resize(NULL,capacity);
     if (atexit(release_source)) rx_Fail("cannot register input cleanup");
     int c;
     while ((c=getchar())!=EOF) {
-        if (!c) rx_Fail("NUL byte in source");
         if (size+1==capacity) { capacity*=2; frontend_source=rx_resize(frontend_source,capacity); }
         frontend_source[size++]=(char)c;
     }
     if (ferror(stdin)) rx_Fail("input failure");
     frontend_source[size]=0;
     const char *path=getenv("ROBIX_SOURCE_PATH");
+    const char *label = path ? path : "<stdin>";
+    size_t offset, width;
+    const char *reason = rx_source_encoding(frontend_source, size, &offset, &width);
+    if (reason) source_error(label, offset, "Encoding001", reason);
     if (path) {
         rx_filename(path);
         const char *projects=getenv("ROBIX_PROJECT_MANIFESTS");
@@ -97,7 +117,30 @@ int32_t rx_PrepareSource(void) {
             free(copy);
         }
     }
-    rx_scan_names(frontend_source,path?path:"<stdin>");
+    rx_scan_names(frontend_source,label);
+    frontend_position = rx_bom(frontend_source, size);
+    int quote = 0;
+    for (size_t index = frontend_position; index < size;) {
+        unsigned char byte = (unsigned char)frontend_source[index];
+        if (!quote && byte == '/' && (frontend_source[index + 1] == '/' || frontend_source[index + 1] == '*')) {
+            const size_t start = index;
+            const int block = frontend_source[index + 1] == '*';
+            index += 2;
+            while (index < size && (block ? !(frontend_source[index] == '*' && frontend_source[index + 1] == '/') :
+                                    frontend_source[index] != '\n')) ++index;
+            if (block) {
+                if (index == size) source_error(label, start, "Syntax003", "unterminated block comment");
+                index += 2;
+            }
+            for (size_t cursor = start; cursor < index; ++cursor)
+                if (frontend_source[cursor] != '\n' && frontend_source[cursor] != '\r') frontend_source[cursor] = ' ';
+            continue;
+        }
+        if (byte >= 0x80) source_error(label, index, "Encoding004", "Edition 1 tokens outside comments use ASCII");
+        if (byte == quote) quote = 0;
+        else if (!quote && (byte == '"' || byte == 39)) quote = byte;
+        ++index;
+    }
     return 0;
 }
 int32_t rx_ReadByte(void) {

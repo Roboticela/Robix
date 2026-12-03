@@ -457,3 +457,38 @@
 25.18 Approve the security and trust-boundary principles.
 25.19 Confirm that .rxu and .rx3d implementation remains outside the current roadmap.
 25.20 Record the approved Phase 1 specification as the authoritative foundation for Phase 2.
+
+## Phase 2
+
+01.01 Select EBNF (Extended Backus–Naur Form) as the primary grammar notation.
+01.02 Define the EBNF notation used throughout the Robix specification.
+01.03 Establish consistent grammar-production naming conventions.
+01.04 Define terminals, nonterminals, alternatives, repetitions and optional productions.
+01.05 Separate lexical grammar from syntactic grammar.
+01.06 Separate syntactic validity from semantic validity.
+01.07 Separate kernel grammar from package-defined grammar.
+01.08 Define how contextual keywords are represented in grammar productions.
+01.09 Define grammar entry points for .rx source files.
+01.10 Define grammar entry points for .test.rx source files.
+01.11 Define the bootstrap grammar for .rxp configuration files.
+01.12 Define grammar entry points for interactive statements and expressions.
+01.13 Define grammar-version compatibility requirements.
+01.14 Assign stable identifiers to major grammar and semantic rules.
+01.15 Provide valid and invalid examples for every grammar production.
+01.16 Maintain one authoritative specification for both bootstrap and self-hosted implementations.
+02.01 Establish UTF-8 as the proposed canonical source encoding.
+02.02 Define whether a UTF-8 byte-order mark is accepted.
+02.03 Define invalid source encoding diagnostics.
+02.04 Define supported Unicode scalar values.
+02.05 Define permitted ASCII and Unicode identifier characters.
+02.06 Define Unicode normalization rules for identifiers.
+02.07 Define handling of visually confusable identifiers.
+02.08 Define handling of invisible and bidirectional control characters.
+02.09 Support Windows CRLF and Linux LF line endings.
+02.10 Define treatment of isolated carriage returns.
+02.11 Define whitespace characters and tab handling.
+02.12 Define source-file end-of-file behaviour.
+02.13 Define whether a trailing newline is required.
+02.14 Define source offsets, character positions and display columns independently.
+02.15 Establish one-based diagnostic line and column numbering.
+02.16 Define diagnostic highlighting for tabs, Unicode and multibyte characters.

@@ -6,6 +6,7 @@ import re
 import tempfile
 
 from Formats import FormatError, load
+import Encoding
 
 PACKAGE_NAME = r"[A-Za-z][A-Za-z_0-9]*(?:\.[A-Za-z][A-Za-z_0-9]*)+"
 PART = r"(?:0|[1-9][0-9]{0,9})"
@@ -40,10 +41,7 @@ def publish(manifest, repository, verify):
         payload = input_file.read(SOURCE_LIMIT + 1)
     if len(payload) > SOURCE_LIMIT:
         raise FormatError("published package source exceeds one MiB")
-    try:
-        header = HEADER.match(payload.decode("ascii"))
-    except UnicodeDecodeError as error:
-        raise FormatError("published package source must use ASCII bootstrap syntax") from error
+    header = HEADER.match(Encoding.decode(payload, source))
     if not header:
         raise FormatError('expected Package Vendor.Name Version "1.2.3" Edition "1";')
     name, version = header.groups()

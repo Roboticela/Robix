@@ -38,7 +38,9 @@ def verify(compiler, interpreter, work):
     diagnostic = checked_diagnostic(mismatch, "Type001")
     assert [diagnostic[key] for key in ("Expected", "Actual")] == ["Int32", "Bool"]
     assert diagnostic["Location"] == {
-        "File": diagnostic["Location"]["File"], "Line": 2, "Column": 12, "EndLine": 2, "EndColumn": 16}
+        "File": diagnostic["Location"]["File"], "Line": 2, "Column": 12, "EndLine": 2, "EndColumn": 16,
+        "ByteStart": source.read_bytes().index(b"True"), "ByteEnd": source.read_bytes().index(b"True") + 4,
+        "DisplayColumn": 12, "EndDisplayColumn": 16}
     assert diagnostic["Location"]["File"].endswith("Checks.rx")
     colored = launch(compiler, source, "--Verify", "--Color", "Always", status=1).stderr
     assert "\x1b[96mTrue" in colored and "^^^^" in colored

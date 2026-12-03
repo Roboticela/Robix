@@ -1,6 +1,6 @@
 # Phase 1 acceptance and Phase 2 handoff
 
-The [Phase 1 constitution](../Phases/1.md) and its ordered [completed requirements](../Phases/Completed.md) are the authoritative foundation for Phase 2. This record settles or defers the Phase 1 proposals and states how to verify the accepted principles. Acceptance defines the architecture. Production completeness and platform qualifications follow the implementation status in [Toolchain.md](Toolchain.md).
+The Phase 1 constitution is recorded in the ordered [Phase 1 requirements](../Phases/Completed.md). Those requirements and this acceptance record are the authoritative foundation for Phase 2. This record settles or defers the Phase 1 proposals and states how to verify the accepted principles. Acceptance defines the architecture. Production completeness and platform qualifications follow the implementation status in [Toolchain.md](Toolchain.md).
 
 ## Foundational decisions
 

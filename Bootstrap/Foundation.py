@@ -3,26 +3,28 @@ import re
 
 from Formats import FormatError, source_role
 
+SECTION_TOTALS = (12, 14, 18, 16, 18, 18, 19, 17, 22, 21, 23, 18, 15, 19, 17, 19, 22, 18, 19, 21, 27, 14, 13, 19, 20)
+
 
 def check(root):
     phase = root / "Phases/1.md"
     completed = root / "Phases/Completed.md"
     record = root / "Documentation/Phase1Acceptance.md"
-    constitution = phase.read_text(encoding="utf-8")
-    entries = completed.read_text(encoding="utf-8")
+    constitution = phase.read_text(encoding="utf-8") if phase.is_file() else ""
+    entries = completed.read_text(encoding="utf-8").partition("\n## Phase 2\n")[0]
     acceptance = record.read_text(encoding="utf-8")
 
     sections = [(int(section), int(done), int(total)) for section, done, total in re.findall(
         r"(?m)^## \*\*1\.(\d\d) [^\n]+\n\n(\d+) of (\d+) completed$", constitution)]
-    if [section for section, _, _ in sections] != list(range(1, 26)) or any(
-            done != total or total < 1 for _, done, total in sections):
+    if constitution and sections != [(section, total, total) for section, total in enumerate(SECTION_TOTALS, 1)]:
         raise FormatError("Phase 1 requires 25 fully completed sections")
-    expected = [f"{section:02}.{item:02}" for section, _, total in sections for item in range(1, total + 1)]
+    expected = [f"{section:02}.{item:02}" for section, total in enumerate(SECTION_TOTALS, 1)
+                for item in range(1, total + 1)]
     actual = re.findall(r"(?m)^(\d\d\.\d\d) \S", entries)
     if len(expected) != 459 or actual != expected or re.search(r"(?m)^\d\d\.\d\d ", constitution):
         raise FormatError("Phase 1 completed requirements must appear exactly once and in checklist order")
-    if re.findall(r"(?m)^# \*\*(\d+)\*\*$", constitution) != ["459", "459", "0"] or not all(
-            marker in constitution for marker in ("**100%**", "**Phase 1 — Complete**", "0 requirements remaining")):
+    if constitution and (re.findall(r"(?m)^# \*\*(\d+)\*\*$", constitution) != ["459", "459", "0"] or not all(
+            marker in constitution for marker in ("**100%**", "**Phase 1 — Complete**", "0 requirements remaining"))):
         raise FormatError("Phase 1 summary does not match the completed requirements")
 
     decisions, criteria = acceptance.split("## Acceptance criteria in checklist order", 1)

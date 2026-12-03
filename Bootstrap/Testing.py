@@ -14,6 +14,7 @@ from Formats import FormatError, Parser, load, source_role
 from PackageStore import Store, bounded_file, package_location, recorded_pins, requirements
 from Packages import SOURCE_LIMIT
 import Project
+import Encoding
 import Layout
 import Trust
 
@@ -57,8 +58,8 @@ def read_case(path):
     case = Case(path.resolve())
     try:
         directives = set()
-        for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
-            line = line.strip()
+        for number, line in enumerate(Encoding.decode(path.read_bytes(), path).split("\n"), 1):
+            line = line.strip(" \t\r")
             if not line:
                 continue
             if not line.startswith("//"):

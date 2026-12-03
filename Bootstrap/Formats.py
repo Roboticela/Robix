@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import re
 from urllib.parse import urlsplit
+import Encoding
 import Trust
 
 
@@ -19,7 +20,7 @@ def source_role(path):
 
 
 # Only identifiers, JSON strings and structural delimiters are meaningful.
-TOKEN = re.compile(r'\s+|//[^\n]*|"(?:[^"\\\x00-\x1f]|\\.)*"|[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*|[{}=;]')
+TOKEN = re.compile(r'[ \t\r\n]+|//[^\n]*|"(?:[^"\\\x00-\x1f]|\\.)*"|[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*|[{}=;]')
 IDENT = re.compile(r"[A-Za-z_][A-Za-z_0-9]*\Z")
 QUALIFIED = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*\Z")
 REPEATED = {"Test", "TestInput", "SyntaxExtension", "CompilerExtension", "Member", "MemoryCheck", "Benchmark",
@@ -58,7 +59,7 @@ class Parser:
     def __init__(self, path, data=None):
         self.path = path
         self.original = path.read_bytes() if data is None else data
-        self.source = self.original.decode("utf-8-sig")
+        self.source = Encoding.decode(self.original, path)
         self.locations = {}
         self.ends = {}
         self.values = {}
@@ -67,7 +68,8 @@ class Parser:
 
     def fail(self, message):
         line = self.source.count("\n", 0, self.start) + 1
-        raise FormatError(f"{self.path}:{line}: {message}")
+        column = self.start - self.source.rfind("\n", 0, self.start)
+        raise FormatError(f"{self.path}:{line}:{column}: {message}")
 
     def advance(self):
         while True:
@@ -102,8 +104,8 @@ class Parser:
             value = json.loads(self.token)
         except ValueError:
             self.fail("invalid quoted string")
-        if not value or "\x00" in value:
-            self.fail("expected a nonempty string without NUL")
+        if not value or "\x00" in value or any(0xd800 <= ord(char) <= 0xdfff for char in value):
+            self.fail("expected a nonempty Unicode scalar string without NUL")
         self.advance()
         return value
 

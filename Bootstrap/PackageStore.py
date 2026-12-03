@@ -15,6 +15,7 @@ from Formats import FormatError, Parser
 from Packages import HEADER, PACKAGE_NAME, SOURCE_LIMIT, VERSION
 import Targets
 import Trust
+import Encoding
 
 
 def version_key(version):
@@ -91,11 +92,8 @@ class Bundle:
 
 
 def bundle(name, version, source, manifest, signature=b""):
-    try:
-        header = HEADER.match(source.decode("ascii"))
-        parsed = Parser(Path("Package.rxp"), manifest).manifest()
-    except UnicodeError as error:
-        raise FormatError("invalid package source or manifest encoding") from error
+    header = HEADER.match(Encoding.decode(source, f"{name} {version}/Package.rx"))
+    parsed = Parser(Path("Package.rxp"), manifest).manifest()
     if not header or header.groups() != (name, version):
         raise FormatError(f"package source identity does not match {name} {version}")
     if parsed["Kind"] != "Package" or parsed["Name"] != name.rsplit(".", 1)[-1] or parsed.get("Version") != version:

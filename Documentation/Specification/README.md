@@ -1,0 +1,45 @@
+# Formal grammar infrastructure
+
+The [source encoding and character model](SourceEncoding.md) defines the UTF-8 input and coordinate rules used by the grammar.
+
+This directory is the authoritative grammar registry for both the C++ bootstrap and the self-hosted Robix implementation. It follows the [Phase 1 acceptance record](../Phase1Acceptance.md). Edition 1 grammar version 1.0 establishes the notation and entry points. Subsequent Phase 2 work will expand the delegated source, statement, expression, and extension units into complete productions.
+
+## EBNF notation
+
+Each production occupies one line in the form `K001 production-name = expression ;`. Names use lowercase hyphenated words. The numeric rule identifier stays stable when its name or text is clarified. `L` identifies lexical productions, `K` identifies kernel productions, `C` identifies contextual syntax, `P` identifies package grammar, and `S` identifies semantic rules. Assign new identifiers when adding rules and retain retired identifiers in the specification history.
+
+| Notation | Meaning |
+| --- | --- |
+| `"text"` | Exact, case-sensitive terminal token using JSON string escapes |
+| `production-name` | Reference to a named nonterminal |
+| `a , b` | Sequence |
+| `a \| b` | Alternatives, with sequence binding more tightly |
+| `( a )` | Group |
+| `[ a ]` | Optional expression |
+| `{ a }` | Zero or more repetitions |
+| `@"word"` | Contextual terminal, recognized only at this position |
+| `<unit>` | Token class or delegated parser result supplied by the surrounding implementation |
+
+`#` starts a whole-line grammar comment. Entry points consume the entire example token stream. Use right recursion for recursive rules. `Conformance.json` requires one accepted and one rejected example per production. Examples of delegated units use the explicit `<unit>` tokens to exercise entry selection without claiming to validate their internal grammar.
+
+## Entry points and validation layers
+
+| Input | Entry point | Binding in Edition 1 |
+| --- | --- | --- |
+| `.rx` | `source-file` | Shared verified frontend parses the source unit in its selected executable, library, package, or script mode. |
+| `.test.rx` | `test-file` | The test runner consumes optional leading directives and passes the source unit to the shared frontend. |
+| `.rxp` | `configuration-file` | The manifest lexer supplies names, quoted strings, and delimiters. The bootstrap parser applies role-specific member rules and rejects malformed values. |
+| REPL statement or expression | `interactive-statement` or `interactive-expression` | The REPL classifies the submission before passing it to shared verification. `:Eval` is recognized in the expression entry only. |
+| Selected package extension | `package-extension` | The package registry delegates to the declarative extension parser after explicit selection. |
+
+Lexical grammar describes recognized tokens. The kernel grammar defines their arrangement. Semantic rules apply after structural matching. `S001` requires `.rxp` members to be permitted in their enclosing role and singleton members to be unique. Conformance exercises the real bootstrap manifest parser for this rule. Package-defined productions live separately and do not change the default kernel grammar. Package extensions still pass shared verification.
+
+An edition governs source compatibility. Compatible grammar clarifications and additive rules can advance the grammar revision within an edition. A change that rejects or reinterprets previously valid source requires a new edition or explicit opt-in. Both implementations use the same rule identifiers and fixtures. Run `python -B Bootstrap/Build.py specification-check` to verify the registry. Full bootstrap verification runs the same check.
+
+| Delegated entry | Accepted source example | Rejected source example |
+| --- | --- | --- |
+| `source-file` | `Function Main(): Int32 { Return 0; }` | `Function Main(): Int32 { Return 0 }` |
+| `test-file` | `Function Main(): Int32 { Return 0; }` in `Smoke.test.rx` | A `Smoke.test.rx` containing only `// TestKind Unit` |
+| `interactive-statement` | `Var value = 1;` | `Var value = ;` |
+| `interactive-expression` | `:Eval 1 + 2` | `:Eval 1 +` |
+| `package-extension` | `Syntax Unless = If;` under an authorized package extension contract | `Syntax Unless = Missing;` with no matching template or function |

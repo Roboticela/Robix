@@ -1,0 +1,27 @@
+{
+  "Edition": 1,
+  "GrammarVersion": "1.0",
+  "Examples": {
+    "L001": {"Valid": ["Entry"], "Invalid": ["Entry.Name"]},
+    "L002": {"Valid": ["Vendor.Library"], "Invalid": ["Vendor..Library"]},
+    "L003": {"Valid": ["\"Main.rx\""], "Invalid": ["\"Main.rx"]},
+    "K001": {"Valid": ["<source-unit>"], "Invalid": ["<expression-unit>"]},
+    "K002": {"Valid": ["<test-directive>", "<source-unit>"], "Invalid": ["<test-directive>"]},
+    "K003": {"Valid": ["Project", "App", "{", "Entry", "=", "\"Main.rx\"", ";", "}"], "Invalid": ["Project", "App", "{"]},
+    "K004": {"Valid": ["Workspace"], "Invalid": ["Application"]},
+    "K005": {"Valid": ["{", "}"], "Invalid": ["{", ";", "}"]},
+    "K006": {"Valid": ["Dependency", "Vendor.Library", "{", "}"], "Invalid": ["Entry", "\"Main.rx\"", ";"]},
+    "K007": {"Valid": ["Entry", "=", "\"Main.rx\"", ";"], "Invalid": ["Entry", "=", "\"Main.rx\""]},
+    "K008": {"Valid": ["Target", "\"LinuxX64\"", "{", "}"], "Invalid": ["Target", "{"]},
+    "K009": {"Valid": ["<statement-unit>"], "Invalid": ["<expression-unit>"]},
+    "K010": {"Valid": [":Eval", "<expression-unit>"], "Invalid": [":Eval", "<statement-unit>"]},
+    "C001": {"Valid": [":Eval"], "Invalid": [":eval"]},
+    "P001": {"Valid": ["<package-unit>"], "Invalid": ["<source-unit>"]}
+  },
+  "ManifestSemantics": [
+    ["Project App { Entry = \"Main.rx\"; Target \"LinuxX64\" { NativeProfile = \"Release\"; } }", true],
+    ["Project App { Entry = \"Main.rx\"; Entry = \"Copy.rx\"; }", false],
+    ["Workspace Suite { Entry = \"Main.rx\"; }", false],
+    ["Project App { Dependency Vendor.Library { Requested = \"1.0.0\"; } }", true]
+  ]
+}

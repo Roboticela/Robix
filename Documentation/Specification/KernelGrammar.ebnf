@@ -1,0 +1,12 @@
+# Edition 1, grammar 1.0. Entry points and bootstrap configuration structure.
+K001 source-file = <source-unit> ;
+K002 test-file = { <test-directive> } , source-file ;
+K003 configuration-file = configuration-role , identifier , configuration-body ;
+K004 configuration-role = "Project" | "Package" | "Workspace" | "Toolchain" ;
+K005 configuration-body = "{" , { configuration-member } , "}" ;
+K006 configuration-member = configuration-property | configuration-block ;
+K007 configuration-property = identifier , "=" , quoted-string , ";" ;
+K008 configuration-block = identifier , ( qualified-name | quoted-string ) , configuration-body ;
+K009 interactive-statement = <statement-unit> ;
+K010 interactive-expression = [ eval-command ] , <expression-unit> ;
+C001 eval-command = @":Eval" ;

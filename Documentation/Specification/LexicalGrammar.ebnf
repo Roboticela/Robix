@@ -1,0 +1,4 @@
+# Edition 1, grammar 1.0. Lexical token productions.
+L001 identifier = <identifier-token> ;
+L002 qualified-name = <qualified-token> ;
+L003 quoted-string = <string-token> ;

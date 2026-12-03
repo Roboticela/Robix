@@ -1,0 +1,2 @@
+# Edition 1, grammar 1.0. Entry for imported syntax registry extensions.
+P001 package-extension = <package-unit> ;

@@ -72,11 +72,13 @@ from Formats import FormatError, Parser, entry, load, source_role
 import Assembly
 import Benchmark
 import Distribution
+import Encoding
 import Foundation
 import Layout
 import Packages
 import PackageStore
 import Project
+import Specification
 import Testing
 import Targets
 import Trust
@@ -731,6 +733,7 @@ Function Main(): Int32 { Return Fixed(); }
         run([sys.executable, "-B", ROOT / "Tests/PlatformWorkflow.py", first, root / "PlatformWorkflow"])
         run([sys.executable, "-B", ROOT / "Tests/TrustWorkflow.py", first, root / "TrustWorkflow"])
         run([sys.executable, "-B", ROOT / "Tests/DistributionWorkflow.py", first, root / "DistributionWorkflow"])
+        run([sys.executable, "-B", ROOT / "Tests/EncodingWorkflow.py", first, root / "EncodingWorkflow"])
         session_root = root / "Session"
         (session_root / "Packages").mkdir(parents=True)
         (session_root / "Packages/MathTools.rx").write_text(
@@ -823,6 +826,7 @@ Function Main(): Int32 {
             raise RuntimeError("accepted Bool as Int32")
         expected["benchmark"] = Benchmark.compare(exe(first, "Seed"), rounds=3)
         expected["foundation"] = Foundation.check(ROOT)
+        expected["specification"] = Specification.check(ROOT)
         if report:
             Project.atomic_json(report, expected)
         print(json.dumps(expected, indent=2))
@@ -913,10 +917,7 @@ def versioned_publish(manifest, repository, build_dir, installed, trusted, signi
         raise FormatError("publish requires a Package manifest with Entry and Version")
     source = Project.inside(manifest.resolve().parent, config["Entry"], "Package entry")
     data = PackageStore.bounded_file(source, Packages.SOURCE_LIMIT)
-    try:
-        header = Packages.HEADER.match(data.decode("ascii"))
-    except UnicodeError as error:
-        raise FormatError("published package source must use ASCII bootstrap syntax") from error
+    header = Packages.HEADER.match(Encoding.decode(data, source))
     if not header:
         raise FormatError("versioned publish requires a qualified Edition 1 source header")
     name, version = header.groups()
@@ -1042,6 +1043,7 @@ def main():
     build_cmd.add_argument("manifest", type=Path, nargs="?", help="build a project instead of the bootstrap")
     verify_cmd = sub.add_parser("verify")
     sub.add_parser("phase1-check", help="check the Phase 1 acceptance record and Phase 2 handoff")
+    sub.add_parser("specification-check", help="check the editioned EBNF and conformance examples")
     verify_cmd.add_argument("--Report", dest="report", type=Path, help="save build hashes and benchmark results as JSON")
     distribute_cmd = sub.add_parser("distribute", help="stage a relocatable Robix installation from a verified bootstrap build")
     distribute_cmd.add_argument("destination", type=Path)
@@ -1157,6 +1159,8 @@ def main():
         verify(args.report)
     elif args.command == "phase1-check":
         print(json.dumps(Foundation.check(ROOT), indent=2))
+    elif args.command == "specification-check":
+        print(json.dumps(Specification.check(ROOT), indent=2))
     elif args.command == "distribute":
         target = Targets.hosted_target(tool_info("--host-target"))
         print(json.dumps(Distribution.stage(args.destination, args.build_dir.resolve(), BUILTIN, HERE,

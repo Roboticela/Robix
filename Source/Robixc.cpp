@@ -911,7 +911,9 @@ done:
         if (++tokensRead > 500000)
             throw robix::DiagnosticFailure(error("Syntax004", "Compiler token limit", "compile-time token budget exhausted"));
         while (position < source.size()) {
-            if (std::isspace(static_cast<unsigned char>(source[position]))) { ++position; continue; }
+            if (source[position] == ' ' || source[position] == '\t' || source[position] == '\n' || source[position] == '\r') {
+                ++position; continue;
+            }
             if (source.compare(position, 2, "//") == 0) {
                 const auto end = source.find('\n', position + 2);
                 position = end == std::string::npos ? source.size() : end;
@@ -931,6 +933,12 @@ done:
         tokenStart = start;
         if (position < source.size()) {
             const char first = source[position++];
+            if (static_cast<unsigned char>(first) >= 0x80) {
+                uint32_t scalar;
+                position = start + rx_scalar(source.data() + start, source.size() - start, &scalar);
+                throw robix::DiagnosticFailure(error("Encoding004", "Unsupported source character",
+                                                    "Edition 1 identifiers and tokens outside comments use ASCII"));
+            }
             if ((first == '=' || first == '!') && position < source.size() && source[position] == '=') {
                 ++position;
             } else if (first == 39) {
@@ -957,9 +965,9 @@ done:
                 }
                 if (position < source.size() && (rx_letter(source[position]) || source[position] == '_'))
                     throw robix::DiagnosticFailure(error("Syntax003", "Invalid numeric literal", "invalid numeric literal"));
-            } else if (std::isalnum(static_cast<unsigned char>(first)) || first == '_') {
+            } else if (rx_ident(first)) {
                 while (position < source.size() &&
-                       (std::isalnum(static_cast<unsigned char>(source[position])) || source[position] == '_'))
+                       rx_ident(source[position]))
                     ++position;
             }
         }
@@ -3668,7 +3676,7 @@ done:
         }
         if (std::filesystem::file_size(found.location) > 1024 * 1024)
             throw std::runtime_error("package source exceeds one MiB: " + name);
-        std::ifstream file(found.location);
+        std::ifstream file(found.location, std::ios::binary);
         if (!file) throw std::runtime_error("cannot open package " + name);
         verifiedSources.insert(found.location.generic_string());
         auto savedSource = std::move(source);
@@ -3688,10 +3696,7 @@ done:
         if (file.bad() || source.size() > 1024 * 1024) throw std::runtime_error("cannot read bounded package source: " + name);
         importedBytes += source.size();
         if (importedBytes > 8 * 1024 * 1024) throw std::runtime_error("package input budget exceeds eight MiB");
-        rx_filename(sourcePath.c_str());
-        rx_scan_names(source.data(), sourcePath.c_str());
-        position = 0;
-        advance();
+        prepareSource();
         if (qualified) packageHeader(name, requested);
         if (name == "Robix.Core") importCore();
         declarations(true);
@@ -4047,7 +4052,7 @@ done:
                          const std::vector<std::pair<std::string, std::string>>& associations) {
         if (!std::filesystem::is_regular_file(path) || std::filesystem::file_size(path) > 8 * 1024 * 1024)
             throw std::runtime_error("test subject requires a regular source file of at most eight MiB");
-        std::ifstream file(path);
+        std::ifstream file(path, std::ios::binary);
         if (!file) throw std::runtime_error("cannot open associated test subject");
         auto savedSource = std::move(source);
         auto savedPath = std::move(sourcePath);
@@ -4059,10 +4064,7 @@ done:
         sourcePath = path.generic_string();
         verifiedSources.insert(sourcePath);
         source.assign(std::istreambuf_iterator<char>(file), {});
-        rx_filename(sourcePath.c_str());
-        rx_scan_names(source.data(), sourcePath.c_str());
-        position = 0;
-        advance();
+        prepareSource();
         declarations(false);
         for (const auto& [kind, name] : associations) {
             const auto dot = name.rfind('.');
@@ -4082,6 +4084,19 @@ done:
         readingTestSubject = false;
     }
 
+    void prepareSource() {
+        size_t offset, width;
+        if (const auto reason = rx_source_encoding(source.data(), source.size(), &offset, &width)) {
+            robix::Diagnostic issue{robix::Severity::Error, {}, "Encoding001", reason, "Invalid source encoding"};
+            issue.span = robix::SourceSpan::at(sourcePath, source, offset, offset + width);
+            throw robix::DiagnosticFailure(std::move(issue));
+        }
+        rx_filename(sourcePath.c_str());
+        rx_scan_names(source.data(), sourcePath.c_str());
+        position = rx_bom(source.data(), source.size());
+        advance();
+    }
+
 public:
     Compiler(std::istream& input, std::filesystem::path packages, std::filesystem::path standard,
              std::set<std::string> trusted, const char *path, bool records, bool traces, bool warnExit, unsigned settings)
@@ -4089,9 +4104,7 @@ public:
           standardPackages(std::move(standard)), trustedPackages(std::move(trusted)),
           diagnosticRecords(records), runtimeDiagnostics(traces), warnRawExit(warnExit), exitSettings(settings) {
         sourcePath = path;
-        rx_filename(path);
-        rx_scan_names(source.data(), path);
-        advance();
+        prepareSource();
     }
 
     const std::set<std::string>& dependencies() const { return verifiedSources; }
@@ -4293,7 +4306,7 @@ int main(int argc, char** argv) {
         if (std::filesystem::exists(path) && (!std::filesystem::is_regular_file(path) ||
                                              std::filesystem::file_size(path) > 8 * 1024 * 1024))
             throw std::runtime_error("input requires a regular source file of at most eight MiB");
-        std::ifstream input(argv[first]);
+        std::ifstream input(argv[first], std::ios::binary);
         if (!input) throw std::runtime_error("cannot open source");
         const auto packages = packageRoot.empty() ? (subject.empty() ? path : subject).parent_path() / "Packages" :
                                                     std::filesystem::path(packageRoot);

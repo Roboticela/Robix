@@ -2,6 +2,7 @@
 #define ROBIX_DIAGNOSTIC_H
 
 #include "Secret.h"
+#include "SourceEncoding.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -71,6 +72,7 @@ struct SourceSpan {
     size_t line = 0, column = 0, endLine = 0, endColumn = 0;
     std::string excerpt;
     size_t excerptColumn = 1;
+    size_t byteStart = 0, byteEnd = 0, displayColumn = 0, endDisplayColumn = 0;
 
     std::string label() const {
         auto loc = displayPath(file);
@@ -86,29 +88,53 @@ struct SourceSpan {
         const auto endLines = static_cast<size_t>(std::count(source.begin(), source.begin() + last, '\n'));
         auto startOf = [&](size_t offset) {
             const auto newline = offset ? source.rfind('\n', offset - 1) : std::string::npos;
-            return newline == std::string::npos ? 0 : newline + 1;
+            return newline == std::string::npos ? std::min(offset, rx_bom(source.data(), source.size())) : newline + 1;
+        };
+        auto render = [](uint32_t scalar, bool valid, size_t display) {
+            if (scalar == '\t') return std::string(4 - display % 4, ' ');
+            if (scalar == '\r' || scalar == '\n') return std::string{};
+            if (scalar >= 32 && scalar < 127) return std::string(1, static_cast<char>(scalar));
+            std::ostringstream escaped;
+            escaped << (valid ? "\\u{" : "\\x{") << std::uppercase << std::hex << scalar << '}';
+            return escaped.str();
+        };
+        auto measure = [&](size_t begin, size_t end, size_t prefix) {
+            auto logical = prefix, display = prefix;
+            while (begin < end) {
+                uint32_t scalar = static_cast<unsigned char>(source[begin]);
+                const auto width = rx_scalar(source.data() + begin, source.size() - begin, &scalar);
+                if (scalar != '\r') ++logical;
+                display += render(scalar, width != 0, display).size();
+                begin += width ? width : 1;
+            }
+            return std::pair{logical + 1, display + 1};
         };
         const auto start = startOf(first);
-        const auto column = first - start + 1 + (lines == 0 ? omittedColumns : 0);
+        const auto prefix = lines == 0 ? omittedColumns : 0;
+        const auto [column, displayColumn] = measure(start, first, prefix);
+        const auto [endColumn, endDisplay] = measure(startOf(last), last, endLines == 0 ? omittedColumns : 0);
         const auto finish = source.find('\n', start);
-        const auto beginExcerpt = std::max(start, first > 45 ? first - 45 : 0);
-        const auto endExcerpt = std::min(finish == std::string::npos ? source.size() : finish, beginExcerpt + 120);
-        // Track literals from the start of the line so cropped excerpts also redact their payloads.
+        const auto endExcerpt = finish == std::string::npos ? source.size() : finish;
+        const auto minimum = displayColumn > 45 ? displayColumn - 45 : 1;
         std::string excerpt;
         char quote = 0;
-        for (auto i = start; i < endExcerpt; ++i) {
-            const unsigned char ch = source[i];
-            char shown = ch;
+        auto display = prefix;
+        size_t excerptStart = prefix + 1;
+        for (auto i = start; i < endExcerpt && display < displayColumn + 75;) {
+            uint32_t ch = static_cast<unsigned char>(source[i]);
+            const auto width = rx_scalar(source.data() + i, source.size() - i, &ch);
+            auto shown = render(ch, width != 0, display);
             if (quote) {
-                if (ch == quote) quote = 0;
-                else shown = '*';
-            } else if (ch == '"' || ch == 39) quote = ch;
-            else if (ch < 32 || ch >= 127) shown = ' ';
-            if (i >= beginExcerpt) excerpt += shown;
+                if (ch == static_cast<unsigned char>(quote)) quote = 0;
+                else shown.assign(shown.size(), '*');
+            } else if (ch == '"' || ch == 39) quote = static_cast<char>(ch);
+            if (display + 1 >= minimum) excerpt += shown;
+            else excerptStart = display + shown.size() + 1;
+            display += shown.size();
+            i += width ? width : 1;
         }
-        const auto endColumn = last - startOf(last) + 1 + (endLines == 0 ? omittedColumns : 0);
         return {file, omittedLines + lines + 1, column, omittedLines + endLines + 1, endColumn,
-                excerpt, beginExcerpt - start + 1 + (lines == 0 ? omittedColumns : 0)};
+                excerpt, excerptStart, first, last, displayColumn, endDisplay};
     }
 };
 
@@ -136,7 +162,11 @@ struct Diagnostic {
     static void jsonSpan(std::ostream& output, const SourceSpan& site) {
         output << "{\"File\":" << jsonString(redact(displayPath(site.file))) << ",\"Line\":" << site.line
                << ",\"Column\":" << site.column << ",\"EndLine\":" << site.endLine
-               << ",\"EndColumn\":" << site.endColumn << "}";
+               << ",\"EndColumn\":" << site.endColumn;
+        if (site.displayColumn)
+            output << ",\"ByteStart\":" << site.byteStart << ",\"ByteEnd\":" << site.byteEnd
+                   << ",\"DisplayColumn\":" << site.displayColumn << ",\"EndDisplayColumn\":" << site.endDisplayColumn;
+        output << '}';
     }
 
     void print(std::ostream& stream, bool json = false, bool color = false) const {
@@ -166,13 +196,16 @@ struct Diagnostic {
                                 severity == Severity::Warning ? "93" : "96";
         stream << style(summary(), colorCode) << '\n';
         if (!span.excerpt.empty()) {
-            const auto offset = span.column < span.excerptColumn ? 0 :
-                                std::min(span.column - span.excerptColumn, span.excerpt.size());
-            const auto width = span.endLine == span.line && span.endColumn > span.column ?
-                               std::min(span.endColumn - span.column, span.excerpt.size() - offset) : 1;
+            const auto column = span.displayColumn ? span.displayColumn : span.column;
+            const auto endColumn = span.endDisplayColumn ? span.endDisplayColumn : span.endColumn;
+            const auto offset = column < span.excerptColumn ? 0 :
+                                std::min(column - span.excerptColumn, span.excerpt.size());
+            const auto width = span.endLine == span.line && endColumn > column ?
+                               std::min(endColumn - column, span.excerpt.size() - offset) : 1;
             const auto clean = redact(span.excerpt);
             stream << "  " << (clean == span.excerpt ? style(clean.substr(0, offset), "90") +
-                   style(clean.substr(offset, width), "96") + style(clean.substr(offset + width), "90") : clean) << '\n'
+                   style(clean.substr(offset, width), "96") +
+                   style(clean.substr(offset + std::min(width, clean.size() - offset)), "90") : clean) << '\n'
                    << "  " << std::string(offset, ' ') << style(std::string(std::max<size_t>(1, width), '^'), colorCode) << '\n';
         }
         for (const auto& item : related)
@@ -189,7 +222,8 @@ struct Diagnostic {
         auto writeSpan = [&](const SourceSpan& site) {
             stream << ' ' << std::quoted(diagnosticText(site.file)) << ' ' << site.line << ' ' << site.column
                    << ' ' << site.endLine << ' ' << site.endColumn << ' ' << site.excerptColumn << ' '
-                   << q(site.excerpt);
+                   << q(site.excerpt) << ' ' << site.byteStart << ' ' << site.byteEnd << ' '
+                   << site.displayColumn << ' ' << site.endDisplayColumn;
         };
         stream << "RobixDiagnostic " << static_cast<int>(severity) << ' ' << std::quoted(diagnosticText(location))
                << ' ' << q(code) << ' ' << q(title) << ' ' << std::quoted(diagnosticText(message))
@@ -214,7 +248,8 @@ struct Diagnostic {
         result.severity = static_cast<Severity>(level);
         auto readSpan = [&](SourceSpan& site) {
             stream >> std::quoted(site.file) >> site.line >> site.column >> site.endLine >> site.endColumn
-                   >> site.excerptColumn >> std::quoted(site.excerpt);
+                   >> site.excerptColumn >> std::quoted(site.excerpt) >> site.byteStart >> site.byteEnd
+                   >> site.displayColumn >> site.endDisplayColumn;
         };
         readSpan(result.span);
         size_t count = 0;

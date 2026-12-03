@@ -134,7 +134,8 @@ static void rx_keyword_case(const char *file, char *source, RxToken *t, const ch
     }
 }
 static RxToken *rx_tokens(char *source, size_t *count) {
-    size_t capacity=64, line=1, column=1, i=0;
+    size_t capacity=64, line=1, column=1;
+    size_t i=strncmp(source,"\xef\xbb\xbf",3)==0 ? 3 : 0;
     RxToken *items=(RxToken*)rx_resize(NULL,capacity*sizeof *items);
     while(source[i]) {
         size_t start=i, atLine=line, atColumn=column;
@@ -150,7 +151,8 @@ static RxToken *rx_tokens(char *source, size_t *count) {
             if(source[i]) ++i;
         } else if(rx_ident(c)) while(rx_ident((unsigned char)source[i])) ++i;
         for(size_t j=start;j<i;++j) {
-            if(source[j]=='\n') { ++line; column=1; } else ++column;
+            if(source[j]=='\n') { ++line; column=1; }
+            else if(source[j]!='\r' && ((unsigned char)source[j]&0xc0)!=0x80) ++column;
         }
         if(trivia) continue;
         if(*count+4>=capacity) { capacity*=2; items=(RxToken*)rx_resize(items,capacity*sizeof *items); }
