@@ -13,7 +13,7 @@ static int rx_reserved_word(const char *name) {
         "Class", "Struct", "Enum", "Interface", "Function", "Var", "Const",
         "Constructor", "Destructor", "Async", "Await", "Asm",
         "Return", "Import", "If", "While", "Try", "Catch", "Throw", "Throws", "Panic", "Diagnostic", "Report",
-        "ExitCatalog", "ExitMessage", "TerminationHandler", "Terminate", "Package", "Namespace", "Module",
+        "ExitCatalog", "ExitMessage", "TerminationHandler", "Terminate", "Package", "Namespace", "Module", "Let",
         "Extension", "Validator", "Attribute", "True", "False", NULL
     };
     for (int index = 0; words[index]; ++index)
@@ -39,6 +39,8 @@ static const char *rx_kernel_type(const char *name) {
    the verifier and backend. Literal and operation reasons are listed here. */
 static const char *rx_primitive_reason(const char *name) {
     static const struct { const char *name; const char *reason; } operations[] = {
+        {"IsType", "test the current type tag of a dynamic local"},
+        {"AsType", "read a dynamic local after verifying its current type"},
         {"Null", "construct an absent pointer"},
         {"Require", "check a nullable pointer before converting it to Ptr"},
         {"OwnWith", "allocate with a registered allocator"},
@@ -102,6 +104,7 @@ static const char *rx_primitive_reason(const char *name) {
         {"True", "construct a Boolean literal"},
         {"False", "construct a Boolean literal"},
         {"Unsafe", "mark the boundary for raw memory operations"},
+        {"ForeignContract", "declare synchronization requirements for a native function"},
         {"Load", "read through a raw pointer inside Unsafe"},
         {"Store", "write through a raw pointer inside Unsafe"},
         {"+", "primitive integer addition"},

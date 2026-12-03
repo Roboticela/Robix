@@ -1,6 +1,8 @@
 #ifndef ROBIX_DIAGNOSTIC_H
 #define ROBIX_DIAGNOSTIC_H
 
+#include "Secret.h"
+
 #include <algorithm>
 #include <filesystem>
 #include <iomanip>
@@ -53,6 +55,7 @@ inline std::string displayPath(const std::string& path) {
 }
 
 inline std::string diagnosticText(std::string text) {
+    text = redact(text);
     bool quoted = false;
     for (auto& ch : text) {
         if (ch == '"') { quoted = !quoted; continue; }
@@ -125,13 +128,13 @@ struct Diagnostic {
 
     std::string summary() const {
         const auto where = span.line ? span.label() : displayPath(location);
-        return (where.empty() ? "" : where + ": ") + severityName(severity) +
+        return (where.empty() ? "" : redact(where) + ": ") + severityName(severity) +
                (code.empty() ? "" : " [" + code + "]") +
                (title.empty() ? "" : " " + title + ":") + " " + diagnosticText(message);
     }
 
     static void jsonSpan(std::ostream& output, const SourceSpan& site) {
-        output << "{\"File\":" << jsonString(displayPath(site.file)) << ",\"Line\":" << site.line
+        output << "{\"File\":" << jsonString(redact(displayPath(site.file))) << ",\"Line\":" << site.line
                << ",\"Column\":" << site.column << ",\"EndLine\":" << site.endLine
                << ",\"EndColumn\":" << site.endColumn << "}";
     }
@@ -142,17 +145,17 @@ struct Diagnostic {
         };
         if (json) {
             stream << "{\"Event\":\"Diagnostic\",\"Severity\":\"" << severityName(severity, true)
-                   << "\",\"Code\":" << jsonString(code) << ",\"Title\":" << jsonString(title)
+                   << "\",\"Code\":" << jsonString(code) << ",\"Title\":" << jsonString(redact(title))
                    << ",\"Message\":" << jsonString(diagnosticText(message))
-                   << ",\"Expected\":" << jsonString(expected) << ",\"Actual\":" << jsonString(actual)
-                   << ",\"Suggestion\":" << jsonString(suggestion) << ",\"Location\":";
+                   << ",\"Expected\":" << jsonString(redact(expected)) << ",\"Actual\":" << jsonString(redact(actual))
+                   << ",\"Suggestion\":" << jsonString(redact(suggestion)) << ",\"Location\":";
             jsonSpan(stream, span.file.empty() ? SourceSpan{location} : span);
             stream << ",\"Related\":[";
             bool comma = false;
             for (const auto& item : related) {
                 if (comma) stream << ',';
                 comma = true;
-                stream << "{\"Message\":" << jsonString(item.message) << ",\"Location\":";
+                stream << "{\"Message\":" << jsonString(redact(item.message)) << ",\"Location\":";
                 jsonSpan(stream, item.span);
                 stream << '}';
             }
@@ -167,22 +170,26 @@ struct Diagnostic {
                                 std::min(span.column - span.excerptColumn, span.excerpt.size());
             const auto width = span.endLine == span.line && span.endColumn > span.column ?
                                std::min(span.endColumn - span.column, span.excerpt.size() - offset) : 1;
-            stream << "  " << style(span.excerpt.substr(0, offset), "90")
-                   << style(span.excerpt.substr(offset, width), "96")
-                   << style(span.excerpt.substr(offset + std::min(width, span.excerpt.size() - offset)), "90") << '\n'
+            const auto clean = redact(span.excerpt);
+            stream << "  " << (clean == span.excerpt ? style(clean.substr(0, offset), "90") +
+                   style(clean.substr(offset, width), "96") + style(clean.substr(offset + width), "90") : clean) << '\n'
                    << "  " << std::string(offset, ' ') << style(std::string(std::max<size_t>(1, width), '^'), colorCode) << '\n';
         }
         for (const auto& item : related)
-            stream << style(item.span.label() + ": note " + item.message, "96") << '\n';
-        if (!suggestion.empty()) stream << style("suggestion: " + suggestion, "92") << '\n';
+            stream << style(redact(item.span.label() + ": note " + item.message), "96") << '\n';
+        if (!suggestion.empty()) stream << style("suggestion: " + redact(suggestion), "92") << '\n';
     }
 
     void record(std::ostream& stream) const {
-        auto q = [](const std::string& text) { return std::quoted(text); };
+        auto q = [](const std::string& text) {
+            std::ostringstream quoted;
+            quoted << std::quoted(redact(text));
+            return quoted.str();
+        };
         auto writeSpan = [&](const SourceSpan& site) {
             stream << ' ' << std::quoted(diagnosticText(site.file)) << ' ' << site.line << ' ' << site.column
                    << ' ' << site.endLine << ' ' << site.endColumn << ' ' << site.excerptColumn << ' '
-                   << std::quoted(site.excerpt);
+                   << q(site.excerpt);
         };
         stream << "RobixDiagnostic " << static_cast<int>(severity) << ' ' << std::quoted(diagnosticText(location))
                << ' ' << q(code) << ' ' << q(title) << ' ' << std::quoted(diagnosticText(message))

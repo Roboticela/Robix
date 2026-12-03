@@ -121,8 +121,8 @@ static const char *rx_keyword(const char *word) {
     static const char *const words[]={"Class","Struct","Interface","Enum","Function","Constructor","Destructor",
         "Property","Abstract","Sealed","Virtual","Override","Static","Private","Public","Namespace","Package","Import","Project","Attribute","Var","Const","Mut","Ref","Ptr",
         "Async","Await","Extern","Asm","Infix","Return","If","While","Try","Catch","Throw","Throws","Panic","Diagnostic","Report",
-        "ExitCatalog","ExitMessage","TerminationHandler","Terminate","Module","Extension","Validator",
-        "Unsafe","Store","Load","True","False",NULL};
+        "ExitCatalog","ExitMessage","TerminationHandler","Terminate","Module","Extension","Validator","Let",
+        "Unsafe","ForeignContract","Store","Load","True","False",NULL};
     for(int i=0;words[i];++i) if(rx_equal_fold(word,words[i])) return words[i];
     return NULL;
 }
@@ -275,7 +275,10 @@ static void rx_scan_names(char *source,const char *file) {
                         rx_name(file,&t[j],"parameter",8,1);
                 }
             }
-        } else if(!strcmp(kw,"Var")) rx_name(file,name,scope[depth]==1?"field":"variable",scope[depth]==1?9:7,1);
+        } else if(!strcmp(kw,"Var") || !strcmp(kw,"Let")) {
+            const int field=scope[depth]==1 && !strcmp(kw,"Var");
+            rx_name(file,name,field?"field":"variable",field?9:7,1);
+        }
         else if(!strcmp(kw,"Const")) rx_name(file,name,"constant",10,2);
         else if(!strcmp(kw,"Property")) rx_name(file,name,"property",3,0);
         else if(!strcmp(kw,"Attribute")) rx_name(file,name,"attribute",6,0);

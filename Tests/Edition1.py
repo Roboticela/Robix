@@ -372,7 +372,7 @@ Interface Readable { Function Read(): Int32; }
 Class Resource: Readable {
     Private Var stored: Int32;
     Constructor(value: Int32) { Return Fields(value + 1); }
-    Destructor() { Record(stored); Return; }
+    Destructor() { Unsafe(Record(stored)); Return; }
     Function Read(): Int32 { Return stored; }
 }
 Function ReadThrough(resource: Readable): Int32 { Return resource.Read(); }
@@ -401,7 +401,7 @@ int main(void) {
 """)
     run("clang", harness, traced, "-o", app)
     run(app)
-    src.write_text(lifecycle.replace("Record(stored); ", ""))
+    src.write_text(lifecycle.replace("Unsafe(Record(stored)); ", ""))
     run(compiler, src, ir)
     assert interpret_ir(ir, build, runtime) == 42
     for source, diagnostic in [
@@ -480,7 +480,7 @@ Function Main(): Int32 {
 Extern Function Record(value: Int32): Void;
 Class Resource {
     Private Var value: Int32;
-    Destructor() { Record(value); Return; }
+    Destructor() { Unsafe(Record(value)); Return; }
 }
 Function Descend(depth: Int32): Int32 {
     Var resource = Resource(depth);
@@ -646,10 +646,10 @@ Function Main(): Int32 { Return Compute(); }
          "object storage budget exceeded"),
         (growth, "recursive growth requires"),
         ("Extern Function Start(): Int32; GrowthRisk Start = Task; "
-         "Function Main(): Int32 { Return Start(); }", "unresolved Task growth"),
+         "Function Main(): Int32 { Return Unsafe(Start()); }", "unresolved Task growth"),
         ("Extern Function Open(): Int32; GrowthRisk Open = File; "
-         "Function Main(): Int32 { Return Open(); }", "unresolved File growth"),
-        ("Extern Function External(): Int32; Function Main(): Int32 { Return External(); }",
+         "Function Main(): Int32 { Return Unsafe(Open()); }", "unresolved File growth"),
+        ("Extern Function External(): Int32; Function Main(): Int32 { Return Unsafe(External()); }",
          "unresolved external memory growth"),
         ("Function Grow(): Int32 { Var allocation = Own(1); Return ReadCell(allocation); } "
          "Function CallGrow(): Int32 { Return Grow(); } MemoryEffect CallGrow = NoAllocation; "

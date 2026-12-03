@@ -1,0 +1,50 @@
+"""Check the Phase 1 constitution, acceptance record and Phase 2 handoff."""
+import re
+
+from Formats import FormatError, source_role
+
+
+def check(root):
+    phase = root / "Phases/1.md"
+    completed = root / "Phases/Completed.md"
+    record = root / "Documentation/Phase1Acceptance.md"
+    constitution = phase.read_text(encoding="utf-8")
+    entries = completed.read_text(encoding="utf-8")
+    acceptance = record.read_text(encoding="utf-8")
+
+    sections = [(int(section), int(done), int(total)) for section, done, total in re.findall(
+        r"(?m)^## \*\*1\.(\d\d) [^\n]+\n\n(\d+) of (\d+) completed$", constitution)]
+    if [section for section, _, _ in sections] != list(range(1, 26)) or any(
+            done != total or total < 1 for _, done, total in sections):
+        raise FormatError("Phase 1 requires 25 fully completed sections")
+    expected = [f"{section:02}.{item:02}" for section, _, total in sections for item in range(1, total + 1)]
+    actual = re.findall(r"(?m)^(\d\d\.\d\d) \S", entries)
+    if len(expected) != 459 or actual != expected or re.search(r"(?m)^\d\d\.\d\d ", constitution):
+        raise FormatError("Phase 1 completed requirements must appear exactly once and in checklist order")
+    if re.findall(r"(?m)^# \*\*(\d+)\*\*$", constitution) != ["459", "459", "0"] or not all(
+            marker in constitution for marker in ("**100%**", "**Phase 1 — Complete**", "0 requirements remaining")):
+        raise FormatError("Phase 1 summary does not match the completed requirements")
+
+    decisions, criteria = acceptance.split("## Acceptance criteria in checklist order", 1)
+    recorded = re.findall(r"(?m)^\| ([^|]+?) \| (Accepted|Deferred) \| ([^|]+?) \|$", decisions)
+    if len(recorded) != 19 or len({decision for decision, _, _ in recorded}) != 19 or any(
+            status == "Deferred" and "Phase 2" not in reason for _, status, reason in recorded):
+        raise FormatError("record all 19 foundational decisions and the phase for each deferral")
+    evidence = re.findall(r"(?m)^\| (25\.\d\d) \| (.+) \|$", criteria)
+    if [item for item, _ in evidence] != expected[-20:] or any(".py)" not in text for _, text in evidence[1:-1]):
+        raise FormatError("record all 20 acceptance criteria in order with their verification evidence")
+    for target in re.findall(r"\]\(([^)]+)\)", acceptance):
+        if not (record.parent / target).resolve().is_file():
+            raise FormatError(f"missing Phase 1 acceptance reference {target}")
+    if "../Documentation/Phase1Acceptance.md" not in (root / "Phases/2.md").read_text(encoding="utf-8"):
+        raise FormatError("Phase 2 must link to the accepted Phase 1 foundation")
+    for suffix in ("rxu", "rx3d"):
+        try:
+            source_role(root / f"Reserved.{suffix}")
+        except FormatError as error:
+            if "reserved" in str(error):
+                continue
+        raise FormatError(f".{suffix} must remain reserved")
+    return {"Phase": 1, "Completed": len(actual), "Remaining": 0, "Decisions": len(recorded),
+            "DeferredToPhase2": [decision for decision, status, _ in recorded if status == "Deferred"],
+            "AcceptanceCriteria": len(evidence)}

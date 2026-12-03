@@ -106,6 +106,12 @@ public:
                     ++function->heapSites;
                     if (loopDepth) ++function->loopSites;
                 }
+                const std::string letCleanup = "  ; robix.let.cleanup ";
+                if (line.rfind(letCleanup, 0) == 0) {
+                    auto target = line.substr(letCleanup.size());
+                    function->calls.insert(target);
+                    if (loopDepth) function->loopCalls.insert(target);
+                }
                 const auto storage = line.find(" = alloca ");
                 const auto call = line.find("call ");
                 if (storage != std::string::npos) {

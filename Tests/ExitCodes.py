@@ -101,7 +101,7 @@ Function Main(): ExitCode {{ Return Application.FirstPlatform; }}
         assert f"[{code}]" in launch(compiler, source, "--Verify", status=1).stderr
 
     source.write_text("""Extern Function Capture(status: Int32): Void;
-Function Finish(status: Int32): Void { Capture(status); Return; }
+Function Finish(status: Int32): Void { Unsafe(Capture(status)); Return; }
 TerminationHandler Finish;
 Function Start(): Void { Terminate(42); }
 """, encoding="ascii")

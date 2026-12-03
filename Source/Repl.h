@@ -23,9 +23,10 @@ static std::string platformName() {
 }
 
 class InteractiveSession {
+    enum class BindingKind { Immutable, Mutable, Dynamic };
     struct Scalar {
         std::string type, value;
-        bool mutableBinding = false;
+        BindingKind kind = BindingKind::Immutable;
     };
 
     const fs::path base, workspace, source, module;
@@ -75,14 +76,14 @@ class InteractiveSession {
         if (quote || !nesting.empty()) return true;
         if (text.find_last_not_of("+-*^&|=,:<") != text.size()-1) return true;
         if (starts(text, "Const ") || starts(text, "Import ") || starts(text, "Var ") ||
-            starts(text, "Mut Var ")) return text.back() != ';';
+            starts(text, "Mut Var ") || starts(text, "Let ")) return text.back() != ';';
         if (declaration(text)) return text.find('{') == std::string::npos;
         return false;
     }
 
     std::vector<std::string> completions() const {
         std::vector<std::string> names{":Define", ":Eval", ":Inspect", ":Type", ":Memory", ":Cancel",
-            ":Reset", ":Quit", ":Help", "Var", "Mut", "Const", "Function", "Return", "Import", "Class", "Struct",
+            ":Reset", ":Quit", ":Help", "Var", "Mut", "Let", "IsType", "AsType", "Const", "Function", "Return", "Import", "Class", "Struct",
             "Interface", "Enum", "True", "False", "If", "While", "Int32", "Bool", "Ptr"};
         static const std::regex declared(R"(\b(?:Const|Import|Function|Class|Struct|Interface|Enum)\s+([A-Za-z_][A-Za-z_0-9]*))");
         for (std::sregex_iterator it(declarations.begin(), declarations.end(), declared), end; it != end; ++it)
@@ -99,8 +100,10 @@ class InteractiveSession {
 
     std::string prelude() const {
         std::string result;
-        for (const auto& [name, variable] : variables)
-            result += "Var " + name + ": " + variable.type + " = " + variable.value + ";\n";
+        for (const auto& [name, variable] : variables) {
+            const auto declaration = variable.kind == BindingKind::Dynamic ? "Let " + name : "Var " + name + ": " + variable.type;
+            result += declaration + " = " + variable.value + ";\n";
+        }
         return result;
     }
 
@@ -110,17 +113,18 @@ class InteractiveSession {
         while (variables.count(inspectedBinding) || expression.find(inspectedBinding) != std::string::npos)
             inspectedBinding += "Value";
         const auto common = declarations +
-            "\nExtern Function SessionPrint(value: Int32): Void;\nFunction Main(): Int32 {\n" +
+            "\nExtern Function SessionPrint(value: Int32): Void;\n"
+            "ForeignContract SessionPrint = CallerSynchronized;\nFunction Main(): Int32 {\n" +
             prelude() + "Var " + inspectedBinding + " = (" + expression + ");\n";
         write(source, common + "Return 0;\n}\n");
         std::string inspection;
         if (generate(base, source, module, options, false, &terminal, &inspection, inspectedBinding)) return {};
-        Scalar result{inspection, {}, false};
+        Scalar result{inspection, {}};
         if (result.type.empty()) throw std::runtime_error("compiler did not report the expression type");
         if (!executeValue || (result.type != "Int32" && result.type != "Bool")) return result;
         if (result.type == "Bool")
-            write(source, common + "If (" + inspectedBinding + ") { SessionPrint(1); Return 0; }\nSessionPrint(0); Return 0;\n}\n");
-        else write(source, common + "SessionPrint(" + inspectedBinding + "); Return 0;\n}\n");
+            write(source, common + "If (" + inspectedBinding + ") { Unsafe(SessionPrint(1)); Return 0; }\nUnsafe(SessionPrint(0)); Return 0;\n}\n");
+        else write(source, common + "Unsafe(SessionPrint(" + inspectedBinding + ")); Return 0;\n}\n");
         if (generate(base, source, module, options, false, &terminal)) return {};
         const auto output = workspace / "Result.txt";
         const auto status = interpret(base, workspace, module, options.debug, terminal, output);
@@ -155,15 +159,18 @@ class InteractiveSession {
             return;
         }
         std::smatch binding;
-        static const std::regex entry(R"(^(Mut\s+)?Var\s+([a-z][A-Za-z_0-9]*)(?:\s*:\s*(Int32|Bool))?\s*=\s*([\s\S]+);$)");
+        static const std::regex entry(R"(^(?:(Mut\s+)?Var\s+|(Let)\s+)([a-z][A-Za-z_0-9]*)(?:\s*:\s*(Int32|Bool))?\s*=\s*([\s\S]+);$)");
         if (std::regex_match(line, binding, entry)) {
-            const auto name = binding[2].str();
+            const auto name = binding[3].str();
             if (variables.count(name)) throw std::runtime_error("duplicate session binding '" + name + "'");
-            auto value = evaluate(binding[4], true);
+            if (binding[2].matched && binding[4].matched)
+                throw std::runtime_error("Let bindings do not take a static type annotation");
+            auto value = evaluate(binding[5], true);
             if (value.type.empty()) return;
-            if (value.value.empty() || (binding[3].matched && value.type != binding[3]))
+            if (value.value.empty() || (binding[4].matched && value.type != binding[4]))
                 throw std::runtime_error("session bindings require a matching Int32 or Bool value");
-            value.mutableBinding = binding[1].matched;
+            if (binding[2].matched) value.kind = BindingKind::Dynamic;
+            else if (binding[1].matched) value.kind = BindingKind::Mutable;
             variables.emplace(name, value);
             terminal.event("Bound", name + " = " + value.value);
             return;
@@ -171,13 +178,15 @@ class InteractiveSession {
         static const std::regex assignment(R"(^([a-z][A-Za-z_0-9]*)\s*=(?!=)\s*([\s\S]+)$)");
         if (std::regex_match(line, binding, assignment)) {
             auto variable = variables.find(binding[1]);
-            if (variable == variables.end() || !variable->second.mutableBinding)
-                throw std::runtime_error("assignment requires an existing Mut Var session binding");
+            if (variable == variables.end() || variable->second.kind == BindingKind::Immutable)
+                throw std::runtime_error("assignment requires an existing Mut Var or Let session binding");
             auto expression = trim(binding[2]);
             if (!expression.empty() && expression.back() == ';') expression.pop_back();
             const auto value = evaluate(expression, true);
             if (value.type.empty()) return;
-            if (value.type != variable->second.type || value.value.empty())
+            if (value.value.empty()) throw std::runtime_error("session bindings retain Int32 or Bool values");
+            if (variable->second.kind == BindingKind::Dynamic) variable->second.type = value.type;
+            else if (value.type != variable->second.type)
                 throw std::runtime_error("assignment must preserve the session binding type");
             variable->second.value = value.value;
             terminal.event("Assigned", binding[1].str() + " = " + value.value);

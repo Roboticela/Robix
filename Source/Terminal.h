@@ -193,20 +193,20 @@ public:
     void diagnostic(const std::string& line, bool failed = false) const {
         Diagnostic issue{};
         if (Diagnostic::fromRecord(line, issue)) return diagnostic(issue);
-        if (!json_ && !failed) { std::cerr << line << '\n'; return; }
+        if (!json_ && !failed) { std::cerr << redact(line) << '\n'; return; }
         diagnostic({failed ? Severity::Error : Severity::Information, {},
                     failed ? "Tool002" : "", line});
     }
 
     void event(const std::string& name, const std::string& value) const {
         if (json_) std::cout << "{\"Event\":" << jsonString(name) << ",\"Value\":"
-                            << jsonString(value) << "}\n";
-        else std::cout << paint(value, "92") << '\n';
+                            << jsonString(redact(value)) << "}\n";
+        else std::cout << paint(redact(value), "92") << '\n';
     }
 
     void exitSummary(unsigned code, const std::string& name, const std::string& message, long long elapsed) const {
-        std::cout << "{\"Event\":\"Exit\",\"Code\":" << code << ",\"Name\":" << jsonString(name)
-                  << ",\"Message\":" << jsonString(message);
+        std::cout << "{\"Event\":\"Exit\",\"Code\":" << code << ",\"Name\":" << jsonString(redact(name))
+                  << ",\"Message\":" << jsonString(redact(message));
         if (elapsed >= 0) std::cout << ",\"ElapsedMilliseconds\":" << elapsed;
         std::cout << "}\n";
     }

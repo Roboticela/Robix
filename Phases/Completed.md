@@ -112,6 +112,7 @@
 07.16 Define value equality separately from object identity.
 07.17 Require deterministic overload resolution.
 07.18 Require consistent type semantics across the compiler and interpreter.
+07.19 Support opt-in dynamically typed `Let` bindings that can hold values of any type and whose current type is automatically tracked and updated when reassigned, while preserving static typing as the default.
 08.01 Support classes as first-class language constructs.
 08.02 Support structs with value semantics.
 08.03 Support interfaces and polymorphism.
@@ -323,3 +324,136 @@
 18.16 Support platform-specific exit statuses where appropriate.
 18.17 Allow exit reporting to be disabled for pipelines and machine-readable applications.
 18.18 Provide custom termination handlers for Bedrock and freestanding programs.
+19.01 Establish comprehensive professional packages rather than fragmented micro-packages.
+19.02 Distinguish packages, namespaces, modules, types and functions.
+19.03 Use namespaces to organize related capabilities within broad packages.
+19.04 Establish Robix.Core as the foundational package.
+19.05 Establish Robix.Language as the comprehensive syntax-extension package.
+19.06 Establish Robix.Memory as the memory-management package.
+19.07 Define the initial standard package catalog and domain boundaries.
+19.08 Permit ordinary developers to create and publish packages.
+19.09 Permit user-defined language syntax through .rx packages.
+19.10 Permit package-defined attributes, operators and semantic validators.
+19.11 Require package-defined memory-effect and ownership contracts.
+19.12 Require controlled access to compiler extension APIs.
+19.13 Require deterministic and sandboxed compile-time execution.
+19.14 Require explicit trust for privileged compiler extensions.
+19.15 Prohibit packages from weakening mandatory kernel safety guarantees.
+19.16 Require package compatibility and versioning policies.
+19.17 Require unused package functionality to avoid unnecessary runtime or binary overhead.
+19.18 Require official packages to provide documentation, tests, memory checks and benchmarks.
+19.19 Require broad package functionality to remain coherently organized.
+20.01 Establish .rxp as the single authoritative project configuration format.
+20.02 Support project, package, workspace and toolchain definitions through .rxp.
+20.03 Support direct and transitive dependencies.
+20.04 Support requested and exact resolved package versions.
+20.05 Support package content hashes and integrity verification.
+20.06 Support global versioned package installation.
+20.07 Preserve Packages/Builtin and Packages/Installed separation.
+20.08 Use Packages/Installed/PackageName/Version for installed versions.
+20.09 Support multiple installed versions of the same package.
+20.10 Support local, private and official package sources.
+20.11 Support reproducible dependency restoration without lock files.
+20.12 Prohibit silent dependency upgrades during compilation.
+20.13 Require atomic and formatting-preserving .rxp updates.
+20.14 Support configurable compilation, linking and native outputs.
+20.15 Support multiple executables and libraries in a project.
+20.16 Support custom build tasks and generated source.
+20.17 Support target-specific conditions and build profiles.
+20.18 Support incremental compilation and test caching.
+20.19 Support parallel dependency-aware build scheduling.
+20.20 Keep generated build data disposable.
+20.21 Prohibit storing unprotected credentials in project configuration.
+21.01 Establish .test.rx as the standard test-source convention.
+21.02 Require compiler-level static verification during interpretation.
+21.03 Require compiler-level static verification during testing.
+21.04 Support testing an individual function.
+21.05 Support testing an individual method.
+21.06 Support testing an individual class.
+21.07 Support testing an individual source file.
+21.08 Support executing an individual test file.
+21.09 Support testing multiple selected files.
+21.10 Support testing individual and multiple directories.
+21.11 Support testing the entire source directory.
+21.12 Support testing the entire project.
+21.13 Support standalone explicit test targets without requiring .rxp.
+21.14 Separate verification scope from test selection scope.
+21.15 Verify required imported files and packages.
+21.16 Do not execute imported dependency tests unless explicitly selected.
+21.17 Do not execute unrelated source-file test suites.
+21.18 Report dependency warnings and errors at their actual locations.
+21.19 Block affected tests when required dependencies fail verification.
+21.20 Distinguish static verification success from actual test execution success.
+21.21 Distinguish passed, failed, cached, skipped and blocked tests.
+21.22 Support test associations with source declarations.
+21.23 Require applicable pre-build testing for native compilation.
+21.24 Support incremental testing and dependency-based invalidation.
+21.25 Support memory, performance, regression and conformance testing.
+21.26 Require tests for every newly implemented compiler capability.
+21.27 Require interpreter and compiler differential testing.
+22.01 Establish Windows X64 and Linux X64 as initial hosted targets.
+22.02 Establish Windows ARM64 and Linux ARM64 as planned cross-compilation targets.
+22.03 Distinguish host, target, architecture, ABI and build profile.
+22.04 Require compatible target linkers, libraries, SDKs and sysroots.
+22.05 Support native executable, static library and shared library generation.
+22.06 Support raw binary and freestanding outputs.
+22.07 Establish Application as a project category.
+22.08 Establish Console, Window and Network application kinds.
+22.09 Establish Canvas as the minimal project category.
+22.10 Establish Bedrock as the low-level project category.
+22.11 Establish Kernel, OS, BIOS, Driver, Bootloader and Firmware kinds.
+22.12 Defer Window-specific UI implementation where it depends on .rxu.
+22.13 Require platform-specific functionality to remain outside the portable kernel.
+22.14 Allow projects to select their runtime and allocator requirements.
+23.01 Establish verified safe code as the default execution model.
+23.02 Require explicit unsafe boundaries for unrestricted native operations.
+23.03 Define trusted foreign-function and assembly contracts.
+23.04 Separate runtime, build-time and compiler-extension permissions.
+23.05 Require sandboxed untrusted compile-time execution.
+23.06 Require deterministic compile-time resource limits.
+23.07 Prohibit unrestricted default network and filesystem access by syntax extensions.
+23.08 Support package integrity verification and signature validation.
+23.09 Require explicit authorization for privileged package capabilities.
+23.10 Prevent untrusted project tasks from executing silently.
+23.11 Require thread-safety and synchronization contracts.
+23.12 Require secret redaction in diagnostics and reports.
+23.13 Establish vulnerability reporting and security maintenance principles.
+24.01 Preserve the agreed installed Robix directory structure.
+24.02 Reserve Bin for Robix and Robixc executables.
+24.03 Reserve Packages/Builtin for distributed standard packages.
+24.04 Reserve Packages/Installed for user-installed packages.
+24.05 Reserve Shared for platform and native support files.
+24.06 Reserve Library for compiled Robix toolchain libraries.
+24.07 Reserve Documentation for language and package documentation.
+24.08 Keep initial installation directories consistent across supported hosts.
+24.09 Use established native binary and library formats.
+24.10 Define target-qualified native artifact naming to avoid collisions.
+24.11 Establish content-based build and verification caching principles.
+24.12 Require documentation for public APIs and architectural contracts.
+24.13 Require positive and negative tests for language features.
+24.14 Require memory and resource regression tests.
+24.15 Require continuous performance benchmarking.
+24.16 Require deterministic and reproducible builds where practical.
+24.17 Require versioned language, package and ABI compatibility policies.
+24.18 Require all architectural deviations to include a documented reason.
+24.19 Keep unimplemented functionality clearly distinguished from completed features.
+25.01 Resolve or explicitly record every outstanding foundational design decision.
+25.02 Approve the complete language identity and design principles.
+25.03 Approve the bootstrap-to-self-hosting strategy.
+25.04 Approve the naming conventions and permitted abbreviations.
+25.05 Approve the five official file formats and no-lock-file policy.
+25.06 Approve the minimal kernel and package separation principles.
+25.07 Approve the type, object and procedural programming principles.
+25.08 Approve the no-garbage-collection memory architecture.
+25.09 Approve the mandatory memory-safety and memory-growth policies.
+25.10 Approve the native performance and hardware-control objectives.
+25.11 Approve the compiler, interpreter and shared verification architecture.
+25.12 Approve the REPL and multicolored terminal identity.
+25.13 Approve the error, diagnostic and exit-code architecture.
+25.14 Approve the professional package organization principles.
+25.15 Approve the project and dependency-management architecture.
+25.16 Approve the selective testing and dependency-verification rules.
+25.17 Approve the supported platform and project-category objectives.
+25.18 Approve the security and trust-boundary principles.
+25.19 Confirm that .rxu and .rx3d implementation remains outside the current roadmap.
+25.20 Record the approved Phase 1 specification as the authoritative foundation for Phase 2.

@@ -1,5 +1,4 @@
 """Reproducible, workload-specific C and Robix comparison."""
-import json
 from pathlib import Path
 import statistics
 import subprocess
@@ -78,7 +77,7 @@ int main(int argc, char **argv) {
         subprocess.run(["clang", *flags, harness, *objects, "-o", app], check=True)
         results = subprocess.check_output([app, str(iterations), str(rounds)], text=True).splitlines()
         samples = [row.split() for row in results]
-        print(json.dumps({
+        return {
             "Workload": "scalar XOR with matched input stream",
             "Target": target,
             "Compiler": subprocess.check_output(["clang", "--version"], text=True).splitlines()[0],
@@ -90,4 +89,4 @@ int main(int argc, char **argv) {
             "RobixMedianNsPerIteration": statistics.median(float(row[1]) for row in samples),
             "Timing": "in-process clock(), alternating order after warm-up",
             "Scope": "workload-specific measurement including call and loop overhead",
-        }, indent=2))
+        }

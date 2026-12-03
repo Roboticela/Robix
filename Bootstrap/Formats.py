@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 import re
+from urllib.parse import urlsplit
+import Trust
 
 
 class FormatError(ValueError):
@@ -17,23 +19,49 @@ def source_role(path):
 
 
 # Only identifiers, JSON strings and structural delimiters are meaningful.
-TOKEN = re.compile(r'\s+|//[^\n]*|"(?:[^"\\\x00-\x1f]|\\.)*"|[A-Za-z_][A-Za-z_0-9]*|[{}=;]')
+TOKEN = re.compile(r'\s+|//[^\n]*|"(?:[^"\\\x00-\x1f]|\\.)*"|[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*|[{}=;]')
 IDENT = re.compile(r"[A-Za-z_][A-Za-z_0-9]*\Z")
-REPEATED = {"Test", "SyntaxExtension", "CompilerExtension", "Member", "MemoryCheck", "Benchmark"}
+QUALIFIED = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*\Z")
+REPEATED = {"Test", "TestInput", "SyntaxExtension", "CompilerExtension", "Member", "MemoryCheck", "Benchmark",
+            "LinkObject", "LinkArgument", "LinkArtifact", "LibraryDirectory", "Input", "Argument", "DependsOn", "ForTarget"}
+BUILD = {"NativeProfile", "Cpu", "StackBudget", "GrowthPolicy", "Lto", "LinkObject", "LinkArgument", "ToolchainFile",
+         "Runtime", "Allocator", "Linker", "Sdk", "Sysroot", "LibraryDirectory", "EntryPoint", "LinkerScript"}
+ARTIFACT = (BUILD - {"ToolchainFile"}) | {"Entry", "Emit", "Output", "DependsOn", "LinkArtifact", "ForTarget",
+                                         "Freestanding", "EntryPoint"}
+TASK = {"Command", "Argument", "Input", "Output", "DependsOn", "ForTarget"}
+COMMON = BUILD | {"Entry", "Test", "TestInput", "SyntaxExtension", "CompilerExtension", "Dependency",
+                  "Repository", "Resolution", "Target", "Artifact", "Task"}
 ROLES = {
-    "Project": {"Entry", "Test", "SyntaxExtension", "CompilerExtension", "Dependency", "StackBudget", "GrowthPolicy", "NativeProfile"},
-    "Package": {"Entry", "Test", "SyntaxExtension", "CompilerExtension", "Dependency", "Version", "StackBudget",
-                "GrowthPolicy", "NativeProfile", "Documentation", "MemoryCheck", "Benchmark"},
-    "Workspace": {"Member"},
-    "Dependency": {"Requested", "Resolved", "Integrity", "Target"},
-    "Target": {"Requested", "Resolved", "Integrity"},
+    "Project": COMMON | {"Category", "Kind", "DefaultTarget"},
+    "Package": COMMON | {"Version", "Documentation", "MemoryCheck", "Benchmark"},
+    "Workspace": {"Member", "ToolchainFile"},
+    "Toolchain": BUILD - {"ToolchainFile"} | {"HostTarget", "TargetTriple", "LLVMVersion", "LanguageEdition", "RuntimeAbi"},
+    "Dependency": {"Requested", "Resolved", "Integrity", "Source", "Target"},
+    "DependencyTarget": {"Requested", "Resolved", "Integrity", "Source"},
+    "Target": BUILD,
+    "Repository": {"Location", "CredentialEnvironment", "SigningKey"},
+    "Resolution": {"Pin"},
+    "Pin": {"Resolved", "Integrity", "Source"},
+    "Artifact": ARTIFACT | {"Target"},
+    "ArtifactTarget": ARTIFACT,
+    "Task": TASK | {"Target"},
+    "TaskTarget": TASK,
 }
+BLOCKS = {"Dependency", "Target", "Repository", "Resolution", "Pin", "Artifact", "Task"}
+INLINE_SECRET = re.compile(
+    r"^\s*(?:--?(?:password|passphrase|token|api[-_]?key|secret)(?=\s|=|$)|"
+    r"(?:password|token|api[-_]?key|secret)=|(?:proxy-)?authorization:\s*(?:basic|bearer)\s+)", re.IGNORECASE
+)
 
 
 class Parser:
-    def __init__(self, path):
+    def __init__(self, path, data=None):
         self.path = path
-        self.source = path.read_text(encoding="utf-8-sig")
+        self.original = path.read_bytes() if data is None else data
+        self.source = self.original.decode("utf-8-sig")
+        self.locations = {}
+        self.ends = {}
+        self.values = {}
         self.pos = 0
         self.advance()
 
@@ -79,49 +107,73 @@ class Parser:
         self.advance()
         return value
 
-    def block(self, kind):
+    def block(self, kind, scope=()):
         self.take("{")
         result = {}
         while self.token != "}":
+            start = self.start
             key = self.name()
             if key not in ROLES[kind]:
                 self.fail(f"unknown {kind} property {key!r}")
-            if key in {"Dependency", "Target"}:
-                name = self.name() if key == "Dependency" else self.string()
+            if key in BLOCKS:
+                if key in {"Target", "Resolution"} or self.token.startswith('"'):
+                    name = self.string()
+                elif key in {"Dependency", "Pin"}:
+                    name = self.take()
+                else:
+                    name = self.name()
+                if key not in {"Target", "Resolution"} and not QUALIFIED.fullmatch(name):
+                    self.fail(f"invalid {key} name")
+                if key in {"Target", "Resolution"} and not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+                    self.fail(f"invalid {key} target")
                 group = result.setdefault(key, {})
                 if name in group:
                     self.fail(f"duplicate {key} {name!r}")
-                group[name] = self.block(key)
+                child = scope + (key, name)
+                role = kind + key if key == "Target" and kind in {"Dependency", "Artifact", "Task"} else key
+                group[name] = self.block(role, child)
+                self.locations[child] = (start, self.ends[child] + 1)
             else:
                 self.take("=")
+                value_span = (self.start, self.pos)
                 value = self.string()
                 self.take(";")
+                if key in {"Argument", "LinkArgument"} and INLINE_SECRET.search(value):
+                    self.fail("pass task and linker credentials through the environment")
                 if key in REPEATED:
                     values = result.setdefault(key, [])
-                    if value in values:
+                    if value in values and key not in {"Argument", "LinkArgument"}:
                         self.fail(f"duplicate {key} {value!r}")
                     values.append(value)
                 elif key in result:
                     self.fail(f"duplicate {key}")
                 else:
                     result[key] = value
+                    self.values[scope + (key,)] = value_span
+        self.ends[scope] = self.start
         self.take("}")
         if kind == "Dependency" and "Requested" not in result:
             self.fail("dependency requires a Requested version")
-        if kind in {"Dependency", "Target"}:
+        if kind in {"Dependency", "DependencyTarget", "Pin"}:
+            if "Source" in result and not IDENT.fullmatch(result["Source"]):
+                self.fail("Source must name a repository alias")
             if ("Resolved" in result) != ("Integrity" in result):
                 self.fail("record Resolved and Integrity together")
             if "Integrity" in result and not re.fullmatch(r"sha256:[0-9a-fA-F]{64}", result["Integrity"]):
                 self.fail("Integrity must be sha256 followed by a colon and 64 hex digits")
+        if kind == "Pin" and not {"Resolved", "Integrity", "Source"} <= result.keys():
+            self.fail("Pin requires Resolved, Integrity and Source")
         return result
 
     def manifest(self):
         kind = self.name()
-        if kind not in {"Project", "Package", "Workspace"}:
-            self.fail("expected Project, Package or Workspace")
+        if kind not in {"Project", "Package", "Workspace", "Toolchain"}:
+            self.fail("expected Project, Package, Workspace or Toolchain")
         name = self.name()
         fields = self.block(kind)
         self.take("")
+        if "Kind" in fields:
+            fields["ProjectKind"] = fields.pop("Kind")
         return {"Kind": kind, "Name": name, **fields}
 
 
@@ -139,7 +191,7 @@ def check_sidecars(directory, standalone=False):
             raise FormatError(f"{entry}: store Robix dependency and lock records inside the project .rxp")
 
 
-def load(path, ancestors=()):
+def load(path, ancestors=(), validate_tests=True):
     if path.suffix != ".rxp":
         raise FormatError(f"{path}: project, package and workspace manifests require .rxp")
     path = path.resolve()
@@ -147,15 +199,61 @@ def load(path, ancestors=()):
         raise FormatError(f"{path}: cyclic workspace membership")
     check_sidecars(path.parent)
     config = Parser(path).manifest()
-    if "NativeProfile" in config and config["NativeProfile"] not in {
-        "Debug", "Development", "Release", "MinSize", "RealTime"
-    }:
-        raise FormatError(f"{path}: unknown NativeProfile")
-    if "GrowthPolicy" in config and config["GrowthPolicy"] != "Strict":
-        raise FormatError(f"{path}: GrowthPolicy must be Strict")
-    if "StackBudget" in config and not re.fullmatch(r"[1-9][0-9]{0,18}", config["StackBudget"]):
-        raise FormatError(f"{path}: StackBudget requires a positive byte count")
+    if config["Kind"] == "Project":
+        category = config.get("Category", "Application")
+        kinds = {"Application": {"Console", "Window", "Network"}, "Canvas": set(),
+                 "Bedrock": {"Kernel", "OS", "BIOS", "Driver", "Bootloader", "Firmware"}}
+        if category not in kinds:
+            raise FormatError(f"{path}: Category must be Application, Canvas or Bedrock")
+        project_kind = config.get("ProjectKind", "Console" if category == "Application" else None)
+        if (category == "Bedrock" and not project_kind) or (project_kind and project_kind not in kinds[category]):
+            raise FormatError(f"{path}: invalid project Kind for {category}")
+        if "DefaultTarget" in config:
+            from Targets import identify
+            if identify(config["DefaultTarget"]) is None:
+                raise FormatError(f"{path}: unknown DefaultTarget {config['DefaultTarget']}")
+    for repository in config.get("Repository", {}).values():
+        location = repository.get("Location", "")
+        if not location or any(ord(char) < 32 for char in location):
+            raise FormatError(f"{path}: Repository requires a valid Location")
+        if "://" in location:
+            url = urlsplit(location)
+            if url.scheme != "https" or not url.hostname or url.username or url.password or url.query or url.fragment:
+                raise FormatError(f"{path}: use an HTTPS repository URL without credentials, query or fragment")
+        credential = repository.get("CredentialEnvironment")
+        if credential and not IDENT.fullmatch(credential):
+            raise FormatError(f"{path}: CredentialEnvironment requires an environment variable name")
+        if credential and "://" not in location:
+            raise FormatError(f"{path}: CredentialEnvironment applies to HTTPS repositories")
+        if "SigningKey" in repository and not Trust.public_key(repository["SigningKey"]):
+            raise FormatError(f"{path}: SigningKey requires an OpenSSH Ed25519 public key without a comment")
+    def validate(settings):
+        if "Runtime" in settings and settings["Runtime"] not in {"Hosted", "Freestanding"}:
+            raise FormatError(f"{path}: Runtime must be Hosted or Freestanding")
+        if "Allocator" in settings and settings["Allocator"] not in {"System", "None", "External"}:
+            raise FormatError(f"{path}: Allocator must be System, None or External")
+        if settings.get("Category") == "Bedrock" and settings.get("Runtime") == "Hosted":
+            raise FormatError(f"{path}: Bedrock requires a Freestanding Runtime")
+        if "NativeProfile" in settings and settings["NativeProfile"] not in {
+            "Debug", "Development", "Release", "MinSize", "RealTime"
+        }:
+            raise FormatError(f"{path}: unknown NativeProfile")
+        if "Cpu" in settings and settings["Cpu"] not in {"Generic", "Native"}:
+            raise FormatError(f"{path}: Cpu requires Generic or Native")
+        if "GrowthPolicy" in settings and settings["GrowthPolicy"] != "Strict":
+            raise FormatError(f"{path}: GrowthPolicy must be Strict")
+        if "StackBudget" in settings and not re.fullmatch(r"[1-9][0-9]{0,18}", settings["StackBudget"]):
+            raise FormatError(f"{path}: StackBudget requires a positive byte count")
+        for boolean in ("Lto", "Freestanding"):
+            if boolean in settings and settings[boolean] not in {"True", "False"}:
+                raise FormatError(f"{path}: {boolean} requires True or False")
+        for field in ("Target", "Artifact"):
+            for override in settings.get(field, {}).values():
+                validate(override)
+    validate(config)
     for key in ("Entry", "Test", "SyntaxExtension", "CompilerExtension", "MemoryCheck", "Benchmark"):
+        if not validate_tests and key in {"Test", "MemoryCheck"}:
+            continue
         values = config.get(key, [])
         for value in [values] if isinstance(values, str) else values:
             file = path.parent / value
@@ -167,8 +265,16 @@ def load(path, ancestors=()):
                 raise FormatError(f"{file}: missing {key} file")
     if "Documentation" in config and not (path.parent / config["Documentation"]).is_file():
         raise FormatError(f"{path}: missing Documentation file")
+    for relative in config.get("TestInput", []):
+        if not (path.parent / relative).is_file():
+            raise FormatError(f"{path}: missing TestInput file")
     for member in config.get("Member", []):
-        load(path.parent / member, (*ancestors, path))
+        load(path.parent / member, (*ancestors, path), validate_tests)
+    toolchains = [config.get("ToolchainFile"), *(value.get("ToolchainFile") for value in config.get("Target", {}).values())]
+    for relative in filter(None, toolchains):
+        toolchain = load(path.parent / relative, (*ancestors, path))
+        if toolchain["Kind"] != "Toolchain":
+            raise FormatError(f"{path}: ToolchainFile must select a Toolchain manifest")
     return config
 
 

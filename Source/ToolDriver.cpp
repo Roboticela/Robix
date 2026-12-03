@@ -1,6 +1,7 @@
 #include "Diagnostic.h"
 #include "ExitCode.h"
 #include "Terminal.h"
+#include "ToolchainLayout.h"
 #include <filesystem>
 #include <cctype>
 #include <charconv>
@@ -123,10 +124,12 @@ static fs::path toolDirectory(const char* invocation) {
 }
 
 static std::string tool(const fs::path& base, const char* name) {
+    const auto root = robix::installationRoot(base);
+    const auto directory = root.empty() ? base : root / "Library" / robix::hostFolder();
 #ifdef _WIN32
-    return (base / (std::string(name) + ".exe")).string();
+    return (directory / (std::string(name) + ".exe")).string();
 #else
-    return (base / name).string();
+    return (directory / name).string();
 #endif
 }
 
@@ -286,7 +289,9 @@ static int interpret(const fs::path& base, const fs::path& work, const fs::path&
         }
         return result;
     };
-    auto status = runTool({"llvm-link", "--only-needed", inputPath.string(), (base / "Host.ll").string(), "-o", linked});
+    auto status = runTool({"opt", "-passes=verify", "-disable-output", inputPath.string()});
+    if (status) return status;
+    status = runTool({"llvm-link", "--only-needed", inputPath.string(), robix::supportFile(base, "Host.ll").string(), "-o", linked});
     if (status) return status;
     status = runTool({"llvm-dis", linked, "-o", textual.string()});
     if (status) return status;
@@ -296,7 +301,7 @@ static int interpret(const fs::path& base, const fs::path& work, const fs::path&
                         std::string(name) + " = internal global");
     write(textual, interpreterSymbols(source));
     status = runTool({"llvm-link", "--only-needed", textual.string(),
-                      (base / "InterpreterMemory.ll").string(), "-o", linked});
+                      robix::supportFile(base, "InterpreterMemory.ll").string(), "-o", linked});
     if (status) return status;
     const auto optimized = (work / "Optimized.bc").string();
     status = runTool({"opt", "-passes=function(loweratomic),default<O2>", linked, "-o", optimized});
@@ -349,12 +354,12 @@ static int interpret(const fs::path& base, const fs::path& work, const fs::path&
 
 struct Options {
     bool verify = false, debug = false, script = false, report = false, strict = false, runIR = false;
-    bool json = false, version = false;
+    bool json = false, version = false, trustIR = false;
     bool freestanding = false, warnRawExit = false, exitTime = false;
     int exitReport = -1;
     std::string color = "Auto";
     fs::path packages;
-    std::string emit = "Executable", cpu = "Generic", budget, entryPoint;
+    std::string emit = "Executable", cpu = "Generic", budget, entryPoint, runtime, allocator;
     Arguments trustedPackages;
     Arguments positional;
 };
@@ -367,6 +372,10 @@ static int generate(const fs::path& base, const fs::path& source, const fs::path
     if (library) command.push_back("--Library");
     if (options.script) command.push_back("--Script");
     if (options.freestanding) command.push_back("--Freestanding");
+    if (!options.allocator.empty()) {
+        command.push_back("--AllocatorMode");
+        command.push_back(options.allocator);
+    }
     if (options.report) command.push_back("--MemoryReport");
     if (options.strict) command.push_back("--StrictGrowth");
     if (!options.budget.empty()) {
@@ -441,6 +450,8 @@ int main(int argc, char** argv) {
                           << "Common flags: --Script --StrictGrowth --StackBudget bytes --MemoryReport --Color Auto|Always|Never --Json --Version\n"
                           << "Exit reporting: --ExitReport Auto|Always|Never --ExitTime\n";
                 std::cout << "Package options: --PackageRoot directory --TrustPackage qualified.name\n";
+                std::cout << "Allocation options: --Allocator System|None|External\n";
+                if (compiler) std::cout << "Runtime options: --Runtime Hosted|Freestanding\n";
                 return 0;
             }
             if (argument == "--Color") options.color = parameter();
@@ -454,6 +465,8 @@ int main(int argc, char** argv) {
             else if (argument == "--ExitTime") options.exitTime = true;
             else if (argument == "--TrustPackage") options.trustedPackages.push_back(parameter());
             else if (argument == "--PackageRoot") options.packages = parameter();
+            else if (argument == "--Allocator") options.allocator = parameter();
+            else if (compiler && argument == "--Runtime") options.runtime = parameter();
             else if (argument == "--Json") options.json = true;
             else if (argument == "--Version") options.version = true;
             else if (argument == "--Verify") options.verify = true;
@@ -467,12 +480,22 @@ int main(int argc, char** argv) {
             else if (compiler && argument == "--EntryPoint") options.entryPoint = parameter();
             else if (!compiler && argument == "--Debug") options.debug = true;
             else if (!compiler && argument == "--RunIR") options.runIR = true;
+            else if (!compiler && argument == "--TrustIR") options.trustIR = true;
             else if (argument.rfind("--", 0) == 0)
                 throw std::runtime_error("unknown option " + argument.substr(0, argument.find('=')));
             else options.positional.push_back(argument);
         }
         if (options.color != "Auto" && options.color != "Always" && options.color != "Never")
             throw std::runtime_error("Color must be Auto, Always or Never");
+        if (!options.runtime.empty() && options.runtime != "Hosted" && options.runtime != "Freestanding")
+            throw std::runtime_error("Runtime must be Hosted or Freestanding");
+        if (options.freestanding && options.runtime == "Hosted")
+            throw std::runtime_error("Hosted Runtime conflicts with Freestanding");
+        options.freestanding = options.freestanding || options.runtime == "Freestanding";
+        if (!options.allocator.empty() && options.allocator != "System" && options.allocator != "None" && options.allocator != "External")
+            throw std::runtime_error("Allocator must be System, None or External");
+        if (options.freestanding && options.allocator == "System")
+            throw std::runtime_error("System Allocator requires a Hosted Runtime");
         robix::Terminal terminal(options.color, options.json);
         if (options.version) { terminal.banner(label, platformName()); return 0; }
         const auto base = toolDirectory(argv[0]);
@@ -484,11 +507,14 @@ int main(int argc, char** argv) {
         Workspace work;
         const auto ir = work.directory / "Module.ll";
         if (options.runIR) {
+            if (!options.trustIR) throw std::runtime_error("RunIR requires --TrustIR for reviewed LLVM IR");
             if (source.extension() != ".ll" || options.verify || options.script || options.strict ||
-                options.report || !options.budget.empty() || !options.trustedPackages.empty() || !options.packages.empty())
+                options.report || !options.budget.empty() || !options.trustedPackages.empty() || !options.packages.empty() ||
+                !options.allocator.empty())
                 throw std::runtime_error("RunIR requires preverified .ll input and execution options only");
             return interpret(base, work.directory, source, options.debug, terminal, {}, options.exitReport, options.exitTime);
         }
+        if (options.trustIR) throw std::runtime_error("TrustIR requires --RunIR");
         if (options.cpu != "Generic" && options.cpu != "Native")
             throw std::runtime_error("Cpu must be Generic or Native");
         if (options.emit != "Executable" && options.emit != "Object" && options.emit != "IR")
@@ -519,7 +545,13 @@ int main(int argc, char** argv) {
                             "";
 #endif
         fs::path output = options.positional.size() == 2 ? fs::path(options.positional[1]) :
-                          source.parent_path() / "Build" / (source.stem().string() + suffix);
+                          source.parent_path() / "Build" / (source.stem().string() + "-" + robix::hostFolder() + suffix);
+        const auto installation = robix::installationRoot(base);
+        if (!installation.empty()) {
+            const auto relative = fs::weakly_canonical(fs::absolute(output)).lexically_relative(fs::canonical(installation));
+            if (!relative.empty() && *relative.begin() != "..")
+                throw std::runtime_error("write project output outside the Robix installation");
+        }
         if (options.positional.size() == 1) fs::create_directories(output.parent_path());
         const auto extension = output.extension().string();
         if ((options.emit == "IR" && extension != ".ll") ||
@@ -544,7 +576,7 @@ int main(int argc, char** argv) {
             return 0;
         }
         Arguments link{"clang", obj.string()};
-        if (!options.freestanding) link.push_back((base / "Host.o").string());
+        if (!options.freestanding) link.push_back(robix::supportFile(base, "Host.o").string());
 #ifdef _WIN32
         link.insert(link.end(), {"-fuse-ld=lld", "-Wl,/Brepro"});
 #endif

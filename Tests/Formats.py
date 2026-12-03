@@ -55,12 +55,13 @@ def exercise(root):
     (root / "Build/Cache/unused.cache").write_bytes(b"disposable")
     shutil.rmtree(root / "Build")
     cmd("compile", project)
-    assert subprocess.run([root / "Build" / ("App" + EXT)]).returncode == 42
+    target = "WindowsX64" if os.name == "nt" else "LinuxX64"
+    assert subprocess.run([root / "Build" / (f"App-{target}" + EXT)]).returncode == 42
     cmd("interpret", project, status=42)
     cmd("test", workspace)
     test.write_text("Function Main(): Int32 { Return 5; }")
     cmd("test", workspace, status=5)
-    cmd("test", program, status=1)
+    assert "Skipped" in cmd("test", program).stdout
     for suffix in [".rxu", ".rx3d", ".rxcode", ".json", ".ll"]:
         bad = root / ("Unexpected" + suffix)
         bad.write_bytes(program.read_bytes())
