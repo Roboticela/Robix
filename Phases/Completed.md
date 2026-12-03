@@ -513,3 +513,23 @@
 03.19 Define how adjacent operators are separated.
 03.20 Prevent package-defined keywords from requiring new hardcoded lexer token kinds.
 03.21 Define lexical recovery after invalid characters or malformed literals.
+04.01 Define the formal grammar for valid identifiers.
+04.02 Define permitted identifier starting characters.
+04.03 Define permitted identifier continuation characters.
+04.04 Define whether Unicode identifiers are enabled by default.
+04.05 Require case-sensitive identifiers.
+04.06 Require camelCase variables, parameters and fields.
+04.07 Require UPPER_SNAKE_CASE constants.
+04.08 Require PascalCase types, functions, methods and properties.
+04.09 Require PascalCase generic parameter names.
+04.10 Require PascalCase packages and namespaces.
+04.11 Define permitted acronyms and recognized technical abbreviations.
+04.12 Define handling of consecutive uppercase letters.
+04.13 Define handling of digits inside identifiers.
+04.14 Define underscore usage in constants.
+04.15 Define whether a standalone underscore represents a discarded value.
+04.16 Define naming rules for compiler-generated identifiers.
+04.17 Define exemptions for foreign symbols and assembly identifiers.
+04.18 Define whether escaped identifiers are supported.
+04.19 Prevent ordinary declarations from conflicting with reserved keywords.
+04.20 Define naming diagnostics and suggested corrections.

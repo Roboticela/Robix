@@ -189,7 +189,7 @@ _Bool rx_IsKernelPrimitive(void *name) {
 }
 
 _Bool rx_IsReservedWord(void *name) {
-    return rx_reserved_word((const char *)name);
+    return !strcmp((const char *)name, "_") || rx_reserved_word((const char *)name);
 }
 
 /* Scope-owned fixed-capacity groups. Pool tickets are never reused, even

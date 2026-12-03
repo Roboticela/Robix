@@ -735,6 +735,7 @@ Function Main(): Int32 { Return Fixed(); }
         run([sys.executable, "-B", ROOT / "Tests/DistributionWorkflow.py", first, root / "DistributionWorkflow"])
         run([sys.executable, "-B", ROOT / "Tests/EncodingWorkflow.py", first, root / "EncodingWorkflow"])
         run([sys.executable, "-B", ROOT / "Tests/LexicalWorkflow.py", first, root / "LexicalWorkflow"])
+        run([sys.executable, "-B", ROOT / "Tests/IdentifierWorkflow.py", first, root / "IdentifierWorkflow"])
         session_root = root / "Session"
         (session_root / "Packages").mkdir(parents=True)
         (session_root / "Packages/MathTools.rx").write_text(

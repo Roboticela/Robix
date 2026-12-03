@@ -39,11 +39,7 @@ inline const char* tokenKindName(TokenKind kind) {
 
 // This list describes the fixed Edition 1 vocabulary. Package syntax still starts as an Identifier.
 inline bool reservedKeyword(const std::string& word) {
-    const auto spelling = rx_keyword(word.c_str());
-    if (spelling && word == spelling) return true;
-    return word == "Overload" || word == "Syntax" || word == "Permit" || word == "Section" ||
-           word == "AssemblyContract" || word == "DmaContract" || word == "Interrupt" || word == "Allocator" ||
-           word == "MemoryEffect" || word == "MemoryBudget" || word == "GrowthRisk" || word == "ScopeBudget";
+    return rx_reserved_word(word.c_str());
 }
 
 inline Lexeme lex(const std::string& source, size_t start) {
@@ -118,7 +114,7 @@ inline Lexeme lex(const std::string& source, size_t start) {
         }
         return token(kind);
     }
-    if (rx_ident(first)) {
+    if (rx_ident_start(first)) {
         while (rx_ident(at(end))) ++end;
         return token(reservedKeyword(source.substr(start, end - start)) ? Kind::ReservedKeyword : Kind::Identifier);
     }

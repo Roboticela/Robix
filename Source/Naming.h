@@ -32,6 +32,7 @@ static int rx_lower(int c) { return c >= 'a' && c <= 'z'; }
 static int rx_upper(int c) { return c >= 'A' && c <= 'Z'; }
 static int rx_digit(int c) { return c >= '0' && c <= '9'; }
 static int rx_letter(int c) { return rx_lower(c) || rx_upper(c); }
+static int rx_ident_start(int c) { return rx_letter(c) || c == '_'; }
 static int rx_ident(int c) { return rx_letter(c) || rx_digit(c) || c == '_'; }
 static int rx_equal_fold(const char *a, const char *b) {
     while (*a && *b && tolower((unsigned char)*a) == tolower((unsigned char)*b)) { ++a; ++b; }
@@ -44,7 +45,9 @@ static void *rx_resize(void *p, size_t n) {
 }
 static int rx_known_word(const char *s, size_t n) {
     static const char *const words[] = {"Var","Const","Mut","Ref","Ptr","Async","Struct","Enum","Extern","Asm",
-        "Int","UInt","Bool","Char","LLVM","HTTP","HTTPS","SIMD","API","IO","ID","URL","UTF","ASCII","CPU","GPU","ABI","IR",NULL};
+        "Int","UInt","Bool","Char","LLVM","HTTP","HTTPS","SIMD","API","IO","ID","URL","UTF","ASCII","CPU","GPU","ABI","IR",
+        "OS","BIOS","DMA","SDK","LLVMIR","ELF","PE","COFF","AST","JSON","REPL","FFI","UI","CLI","PC","IDE","JIT","AOT",
+        "CDB","CRT","GDB","GUID","TLS","TCP","UDP","EOF","UTF8","X64","ARM64",NULL};
     for (int i=0; words[i]; ++i)
         if (strlen(words[i]) == n && !strncmp(s, words[i], n)) return 1;
     return 0;
@@ -86,18 +89,46 @@ static int rx_style_ok(const char *name, int style) {
     if (style==0 ? !rx_upper(*name) : !rx_lower(*name)) return 0;
     for (const char *s=name; *s; ++s)
         if (!(rx_letter(*s) || rx_digit(*s))) return 0;
-    size_t capitals=0;
-    while (rx_upper(name[capitals])) ++capitals;
-    return capitals<2 || rx_lower(name[capitals]) || rx_known_word(name,capitals);
+    for (const char *start=name; *start;) {
+        if (!rx_upper(*start)) { ++start; continue; }
+        const char *end=start+1;
+        while (rx_upper(*end)) ++end;
+        if (end-start>1 && rx_lower(*end)) --end;
+        if (end-start>1 && !rx_known_word(start,(size_t)(end-start))) return 0;
+        start=end;
+    }
+    return 1;
+}
+
+static int rx_style_suggestion(const char *word, int style, char result[256]) {
+    size_t length=0;
+    int boundary=1;
+    if (strlen(word)>=128) return 0;
+    for (const char *s=word; *s; ++s) {
+        if (*s=='_') { boundary=1; continue; }
+        if (style==2 && length && (boundary || (rx_upper(*s) &&
+                (rx_lower(s[-1]) || (rx_upper(s[-1]) && rx_lower(s[1])))))) result[length++]='_';
+        int upper=style==2 || (style==0 && !length) || (boundary && length);
+        const char letter=(char)(upper ? toupper((unsigned char)*s) :
+                                 (!length ? tolower((unsigned char)*s) : *s));
+        result[length++]=letter;
+        boundary=0;
+    }
+    result[length]=0;
+    return strcmp(result,word) && rx_style_ok(result,style);
 }
 static void rx_name(const char *file, RxToken *t, const char *role, int rule, int style) {
     const char *word=t->word;
-    if (!(rx_letter(*word) || *word=='_')) return;
+    if (!rx_ident_start(*word) || !strcmp(word,"_")) return;
     if(t->handled==2) return; /* Explicit external spelling. */
     t->handled=1;
-    if (!rx_style_ok(word,style))
-        rx_name_warning(file,t->line,t->column,strlen(word),rule,"%s '%s' should use %s",
-            role,word,style==0?"PascalCase":style==1?"camelCase":"UPPER_SNAKE_CASE");
+    if (!rx_style_ok(word,style)) {
+        char suggestion[256];
+        const char *convention=style==0?"PascalCase":style==1?"camelCase":"UPPER_SNAKE_CASE";
+        if (rx_style_suggestion(word,style,suggestion))
+            rx_name_warning(file,t->line,t->column,strlen(word),rule,"%s '%s' should use %s; try '%s'",role,word,convention,suggestion);
+        else rx_name_warning(file,t->line,t->column,strlen(word),rule,"%s '%s' should use %s",role,word,convention);
+    }
     const char *replacement=rx_unclear(word);
     if (replacement)
         rx_name_warning(file,t->line,t->column,strlen(word),16,"%s '%s': spell out '%s'",role,word,replacement);
@@ -118,11 +149,9 @@ static void rx_filename(const char *path) {
     free(stem);
 }
 static const char *rx_keyword(const char *word) {
-    static const char *const words[]={"Class","Struct","Interface","Enum","Function","Constructor","Destructor",
-        "Property","Abstract","Sealed","Virtual","Override","Static","Private","Public","Namespace","Package","Import","Project","Attribute","Var","Const","Mut","Ref","Ptr",
-        "Async","Await","Extern","Asm","Infix","Return","If","While","Try","Catch","Throw","Throws","Panic","Diagnostic","Report",
-        "ExitCatalog","ExitMessage","TerminationHandler","Terminate","Module","Extension","Validator","Let",
-        "Unsafe","ForeignContract","Store","Load","True","False",NULL};
+    static const char *const words[]={RX_RESERVED_WORDS(RX_WORD_STRING)
+        "Property","Abstract","Sealed","Virtual","Override","Static","Private","Public","Mut","Ref","Ptr",
+        "Extern","Infix","Store","Load","Syntax",NULL};
     for(int i=0;words[i];++i) if(rx_equal_fold(word,words[i])) return words[i];
     return NULL;
 }
@@ -193,6 +222,18 @@ static void rx_reference_case(RxToken *t,size_t n,const char *file) {
     }
     free(names);
 }
+static size_t rx_generic_names(const char *file, RxToken *tokens, size_t index, size_t count) {
+    for (++index; index<count && strcmp(tokens[index].word,">"); ++index) {
+        if (strcmp(tokens[index-1].word,"<") && strcmp(tokens[index-1].word,",")) continue;
+        if (!strcmp(tokens[index].word,"Const")) {
+            tokens[index++].handled=1;
+            if (index==count || !strcmp(tokens[index].word,">")) break;
+        }
+        rx_name(file,&tokens[index],"generic parameter",4,0);
+    }
+    return index<count ? index+1 : index;
+}
+
 static void rx_scan_names(char *source,const char *file) {
     size_t n=0,depth=0;
     RxToken *t=rx_tokens(source,&n);
@@ -256,18 +297,13 @@ static void rx_scan_names(char *source,const char *file) {
             rx_name(file,name,"type",2,0); pending=!strcmp(kw,"Enum")?2:1;
         } else if(!strcmp(kw,"Function") || !strcmp(kw,"Constructor") || !strcmp(kw,"Destructor")) {
             if(!statement && !strcmp(name->word,"(")) continue;
-            int foreign=i && (rx_equal_fold(prev,"Extern") ||
-                (i>=2 && prev[0]=='"' && rx_equal_fold(t[i-2].word,"Extern")));
+            int foreign=i && (rx_equal_fold(prev,"Extern") || (i>=2 && rx_equal_fold(t[i-2].word,"Extern") &&
+                (prev[0]=='"' || !strcmp(prev,"Cdecl") || !strcmp(prev,"Win64") || !strcmp(prev,"SysV64"))));
             if(!strcmp(kw,"Function")) {
                 if(foreign) name->handled=1;
                 else rx_name(file,name,scope[depth]==1?"method":"function",3,0);
             } else after=i+1;
-            if(!strcmp(t[after].word,"<")) {
-                for(++after;after<n && strcmp(t[after].word,">");++after)
-                    if(!strcmp(t[after-1].word,"<") || !strcmp(t[after-1].word,","))
-                        rx_name(file,&t[after],"generic type parameter",4,0);
-                if(after<n) ++after;
-            }
+            if(!strcmp(t[after].word,"<")) after=rx_generic_names(file,t,after,n);
             if(!strcmp(t[after].word,"(")) {
                 int parens=1;
                 for(size_t j=after+1;j<n && parens;++j) {
@@ -285,7 +321,7 @@ static void rx_scan_names(char *source,const char *file) {
         else if(!strcmp(kw,"Property")) rx_name(file,name,"property",3,0);
         else if(!strcmp(kw,"Attribute")) rx_name(file,name,"attribute",6,0);
         else if(!strcmp(kw,"Asm")) pending=3;
-        else if(!strcmp(kw,"Namespace") || !strcmp(kw,"Import") || !strcmp(kw,"Package") || !strcmp(kw,"Project")) {
+        else if(!strcmp(kw,"Namespace") || !strcmp(kw,"Module") || !strcmp(kw,"Import") || !strcmp(kw,"Package") || !strcmp(kw,"Project")) {
             size_t j=i+1;
             if(!strcmp(kw,"Import")) imported=1;
             do {
@@ -295,8 +331,7 @@ static void rx_scan_names(char *source,const char *file) {
             } while(j<n);
         }
         if((!strcmp(kw,"Class") || !strcmp(kw,"Struct") || !strcmp(kw,"Interface")) && !strcmp(t[after].word,"<"))
-            for(size_t j=after+1;j<n && strcmp(t[j].word,">");++j)
-                if(!strcmp(t[j-1].word,"<") || !strcmp(t[j-1].word,",")) rx_name(file,&t[j],"generic type parameter",4,0);
+            rx_generic_names(file,t,after,n);
     }
     if(!imported) rx_reference_case(t,n,file);
     free(scope);

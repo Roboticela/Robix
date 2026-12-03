@@ -2228,10 +2228,14 @@ done:
 
     std::string identifier() {
         const auto name = token;
-        if (name.empty() || !(rx_letter(name.front()) || name.front() == '_'))
-            throw std::runtime_error("invalid declaration name '" + name + "'");
-        if (rx_reserved_word(name.c_str()))
-            throw std::runtime_error("reserved keyword '" + name + "'");
+        if (name.empty() || !rx_ident_start(name.front()))
+            throw robix::DiagnosticFailure(error("Name001", "Invalid identifier", "expected an ASCII identifier"));
+        if (name == "_" || rx_reserved_word(name.c_str())) {
+            auto issue = name == "_" ? error("Name003", "Invalid identifier", "standalone '_' is reserved and does not discard a value") :
+                error("Name002", "Reserved identifier", "reserved keyword '" + name + "'");
+            issue.suggestion = "Use a descriptive identifier that is not reserved.";
+            throw robix::DiagnosticFailure(std::move(issue));
+        }
         advance();
         return name;
     }

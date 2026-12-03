@@ -6,16 +6,20 @@
 /* These names have type, literal, or instruction semantics supplied by the
    compiler. Public APIs, including native-backed APIs, enter lookup through
    ordinary source declarations. There is no fallback to the host library. */
-/* Structural words delimit declarations and executable blocks. Modifiers
-   such as Infix and Extern are interpreted by declaration parsers. */
+/* Structural words delimit declarations and executable blocks. Contextual
+   words such as Mut, Infix, Extern and Syntax are interpreted by the parser. */
+#define RX_RESERVED_WORDS(X) \
+    X(Class) X(Struct) X(Enum) X(Interface) X(Function) X(Var) X(Const) \
+    X(Constructor) X(Destructor) X(Async) X(Await) X(Asm) \
+    X(Return) X(Import) X(If) X(While) X(Try) X(Catch) X(Throw) X(Throws) X(Panic) X(Diagnostic) X(Report) \
+    X(ExitCatalog) X(ExitMessage) X(TerminationHandler) X(Terminate) X(Package) X(Namespace) X(Module) X(Let) \
+    X(Extension) X(Validator) X(Attribute) X(True) X(False) X(Null) X(Project) X(Unsafe) \
+    X(ForeignContract) X(Permit) X(Section) X(AssemblyContract) X(DmaContract) X(Interrupt) X(Allocator) \
+    X(MemoryEffect) X(MemoryBudget) X(GrowthRisk) X(ScopeBudget)
+
+#define RX_WORD_STRING(word) #word,
 static int rx_reserved_word(const char *name) {
-    static const char *const words[] = {
-        "Class", "Struct", "Enum", "Interface", "Function", "Var", "Const",
-        "Constructor", "Destructor", "Async", "Await", "Asm",
-        "Return", "Import", "If", "While", "Try", "Catch", "Throw", "Throws", "Panic", "Diagnostic", "Report",
-        "ExitCatalog", "ExitMessage", "TerminationHandler", "Terminate", "Package", "Namespace", "Module", "Let",
-        "Extension", "Validator", "Attribute", "True", "False", NULL
-    };
+    static const char *const words[] = { RX_RESERVED_WORDS(RX_WORD_STRING) NULL };
     for (int index = 0; words[index]; ++index)
         if (!strcmp(name, words[index])) return 1;
     return 0;
