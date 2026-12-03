@@ -34,10 +34,13 @@ import subprocess
 import tempfile
 import shutil
 import sys
+import statistics
+import time
 
 from Formats import FormatError, entry, load, source_role
 import Assembly
 import Benchmark
+import Packages
 from Performance import NativeOptions, PRESETS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -128,8 +131,14 @@ def build(directory):
         compiler_tool = ["-DROBIX_COMPILER_TOOL"] if name == "Robixc" else []
         run(["clang++", "-std=c++17", "-O2", *compiler_tool, ROOT / "Source/ToolDriver.cpp",
              *LINK, "-o", exe(directory, name)])
+    standard = directory / "Packages" / "Robix"
+    standard.mkdir(parents=True, exist_ok=True)
+    for package in sorted((ROOT / "Packages/Builtin/Robix").glob("*.rx")):
+        shutil.copyfile(package, standard / package.name)
     artifacts = ["Compiler.rx", "Stage2.c", "SelfHost.c", "Host.ll", "Host.o", "InterpreterMemory.ll"]
     artifacts += [name + EXT for name in ("Seed", "EmitObject", "Stage1", "Stage2", "SelfHost", "Robix", "Robixc")]
+    artifacts += [path.relative_to(directory).as_posix() for path in sorted(standard.glob("*.rx"))
+                  if (ROOT / "Packages/Builtin/Robix" / path.name).is_file()]
     hashes = {name: digest(directory / name) for name in artifacts}
     if hashes["Stage2.c"] != hashes["SelfHost.c"] or hashes["Stage2" + EXT] != hashes["SelfHost" + EXT]:
         raise RuntimeError("self-compilation failed to reach a native fixed point")
@@ -140,7 +149,7 @@ def build(directory):
 
 def program_ir(source, build_dir, work, seed, library=False, script=False, freestanding=False,
                stack_budget=None, memory_report=False, strict_growth=False, warn_raw_exit=False,
-               exit_settings=0):
+               exit_settings=0, trusted_packages=(), package_root=None):
     if source.suffix == ".rxp":
         manifest = load(source)
         strict_growth = strict_growth or manifest.get("GrowthPolicy") == "Strict"
@@ -155,8 +164,10 @@ def program_ir(source, build_dir, work, seed, library=False, script=False, frees
          *(["--MemoryReport"] if memory_report else []),
          *(["--StrictGrowth"] if strict_growth else []),
          *(["--StackBudget", str(stack_budget)] if stack_budget is not None else []),
+         *(["--PackageRoot", package_root.resolve()] if package_root is not None else []),
          *(["--WarnRawExit"] if warn_raw_exit else []),
-         *(["--ExitSettings", str(exit_settings)] if exit_settings else []), source, ir])
+         *(["--ExitSettings", str(exit_settings)] if exit_settings else []),
+         *(arg for name in trusted_packages for arg in ("--TrustPackage", name)), source, ir])
     return ir
 
 def interpret_ir(ir, work, runtime, host=None):
@@ -187,11 +198,12 @@ def interpret_ir(ir, work, runtime, host=None):
 
 
 def interpret_program(source, build_dir, seed=False, script=False, stack_budget=None, memory_report=False,
-                      strict_growth=False, exit_report="Auto", exit_time=False):
+                      strict_growth=False, exit_report="Auto", exit_time=False, trusted_packages=(), package_root=None):
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         ir = program_ir(source, build_dir, work, seed, script=script,
-                        stack_budget=stack_budget, memory_report=memory_report, strict_growth=strict_growth)
+                        stack_budget=stack_budget, memory_report=memory_report, strict_growth=strict_growth,
+                        trusted_packages=trusted_packages, package_root=package_root)
         if b"; robix.native.hardware" in ir.read_bytes().splitlines():
             raise FormatError("hardware operations require native execution")
         return subprocess.run([exe(build_dir, "Robix"), "--RunIR", ir, "--ExitReport", exit_report,
@@ -202,7 +214,7 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
                     stack_budget=None, memory_report=False, strict_growth=False,
                     entry_point=None, linker_script=None, link_objects=(), assembly_sources=(),
                     trusted_assembly=False, target=None, dialect="Gnu", options=None,
-                    exit_report="Auto", exit_time=False):
+                    exit_report="Auto", exit_time=False, trusted_packages=(), package_root=None):
     if options is None:
         manifest_profile = load(source).get("NativeProfile") if source.suffix == ".rxp" else None
         options = NativeOptions(profile=manifest_profile or "Development")
@@ -245,7 +257,12 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
                         stack_budget=stack_budget, memory_report=memory_report,
                         strict_growth=strict_growth or options.profile == "RealTime",
                         warn_raw_exit=emit == "executable" and not freestanding,
-                        exit_settings={"Auto": 0, "Always": 1, "Never": 2}[exit_report] | (4 if exit_time else 0))
+                        exit_settings={"Auto": 0, "Always": 1, "Never": 2}[exit_report] | (4 if exit_time else 0),
+                        trusted_packages=trusted_packages, package_root=package_root)
+        if b"; robix.packages" in ir.read_bytes().splitlines():
+            pruned = work / "pruned.ll"
+            run(["opt", "-passes=globaldce", "-S", ir, "-o", pruned])
+            ir = pruned
         if options.profile == "RealTime" and b"; robix.heap.allocate" in ir.read_bytes():
             raise FormatError("RealTime profile requires allocation-free Robix code")
         additional = list(link_objects)
@@ -627,6 +644,7 @@ Function Main(): Int32 { Return Fixed(); }
                 raise RuntimeError("native tools produced different frontend diagnostics")
         run([sys.executable, "-B", ROOT / "Tests/Diagnostics.py", compiler_tool, interpreter_tool, root / "Diagnostics"])
         run([sys.executable, "-B", ROOT / "Tests/ExitCodes.py", compiler_tool, interpreter_tool, root / "ExitCodes"])
+        run([sys.executable, "-B", ROOT / "Tests/PackageArchitecture.py", compiler_tool, interpreter_tool, root / "PackageArchitecture"])
         session_root = root / "Session"
         (session_root / "Packages").mkdir(parents=True)
         (session_root / "Packages/MathTools.rx").write_text(
@@ -720,12 +738,52 @@ Function Main(): Int32 {
         print(json.dumps(expected, indent=2))
 
 
+def package_quality(manifest, build_dir, rounds):
+    config = load(manifest)
+    if config["Kind"] != "Package" or rounds < 1:
+        raise FormatError("package-check requires a package manifest and positive Rounds")
+    for relative in config.get("Test", []):
+        if interpret_program(manifest.parent / relative, build_dir, exit_report="Never"):
+            raise FormatError(f"package test failed: {relative}")
+    for relative in config.get("MemoryCheck", []):
+        if interpret_program(manifest.parent / relative, build_dir, stack_budget=8192,
+                             strict_growth=True, memory_report=True, exit_report="Never"):
+            raise FormatError(f"package memory check failed: {relative}")
+    with tempfile.TemporaryDirectory() as temporary:
+        artifact = exe(Path(temporary), "PackageBenchmark")
+        for relative in config.get("Benchmark", []):
+            compile_program(manifest.parent / relative, artifact, build_dir,
+                            options=NativeOptions("Release"), exit_report="Never")
+            samples = []
+            for _ in range(rounds):
+                begin = time.perf_counter()
+                run([artifact], timeout=30)
+                samples.append((time.perf_counter() - begin) * 1000)
+            print(f"{relative} median {statistics.median(samples):.3f} ms ({rounds} runs)")
+
+
+def publish_package(manifest, repository, build_dir, trusted):
+    def verify_source(source, root):
+        with tempfile.TemporaryDirectory() as temporary:
+            ir = program_ir(source, build_dir, Path(temporary), True, library=True,
+                            package_root=root, trusted_packages=trusted)
+            run(["opt", "-passes=verify", "-disable-output", ir])
+    return Packages.publish(manifest, repository, verify_source)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--BuildDir", dest="build_dir", type=Path, default=ROOT / "Build/Bootstrap")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("build")
     sub.add_parser("verify")
+    sub.add_parser("packages", help="list the standard package domains and available capabilities")
+    publish_cmd = sub.add_parser("publish", help="verify and publish package source to a local repository")
+    publish_cmd.add_argument("manifest", type=Path)
+    publish_cmd.add_argument("--Repository", dest="repository", type=Path, required=True)
+    quality_cmd = sub.add_parser("package-check", help="run a package's tests, memory checks and benchmarks")
+    quality_cmd.add_argument("manifest", type=Path)
+    quality_cmd.add_argument("--Rounds", dest="rounds", type=int, default=3)
     benchmark_cmd = sub.add_parser("benchmark", help="compare the same native scalar workload in C and Robix")
     benchmark_cmd.add_argument("--Rounds", type=int, default=7, dest="rounds")
     benchmark_cmd.add_argument("--Iterations", type=int, default=4_000_000, dest="iterations")
@@ -775,11 +833,24 @@ def main():
         command.add_argument("--StrictGrowth", dest="strict_growth", action="store_true", help="reject unresolved memory effects")
         command.add_argument("--MemoryReport", dest="memory_report", action="store_true", help="show memory estimates")
         command.add_argument("--Script", dest="script", action="store_true", help="enable top-level executable statements")
+    for command in (compile_cmd, interpret_cmd, test_cmd, publish_cmd):
+        command.add_argument("--TrustPackage", dest="trusted_packages", action="append", default=[],
+                             help="allow a named package to register privileged validators")
+    for command in (compile_cmd, interpret_cmd, test_cmd):
+        command.add_argument("--PackageRoot", dest="package_root", type=Path, help="local package repository")
     args = parser.parse_args()
     if args.command == "build":
         print(json.dumps(build(args.build_dir.resolve()), indent=2))
     elif args.command == "verify":
         verify()
+    elif args.command == "packages":
+        print(json.dumps(Packages.catalog(ROOT / "Packages/Builtin"), indent=2))
+    elif args.command == "publish":
+        record = publish_package(args.manifest, args.repository, args.build_dir.resolve(), args.trusted_packages)
+        print(json.dumps(record, indent=2))
+    elif args.command == "package-check":
+        Packages.catalog(ROOT / "Packages/Builtin")
+        package_quality(args.manifest, args.build_dir.resolve(), args.rounds)
     elif args.command == "benchmark":
         Benchmark.compare(exe(args.build_dir.resolve(), "Seed"), args.rounds, args.iterations)
     elif args.command == "check":
@@ -794,7 +865,8 @@ def main():
         print(report)
     elif args.command == "test":
         for test in test_sources(args.source):
-            status = interpret_program(test, args.build_dir.resolve(), args.edition1_seed, exit_report="Never")
+            status = interpret_program(test, args.build_dir.resolve(), args.edition1_seed, exit_report="Never",
+                                       trusted_packages=args.trusted_packages, package_root=args.package_root)
             if status:
                 raise SystemExit(status)
     elif args.command == "disassemble":
@@ -810,7 +882,7 @@ def main():
             raise FormatError("Target, Emulator and EntryPoint require assembly input")
         raise SystemExit(interpret_program(args.source, args.build_dir.resolve(), args.edition1_seed, args.script,
                                            args.stack_budget, args.memory_report, args.strict_growth,
-                                           args.exit_report, args.exit_time))
+                                           args.exit_report, args.exit_time, args.trusted_packages, args.package_root))
     else:
         output = args.output
         if output is None:
@@ -827,7 +899,7 @@ def main():
         compile_program(args.source, output.absolute(), args.build_dir.resolve(), args.edition1_seed, args.emit, args.script, args.freestanding,
                         args.stack_budget, args.memory_report, args.strict_growth, args.entry_point, args.linker_script, args.link_objects,
                         args.assembly_sources, args.trusted_assembly, args.target, args.dialect, options,
-                        args.exit_report, args.exit_time)
+                        args.exit_report, args.exit_time, args.trusted_packages, args.package_root)
 
 
 if __name__ == "__main__":

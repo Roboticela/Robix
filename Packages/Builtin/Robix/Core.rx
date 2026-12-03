@@ -1,0 +1,18 @@
+Package Robix.Core Version "1.0.0" Edition "1";
+Namespace Values {
+    Module Integers {
+        Function NonNegative(value: Int32): Int32 {
+            If ((value & (0 - 2147483647 - 1)) != 0) { Return 0; }
+            Return value;
+        }
+        Function Sign(value: Int32): Int32 {
+            If (value == 0) { Return 0; }
+            If (NonNegative(value) == 0) { Return 0 - 1; }
+            Return 1;
+        }
+    }
+    Module Logic {
+        Function All(left: Bool, right: Bool): Bool { Return left & right; }
+        Function Any(left: Bool, right: Bool): Bool { Return left | right; }
+    }
+}

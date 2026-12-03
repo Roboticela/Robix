@@ -355,6 +355,7 @@ struct Options {
     std::string color = "Auto";
     fs::path packages;
     std::string emit = "Executable", cpu = "Generic", budget, entryPoint;
+    Arguments trustedPackages;
     Arguments positional;
 };
 
@@ -391,6 +392,10 @@ static int generate(const fs::path& base, const fs::path& source, const fs::path
         command.push_back("--ExitSettings");
         command.push_back(std::to_string(exitSettings));
     }
+    for (const auto& name : options.trustedPackages) {
+        command.push_back("--TrustPackage");
+        command.push_back(name);
+    }
     command.push_back(source.string());
     command.push_back(ir.string());
     if (!terminal) return execute(command);
@@ -410,7 +415,7 @@ static int generate(const fs::path& base, const fs::path& source, const fs::path
 
 static int repl(const fs::path& base, Options options, robix::Terminal& terminal) {
     Workspace work;
-    options.packages = fs::current_path() / "Packages";
+    if (options.packages.empty()) options.packages = fs::current_path() / "Packages";
     return InteractiveSession(base, work.directory, options, terminal).run();
 }
 
@@ -435,6 +440,7 @@ int main(int argc, char** argv) {
                                        "Robix [source.rx] [--Verify] [--Debug]\n")
                           << "Common flags: --Script --StrictGrowth --StackBudget bytes --MemoryReport --Color Auto|Always|Never --Json --Version\n"
                           << "Exit reporting: --ExitReport Auto|Always|Never --ExitTime\n";
+                std::cout << "Package options: --PackageRoot directory --TrustPackage qualified.name\n";
                 return 0;
             }
             if (argument == "--Color") options.color = parameter();
@@ -446,6 +452,8 @@ int main(int argc, char** argv) {
                 else throw std::runtime_error("ExitReport must be Auto, Always or Never");
             }
             else if (argument == "--ExitTime") options.exitTime = true;
+            else if (argument == "--TrustPackage") options.trustedPackages.push_back(parameter());
+            else if (argument == "--PackageRoot") options.packages = parameter();
             else if (argument == "--Json") options.json = true;
             else if (argument == "--Version") options.version = true;
             else if (argument == "--Verify") options.verify = true;
@@ -477,7 +485,7 @@ int main(int argc, char** argv) {
         const auto ir = work.directory / "Module.ll";
         if (options.runIR) {
             if (source.extension() != ".ll" || options.verify || options.script || options.strict ||
-                options.report || !options.budget.empty())
+                options.report || !options.budget.empty() || !options.trustedPackages.empty() || !options.packages.empty())
                 throw std::runtime_error("RunIR requires preverified .ll input and execution options only");
             return interpret(base, work.directory, source, options.debug, terminal, {}, options.exitReport, options.exitTime);
         }
@@ -522,6 +530,12 @@ int main(int argc, char** argv) {
         if (fs::is_symlink(output) || (fs::exists(output) && fs::hard_link_count(output) > 1))
             throw std::runtime_error("refusing to overwrite linked output");
         if (options.emit == "IR") { write(output, read(ir)); return 0; }
+        if (read(ir).find("\n; robix.packages") != std::string::npos) {
+            const auto pruned = work.directory / "Pruned.ll";
+            status = execute({"opt", "-passes=globaldce", "-S", ir.string(), "-o", pruned.string()});
+            if (status) return status;
+            write(ir, read(pruned));
+        }
         const auto obj = work.directory / "Module.o";
         status = execute({tool(base, "EmitObject"), ir.string(), obj.string(), "Default", options.cpu});
         if (status) return status;

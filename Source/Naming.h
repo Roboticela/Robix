@@ -121,7 +121,8 @@ static const char *rx_keyword(const char *word) {
     static const char *const words[]={"Class","Struct","Interface","Enum","Function","Constructor","Destructor",
         "Property","Abstract","Sealed","Virtual","Override","Static","Private","Public","Namespace","Package","Import","Project","Attribute","Var","Const","Mut","Ref","Ptr",
         "Async","Await","Extern","Asm","Infix","Return","If","While","Try","Catch","Throw","Throws","Panic","Diagnostic","Report",
-        "ExitCatalog","ExitMessage","TerminationHandler","Terminate","Unsafe","Store","Load","True","False",NULL};
+        "ExitCatalog","ExitMessage","TerminationHandler","Terminate","Module","Extension","Validator",
+        "Unsafe","Store","Load","True","False",NULL};
     for(int i=0;words[i];++i) if(rx_equal_fold(word,words[i])) return words[i];
     return NULL;
 }

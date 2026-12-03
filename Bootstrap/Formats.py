@@ -19,10 +19,11 @@ def source_role(path):
 # Only identifiers, JSON strings and structural delimiters are meaningful.
 TOKEN = re.compile(r'\s+|//[^\n]*|"(?:[^"\\\x00-\x1f]|\\.)*"|[A-Za-z_][A-Za-z_0-9]*|[{}=;]')
 IDENT = re.compile(r"[A-Za-z_][A-Za-z_0-9]*\Z")
-REPEATED = {"Test", "SyntaxExtension", "CompilerExtension", "Member"}
+REPEATED = {"Test", "SyntaxExtension", "CompilerExtension", "Member", "MemoryCheck", "Benchmark"}
 ROLES = {
     "Project": {"Entry", "Test", "SyntaxExtension", "CompilerExtension", "Dependency", "StackBudget", "GrowthPolicy", "NativeProfile"},
-    "Package": {"Entry", "Test", "SyntaxExtension", "CompilerExtension", "Dependency", "Version", "StackBudget", "GrowthPolicy", "NativeProfile"},
+    "Package": {"Entry", "Test", "SyntaxExtension", "CompilerExtension", "Dependency", "Version", "StackBudget",
+                "GrowthPolicy", "NativeProfile", "Documentation", "MemoryCheck", "Benchmark"},
     "Workspace": {"Member"},
     "Dependency": {"Requested", "Resolved", "Integrity", "Target"},
     "Target": {"Requested", "Resolved", "Integrity"},
@@ -154,15 +155,18 @@ def load(path, ancestors=()):
         raise FormatError(f"{path}: GrowthPolicy must be Strict")
     if "StackBudget" in config and not re.fullmatch(r"[1-9][0-9]{0,18}", config["StackBudget"]):
         raise FormatError(f"{path}: StackBudget requires a positive byte count")
-    for key in ("Entry", "Test", "SyntaxExtension", "CompilerExtension"):
+    for key in ("Entry", "Test", "SyntaxExtension", "CompilerExtension", "MemoryCheck", "Benchmark"):
         values = config.get(key, [])
         for value in [values] if isinstance(values, str) else values:
             file = path.parent / value
             role = source_role(file)
-            if (key == "Test") != (role == "Test"):
-                raise FormatError(f"{file}: {key} requires " + (".test.rx" if key == "Test" else "ordinary .rx source"))
+            is_test = key in {"Test", "MemoryCheck"}
+            if is_test != (role == "Test"):
+                raise FormatError(f"{file}: {key} requires " + (".test.rx" if is_test else "ordinary .rx source"))
             if not file.is_file():
                 raise FormatError(f"{file}: missing {key} file")
+    if "Documentation" in config and not (path.parent / config["Documentation"]).is_file():
+        raise FormatError(f"{path}: missing Documentation file")
     for member in config.get("Member", []):
         load(path.parent / member, (*ancestors, path))
     return config

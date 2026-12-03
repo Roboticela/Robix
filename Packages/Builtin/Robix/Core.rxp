@@ -1,0 +1,1 @@
+Package Core { Entry = "Core.rx"; Version = "1.0.0"; Documentation = "Packages.md"; Test = "Tests/Core.test.rx"; MemoryCheck = "Tests/Core.test.rx"; Benchmark = "Benchmarks/Core.rx"; }

@@ -7,6 +7,7 @@
 #include "Kernel.h"
 #include "Diagnostic.h"
 #include "CoreExitCodes.h"
+#include "Package.h"
 #include "MemoryGrowth.h"
 #include "RobixIR.h"
 #include "AssemblyExtension.h"
@@ -31,7 +32,28 @@ struct Value {
 class Compiler {
     std::string source;
     std::filesystem::path packageRoot;
+    std::filesystem::path standardPackages;
     std::set<std::string> loaded, loading;
+    std::set<std::string> packagePrefixes, packageBlocks;
+    std::set<std::string> trustedPackages;
+    std::map<std::string, std::string> packageVersions;
+    std::map<std::string, std::set<std::string>> packageDependencies;
+    std::map<std::string, std::string> extensionOwners;
+    std::string packageScope, activePackage, standalonePackage;
+    bool namespacedImports = false;
+    bool inPackageModule = false;
+    struct ExtensionPolicy {
+        bool contracted = false;
+        bool privileged = false;
+        size_t registrations = 0;
+    };
+    std::map<std::string, ExtensionPolicy> packageExtensions;
+    struct Validator {
+        std::string check;
+        uint64_t limit = 0;
+    };
+    std::map<std::string, Validator> packageValidators, packageAttributes;
+    std::vector<std::string> appliedAttributes;
     struct Signature {
         std::vector<std::string> parameters;
         std::string result;
@@ -460,6 +482,7 @@ done:
             const auto size = irType("USize");
             std::string allocate = "@malloc", release = "@free";
             if (custom) {
+                if (!packageScope.empty()) throw std::runtime_error("managed packages cannot invoke native allocators");
                 const auto allocator = identifier();
                 if (!allocators.count(allocator)) throw std::runtime_error("unknown allocator '" + allocator + "'");
                 allocate = "@" + symbol(allocators.at(allocator).first);
@@ -530,6 +553,7 @@ done:
         std::vector<std::string> parameters;
         std::string declaration;
         std::string file;
+        std::string scope;
         bool contract;
     };
     std::map<std::string, TypeTemplate> typeTemplates;
@@ -600,6 +624,8 @@ done:
     auto expandSyntax(const std::string& canonical, Parse parse) {
         const auto site = sourceSpan();
         const auto spelling = token;
+        if (!packageScope.empty() && extensionOwners.count(spelling))
+            checkPackageVisibility(extensionOwners.at(spelling));
         token = canonical;
         try {
             return parse();
@@ -694,6 +720,7 @@ done:
 
         auto savedSource = std::move(source);
         auto savedPath = std::move(sourcePath);
+        auto savedPackageScope = packageScope;
         auto savedToken = std::move(token);
         const auto savedPosition = position, savedStart = tokenStart;
         auto savedBindings = typeBindings;
@@ -718,6 +745,7 @@ done:
         parameterType.clear();
         source = generic.declaration;
         sourcePath = generic.file;
+        packageScope = generic.scope;
         position = 0;
         typeBindings.clear();
         for (size_t index = 0; index < arguments.size(); ++index)
@@ -729,6 +757,7 @@ done:
 
         source = std::move(savedSource);
         sourcePath = std::move(savedPath);
+        packageScope = std::move(savedPackageScope);
         token = std::move(savedToken);
         position = savedPosition; tokenStart = savedStart;
         typeBindings = std::move(savedBindings);
@@ -778,24 +807,16 @@ done:
                 for (char& byte : parameterText) if (byte != '\n') byte = ' ';
                 typeTemplates.emplace(name, TypeTemplate{parameters,
                     prefix + source.substr(start, headerEnd-start) + parameterText +
-                    source.substr(bodyStart,end-bodyStart), sourcePath, contract});
+                    source.substr(bodyStart,end-bodyStart), sourcePath, packageScope, contract});
             }
         }
     }
 
     std::string type(bool allowVoid = false, bool allowInterface = false) {
-        const auto name = token;
+        auto name = token;
         if (typeBindings.count(name)) {
             advance();
             return typeBindings.at(name);
-        }
-        if (typeTemplates.count(name)) {
-            advance();
-            const auto concrete = specialize(name);
-            if (!allowInterface && interfaces.count(concrete))
-                throw std::runtime_error("interface types require a parameter position");
-            requireCopyableType(concrete);
-            return concrete;
         }
         if (name == "Function") {
             advance();
@@ -807,11 +828,23 @@ done:
             advance();
             return "$T";
         }
-        if (!rx_kernel_type(name.c_str()) && !exitCodeType(name) && !classes.count(name) && !enums.count(name) &&
-            !(allowInterface && interfaces.count(name)))
-            throw std::runtime_error("unknown type '" + name + "'");
-        requireCopyableType(name);
+        const auto start = tokenStart, end = position;
         advance();
+        name = referenceName(std::move(name));
+        if (typeTemplates.count(name)) {
+            const auto concrete = specialize(name);
+            if (!allowInterface && interfaces.count(concrete))
+                throw std::runtime_error("interface types require a parameter position");
+            requireCopyableType(concrete);
+            return concrete;
+        }
+        if (!rx_kernel_type(name.c_str()) && !exitCodeType(name) && !classes.count(name) && !enums.count(name) &&
+            !(allowInterface && interfaces.count(name))) {
+            auto issue = error("Type001", "Unknown type", "unknown type '" + name + "'");
+            issue.span = robix::SourceSpan::at(sourcePath, source, start, end, sourceLineOffset, sourceColumnOffset);
+            throw robix::DiagnosticFailure(std::move(issue));
+        }
+        requireCopyableType(name);
         if (name == "Void" && !allowVoid) throw std::runtime_error("Void is only a return type");
         if (token == "?") {
             if (name != "Ptr") throw std::runtime_error("only Ptr supports nullable storage");
@@ -1202,6 +1235,7 @@ done:
         const auto start = tokenStart, end = position;
         auto spelling = token;
         advance();
+        if (!locals.count(spelling)) spelling = referenceName(std::move(spelling));
         if (exitCodeType(spelling) || exitCatalogs.count(spelling)) {
             expect(".");
             const auto code = spelling + "." + identifier();
@@ -1506,6 +1540,7 @@ done:
         if (allocation(spelling) && !locals.count(spelling))
             throw std::runtime_error("allocation '" + spelling + "' requires an explicit ownership operation");
         if (spelling == "Unsafe") {
+            if (!packageScope.empty()) throw std::runtime_error("managed packages cannot use raw Unsafe operations");
             expect("(");
             if (token == "Asm") {
                 auto result = inlineAssembly(statement);
@@ -1939,9 +1974,90 @@ done:
         return name;
     }
 
+    std::string dottedName() {
+        auto name = identifier();
+        while (token == ".") {
+            advance();
+            name += "." + identifier();
+        }
+        return name;
+    }
+
+    std::string declarationName(const std::string& leaf) const {
+        if (packageScope.empty()) return leaf;
+        if (rx_kernel_primitive(leaf.c_str()) || leaf == "ExitCode")
+            throw std::runtime_error("package declarations cannot redefine kernel name " + leaf);
+        return packageScope + "." + leaf;
+    }
+
+    bool declaredPackageName(const std::string& name) const {
+        return functions.count(name) || classes.count(name) || enums.count(name) || interfaces.count(name) ||
+               constants.count(name) || typeTemplates.count(name);
+    }
+
+    std::string owningPackage(const std::string& name) const {
+        for (auto current = name; !current.empty();) {
+            if (packageVersions.count(current)) return current;
+            const auto dot = current.rfind('.');
+            if (dot == std::string::npos) break;
+            current.resize(dot);
+        }
+        return {};
+    }
+
+    void checkPackageVisibility(const std::string& owner) const {
+        const auto caller = owningPackage(packageScope);
+        if (caller.empty() || caller == owner) return;
+        const auto direct = packageDependencies.find(caller);
+        if (owner.empty() || direct == packageDependencies.end() || !direct->second.count(owner))
+            throw std::runtime_error("managed package must import its qualified dependencies explicitly");
+    }
+
+    std::string referenceName(std::string name) {
+        for (auto scope = packageScope; !scope.empty();) {
+            const auto candidate = scope + "." + name;
+            if (declaredPackageName(candidate) || (token == "." && packagePrefixes.count(candidate))) {
+                name = candidate;
+                break;
+            }
+            const auto dot = scope.rfind('.');
+            if (dot == std::string::npos) break;
+            scope.resize(dot);
+        }
+        while (token == "." && packagePrefixes.count(name)) {
+            advance();
+            name += "." + identifier();
+        }
+        if (!packageScope.empty() && declaredPackageName(name)) checkPackageVisibility(owningPackage(name));
+        if (coreImported && name == "Robix.Core.ExitCode") {
+            checkPackageVisibility("Robix.Core");
+            return "ExitCode";
+        }
+        if (coreImported && name == "ExitCode") checkPackageVisibility("Robix.Core");
+        return name;
+    }
+
+    bool voidCallAtCursor() {
+        if (token.empty() || !rx_letter(token.front()) || locals.count(token)) return false;
+        if (packageScope.empty() && !packagePrefixes.count(token))
+            return functions.count(token) && functions.at(token).result == "Void";
+        const auto first = token;
+        const auto start = tokenStart, end = position;
+        advance();
+        const auto name = referenceName(first);
+        token = first;
+        tokenStart = start;
+        position = end;
+        return functions.count(name) && functions.at(name).result == "Void";
+    }
+
+    std::string packageLinkage() const {
+        return !packageScope.empty() && owningPackage(packageScope) != standalonePackage ? "internal " : "";
+    }
+
     void enumDeclaration() {
         expect("Enum");
-        const auto name = identifier();
+        const auto name = declarationName(identifier());
         if (unavailable(name)) throw std::runtime_error("unavailable enum name '" + name + "'");
         expect("{");
         std::map<std::string, int32_t> members;
@@ -1971,7 +2087,7 @@ done:
         const auto start = tokenStart;
         expect("Interface");
         const auto declared = identifier();
-        const auto name = instance.empty() ? declared : instance;
+        const auto name = instance.empty() ? declarationName(declared) : instance;
         if (instance.empty() && token == "<") {
             if (unavailable(name)) throw std::runtime_error("unavailable type name '" + name + "'");
             rememberTemplate(name, start, tokenStart, true);
@@ -2083,7 +2199,7 @@ done:
             throw std::runtime_error("Abstract and Sealed require Class");
         advance();
         const auto declared = identifier();
-        const auto name = instance.empty() ? declared : instance;
+        const auto name = instance.empty() ? declarationName(declared) : instance;
         if (instance.empty() && token == "<") {
             if (unavailable(name)) throw std::runtime_error("unavailable type name '" + name + "'");
             rememberTemplate(name, start, tokenStart, false);
@@ -2099,7 +2215,7 @@ done:
         if (token == ":") {
             advance();
             auto readParent = [&] {
-                auto parent = identifier();
+                auto parent = referenceName(identifier());
                 return typeTemplates.count(parent) ? specialize(parent) : parent;
             };
             auto parent = readParent();
@@ -2205,7 +2321,7 @@ done:
             expect("}");
             traceFrame.clear();
             allocations.clear();
-            bodies += "define " + irType(result) + " @" + name + "." + method + "(" +
+            bodies += "define " + packageLinkage() + irType(result) + " @" + name + "." + method + "(" +
                       (shared ? "" : irType(name) + " %self") + ") {\n" + entryStorage + instructions.lower() + "}\n";
             memberOwner.clear();
             instructions.clear();
@@ -2276,16 +2392,20 @@ done:
     std::string symbol(const std::string& name) const {
         if (external.count(name)) return "rx_" + name;
         if (name == "Main" && (!functions.count(name) || !exitCodeType(functions.at(name).result))) return "main";
+        if (name.find('.') != std::string::npos) return name;
         return "Robix." + name;
     }
 
     bool unavailable(const std::string& name) const {
         return interruptHandlers.count(name) || dmaContracts.count(name) || allocators.count(name) || statementSyntax.count(name) || expressionSyntax.count(name) ||
                declarationSyntax.count(name) || exitCodeType(name) || exitCatalogs.count(name) || rx_kernel_primitive(name.c_str()) || rx_reserved_word(name.c_str()) || typeTemplates.count(name) || enums.count(name) || interfaces.count(name) || classes.count(name) || functions.count(name) ||
-               constants.count(name);
+               constants.count(name) || packagePrefixes.count(name) || packageAttributes.count(name);
     }
 
     void functionDeclaration(bool package, bool infix = false, bool foreign = false, bool overload = false, bool unsafeForeign = false) {
+        auto attributes = std::move(appliedAttributes);
+        appliedAttributes.clear();
+        if (foreign && !packageScope.empty()) throw std::runtime_error("managed packages cannot declare native Extern callbacks");
         const auto declarationSite = runtimeDiagnostics || infix || warnRawExit ? sourceSpan() : robix::SourceSpan{};
         std::string convention;
         if (foreign && (token == "Cdecl" || token == "Win64" || token == "SysV64")) {
@@ -2299,7 +2419,9 @@ done:
             advance();
         }
         expect("Function");
-        const auto declaredName = identifier();
+        const auto leaf = identifier();
+        if (package && leaf == "Main") throw std::runtime_error("packages cannot declare the application entry point");
+        const auto declaredName = infix ? leaf : declarationName(leaf);
         auto name = declaredName;
         if (overload) {
             if (declaredName == "Main" || !functions.count(declaredName) || external.count(declaredName) ||
@@ -2390,6 +2512,8 @@ done:
         if (infix) {
             registerInfix(name, sig);
             syntaxOrigins.emplace(name, declarationSite);
+            extensionOwners.emplace(name, activePackage);
+            if (!activePackage.empty()) verifyExtensionFunction(name, sig);
         }
         if (overload) {
             if (sig.result == "Void") throw std::runtime_error("overloads must return a value");
@@ -2400,6 +2524,22 @@ done:
             group.push_back(name);
         }
         functions.emplace(name, sig);
+        for (const auto& attribute : attributes) {
+            const auto& rule = packageAttributes.at(attribute);
+            if (foreign) throw std::runtime_error("package attributes require a Robix function body");
+            if (rule.check == "ReturnsBool" && sig.result != "Bool") {
+                auto issue = error("Package009", "Package validator rejected function", attribute + " requires a Bool result");
+                issue.expected = "Bool";
+                issue.actual = sig.result;
+                throw robix::DiagnosticFailure(std::move(issue));
+            }
+            if (rule.check == "NoAllocation") noAllocationContracts.insert(symbol(name));
+            if (rule.check == "StackLimit") {
+                const auto existing = localMemoryBudgets.find(symbol(name));
+                localMemoryBudgets[symbol(name)] = existing == localMemoryBudgets.end() ? rule.limit :
+                                                  std::min(existing->second, rule.limit);
+            }
+        }
         if (foreign) {
             if (name == "Main" || !parameterType.empty()) throw std::runtime_error("invalid extern declaration");
             expect(";");
@@ -2420,7 +2560,8 @@ done:
         traceFrame.clear();
         functionThrows.clear();
         allocations.clear();
-        definitions += "define " + (sig.thrown.empty() ? irType(sig.result) : "i1") + " @" + symbol(name) + "(" + args + ") {\n" +
+        definitions += "define " + packageLinkage() +
+                       (sig.thrown.empty() ? irType(sig.result) : "i1") + " @" + symbol(name) + "(" + args + ") {\n" +
                        entryStorage + instructions.lower() + "}\n";
         locals.clear();
         mutableSlots.clear();
@@ -2433,7 +2574,7 @@ done:
     void statements(const std::string& resultType) {
         while (token == "Var" || token == "Mut" || token == "Async" || token == "Await" ||
                token == "Asm" || token == "Release" || token == "DropShared" || token == "WriteCell" ||
-               token == "WriteRef" || token == "BufferWrite" || token == "ScopeBudget" || (functions.count(token) && functions.at(token).result == "Void") ||
+               token == "WriteRef" || token == "BufferWrite" || token == "ScopeBudget" || voidCallAtCursor() ||
                mutableSlots.count(token) || allocation(token) || token == "Unsafe" || token == "If" || token == "While" || token == "Try" || token == "Report" ||
                statementSyntax.count(token))
             statement(resultType);
@@ -2614,9 +2755,7 @@ done:
         if (token == "Report") {
             const auto site = sourceSpan();
             advance();
-            const auto space = identifier();
-            expect(".");
-            const auto code = space + "." + identifier();
+            const auto code = dottedName();
             expect(";");
             const auto found = packageDiagnostics.find(code);
             if (found == packageDiagnostics.end())
@@ -2745,6 +2884,7 @@ done:
             return;
         }
         if (token == "Unsafe") {
+            if (!packageScope.empty()) throw std::runtime_error("managed packages cannot use raw Unsafe operations");
             advance();
             expect("(");
             if (token == "Asm") {
@@ -2765,7 +2905,7 @@ done:
             expect(")"); expect(";");
             return;
         }
-        if (functions.count(token) && functions.at(token).result == "Void") {
+        if (voidCallAtCursor()) {
             if (primary(true).type != "Void") throw std::runtime_error("expected a Void call");
             expect(";");
             return;
@@ -2844,7 +2984,9 @@ done:
     void growthDeclaration(bool package) {
         const auto directive = token;
         advance();
-        const auto name = identifier();
+        const auto name = referenceName(identifier());
+        if (!packageScope.empty() && owningPackage(name) != owningPackage(packageScope))
+            throw std::runtime_error("managed packages can constrain only their own declarations");
         expect("=");
         if (directive == "MemoryBudget") {
             const auto budget = positiveBudget();
@@ -3096,6 +3238,222 @@ done:
         definitions += "  call void @llvm.trap()\n  unreachable\n}\n";
     }
 
+    std::string packageString(const char* property) {
+        if (token.size() < 3 || token.front() != '"')
+            throw std::runtime_error(std::string("expected a quoted package ") + property);
+        const auto value = token.substr(1, token.size() - 2);
+        advance();
+        return value;
+    }
+
+    void registerPackagePrefix(const std::string& name) {
+        for (auto dot = name.find('.'); dot != std::string::npos; dot = name.find('.', dot + 1)) {
+            const auto prefix = name.substr(0, dot);
+            if (declaredPackageName(prefix)) throw std::runtime_error("package prefix conflicts with " + prefix);
+            packagePrefixes.insert(prefix);
+        }
+        if (declaredPackageName(name)) throw std::runtime_error("package scope conflicts with " + name);
+        packagePrefixes.insert(name);
+    }
+
+    void packageHeader(const std::string& name, const std::string& requested) {
+        expect("Package");
+        const auto declared = dottedName();
+        if ((!name.empty() && declared != name) || declared.find('.') == std::string::npos || !robix::packageName(declared))
+            throw robix::DiagnosticFailure(error("Package003", "Package identity mismatch",
+                                                "expected package " + name + ", found " + declared));
+        expect("Version");
+        const auto version = packageString("version");
+        expect("Edition");
+        const auto edition = packageString("edition");
+        expect(";");
+        robix::PackageVersion parsed;
+        if (edition != "1" || !robix::PackageVersion::parse(version, parsed))
+            throw robix::DiagnosticFailure(error("Package004", "Unsupported package metadata",
+                                                "packages require a canonical major.minor.patch version and Edition 1"));
+        if (!robix::PackageVersion::satisfies(version, requested))
+            throw robix::DiagnosticFailure(error("Package004", "Incompatible package version",
+                                                name + " " + version + " does not satisfy " + requested));
+        if (packageBlocks.count(declared)) throw std::runtime_error("package identity conflicts with " + declared);
+        packageVersions.emplace(declared, version);
+        registerPackagePrefix(declared);
+        activePackage = packageScope = declared;
+        namespacedImports = true;
+    }
+
+    void importPackage() {
+        const auto site = sourceSpan();
+        advance();
+        const auto name = dottedName();
+        std::string requested;
+        if (token == "Version") { advance(); requested = packageString("version requirement"); }
+        expect(";");
+        const bool qualified = name.find('.') != std::string::npos;
+        if (!activePackage.empty()) {
+            if (!qualified) throw std::runtime_error("managed packages must use qualified dependency names");
+            packageDependencies[activePackage].insert(name);
+        }
+        if (!requested.empty() && !qualified) throw std::runtime_error("versioned imports require a qualified package name");
+        if (loaded.count(name)) {
+            if (!requested.empty() && !robix::PackageVersion::satisfies(packageVersions.at(name), requested)) {
+                auto issue = error("Package004", "Incompatible package version", name + " does not satisfy " + requested);
+                issue.span = site;
+                throw robix::DiagnosticFailure(std::move(issue));
+            }
+            return;
+        }
+        if (loading.size() >= 32) throw std::runtime_error("package import depth exceeds 32");
+        if (!loading.insert(name).second) throw std::runtime_error("cyclic import: " + name);
+        const auto found = robix::findPackage(name.rfind("Robix.", 0) == 0 ? standardPackages : packageRoot, name);
+        if (found.location.empty() && name == "Robix.Core") {
+            if (!robix::PackageVersion::satisfies("1.0.0", requested))
+                throw std::runtime_error("Robix.Core 1.0.0 does not satisfy " + requested);
+            importCore();
+            packageVersions.emplace(name, "1.0.0");
+            registerPackagePrefix(name);
+            loading.erase(name);
+            loaded.insert(name);
+            return;
+        }
+        if (!found.caseMatch.empty())
+            report({robix::Severity::Warning, {}, "03.18", "import '" + name + "' differs in case from " + found.caseMatch,
+                    "Import spelling", found.caseMatch, name, "Use the exact package filename.", site});
+        if (found.location.empty()) {
+            auto issue = error("Package005", "Package not found", "cannot open package " + name + " with that exact spelling");
+            issue.span = site;
+            throw robix::DiagnosticFailure(std::move(issue));
+        }
+        if (std::filesystem::file_size(found.location) > 1024 * 1024)
+            throw std::runtime_error("package source exceeds one MiB: " + name);
+        std::ifstream file(found.location);
+        if (!file) throw std::runtime_error("cannot open package " + name);
+        auto savedSource = std::move(source);
+        auto savedToken = token;
+        const auto savedPosition = position, savedStart = tokenStart;
+        auto savedPath = std::move(sourcePath);
+        auto savedScope = std::move(packageScope);
+        auto savedPackage = std::move(activePackage);
+        const bool savedModule = inPackageModule;
+        packageScope.clear();
+        activePackage.clear();
+        inPackageModule = false;
+        sourcePath = found.location.string();
+        source.resize(1024 * 1024 + 1);
+        file.read(source.data(), static_cast<std::streamsize>(source.size()));
+        source.resize(static_cast<size_t>(file.gcount()));
+        if (file.bad() || source.size() > 1024 * 1024) throw std::runtime_error("cannot read bounded package source: " + name);
+        rx_filename(sourcePath.c_str());
+        rx_scan_names(source.data(), sourcePath.c_str());
+        position = 0;
+        advance();
+        if (qualified) packageHeader(name, requested);
+        if (name == "Robix.Core") importCore();
+        declarations(true);
+        source = std::move(savedSource);
+        token = std::move(savedToken);
+        position = savedPosition;
+        tokenStart = savedStart;
+        sourcePath = std::move(savedPath);
+        packageScope = std::move(savedScope);
+        activePackage = std::move(savedPackage);
+        inPackageModule = savedModule;
+        loading.erase(name);
+        loaded.insert(name);
+    }
+
+    void packageBlock() {
+        const bool module = token == "Module";
+        advance();
+        if (activePackage.empty() || inPackageModule || std::count(packageScope.begin(), packageScope.end(), '.') >= 32)
+            throw std::runtime_error("Namespace and Module blocks belong to managed packages and modules cannot contain further blocks");
+        const auto leaf = identifier();
+        const auto qualified = declarationName(leaf);
+        if (unavailable(qualified) || !packageBlocks.insert(qualified).second)
+            throw std::runtime_error("duplicate package namespace or module " + qualified);
+        registerPackagePrefix(qualified);
+        const auto outer = packageScope;
+        packageScope = qualified;
+        inPackageModule = module;
+        expect("{");
+        while (!token.empty() && token != "}") declaration(true);
+        expect("}");
+        packageScope = outer;
+        inPackageModule = false;
+    }
+
+    void requireExtensionContract() {
+        if (activePackage.empty()) return;
+        auto& policy = packageExtensions[activePackage];
+        if (!policy.contracted)
+            throw robix::DiagnosticFailure(error("Package006", "Missing extension contract",
+                                                "declare Extension Contract(NoAllocation, NoOwnership) before registering extensions"));
+        if (++policy.registrations > 128) throw std::runtime_error("package extension limit exceeds 128");
+    }
+
+    void extensionPolicy() {
+        if (activePackage.empty() || packageScope != activePackage)
+            throw std::runtime_error("extension policy belongs at the managed package root");
+        advance();
+        auto& policy = packageExtensions[activePackage];
+        if (token == "Contract") {
+            if (policy.contracted) throw std::runtime_error("duplicate package extension contract");
+            advance();
+            expect("("); expect("NoAllocation"); expect(","); expect("NoOwnership"); expect(")"); expect(";");
+            policy.contracted = true;
+            return;
+        }
+        expect("Privileged"); expect(";");
+        if (!trustedPackages.count(activePackage))
+            throw robix::DiagnosticFailure(error("Package007", "Untrusted privileged extension",
+                                                "select --TrustPackage " + activePackage + " to use this package's privileged validators"));
+        if (policy.privileged) throw std::runtime_error("duplicate package privilege declaration");
+        policy.privileged = true;
+    }
+
+    void verifyExtensionFunction(const std::string& name, const Signature& signature) {
+        static const std::set<std::string> scalarTypes{"Bool", "Char", "Float32", "Float64"};
+        const auto scalar = [](const std::string& type) { return integerWidth(type) || scalarTypes.count(type); };
+        if (!scalar(signature.result) || !signature.thrown.empty() ||
+            !std::all_of(signature.parameters.begin(), signature.parameters.end(), scalar))
+            throw robix::DiagnosticFailure(error("Package008", "Extension ownership contract violated",
+                                                "extension operators and function aliases require value-only scalar signatures"));
+        noAllocationContracts.insert(symbol(name));
+    }
+
+    void registerValidator() {
+        requireExtensionContract();
+        advance();
+        const auto name = activePackage + "." + identifier();
+        expect("=");
+        Validator rule{token};
+        advance();
+        if (rule.check == "StackLimit") {
+            if (!packageExtensions.at(activePackage).privileged)
+                throw robix::DiagnosticFailure(error("Package007", "Privileged validator", "StackLimit requires trusted Extension Privileged"));
+            expect("(");
+            rule.limit = positiveBudget();
+            expect(")");
+        } else if (rule.check != "NoAllocation" && rule.check != "ReturnsBool")
+            throw std::runtime_error("unsupported declarative validator " + rule.check);
+        expect(";");
+        if (!packageValidators.emplace(name, std::move(rule)).second)
+            throw std::runtime_error("duplicate package validator " + name);
+    }
+
+    void registerAttribute() {
+        requireExtensionContract();
+        advance();
+        const auto name = identifier();
+        if (unavailable(name) || name == "SuppressSafety" || name == "Unchecked" || name == "ExternalName")
+            throw std::runtime_error("unavailable package attribute " + name);
+        expect("=");
+        const auto validator = activePackage + "." + identifier();
+        expect(";");
+        if (!packageValidators.count(validator)) throw std::runtime_error("unknown package validator " + validator);
+        packageAttributes.emplace(name, packageValidators.at(validator));
+        extensionOwners.emplace(name, activePackage);
+    }
+
     void declaration(bool package) {
         const auto extension = declarationSyntax.find(token);
         if (extension != declarationSyntax.end())
@@ -3111,11 +3469,22 @@ done:
                 throw robix::DiagnosticFailure(std::move(issue));
             }
             expect("]");
+            if (packageAttributes.count(attribute)) {
+                checkPackageVisibility(extensionOwners.at(attribute));
+                if (token != "Function" && token != "[")
+                    throw std::runtime_error("package attribute requires a Robix function");
+                appliedAttributes.push_back(attribute);
+            } else if (!appliedAttributes.empty() && token != "Function" && token != "[")
+                throw std::runtime_error("package attribute requires a Robix function");
             if (token != "Class" && token != "Struct" && token != "Interface" &&
                 token != "Abstract" && token != "Sealed" && token != "Packed" && token != "Enum" &&
                 token != "Function" && token != "Const" && token != "Extern" && token != "[")
                 throw std::runtime_error("attribute requires a declaration");
-        } else if (token == "ExitCatalog") exitCatalog();
+        } else if (token == "Namespace" || token == "Module") packageBlock();
+        else if (token == "Extension") extensionPolicy();
+        else if (!activePackage.empty() && token == "Validator") registerValidator();
+        else if (!activePackage.empty() && token == "Attribute") registerAttribute();
+        else if (token == "ExitCatalog") exitCatalog();
         else if (token == "ExitMessage") customizeExitMessage(package);
         else if (token == "TerminationHandler") {
             if (!freestanding || package || !terminationHandler.empty())
@@ -3149,6 +3518,7 @@ done:
         }
         else if (token == "Enum") enumDeclaration();
         else if (token == "AssemblyContract") {
+            if (!packageScope.empty()) throw std::runtime_error("managed packages cannot register native assembly contracts");
             requireHardware("AssemblyContract");
             advance();
             const auto function = identifier();
@@ -3185,6 +3555,7 @@ done:
             functionDeclaration(package, false, true);
         } else if ((token == "Class" || token == "Struct" || token == "Packed" || token == "Abstract" || token == "Sealed")) classDeclaration();
         else if (token == "Allocator") {
+            if (!packageScope.empty()) throw std::runtime_error("managed packages cannot register native allocators");
             advance();
             const auto name = identifier();
             if (unavailable(name)) throw std::runtime_error("unavailable allocator name");
@@ -3212,7 +3583,8 @@ done:
         else if (package && token == "Diagnostic") {
             const auto site = sourceSpan();
             advance();
-            const auto code = std::filesystem::path(sourcePath).stem().string() + "." + identifier();
+            const auto space = activePackage.empty() ? std::filesystem::path(sourcePath).stem().string() : activePackage;
+            const auto code = space + "." + identifier();
             expect("=");
             const auto kind = token;
             robix::Severity severity;
@@ -3233,6 +3605,7 @@ done:
                 throw std::runtime_error("duplicate package diagnostic " + code);
         }
         else if (package && token == "Syntax") {
+            requireExtensionContract();
             advance();
             const auto site = sourceSpan();
             auto name = identifier();
@@ -3242,24 +3615,29 @@ done:
             expect("=");
             auto target = token;
             advance();
+            target = referenceName(std::move(target));
             expect(";");
             if (target == "If" || target == "While" || target == "Mut" || target == "Var")
                 statementSyntax.emplace(name, target);
             else if (target == "Const" || target == "Function" || target == "Struct")
                 declarationSyntax.emplace(name, target);
             else if (functions.count(target) && !infixFunctions.count(target) &&
-                     target != "Main" && functions.at(target).result != "Void")
+                     target != "Main" && functions.at(target).result != "Void") {
+                if (!activePackage.empty()) verifyExtensionFunction(target, functions.at(target));
                 expressionSyntax.emplace(name, target);
+            }
             else throw std::runtime_error("unsupported syntax template '" + target + "'");
             syntaxOrigins.emplace(name, site);
+            extensionOwners.emplace(name, activePackage);
         }
         else if (package && token == "Infix") {
+            requireExtensionContract();
             advance();
             functionDeclaration(true, true);
         }
         else if (token == "Const") {
             advance();
-            auto name = identifier();
+            auto name = declarationName(identifier());
             if (unavailable(name)) throw std::runtime_error("duplicate or reserved constant '" + name + "'");
             expect("=");
             auto initial = value();
@@ -3268,53 +3646,7 @@ done:
             expect(";");
             constants.emplace(name, initial);
         } else if (token == "Import") {
-            advance();
-            auto name = identifier();
-            if (name == "Robix" && token == ".") {
-                advance();
-                expect("Core"); expect(";");
-                importCore();
-                return;
-            }
-            expect(";");
-            if (loaded.count(name)) return;
-            if (!loading.insert(name).second) throw std::runtime_error("cyclic import: " + name);
-            const auto filename = name + ".rx";
-            bool exact = false;
-            std::string nearMatch;
-            if (std::filesystem::is_directory(packageRoot)) {
-                for (const auto& entry : std::filesystem::directory_iterator(packageRoot)) {
-                    const auto candidate = entry.path().filename().string();
-                    if (candidate == filename) { exact = true; break; }
-                    if (rx_equal_fold(candidate.c_str(), filename.c_str())) nearMatch = candidate;
-                }
-            }
-            if (!exact && !nearMatch.empty())
-                report({robix::Severity::Warning, {}, "03.18", "import '" + name + "' differs in case from " + nearMatch,
-                        "Import spelling", nearMatch, name, "Use the exact package filename.", sourceSpan()});
-            if (!exact) throw std::runtime_error("cannot open package " + name + " with that exact spelling");
-            const auto path = (packageRoot / filename).string();
-            std::ifstream file(path);
-            if (!file) throw std::runtime_error("cannot open package " + name);
-            auto savedSource = std::move(source);
-            auto savedToken = token;
-            auto savedPosition = position;
-            auto savedStart = tokenStart;
-            auto savedPath = sourcePath;
-            sourcePath = path;
-            source.assign(std::istreambuf_iterator<char>(file), {});
-            rx_filename(path.c_str());
-            rx_scan_names(source.data(), path.c_str());
-            position = 0;
-            advance();
-            declarations(true);
-            source = std::move(savedSource);
-            token = savedToken;
-            position = savedPosition;
-            tokenStart = savedStart;
-            sourcePath = std::move(savedPath);
-            loading.erase(name);
-            loaded.insert(name);
+            importPackage();
         } else if (script && !package &&
                    (token == "Var" || token == "Mut" || token == "Return" || token == "If" ||
                     token == "While" || token == "Unsafe" || token == "Try" || token == "Throw" ||
@@ -3341,9 +3673,10 @@ done:
     }
 
 public:
-    Compiler(std::istream& input, std::filesystem::path packages, const char *path, bool records, bool traces,
-             bool warnExit, unsigned settings)
+    Compiler(std::istream& input, std::filesystem::path packages, std::filesystem::path standard,
+             std::set<std::string> trusted, const char *path, bool records, bool traces, bool warnExit, unsigned settings)
         : source(std::istreambuf_iterator<char>(input), {}), packageRoot(std::move(packages)),
+          standardPackages(std::move(standard)), trustedPackages(std::move(trusted)),
           diagnosticRecords(records), runtimeDiagnostics(traces), warnRawExit(warnExit), exitSettings(settings) {
         sourcePath = path;
         rx_filename(path);
@@ -3355,10 +3688,17 @@ public:
         freestanding = freestandingProfile;
         inspectSession = inspect;
         script = scriptProfile;
-        declarations(false);
+        if (token == "Package") {
+            if (!library) throw std::runtime_error("package sources require library or verification mode");
+            packageHeader({}, {});
+            standalonePackage = activePackage;
+            if (activePackage == "Robix.Core") importCore();
+            declarations(true);
+        } else declarations(false);
         if (!library && !functions.count("Main")) throw std::runtime_error("missing Main function");
         emitExitCodes(library);
         emitTerminationHandler();
+        if (namespacedImports) definitions += "; robix.packages\n";
         if (!executableSections.empty()) {
             std::istringstream input(definitions);
             std::string changed, line;
@@ -3450,6 +3790,13 @@ int main(int argc, char** argv) {
         if (exitSettings > 31 || (exitSettings & RobixExitModeMask) == RobixExitModeMask) return 1;
         first += 2;
     }
+    std::set<std::string> trusted;
+    while (first + 1 < argc && std::string(argv[first]) == "--TrustPackage") {
+        const std::string name = argv[first + 1];
+        if (!robix::packageName(name) || name.find('.') == std::string::npos) return 1;
+        trusted.insert(name);
+        first += 2;
+    }
     if (argc != first + 2) {
         std::cerr << "Usage: Robixc [--Edition 1] [--Library] [--Script] [--Freestanding] [--MemoryReport] [--StrictGrowth] [--StackBudget bytes] source.rx output.ll\n";
         return 1;
@@ -3494,7 +3841,9 @@ int main(int argc, char** argv) {
         if (!input) throw std::runtime_error("cannot open source");
         const auto packages = packageRoot.empty() ? path.parent_path() / "Packages" :
                                                     std::filesystem::path(packageRoot);
-        auto ir = Compiler(input, packages, argv[first], diagnosticRecords, runtimeDiagnostics, warnRawExit, exitSettings)
+        const auto standard = std::filesystem::absolute(argv[0]).parent_path() / "Packages";
+        auto ir = Compiler(input, packages, standard, std::move(trusted), argv[first],
+                           diagnosticRecords, runtimeDiagnostics, warnRawExit, exitSettings)
             .compile(library, script, freestanding, stackBudget, memoryReport, strictGrowth, inspect);
         std::ofstream output(argv[first + 1]);
         output << ir;

@@ -1,0 +1,6 @@
+Import Robix.Core Version "^1.0.0";
+Function Main(): ExitCode {
+    If (Robix.Core.Values.Logic.All(True, False)) { Return ExitCode.Failure; }
+    If (Robix.Core.Values.Integers.Sign(0 - 3) != (0 - 1)) { Return ExitCode.Failure; }
+    Return ExitCode.Success;
+}
