@@ -20,7 +20,7 @@ int main(int argc, char **argv) {
         native = !strcmp(argv[4], "Native");
         if (!native && strcmp(argv[4], "Generic")) return 1;
     }
-    if (LLVMInitializeNativeTarget() || LLVMInitializeNativeAsmPrinter()) return 1;
+    if (LLVMInitializeNativeTarget() || LLVMInitializeNativeAsmPrinter() || LLVMInitializeNativeAsmParser()) return 1;
     LLVMContextRef context = LLVMContextCreate();
     LLVMMemoryBufferRef input;
     LLVMModuleRef module;

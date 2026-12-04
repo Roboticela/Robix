@@ -9,6 +9,7 @@ import signal
 import subprocess
 import tempfile
 import time
+from collections import Counter
 
 from Formats import FormatError, Parser, load, source_role
 from PackageStore import Store, bounded_file, package_location, recorded_pins, requirements
@@ -23,6 +24,8 @@ NAME = r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*"
 STRING = r'"(?:[^"\\\x00-\x1f]|\\.)*"'
 ASSOCIATION = re.compile(rf"({STRING})(?:\s+(Function|Method|Class)\s+({NAME}))?\s*\Z")
 EXCLUDED = {"Build", ".git", "Packages"}
+DIAGNOSTIC_LEVELS = ("Fatal", "Error", "Warning", "Note", "Suggestion", "Information")
+DIAGNOSTIC_RECORD = re.compile(rf'^RobixDiagnostic ([0-5]) {STRING} "([A-Za-z0-9_.-]+)" ')
 
 
 def exe(build, name):
@@ -41,6 +44,10 @@ class Case:
     limit: int | None = None
     error: str | None = None
     static: bool = False
+    diagnostics: list[tuple[str, str]] = field(default_factory=list)
+    no_leaks: bool = False
+    heap_bytes: int | None = None
+    allocations: int | None = None
 
 
 @dataclass
@@ -68,10 +75,11 @@ def read_case(path):
             if not words:
                 continue
             setting = words[0]
-            if setting not in {"TestFor", "TestKind", "TestTarget", "TestBudget", "TestLimit", "TestSkip"}:
+            if setting not in {"TestFor", "TestKind", "TestTarget", "TestBudget", "TestLimit", "TestSkip",
+                               "TestDiagnostic", "TestNoLeaks", "TestHeapBytes", "TestAllocations"}:
                 continue
             value = words[1] if len(words) == 2 else ""
-            if setting != "TestFor" and setting in directives:
+            if setting not in {"TestFor", "TestDiagnostic"} and setting in directives:
                 raise FormatError(f"{path}:{number}: duplicate {setting}")
             directives.add(setting)
             if setting == "TestFor":
@@ -91,6 +99,15 @@ def read_case(path):
                 if value not in KINDS:
                     raise FormatError(f"{path}:{number}: unknown TestKind")
                 case.kind = value
+            elif setting == "TestDiagnostic":
+                parts = value.split()
+                if len(parts) != 2 or parts[0] not in DIAGNOSTIC_LEVELS or not re.fullmatch(r"[A-Za-z0-9_.-]+", parts[1]):
+                    raise FormatError(f"{path}:{number}: TestDiagnostic requires a severity and diagnostic code")
+                case.diagnostics.append((parts[0], parts[1]))
+            elif setting == "TestNoLeaks":
+                if value:
+                    raise FormatError(f"{path}:{number}: TestNoLeaks takes no arguments")
+                case.no_leaks = True
             elif setting in {"TestTarget", "TestSkip"}:
                 if not re.fullmatch(STRING, value):
                     raise FormatError(f"{path}:{number}: expected a quoted {setting} value")
@@ -98,7 +115,9 @@ def read_case(path):
             else:
                 if not re.fullmatch(r"[1-9][0-9]{0,8}", value):
                     raise FormatError(f"{path}:{number}: {setting} requires a positive integer")
-                setattr(case, "budget" if setting == "TestBudget" else "limit", int(value))
+                property_name = {"TestBudget": "budget", "TestLimit": "limit",
+                                 "TestHeapBytes": "heap_bytes", "TestAllocations": "allocations"}[setting]
+                setattr(case, property_name, int(value))
         if case.subject is None:
             sibling = path.with_name(path.name.removesuffix(".test.rx") + ".rx")
             if sibling.is_file():
@@ -207,6 +226,118 @@ def run_process(command, timeout):
 
 def text(stdout, stderr):
     return (stdout + stderr).decode("utf-8", errors="replace").strip()
+
+
+def tracked_test_heap(path, case):
+    module = path.read_text(encoding="utf-8")
+    if re.search(r"(?m)^declare (?:[^\n ]+ )?[^\n]*@rx_mem_", module):
+        raise FormatError("heap test contracts require system allocations visible to the verified IR")
+    allocation = re.search(r"(?m)^declare ptr @malloc\((i32|i64)\)$", module)
+    if not allocation:
+        return
+    width = allocation[1]
+    size = "%size" if width == "i64" else "%wide"
+    widen = "" if width == "i64" else "  %wide = zext i32 %size to i64\n"
+    module = re.sub(r"(?m)^(?!declare )(.*?)(?<![\w.])@malloc\b", r"\1@robix.test.allocate", module)
+    module = re.sub(r"(?m)^(?!declare )(.*?)(?<![\w.])@free\b", r"\1@robix.test.release", module)
+    module, count = re.subn(r"(?m)^(define i32 )@main\(\)", r"\1@robix.test.original()", module)
+    if count != 1:
+        raise FormatError("a heap-checked test requires a zero-argument entry point")
+    module += f"""
+@robix.test.live = internal global i64 0
+@robix.test.bytes = internal global i64 0
+@robix.test.peak = internal global i64 0
+@robix.test.total = internal global i64 0
+@robix.test.blocks = internal global [4096 x {{ ptr, i64 }}] zeroinitializer
+@robix.test.exhausted = internal global i1 false
+
+define internal ptr @robix.test.allocate({width} %size) {{
+entry:
+  %address = call ptr @malloc({width} %size)
+  %missing = icmp eq ptr %address, null
+  br i1 %missing, label %done, label %scan
+scan:
+  %index = phi i32 [ 0, %entry ], [ %nextIndex, %advance ]
+  %slot = getelementptr [4096 x {{ ptr, i64 }}], ptr @robix.test.blocks, i32 0, i32 %index
+  %prior = load ptr, ptr %slot
+  %available = icmp eq ptr %prior, null
+  br i1 %available, label %record, label %advance
+advance:
+  %nextIndex = add i32 %index, 1
+  %full = icmp eq i32 %nextIndex, 4096
+  br i1 %full, label %overflow, label %scan
+overflow:
+  store i1 true, ptr @robix.test.exhausted
+  br label %done
+record:
+  store ptr %address, ptr %slot
+  %length = getelementptr {{ ptr, i64 }}, ptr %slot, i32 0, i32 1
+{widen}  store i64 {size}, ptr %length
+  %live = load i64, ptr @robix.test.live
+  %next = add i64 %live, 1
+  store i64 %next, ptr @robix.test.live
+  %liveBytes = load i64, ptr @robix.test.bytes
+  %nextBytes = add i64 %liveBytes, {size}
+  store i64 %nextBytes, ptr @robix.test.bytes
+  %peak = load i64, ptr @robix.test.peak
+  %above = icmp ugt i64 %nextBytes, %peak
+  %nextPeak = select i1 %above, i64 %nextBytes, i64 %peak
+  store i64 %nextPeak, ptr @robix.test.peak
+  %total = load i64, ptr @robix.test.total
+  %nextTotal = add i64 %total, 1
+  store i64 %nextTotal, ptr @robix.test.total
+  br label %done
+done:
+  ret ptr %address
+}}
+
+define internal void @robix.test.release(ptr %address) {{
+entry:
+  %missing = icmp eq ptr %address, null
+  br i1 %missing, label %done, label %scan
+scan:
+  %index = phi i32 [ 0, %entry ], [ %nextIndex, %advance ]
+  %slot = getelementptr [4096 x {{ ptr, i64 }}], ptr @robix.test.blocks, i32 0, i32 %index
+  %prior = load ptr, ptr %slot
+  %found = icmp eq ptr %prior, %address
+  br i1 %found, label %record, label %advance
+advance:
+  %nextIndex = add i32 %index, 1
+  %full = icmp eq i32 %nextIndex, 4096
+  br i1 %full, label %done, label %scan
+record:
+  store ptr null, ptr %slot
+  %length = getelementptr {{ ptr, i64 }}, ptr %slot, i32 0, i32 1
+  %size = load i64, ptr %length
+  %live = load i64, ptr @robix.test.live
+  %next = sub i64 %live, 1
+  store i64 %next, ptr @robix.test.live
+  %liveBytes = load i64, ptr @robix.test.bytes
+  %nextBytes = sub i64 %liveBytes, %size
+  store i64 %nextBytes, ptr @robix.test.bytes
+  br label %done
+done:
+  call void @free(ptr %address)
+  ret void
+}}
+
+define i32 @main() {{
+  %result = call i32 @robix.test.original()
+  %live = load i64, ptr @robix.test.live
+  %peak = load i64, ptr @robix.test.peak
+  %total = load i64, ptr @robix.test.total
+  %exhausted = load i1, ptr @robix.test.exhausted
+  %clear = icmp uge i64 {0 if case.no_leaks else (1 << 64) - 1}, %live
+  %budget = icmp ule i64 %peak, {case.heap_bytes if case.heap_bytes is not None else (1 << 64) - 1}
+  %allocations = icmp ule i64 %total, {case.allocations if case.allocations is not None else (1 << 64) - 1}
+  %checked = select i1 %clear, i32 %result, i32 122
+  %byteStatus = select i1 %budget, i32 %checked, i32 123
+  %countStatus = select i1 %allocations, i32 %byteStatus, i32 125
+  %status = select i1 %exhausted, i32 126, i32 %countStatus
+  ret i32 %status
+}}
+"""
+    path.write_text(module, encoding="utf-8")
 
 
 class Environment:
@@ -380,9 +511,15 @@ class Runner:
             command += ["--StackBudget", str(budget)]
         if env.packages:
             command += ["--PackageRoot", env.packages]
+        if case.diagnostics:
+            command.append("--DiagnosticRecords")
         command += ["--RuntimeDiagnostics", "--ExitSettings", "2"]
         for name in self.trusted:
             command += ["--TrustPackage", name]
+        for name in env.settings.get("Source", []):
+            source = Project.inside(env.manifest.parent, name, "Source")
+            if source not in inputs:
+                command += ["--SourceFile", source]
         if case.subject:
             command += ["--TestSubject", case.subject]
             for kind, name in case.declarations:
@@ -390,9 +527,28 @@ class Runner:
         command += ["--DependencyReport", report, case.path, ir]
         status, out, err = run_process(command, self.timeout)
         diagnostics = env.diagnostics(text(out, err))
+        if case.diagnostics:
+            requested = Counter(case.diagnostics)
+            observed = Counter((DIAGNOSTIC_LEVELS[int(match[1])], match[2])
+                               for line in err.decode("utf-8", errors="replace").splitlines()
+                               if (match := DIAGNOSTIC_RECORD.match(line)))
+            unexpected_errors = [item for item in observed - requested if item[0] in {"Error", "Fatal"}]
+            missing = requested - observed
+            if missing or unexpected_errors:
+                reasons = [*(f"Missing expected diagnostic {level} {code}" for level, code in missing),
+                           *(f"Unexpected diagnostic {level} {code}" for level, code in unexpected_errors)]
+                return Result(path, "Failed", "Blocked", 1, details="\n".join([*reasons, diagnostics]).rstrip())
+            if status and any(level in {"Error", "Fatal"} for level, _ in requested):
+                return Result(path, "Passed", "Skipped" if verify_only else "Passed", details=diagnostics)
         if status:
             problems = env.failed_dependency([], diagnostics)
             return Result(path, "Failed", "Blocked", status, details="\n".join(filter(None, [diagnostics, *problems])))
+        heap_contract = case.no_leaks or case.heap_bytes is not None or case.allocations is not None
+        if heap_contract:
+            try:
+                tracked_test_heap(ir, case)
+            except (FormatError, OSError) as failure:
+                return Result(path, "Failed", "Blocked", 1, details=str(failure))
         status, out, err = run_process(["opt", "-passes=verify", "-disable-output", ir], self.timeout)
         if status:
             return Result(path, "Failed", "Blocked", status, details=text(out, err))
@@ -437,6 +593,12 @@ class Runner:
         if not status and case.limit is not None and elapsed > case.limit:
             return Result(path, "Passed", "Failed", 1, elapsed, f"Exceeded {case.limit} ms test limit")
         if status:
+            heap_failures = {122: "TestNoLeaks detected live system allocations",
+                             123: "Exceeded TestHeapBytes peak live-byte budget",
+                             125: "Exceeded TestAllocations count budget",
+                             126: "Heap instrumentation exceeded 4096 concurrent allocations"}
+            if heap_contract and status in heap_failures:
+                return Result(path, "Passed", "Failed", 1, elapsed, heap_failures[status])
             return Result(path, "Passed", "Failed", status, elapsed, env.diagnostics("\n".join(filter(None, [diagnostics, text(out, err)]))))
         if case.kind != "Performance":
             save(diagnostics)

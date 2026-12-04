@@ -1,0 +1,2 @@
+Package Showcase.Broken Version "1.0.0" Edition "1";
+Function StartingValue(): MissingType { Return 44; }

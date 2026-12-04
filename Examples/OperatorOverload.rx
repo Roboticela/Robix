@@ -1,0 +1,7 @@
+Function SignedTotal(first: Int32, second: Int32): Int32 { Return first + second; }
+Function UnsignedTotal(first: UInt32, second: UInt32): UInt32 { Return first + second; }
+Function Main(): Int32 {
+    Var signedPart = SignedTotal(-2, 22);
+    Var unsignedPart = UnsignedTotal(10, 12);
+    Return signedPart + (unsignedPart As Int32);
+}

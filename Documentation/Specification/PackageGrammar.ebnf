@@ -25,4 +25,6 @@ P023 grammar-pattern = @"Pattern" , identifier , "=" , pattern-element , { "," ,
 P024 pattern-element = quoted-string | @"Capture" , identifier , ":" , type-name | grammar-group ;
 P025 grammar-group = ( @"Optional" | @"Repeat" ) , "(" , pattern-element , { "," , pattern-element } , ")" ;
 P026 grammar-expansion = @"Expand" , identifier , "=" , identifier , "=>" , ( type-name | quoted-expression ) , ";" ;
-P027 quoted-expression = @"Quote" , "{" , <expression-unit> , "}" ;
+P027 quoted-expression = @"Quote" , "{" , { generated-binding } , <expression-unit> , "}" ;
+P028 syntax-splice = ( @"Splice" | @"Capture" ) , "(" , identifier , ")" ;
+P029 generated-binding = "Var" , identifier , "=" , <expression-unit> , ";" ;

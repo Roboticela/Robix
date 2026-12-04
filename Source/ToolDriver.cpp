@@ -248,7 +248,7 @@ static void reportRuntime(const robix::Terminal& terminal, std::string& output) 
 
 static int interpret(const fs::path& base, const fs::path& work, const fs::path& ir, bool debug,
                      const robix::Terminal& terminal, const fs::path& output = {},
-                     int exitReport = -1, bool exitTime = false) {
+                     int exitReport = -1, bool exitTime = false, const Arguments& programArguments = {}) {
     auto input = read(ir);
     if (input.find("\n; robix.native.hardware") != std::string::npos)
         throw std::runtime_error("hardware operations require native execution");
@@ -370,6 +370,7 @@ static int interpret(const fs::path& base, const fs::path& work, const fs::path&
         run.push_back("--interpreter-print-volatile");
     }
     run.push_back(textual.string());
+    run.insert(run.end(), programArguments.begin(), programArguments.end());
     const auto start = std::chrono::steady_clock::now();
     const auto elapsed = [&]() {
         return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
@@ -413,12 +414,14 @@ struct Options {
     bool verify = false, debug = false, script = false, report = false, strict = false, runIR = false;
     bool json = false, version = false, trustIR = false;
     bool freestanding = false, warnRawExit = false, exitTime = false;
+    bool interactiveSource = false;
     int exitReport = -1;
     std::string color = "Auto";
     fs::path packages;
     std::string emit = "Executable", cpu = "Generic", budget, entryPoint, runtime, allocator;
     Arguments trustedPackages;
     Arguments positional;
+    Arguments programArguments;
 };
 
 static int generate(const fs::path& base, const fs::path& source, const fs::path& ir,
@@ -443,6 +446,7 @@ static int generate(const fs::path& base, const fs::path& source, const fs::path
         command.push_back("--PackageRoot");
         command.push_back(options.packages.string());
     }
+    if (options.interactiveSource) command.push_back("--InteractiveSource");
     if (inspection) {
         command.push_back("--InspectSession");
         command.push_back(inspectedBinding);
@@ -481,6 +485,7 @@ static int generate(const fs::path& base, const fs::path& source, const fs::path
 
 static int repl(const fs::path& base, Options options, robix::Terminal& terminal) {
     Workspace work;
+    options.interactiveSource = true;
     if (options.packages.empty()) options.packages = fs::current_path() / "Packages";
     return InteractiveSession(base, work.directory, options, terminal).run();
 }
@@ -497,13 +502,17 @@ int main(int argc, char** argv) {
     try {
         for (int index = 1; index < argc; ++index) {
             const std::string argument = argv[index];
+            if (!compiler && argument == "--") {
+                while (++index < argc) options.programArguments.emplace_back(argv[index]);
+                break;
+            }
             auto parameter = [&]() {
                 if (++index >= argc) throw std::runtime_error(argument + " requires a value");
                 return std::string(argv[index]);
             };
             if (argument == "--Help" || argument == "--help") {
                 std::cout << (compiler ? "Robixc source.rx [output] [--Verify] [--Emit Executable|Object|IR] [--Cpu Generic|Native] [--Freestanding] [--EntryPoint symbol]\n" :
-                                       "Robix [source.rx] [--Verify] [--Debug]\n")
+                                       "Robix [source.rx] [--Verify] [--Debug] [-- application-arguments]\n")
                           << "Common flags: --Script --StrictGrowth --StackBudget bytes --MemoryReport --Color Auto|Always|Never --Json --Version\n"
                           << "Exit reporting: --ExitReport Auto|Always|Never --ExitTime\n";
                 std::cout << "Package options: --PackageRoot directory --TrustPackage qualified.name\n";
@@ -569,7 +578,7 @@ int main(int argc, char** argv) {
                 options.report || !options.budget.empty() || !options.trustedPackages.empty() || !options.packages.empty() ||
                 !options.allocator.empty())
                 throw std::runtime_error("RunIR requires preverified .ll input and execution options only");
-            return interpret(base, work.directory, source, options.debug, terminal, {}, options.exitReport, options.exitTime);
+            return interpret(base, work.directory, source, options.debug, terminal, {}, options.exitReport, options.exitTime, options.programArguments);
         }
         if (options.trustIR) throw std::runtime_error("TrustIR requires --RunIR");
         if (options.cpu != "Generic" && options.cpu != "Native")
@@ -594,14 +603,30 @@ int main(int argc, char** argv) {
         auto status = generate(base, source, ir, options,
             options.verify || options.emit == "Object" || options.freestanding, &terminal);
         if (status) return status;
-        if (options.verify) {
+        if (options.verify || compiler) {
             const auto errors = work.directory / "VerifierDiagnostics.txt";
             status = execute({"opt", "-passes=verify", "-disable-output", ir.string()}, errors);
             if (status) terminal.diagnostic({robix::Severity::Fatal, label, "Internal003",
                                             "LLVM rejected compiler-generated IR", "IR verification failed"});
-            return status;
+            if (options.verify || status) return status;
         }
-        if (!compiler) return interpret(base, work.directory, ir, options.debug, terminal, {}, options.exitReport, options.exitTime);
+        const std::string nativeLibraryPrefix = "; robix.native.library ";
+        const auto module = read(ir);
+        std::vector<fs::path> nativeLibraries;
+        std::istringstream lines(module);
+        for (std::string line; std::getline(lines, line); ) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line.rfind(nativeLibraryPrefix, 0) != 0) continue;
+            const auto name = line.substr(nativeLibraryPrefix.size());
+            const fs::path file(name);
+            if (file != file.filename() || (file.extension() != ".a" && file.extension() != ".lib"))
+                throw std::runtime_error("invalid native archive in generated IR");
+            nativeLibraries.push_back(fs::absolute(source.parent_path() / file));
+        }
+        if (!compiler) {
+            if (!nativeLibraries.empty()) throw std::runtime_error("NativeLibrary archives require compiled execution");
+            return interpret(base, work.directory, ir, options.debug, terminal, {}, options.exitReport, options.exitTime, options.programArguments);
+        }
 
         const auto suffix = options.emit == "IR" ? ".ll" : options.emit == "Object" ? ".o" :
 #ifdef _WIN32
@@ -642,6 +667,7 @@ int main(int argc, char** argv) {
         }
         Arguments link{"clang", obj.string()};
         if (!options.freestanding) link.push_back(robix::supportFile(base, "Host.o").string());
+        for (const auto& library : nativeLibraries) link.push_back(library.string());
 #ifdef _WIN32
         link.insert(link.end(), {"-fuse-ld=lld", "-Wl,/Brepro"});
 #endif

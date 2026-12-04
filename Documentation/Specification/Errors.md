@@ -16,6 +16,8 @@ A concrete class implementing `Robix.Core.Exception` can be declared in `Throws`
 
 A single `?` after a type belongs to the nullable annotation. A single `?` after a value expression belongs to result propagation. `?.` and `??` remain whole tokens for safe access and coalescing. Parenthesize a completed cast before propagating it, as in `(value As ResultType)?`.
 
+Applying postfix `?` to a nullable value reports `Result002` at the question mark and points to the nullable-access operators.
+
 Both tools warn with `Result003` when a direct call returning a `Recoverable` result is used as a statement and its result is discarded. Assign the call to a binding to inspect the result, or propagate failure from a compatible callable.
 
 `Throws E` declares the concrete payload type for a function's throwing path. An error payload is a user-defined enum or struct. `Throw value;` passes the value to the nearest matching typed `Catch`, then to the declared throwing result when the callee has no matching handler. A `Try` has one `Catch (error: E)`, and matching uses the nominal payload type. A throwing call requires a matching handler or a compatible throwing signature.

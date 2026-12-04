@@ -1,0 +1,6 @@
+Var cell = Own(40);
+WriteCell(cell, ReadCell(cell) + 2);
+:Eval ReadCell(cell)
+:Type ReadCell(cell)
+:Drop cell
+:Quit

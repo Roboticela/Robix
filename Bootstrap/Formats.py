@@ -23,6 +23,7 @@ def source_role(path):
 TOKEN = re.compile(r'[ \t\r\n]+|//[^\n]*|"(?:[^"\\\x00-\x1f]|\\.)*"|[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*|[{}=;]')
 IDENT = re.compile(r"[A-Za-z_][A-Za-z_0-9]*\Z")
 QUALIFIED = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*\Z")
+MANIFEST_VERSION = re.compile(r"(?:0|[1-9][0-9]{0,9})(?:\.(?:0|[1-9][0-9]{0,9})){1,2}\Z")
 REPEATED = {"Test", "TestInput", "SyntaxExtension", "CompilerExtension", "Member", "MemoryCheck", "Benchmark",
             "LinkObject", "LinkArgument", "LinkArtifact", "LibraryDirectory", "Input", "Argument", "DependsOn", "ForTarget"}
 BUILD = {"NativeProfile", "Cpu", "StackBudget", "GrowthPolicy", "Lto", "LinkObject", "LinkArgument", "ToolchainFile",
@@ -33,10 +34,10 @@ TASK = {"Command", "Argument", "Input", "Output", "DependsOn", "ForTarget"}
 COMMON = BUILD | {"Entry", "Test", "TestInput", "SyntaxExtension", "CompilerExtension", "Dependency",
                   "Repository", "Resolution", "Target", "Artifact", "Task"}
 ROLES = {
-    "Project": COMMON | {"Category", "Kind", "DefaultTarget"},
-    "Package": COMMON | {"Version", "Documentation", "MemoryCheck", "Benchmark"},
-    "Workspace": {"Member", "ToolchainFile"},
-    "Toolchain": BUILD - {"ToolchainFile"} | {"HostTarget", "TargetTriple", "LLVMVersion", "LanguageEdition", "RuntimeAbi"},
+    "Project": COMMON | {"FormatVersion", "Version", "Category", "Kind", "DefaultTarget", "Source"},
+    "Package": COMMON | {"FormatVersion", "Version", "Documentation", "MemoryCheck", "Benchmark"},
+    "Workspace": {"FormatVersion", "Version", "Member", "ToolchainFile"},
+    "Toolchain": BUILD - {"ToolchainFile"} | {"FormatVersion", "Version", "HostTarget", "TargetTriple", "LLVMVersion", "LanguageEdition", "RuntimeAbi"},
     "Dependency": {"Requested", "Resolved", "Integrity", "Source", "Target"},
     "DependencyTarget": {"Requested", "Resolved", "Integrity", "Source"},
     "Target": BUILD,
@@ -49,6 +50,7 @@ ROLES = {
     "TaskTarget": TASK,
 }
 BLOCKS = {"Dependency", "Target", "Repository", "Resolution", "Pin", "Artifact", "Task"}
+RESERVED_SECTIONS = {"Compilation", "Diagnostics"}
 INLINE_SECRET = re.compile(
     r"^\s*(?:--?(?:password|passphrase|token|api[-_]?key|secret)(?=\s|=|$)|"
     r"(?:password|token|api[-_]?key|secret)=|(?:proxy-)?authorization:\s*(?:basic|bearer)\s+)", re.IGNORECASE
@@ -115,6 +117,8 @@ class Parser:
         while self.token != "}":
             start = self.start
             key = self.name()
+            if key in RESERVED_SECTIONS and kind in {"Project", "Package", "Workspace", "Toolchain", "Target"}:
+                self.fail(f"{key} is reserved in .rxp for Phase 49")
             if key not in ROLES[kind]:
                 self.fail(f"unknown {kind} property {key!r}")
             if key in BLOCKS:
@@ -140,9 +144,14 @@ class Parser:
                 value_span = (self.start, self.pos)
                 value = self.string()
                 self.take(";")
+                if key == "FormatVersion" and value != "1":
+                    self.fail(f"unsupported FormatVersion {value!r}; expected '1'")
+                if key == "Version" and (not MANIFEST_VERSION.fullmatch(value) or
+                                         any(int(part) > 0xffffffff for part in value.split("."))):
+                    self.fail("Version requires two or three canonical unsigned 32-bit components")
                 if key in {"Argument", "LinkArgument"} and INLINE_SECRET.search(value):
                     self.fail("pass task and linker credentials through the environment")
-                if key in REPEATED:
+                if key in REPEATED or (key == "Source" and kind == "Project"):
                     values = result.setdefault(key, [])
                     if value in values and key not in {"Argument", "LinkArgument"}:
                         self.fail(f"duplicate {key} {value!r}")
@@ -186,6 +195,10 @@ def check_sidecars(directory, standalone=False):
             continue
         separate_deps = entry.suffix.lower() in {".json", ".toml", ".yaml", ".yml", ".ini", ".xml"} and (
             entry.stem.lower() in {"dependencies", "deps", "robix.dependencies", "robix.deps"})
+        separate_configuration = entry.suffix.lower() in {".json", ".toml", ".yaml", ".yml", ".ini", ".xml"} and (
+            entry.stem.lower() in {"robix.compilation", "robix.diagnostics", "robix.parser"})
+        if entry.is_file() and separate_configuration:
+            raise FormatError(f"{entry}: Robix compilation and diagnostic settings belong in .rxp")
         if entry.is_file() and (separate_deps or name.endswith((".rxlock", ".lock")) or name in {
             ".rxlock", "robix.lock", "package-lock.json", "packages.lock.json",
             "robix.dependencies", "robix.dependencies.json", "dependencies.json"
@@ -253,6 +266,15 @@ def load(path, ancestors=(), validate_tests=True):
             for override in settings.get(field, {}).values():
                 validate(override)
     validate(config)
+    if "Source" in config:
+        seen = {(path.parent / config["Entry"]).resolve()} if config.get("Entry") else set()
+        for relative in config["Source"]:
+            file = (path.parent / relative).resolve()
+            if Path(relative).is_absolute() or not file.is_relative_to(path.parent) or source_role(file) != "Source":
+                raise FormatError(f"{path}: Source requires an ordinary .rx file inside the project")
+            if not file.is_file() or file in seen:
+                raise FormatError(f"{path}: missing or duplicate Source file {relative}")
+            seen.add(file)
     for key in ("Entry", "Test", "SyntaxExtension", "CompilerExtension", "MemoryCheck", "Benchmark"):
         if not validate_tests and key in {"Test", "MemoryCheck"}:
             continue

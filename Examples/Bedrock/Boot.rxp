@@ -1,0 +1,11 @@
+Project Boot {
+    Category = "Bedrock";
+    Kind = "Kernel";
+    Artifact Image {
+        Entry = "Boot.rx";
+        Emit = "Raw";
+        EntryPoint = "Robix.Boot";
+    }
+    Runtime = "Freestanding";
+    Allocator = "None";
+}

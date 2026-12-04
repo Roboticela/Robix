@@ -36,6 +36,9 @@ def verify(compiler, interpreter, work):
 
     mismatch = 'Function Main(): Int32 {\n    Return True;\n}\n'
     diagnostic = checked_diagnostic(mismatch, "Type001")
+    invalid_ir = work / "Invalid.ll"
+    launch(compiler, source, invalid_ir, "--Emit", "IR", status=1)
+    assert not invalid_ir.exists()
     assert [diagnostic[key] for key in ("Expected", "Actual")] == ["Int32", "Bool"]
     assert diagnostic["Location"] == {
         "File": diagnostic["Location"]["File"], "Line": 2, "Column": 12, "EndLine": 2, "EndColumn": 16,
@@ -148,6 +151,8 @@ Function Main(): Int32 {
     launch(compiler, source, artifact, status=0)
     launch(artifact, status=42)
     checked_diagnostic("Function Main(): Int32 { Return 42?; }", "Result002")
+    nullable = checked_diagnostic("Function Main(): Int32 { Var maybe: Int32? = Null; Return maybe?; }", "Result002")
+    assert "nullable value" in nullable["Suggestion"]
     checked_diagnostic("Function Main(): Int32 { Var value: Int32?? = Null; Return 0; }", "Type004")
     source.write_text('''Import Recoverable;
 Enum Failure { Broken }
@@ -285,6 +290,32 @@ Function Main(): Int32 {
         source.write_text(changed, encoding="utf-8")
         assert "InvariantFailed" in launch(interpreter, source, "--Json", status=1).stderr
     checked_diagnostic(invariant.replace("value.number = 42;", "Var loan = MutRef(value.number);"), "Contract002")
+    limit = checked_diagnostic("Function Main(): Int32 => 42; MemoryBudget Main = 1;", "Growth006")
+    assert "limit 1" in limit["Message"]
+    checked_diagnostic("Function Main(): Int32 { Var value = Own(1); Return ReadCell(value); } "
+                       "MemoryEffect Main = NoAllocation;", "Growth008")
+    unsafe = checked_diagnostic("Function Main(): Int32 { Var values = Buffer(1); "
+                                "Return Load(Unsafe(BufferAddress(values))); }", "Unsafe001")
+    assert "Unsafe" in unsafe["Suggestion"] and unsafe["Location"]["Line"] == 1
+    assert unsafe["Specification"] == {"Section": "2.35", "Document": "Documentation/Specification/NativeAccess.md"}
+    assert unsafe["CodeStatus"] == "Provisional"
+    registry = launch(sys.executable, "-B", ROOT / "Bootstrap/Build.py", "--BuildDir", compiler.parent,
+                      "diagnostic-registry", status=0)
+    families = [json.loads(line) for line in registry.stdout.splitlines()]
+    assert len({entry["Family"] for entry in families}) == len(families)
+    assert all(entry["CodeStatus"] == "Provisional" and entry["ReconciliationPhase"] == 5 and
+               (ROOT / entry["Document"]).is_file() for entry in families)
+    checked_diagnostic("Function Main(): Int32 { Var values = Buffer(1); "
+                       "Store(Unsafe(BufferAddress(values)), 42); Return 0; }", "Unsafe001")
+    checked_diagnostic("Function Main(): Int32 { Var values = Buffer(1); "
+                       "Return Unsafe(AtomicLoad(Unsafe(BufferAddress(values)))); }", "Unsafe002")
+    source.write_text("Function Main(): Int32 {\nVar first = 20\nVar second = 22\nReturn first + second;\n}\n",
+                      encoding="utf-8")
+    for tool in (compiler, interpreter):
+        failed = launch(tool, source, "--Verify", "--Json", status=1)
+        errors = [entry for entry in map(json.loads, failed.stderr.splitlines()) if entry["Severity"] == "Error"]
+        assert [(entry["Code"], entry["Location"]["Line"]) for entry in errors] == [("Syntax001", 3), ("Syntax001", 4)]
+        assert all("semicolon" in entry["Suggestion"] for entry in errors)
 
 
 if __name__ == "__main__":

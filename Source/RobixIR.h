@@ -2,6 +2,7 @@
 #define ROBIX_IR_H
 
 #include <string>
+#include <stdexcept>
 #include <cstdint>
 #include <utility>
 #include <variant>
@@ -46,6 +47,37 @@ class Body {
                                    Load, Store, ConditionalBranch>;
     std::vector<Operation> operations;
 
+    static void require(bool valid, const char* reason) {
+        if (!valid) throw std::logic_error(std::string("Invalid typed intermediate operation: ") + reason);
+    }
+
+    static bool validAccess(const ValueType& type, const std::string& address, uint64_t alignment,
+                            const std::string& addressType) {
+        return !type.robix.empty() && !type.native.empty() && type.native != "void" && !address.empty() &&
+               (alignment == 0 || (alignment & (alignment - 1)) == 0) &&
+               (addressType == "ptr" || addressType.rfind("ptr addrspace(", 0) == 0);
+    }
+
+    void verify() const {
+        for (const auto& operation : operations) {
+            if (const auto* push = std::get_if<RegisterCleanup>(&operation))
+                require(!push->node.empty() && !push->context.empty() && !push->callback.empty(), "cleanup registration has an empty operand");
+            else if (const auto* pop = std::get_if<RemoveCleanup>(&operation))
+                require(!pop->node.empty(), "cleanup removal requires a registered node operand");
+            else if (const auto* release = std::get_if<FreeResource>(&operation))
+                require(!release->address.empty() && !release->callback.empty(), "resource release has an empty operand");
+            else if (const auto* load = std::get_if<Load>(&operation))
+                require(!load->result.empty() && validAccess(load->type, load->address, load->alignment, load->addressType),
+                        "invalid typed load");
+            else if (const auto* store = std::get_if<Store>(&operation))
+                require(!store->operand.empty() && validAccess(store->type, store->address, store->alignment, store->addressType),
+                        "invalid typed store");
+            else if (const auto* branch = std::get_if<ConditionalBranch>(&operation))
+                require(!branch->condition.empty() && !branch->accepted.empty() && !branch->rejected.empty(),
+                        "conditional branch requires a condition and both destinations");
+        }
+    }
+
 public:
     Body& operator+=(std::string text) {
         operations.emplace_back(std::move(text));
@@ -60,6 +92,7 @@ public:
     void clear() { operations.clear(); }
 
     std::string lower() const {
+        verify();
         std::string code;
         for (const auto& operation : operations) {
             if (const auto* text = std::get_if<std::string>(&operation)) {

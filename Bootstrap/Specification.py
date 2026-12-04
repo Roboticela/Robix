@@ -1,8 +1,9 @@
-"""Validate the editioned EBNF registry and its positive and negative fixtures."""
+"""Validate the editioned grammar and its conformance examples."""
 from functools import lru_cache
 import json
 from pathlib import Path
 import re
+import subprocess
 
 from Formats import FormatError, IDENT, Parser, QUALIFIED, TOKEN as MANIFEST_TOKEN
 
@@ -164,5 +165,51 @@ def check(root):
             observed = False
         if observed != expected:
             raise FormatError("S001: manifest example disagrees with the bootstrap parser")
+    examples = root / "Examples"
+    paths = set()
+    for path in examples.rglob("*"):
+        relative = path.relative_to(examples)
+        if path.is_file() and "Build" not in relative.parts and (
+            path.suffix in {".rx", ".rxp"} or relative.as_posix() == "Interactive.txt"
+        ):
+            paths.add(relative.as_posix())
+    assignments = data["SourceExamples"]
+    missing = paths - assignments.keys()
+    stale = assignments.keys() - paths
+    if missing or stale:
+        raise FormatError(f"example rule assignments differ from source files: "
+                          f"missing {sorted(missing)}, stale {sorted(stale)}")
+    for path, identifiers in assignments.items():
+        if not identifiers or len(identifiers) != len(set(identifiers)) or set(identifiers) - rules.keys():
+            raise FormatError(f"{path}: expected distinct, registered specification rule identifiers")
     return {"Edition": data["Edition"], "GrammarVersion": data["GrammarVersion"], "Productions": len(rules),
-            "GrammarExamples": 2 * len(rules), "SemanticExamples": len(data["ManifestSemantics"])}
+            "GrammarExamples": 2 * len(rules), "SemanticExamples": len(data["ManifestSemantics"]),
+            "SourceExamples": len(assignments)}
+
+
+def check_frontend_overlap(seed, self_host, work, c_flags):
+    fixtures = (
+        ("Function Main(): Int32 { Return 42; }", True),
+        ("Function Identity(value: Int32): Int32 { Return value; } "
+         "Function Main(): Int32 { Var result = Identity(42); Return result; }", True),
+        ("Function Main(): Int32 { If (True) { Return 42; } Return 0; }", True),
+        ("Function Main(): Int32 { Return 2147483648; }", False),
+        ("Function Main(): Int32 { Return Main(1 2); }", False),
+        ("Function Main(): Int32 { Return 42 }", False),
+        ("Function Main(): Int32 { Return True; }", False),
+    )
+    work.mkdir()
+    source, ir = work / "Grammar.rx", work / "Grammar.ll"
+    for program, expected in fixtures:
+        data = program.encode("ascii")
+        source.write_bytes(data)
+        seed_run = subprocess.run([seed, source, ir], capture_output=True, timeout=30)
+        translated = subprocess.run([self_host], input=data, capture_output=True, timeout=30)
+        if translated.returncode == 0:
+            translated = subprocess.run(["clang", *c_flags, "-x", "c", "-", "-fsyntax-only"],
+                                        input=translated.stdout, capture_output=True, timeout=30)
+        if (seed_run.returncode == 0, translated.returncode == 0) != (expected, expected):
+            raise FormatError(f"shared grammar fixture disagrees with a frontend: {program}\n"
+                              f"Seed: {seed_run.stderr.decode(errors='replace')}\n"
+                              f"SelfHost: {translated.stderr.decode(errors='replace')}")
+    return len(fixtures)

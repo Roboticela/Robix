@@ -13,6 +13,13 @@
 #include <vector>
 
 class MemoryGrowth {
+public:
+    struct Failure : std::runtime_error {
+        const char* code;
+        Failure(const char* diagnostic, const std::string& reason) : std::runtime_error(reason), code(diagnostic) {}
+    };
+
+private:
     struct Function {
         uint64_t frame = 256; // Accounting allowance for implicit per-call state.
         size_t heapSites = 0;
@@ -21,6 +28,9 @@ class MemoryGrowth {
         std::vector<uint64_t> capacityBounds;
         bool indirect = false;
         bool unsynchronizedNativeAccess = false;
+        bool suspends = false;
+        bool indirectUnderLock = false;
+        std::set<std::string> callsUnderLock;
         std::set<std::string> loopCalls;
         std::set<std::string> calls;
     };
@@ -31,7 +41,7 @@ class MemoryGrowth {
     bool indirect = false;
 
     static uint64_t add(uint64_t left, uint64_t right) {
-        if (left > UINT64_MAX - right) throw std::runtime_error("stack estimate overflow");
+        if (left > UINT64_MAX - right) throw Failure("Growth003", "stack estimate overflow");
         return left + right;
     }
 
@@ -44,11 +54,11 @@ class MemoryGrowth {
             const auto delimiter = type.find(" x ");
             const auto count = std::stoull(type.substr(1, delimiter - 1));
             const auto item = sizeOf(type.substr(delimiter + 3, type.size() - delimiter - 4));
-            if (item && count > UINT64_MAX / item) throw std::runtime_error("stack estimate overflow");
+            if (item && count > UINT64_MAX / item) throw Failure("Growth003", "stack estimate overflow");
             return count * item;
         }
         const auto found = layouts.find(type);
-        if (found == layouts.end()) throw std::runtime_error("cannot estimate stack layout " + type);
+        if (found == layouts.end()) throw Failure("Growth007", "cannot estimate stack layout " + type);
         uint64_t bytes = 0;
         std::istringstream fields(found->second);
         std::string field;
@@ -79,7 +89,7 @@ public:
         std::string line;
         std::string current;
         Function* function = nullptr;
-        unsigned loopDepth = 0;
+        unsigned loopDepth = 0, lockDepth = 0;
         std::vector<std::pair<uint64_t, uint64_t>> scopeBudgets;
         while (std::getline(input, line)) {
             const auto structure = line.find(" = type ");
@@ -90,6 +100,7 @@ public:
                 layouts.emplace(line.substr(0, structure), members);
             } else if (line.rfind("define ", 0) == 0) {
                 loopDepth = 0;
+                lockDepth = 0;
                 current = functionName(line);
                 function = analyzed(current) && line.rfind("define x86_intrcc ", 0) != 0 ? &functions[current] : nullptr;
             } else if (line == "}") {
@@ -100,12 +111,15 @@ public:
                     scopeBudgets.emplace_back(std::stoull(line.substr(scopePrefix.size())), 0);
                 if (line == "  ; robix.scope.end") {
                     if (scopeBudgets.back().second > scopeBudgets.back().first)
-                        throw std::runtime_error("scope stack budget exceeded in " + current);
+                        throw Failure("Growth006", "scope stack budget exceeded in " + current);
                     scopeBudgets.pop_back();
                 }
                 if (line == "  ; robix.loop.begin") ++loopDepth;
                 if (line == "  ; robix.loop.end" && loopDepth) --loopDepth;
                 if (line == "  ; robix.native.unsynchronized") function->unsynchronizedNativeAccess = true;
+                if (line == "  ; robix.await") function->suspends = true;
+                if (line == "  ; robix.lock.begin") ++lockDepth;
+                if (line == "  ; robix.lock.end" && lockDepth) --lockDepth;
                 if (line == "  ; robix.heap.allocate") {
                     ++function->heapSites;
                     if (loopDepth) ++function->loopSites;
@@ -118,6 +132,7 @@ public:
                     const auto target = line.substr(cleanup.size());
                     function->calls.insert(target);
                     if (loopDepth) function->loopCalls.insert(target);
+                    if (lockDepth) function->callsUnderLock.insert(target);
                     break;
                 }
                 const auto storage = line.find(" = alloca ");
@@ -140,8 +155,11 @@ public:
                         target != "@rx_RobixExit" && target != "@robix.terminate") {
                         function->calls.insert(target.substr(1));
                         if (loopDepth) function->loopCalls.insert(target.substr(1));
-
-                    } else if (target.front() != '@') function->indirect = true;
+                        if (lockDepth) function->callsUnderLock.insert(target.substr(1));
+                    } else if (target.front() != '@') {
+                        function->indirect = true;
+                        if (lockDepth) function->indirectUnderLock = true;
+                    }
                 }
             }
         }
@@ -187,6 +205,29 @@ public:
         return {};
     }
 
+    std::string suspensionInLock() const {
+        auto reachable = std::set<std::string>{};
+        std::map<std::string, std::vector<std::string>> callers;
+        std::vector<std::string> pending;
+        for (const auto& [name, function] : functions) {
+            if (function.indirectUnderLock) return name;
+            if (function.suspends || function.indirect) pending.push_back(name);
+            for (const auto& target : function.calls) callers[target].push_back(name);
+        }
+        while (!pending.empty()) {
+            const auto name = pending.back();
+            pending.pop_back();
+            if (!reachable.insert(name).second) continue;
+            const auto found = callers.find(name);
+            if (found != callers.end())
+                pending.insert(pending.end(), found->second.begin(), found->second.end());
+        }
+        for (const auto& [name, function] : functions)
+            for (const auto& target : function.callsUnderLock)
+                if (reachable.count(target)) return name + " calls " + target;
+        return {};
+    }
+
     void verifyEffect(const std::string& root) const {
         std::set<std::string> seen;
         std::vector<std::string> remaining{root};
@@ -196,10 +237,10 @@ public:
             if (!seen.insert(name).second) continue;
             const auto found = functions.find(name);
             if (found == functions.end())
-                throw std::runtime_error("memory effect for " + root + " cannot verify call to " + name);
+                throw Failure("Growth007", "memory effect for " + root + " cannot verify call to " + name);
             const auto& effect = found->second;
             if (effect.heapSites || effect.indirect)
-                throw std::runtime_error("NoAllocation contract violated by " + name);
+                throw Failure("Growth008", "NoAllocation contract violated by " + name);
             for (const auto& target : effect.calls) {
                 if (target.rfind("llvm.", 0) == 0 || target.rfind("robix.cleanup.", 0) == 0)
                     continue;
@@ -219,33 +260,35 @@ public:
             for (const auto& [function, data] : functions) {
                 if (function != name && function.rfind(name + ".", 0) != 0) continue;
                 matched = true;
-                if (data.frame > limit) throw std::runtime_error("local stack budget exceeded by " + function);
+                if (data.frame > limit)
+                    throw Failure("Growth006", "local stack budget exceeded by " + function + " (" +
+                        std::to_string(data.frame) + " estimated bytes, limit " + std::to_string(limit) + ")");
             }
             if (layouts.count("%class." + name)) {
                 matched = true;
                 const auto owned = ownedObjectBytes.count(name) ? ownedObjectBytes.at(name) : 0;
                 if (add(sizeOf("%class." + name), owned) > limit)
-                    throw std::runtime_error("object storage budget exceeded by " + name);
+                    throw Failure("Growth006", "object storage budget exceeded by " + name);
             }
-            if (!matched) throw std::runtime_error("unknown memory budget target " + name);
+            if (!matched) throw Failure("Growth006", "unknown memory budget target " + name);
         }
         if (strict && !budget && !recursiveFrames.empty())
-            throw std::runtime_error("recursive growth requires an explicit StackBudget in strict growth mode");
+            throw Failure("Growth007", "recursive growth requires an explicit StackBudget in strict growth mode");
         for (const auto& [name, function] : functions) {
             if (budget && function.frame > budget)
-                throw std::runtime_error("stack budget exceeded by " + name + " (" +
-                                         std::to_string(function.frame) + " estimated bytes)");
+                throw Failure("Growth006", "stack budget exceeded by " + name + " (" +
+                              std::to_string(function.frame) + " estimated bytes, limit " + std::to_string(budget) + ")");
             if (!strict) continue;
             if (function.indirect)
-                throw std::runtime_error("unresolved indirect memory growth in " + name);
+                throw Failure("Growth007", "unresolved indirect memory growth in " + name);
             for (const auto& target : function.calls) {
                 if (trustedBounds.count(target)) continue;
                 const auto risk = risks.find(target);
                 if (risk != risks.end())
-                    throw std::runtime_error("unresolved " + risk->second + " growth in " + name +
+                    throw Failure("Growth007", "unresolved " + risk->second + " growth in " + name +
                                              " through " + target);
                 if (!functions.count(target) && !knownRuntime(target))
-                    throw std::runtime_error("unresolved external memory growth in " + name +
+                    throw Failure("Growth007", "unresolved external memory growth in " + name +
                                              " through " + target);
             }
         }

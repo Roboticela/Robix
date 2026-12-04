@@ -3,6 +3,8 @@
 
 #include "Lexer.h"
 #include <regex>
+#include <set>
+#include <memory>
 #include <string_view>
 
 static std::string platformName() {
@@ -36,6 +38,8 @@ class InteractiveSession {
     robix::Terminal& terminal;
     std::string imports, declarations, pending;
     std::map<std::string, Scalar> variables;
+    std::map<std::string, std::unique_ptr<int32_t>> cells;
+    std::set<std::string> blockSyntax, expressionSyntax;
 
     static std::string trim(const std::string& text) {
         const auto first = text.find_first_not_of(" \t\r\n");
@@ -65,7 +69,7 @@ class InteractiveSession {
         return end > begin ? text.substr(begin, end - begin) : std::string{};
     }
 
-    static bool incomplete(std::string text) {
+    bool incomplete(std::string text) const {
         text = withoutOuterTrivia(text);
         for (const auto* prefix : {":Define ", ":Eval ", ":Inspect ", ":Type "}) {
             if (starts(text, prefix)) { text = trim(text.substr(std::string(prefix).size())); break; }
@@ -73,13 +77,22 @@ class InteractiveSession {
         if (text.empty()) return false;
         using Kind = robix::TokenKind;
         std::vector<Kind> nesting;
+        std::string firstWord, lastWord;
+        bool foundBlock = false;
         for (size_t offset = 0; offset < text.size();) {
             const auto item = robix::lex(text, offset);
             offset = item.end;
             if (item.kind == Kind::Invalid)
                 return item.message && std::string_view(item.message).rfind("unterminated", 0) == 0;
+            if (!item.trivia()) {
+                lastWord = text.substr(item.start, item.end - item.start);
+                if (firstWord.empty()) firstWord = lastWord;
+            }
             if (item.kind == Kind::OpenParenthesis) nesting.push_back(Kind::CloseParenthesis);
-            if (item.kind == Kind::OpenBrace) nesting.push_back(Kind::CloseBrace);
+            if (item.kind == Kind::OpenBrace) {
+                if (nesting.empty()) foundBlock = true;
+                nesting.push_back(Kind::CloseBrace);
+            }
             if (item.kind == Kind::OpenBracket) nesting.push_back(Kind::CloseBracket);
             if (item.kind == Kind::CloseParenthesis || item.kind == Kind::CloseBrace || item.kind == Kind::CloseBracket) {
                 if (nesting.empty() || nesting.back() != item.kind) return false;
@@ -87,6 +100,9 @@ class InteractiveSession {
             }
         }
         if (!nesting.empty()) return true;
+        if (blockSyntax.count(firstWord) && (!foundBlock || lastWord == "Else" || lastWord == "While"))
+            return true;
+        if (expressionSyntax.count(firstWord) && firstWord == text) return true;
         if (text.find_last_not_of("+-*^&|=,:<") != text.size()-1) return true;
         if (starts(text, "Const ") || starts(text, "Import ") || starts(text, "Var ") ||
             starts(text, "Mut Var ") || starts(text, "Let ")) return text.back() != ';';
@@ -94,15 +110,28 @@ class InteractiveSession {
         return false;
     }
 
+    void updateSyntax() {
+        blockSyntax.clear();
+        expressionSyntax.clear();
+        std::istringstream lowered(read(module));
+        for (std::string line; std::getline(lowered, line);) {
+            constexpr std::string_view block = "; robix.interactive.block ";
+            constexpr std::string_view expression = "; robix.interactive.expression ";
+            if (starts(line, std::string(block))) blockSyntax.insert(trim(line.substr(block.size())));
+            if (starts(line, std::string(expression))) expressionSyntax.insert(trim(line.substr(expression.size())));
+        }
+    }
+
     std::vector<std::string> completions() const {
         std::vector<std::string> names{":Define", ":Eval", ":Inspect", ":Type", ":Memory", ":Cancel",
-            ":Reset", ":Quit", ":Help", "Var", "Mut", "Let", "IsType", "AsType", "Const", "Function", "Return", "Import", "Class", "Struct",
+            ":Reset", ":Drop", ":Quit", ":Help", "Var", "Mut", "Let", "IsType", "AsType", "Const", "Function", "Return", "Import", "Class", "Struct",
             "Interface", "Enum", "True", "False", "If", "While", "Int32", "Bool", "Ptr"};
         static const std::regex declared(R"(\b(?:Const|Import|Function|Class|Struct|Interface|Enum)\s+([A-Za-z_][A-Za-z_0-9]*))");
         const auto definitions = imports + declarations;
         for (std::sregex_iterator it(definitions.begin(), definitions.end(), declared), end; it != end; ++it)
             names.push_back((*it)[1].str());
         for (const auto& [name, variable] : variables) names.push_back(name);
+        for (const auto& [name, cell] : cells) names.push_back(name);
         std::sort(names.begin(), names.end());
         names.erase(std::unique(names.begin(), names.end()), names.end());
         return names;
@@ -118,6 +147,8 @@ class InteractiveSession {
             const auto declaration = variable.kind == BindingKind::Dynamic ? "Let " + name : "Var " + name + ": " + variable.type;
             result += declaration + " = " + variable.value + ";\n";
         }
+        for (const auto& [name, cell] : cells)
+            result += "Using Var " + name + " = Own(" + std::to_string(*cell) + ");\n";
         return result;
     }
 
@@ -135,6 +166,11 @@ class InteractiveSession {
         if (generate(base, source, module, options, false, &terminal, &inspection, inspectedBinding)) return {};
         Scalar result{inspection, {}};
         if (result.type.empty()) throw std::runtime_error("compiler did not report the expression type");
+        if (executeValue && result.type == "Void") {
+            const auto status = interpret(base, workspace, module, options.debug, terminal, workspace / "Result.txt");
+            if (status) throw std::runtime_error("evaluation exited with status " + std::to_string(status));
+            return result;
+        }
         if (!executeValue || (result.type != "Int32" && result.type != "Bool")) return result;
         if (result.type == "Bool")
             write(source, common + "If (" + inspectedBinding + ") { Unsafe(SessionPrint(1)); Return 0; }\nUnsafe(SessionPrint(0)); Return 0;\n}\n");
@@ -163,6 +199,7 @@ class InteractiveSession {
             write(source, importing ? proposed + declarations : imports + proposed);
             if (!generate(base, source, module, options, true, &terminal)) {
                 (importing ? imports : declarations) = proposed;
+                updateSyntax();
                 if (terminal.json()) terminal.event("Defined", line);
             }
             return;
@@ -172,14 +209,55 @@ class InteractiveSession {
             reports.report = true;
             write(source, imports + declarations + "Function Main(): Int32 {\n" + prelude() + "Return 0;\n}\n");
             if (!generate(base, source, module, reports, false, &terminal))
-                terminal.event("Memory", std::to_string(variables.size()) + " scalar bindings retained by the session");
+                terminal.event("Memory", std::to_string(variables.size()) + " scalar bindings retained by the session" +
+                    (cells.empty() ? "" : ", " + std::to_string(cells.size()) + " owned cells"));
+            return;
+        }
+        if (starts(line, ":Drop ")) {
+            const auto name = trim(line.substr(6));
+            if (!cells.erase(name)) throw std::runtime_error("expected an existing session-owned cell");
+            terminal.event("Released", name);
+            return;
+        }
+        const auto first = robix::lex(line, 0);
+        if (blockSyntax.count(line.substr(0, first.end))) {
+            write(source, imports + declarations + "Function Main(): Int32 {\n" + prelude() + line + "\nReturn 0;\n}\n");
+            if (!generate(base, source, module, options, false, &terminal) &&
+                interpret(base, workspace, module, options.debug, terminal))
+                throw std::runtime_error("interactive statement failed");
             return;
         }
         std::smatch binding;
+        static const std::regex owned(R"(^Var\s+([a-z][A-Za-z_0-9]*)\s*=\s*Own\s*\(([\s\S]+)\)\s*;$)");
+        if (std::regex_match(line, binding, owned)) {
+            const auto name = binding[1].str();
+            if (cells.count(name) || variables.count(name))
+                throw std::runtime_error("duplicate session binding '" + name + "'");
+            if (options.allocator == "None" || options.allocator == "External")
+                throw std::runtime_error("session ownership requires the system allocator");
+            const auto value = evaluate(binding[2], true);
+            if (value.type.empty()) return;
+            if (value.type != "Int32" || value.value.empty())
+                throw std::runtime_error("a session-owned cell requires Int32");
+            cells.emplace(name, std::make_unique<int32_t>(std::stol(value.value)));
+            terminal.event("Bound", name + " = Own(" + value.value + ")");
+            return;
+        }
+        static const std::regex writeCell(R"(^WriteCell\s*\(\s*([a-z][A-Za-z_0-9]*)\s*,\s*([\s\S]+)\)\s*;?$)");
+        if (std::regex_match(line, binding, writeCell)) {
+            const auto cell = cells.find(binding[1].str());
+            if (cell == cells.end()) throw std::runtime_error("expected an existing session-owned cell");
+            const auto value = evaluate(binding[2], true);
+            if (value.type.empty()) return;
+            if (value.type != "Int32" || value.value.empty())
+                throw std::runtime_error("a session-owned cell requires Int32");
+            *cell->second = static_cast<int32_t>(std::stol(value.value));
+            return;
+        }
         static const std::regex entry(R"(^(?:(Mut\s+)?Var\s+|(Let)\s+)([a-z][A-Za-z_0-9]*)(?:\s*:\s*(Int32|Bool))?\s*=\s*([\s\S]+);$)");
         if (std::regex_match(line, binding, entry)) {
             const auto name = binding[3].str();
-            if (variables.count(name)) throw std::runtime_error("duplicate session binding '" + name + "'");
+            if (cells.count(name) || variables.count(name)) throw std::runtime_error("duplicate session binding '" + name + "'");
             if (binding[2].matched && binding[4].matched)
                 throw std::runtime_error("Let bindings do not take a static type annotation");
             auto value = evaluate(binding[5], true);
@@ -218,6 +296,7 @@ class InteractiveSession {
         if (!line.empty() && line.back() == ';') line.pop_back();
         const auto value = evaluate(line, !typeOnly);
         if (value.type.empty()) return;
+        if (value.type == "Void" && !typeOnly && !inspect) return;
         if (inspect) {
             const auto size = value.type == "Int32" ? " (4-byte scalar)" :
                               value.type == "Bool" ? " (1-bit value)" : "";
@@ -227,11 +306,23 @@ class InteractiveSession {
                               value.value.empty() ? value.type : value.value);
     }
 
+    void clearSession() {
+        cells.clear();
+        variables.clear();
+        blockSyntax.clear();
+        expressionSyntax.clear();
+        pending.clear();
+        imports.clear();
+        declarations.clear();
+    }
+
 public:
     InteractiveSession(const fs::path& baseDirectory, const fs::path& workDirectory,
                        const Options& settings, robix::Terminal& ui)
         : base(baseDirectory), workspace(workDirectory), source(workspace / "Session.rx"),
           module(workspace / "Session.ll"), options(settings), terminal(ui) {}
+
+    ~InteractiveSession() { clearSession(); }
 
     int run() {
         if (terminal.interactive()) terminal.banner("Robix", platformName());
@@ -247,12 +338,12 @@ public:
             }
             if (text == ":Quit") return 0;
             if (text == ":Reset") {
-                pending.clear(); imports.clear(); declarations.clear(); variables.clear();
+                clearSession();
                 terminal.event("Reset", "Session reset");
                 continue;
             }
             if (text == ":Help" && pending.empty()) {
-                terminal.event("Help", ":Define, :Eval, :Inspect, :Type, :Memory, :Cancel, :Reset, :Quit");
+                terminal.event("Help", ":Define, :Eval, :Inspect, :Type, :Memory, :Drop, :Cancel, :Reset, :Quit");
                 continue;
             }
             if (text.empty() && pending.empty()) continue;

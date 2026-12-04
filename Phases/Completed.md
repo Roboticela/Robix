@@ -1522,3 +1522,60 @@
 42.12 Define optional and repeated grammar elements.
 42.13 Define Expand transformation contracts.
 42.14 Define Quote syntax construction.
+42.15 Define Splice syntax insertion.
+42.16 Define hygienic generated identifiers.
+42.17 Define explicit capture of external identifiers.
+42.18 Define syntax-tree ownership.
+43.03 Define native library attributes.
+43.04 Define external symbol attributes.
+43.05 Define calling convention attributes.
+43.08 Define foreign ownership-transfer contracts.
+43.10 Define Asm block grammar.
+43.21 Define assembly control-flow restrictions.
+43.23 Define assembly-only function support.
+43.24 Define restrictions on naked or custom-prologue functions.
+44.02 Define static class Main entry-point signatures.
+44.04 Define argument collection entry-point signatures.
+45.03 Define Test declarations through Robix.Language.Testing.
+45.05 Define named test cases.
+45.08 Define Input blocks.
+45.09 Define Processing blocks.
+45.10 Define Expect blocks.
+45.12 Define expected error assertions.
+45.13 Define expected exception assertions.
+45.14 Define expected diagnostic assertions.
+45.15 Define memory-leak test contracts.
+45.17 Define maximum memory and allocation contracts.
+45.18 Define setup and teardown semantics.
+45.19 Define parameterized tests.
+46.05 Define FormatVersion and Version properties.
+46.07 Define source-file configuration.
+46.22 Reserve advanced .rxp sections for Phase 49 without introducing separate configuration formats.
+47.04 Define suppression of Void expression results.
+47.10 Define incomplete package-provided syntax.
+47.18 Define session-owned resource lifetimes.
+47.19 Define resource cleanup during session reset and termination.
+47.20 Define interactive diagnostics without invented physical source filenames.
+48.17 Define concurrency verification.
+48.22 Prevent invalid programs from reaching LLVM lowering.
+49.19 Define memory-growth diagnostics.
+49.20 Define unsafe operation diagnostics.
+49.22 Define recoverable parser error boundaries.
+49.24 Require diagnostic references to applicable specification rules.
+49.25 Reserve exact final diagnostic numbers for registry reconciliation in Phase 5.
+50.04 Resolve nullable notation versus error-propagation notation.
+50.06 Resolve lambda arrows versus map literal separators.
+50.20 Verify grammar consistency between bootstrap and self-hosted implementations.
+51.04 Create an interface and inheritance example.
+51.05 Create a struct and value-semantics example.
+51.06 Create a generic collection example.
+51.07 Create an operator overload example.
+51.14 Create an unbounded collection-growth rejection example.
+51.19 Create a package-defined syntax example.
+51.20 Create a custom operator example.
+51.21 Create an inline assembly example.
+51.22 Create a foreign-function example.
+51.24 Create a selective dependency-verification example.
+51.26 Create an interactive REPL example.
+51.27 Create a freestanding Bedrock example.
+51.30 Assign each example to the specification rules it verifies.

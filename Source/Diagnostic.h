@@ -2,6 +2,7 @@
 #define ROBIX_DIAGNOSTIC_H
 
 #include "Secret.h"
+#include "DiagnosticRules.h"
 #include "SourceEncoding.h"
 #include "Lexer.h"
 
@@ -174,6 +175,7 @@ struct Diagnostic {
     }
 
     void print(std::ostream& stream, bool json = false, bool color = false) const {
+        const auto* rule = diagnosticRule(code);
         auto style = [&](const std::string& text, const char* code) {
             return color ? "\x1b[" + std::string(code) + "m" + text + "\x1b[0m" : text;
         };
@@ -193,7 +195,12 @@ struct Diagnostic {
                 jsonSpan(stream, item.span);
                 stream << '}';
             }
-            stream << "]}\n";
+            stream << ']';
+            if (rule)
+                stream << ",\"Specification\":{\"Section\":" << jsonString(std::string(rule->section))
+                       << ",\"Document\":" << jsonString("Documentation/Specification/" + std::string(rule->document)) << '}'
+                       << ",\"CodeStatus\":" << jsonString(std::string(diagnosticRegistryStatus));
+            stream << "}\n";
             return;
         }
         const char* colorCode = severity == Severity::Fatal || severity == Severity::Error ? "91" :
@@ -215,6 +222,9 @@ struct Diagnostic {
         for (const auto& item : related)
             stream << style(redact(item.span.label() + ": note " + item.message), "96") << '\n';
         if (!suggestion.empty()) stream << style("suggestion: " + redact(suggestion), "92") << '\n';
+        if (rule)
+            stream << style("specification: " + std::string(rule->section) + " Documentation/Specification/" +
+                            std::string(rule->document), "96") << '\n';
     }
 
     void record(std::ostream& stream) const {

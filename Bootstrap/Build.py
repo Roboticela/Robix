@@ -204,10 +204,11 @@ def build(directory):
 def program_ir(source, build_dir, work, seed, library=False, script=False, freestanding=False,
                stack_budget=None, memory_report=False, strict_growth=False, warn_raw_exit=False,
                exit_settings=0, trusted_packages=(), package_root=None, installed=INSTALLED, respect_project=True,
-               allocator=None):
+               allocator=None, source_files=()):
     manifest = Project.manifest_for(source) if respect_project else None
     if manifest:
         config = load(manifest)
+        source_files = [manifest.parent / value for value in config.get("Source", [])]
         host = tool_info("--host-target")
         settings = Project.platform_settings(manifest, config, host, tool_info("--version"))
         allocator = allocator or settings.get("Allocator")
@@ -232,7 +233,8 @@ def program_ir(source, build_dir, work, seed, library=False, script=False, frees
          *(["--PackageRoot", package_root.resolve()] if package_root is not None else []),
          *(["--WarnRawExit"] if warn_raw_exit else []),
          *(["--ExitSettings", str(exit_settings)] if exit_settings else []),
-         *(arg for name in trusted_packages for arg in ("--TrustPackage", name)), source, ir])
+         *(arg for name in trusted_packages for arg in ("--TrustPackage", name)),
+         *(arg for file in source_files for arg in ("--SourceFile", file.resolve())), source, ir])
     return ir
 
 def interpret_ir(ir, work, runtime, host=None):
@@ -320,7 +322,7 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
                     trusted_assembly=False, target=None, dialect="Gnu", options=None,
                     exit_report="Auto", exit_time=False, trusted_packages=(), package_root=None,
                     installed=INSTALLED, respect_project=True, link_arguments=(), allocator=None, native_target=None,
-                    platform_flags=()):
+                    platform_flags=(), source_files=()):
     Layout.allow_output(build_dir, output)
     if options is None:
         manifest_profile = load(source).get("NativeProfile") if source.suffix == ".rxp" else None
@@ -379,14 +381,19 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
                         warn_raw_exit=emit == "executable" and not freestanding,
                         exit_settings={"Auto": 0, "Always": 1, "Never": 2}[exit_report] | (4 if exit_time else 0),
                         trusted_packages=trusted_packages, package_root=package_root, installed=installed,
-                        respect_project=respect_project, allocator=allocator)
+                        respect_project=respect_project, allocator=allocator, source_files=source_files)
+        run(["opt", "-passes=verify", "-disable-output", ir])
+        declared_libraries = re.findall(rb"(?m)^; robix\.native\.library ([A-Za-z0-9][A-Za-z0-9._-]*\.(?:a|lib))\r?$",
+                                        ir.read_bytes())
+        source_directory = entry(source).parent if source.suffix == ".rxp" else source.parent
+        native_libraries = [source_directory / name.decode("ascii") for name in declared_libraries]
         if b"; robix.packages" in ir.read_bytes().splitlines():
             pruned = work / "pruned.ll"
             run(["opt", "-passes=globaldce", "-S", ir, "-o", pruned])
             ir = pruned
         if options.profile == "RealTime" and b"; robix.heap.allocate" in ir.read_bytes():
             raise FormatError("RealTime profile requires allocation-free Robix code")
-        additional = list(link_objects)
+        additional = [*link_objects, *native_libraries]
         if assembly_sources:
             contracts = set(re.findall(rb"(?m)^; robix\.assembly\.contract ([^\r\n]+)\r?$", ir.read_bytes()))
             if not contracts:
@@ -896,6 +903,8 @@ Function Main(): Int32 {
         expected["benchmark"] = Benchmark.compare(exe(first, "Seed"), rounds=3)
         expected["foundation"] = Foundation.check(ROOT)
         expected["specification"] = Specification.check(ROOT)
+        expected["specification"]["SharedFrontendExamples"] = Specification.check_frontend_overlap(
+            exe(first, "Seed"), exe(first, "SelfHost"), root / "SharedFrontend", CFLAGS)
         if report:
             Project.atomic_json(report, expected)
         print(json.dumps(expected, indent=2))
@@ -1039,6 +1048,7 @@ def compile_artifact(project, job, source, links, package_root, trusted):
                     strict_growth=config.get("GrowthPolicy") == "Strict", exit_report="Never",
                     trusted_packages=trusted, package_root=package_root, respect_project=False,
                     native_target=project.native_target,
+                    source_files=[project.root / name for name in config.get("Source", [])],
                     platform_flags=Targets.linker_options(project.native_target, project.root, config))
 
 
@@ -1116,6 +1126,7 @@ def main():
     sub.add_parser("specification-check", help="check the editioned EBNF and conformance examples")
     sub.add_parser("keywords", help="show the Edition 1 keyword registry as JSON lines")
     sub.add_parser("syntax-registry", help="show the Edition 1 package syntax registry as JSON lines")
+    sub.add_parser("diagnostic-registry", help="show provisional diagnostic families and specification sections")
     tokens_cmd = sub.add_parser("tokens", help="show Edition 1 source tokens and trivia as JSON lines")
     tokens_cmd.add_argument("source", type=Path)
     format_cmd = sub.add_parser("format", help="remove trailing whitespace outside comments and literals")
@@ -1244,6 +1255,8 @@ def main():
         raise SystemExit(subprocess.run([exe(args.build_dir.resolve(), "Seed"), "--Keywords"]).returncode)
     elif args.command == "syntax-registry":
         raise SystemExit(subprocess.run([exe(args.build_dir.resolve(), "Seed"), "--SyntaxRegistry"]).returncode)
+    elif args.command == "diagnostic-registry":
+        raise SystemExit(subprocess.run([exe(args.build_dir.resolve(), "Seed"), "--DiagnosticRegistry"]).returncode)
     elif args.command == "tokens":
         raise SystemExit(subprocess.run([exe(args.build_dir.resolve(), "Seed"), "--Tokens", args.source]).returncode)
     elif args.command in {"format", "documentation-comments"}:

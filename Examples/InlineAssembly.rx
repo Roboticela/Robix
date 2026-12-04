@@ -1,0 +1,4 @@
+Permit Hardware;
+Function Main(): Int32 {
+    Return Unsafe(Asm { "movl $1, $0"; "addl $$1, $0"; } ("=r,r,~{cc}", NoMemory, NoOwnership, 41));
+}

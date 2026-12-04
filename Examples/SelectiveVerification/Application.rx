@@ -1,0 +1,3 @@
+Function Chosen(value: Int32): Int32 { Return value + 2; }
+Function Other(value: Int32): Int32 { Return value - 2; }
+Function Main(): Int32 { Return Chosen(40); }

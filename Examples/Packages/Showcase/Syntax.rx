@@ -1,0 +1,3 @@
+Package Showcase.Syntax Version "1.0.0" Edition "1";
+Extension Contract(NoAllocation, NoOwnership);
+Syntax When = If;

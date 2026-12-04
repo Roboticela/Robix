@@ -1,0 +1,3 @@
+// TestFor "Application.rx" Function Other
+Import Showcase.Broken.{StartingValue};
+Function Main(): Int32 { Return Other(StartingValue()) - 42; }

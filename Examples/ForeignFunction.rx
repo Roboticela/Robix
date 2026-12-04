@@ -1,0 +1,2 @@
+@ExternalName("abs") Extern Function Magnitude(value: Int32): Int32;
+Function Main(): Int32 { Return Unsafe(Magnitude(-42)); }

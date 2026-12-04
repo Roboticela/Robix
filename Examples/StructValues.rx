@@ -1,0 +1,9 @@
+Struct Reading {
+    Mut Var count: Int32;
+}
+Function Main(): Int32 {
+    Var original = Reading(20);
+    Mut Var copy = original;
+    copy.count += 2;
+    Return original.count + copy.count;
+}

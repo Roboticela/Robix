@@ -1,0 +1,3 @@
+// TestFor "Application.rx" Function Chosen
+Import Showcase.Stable.{StartingValue};
+Function Main(): Int32 { Return Chosen(StartingValue()) - 42; }

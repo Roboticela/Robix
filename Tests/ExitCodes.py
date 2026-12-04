@@ -20,6 +20,37 @@ def verify(compiler, interpreter, work):
     environment = {key: value for key, value in os.environ.items()
                    if key not in {"ROBIX_EXIT_REPORT", "ROBIX_EXIT_TIME", "ROBIX_COLOR", "NO_COLOR"}}
 
+    for body, status in (("Class Application { Static Function Main(): Int32 { Return 42; } }", 42),
+                         ("Import Robix.Core; Class Application { Static Function Main(): ExitCode { Return ExitCode.Success; } }", 0)):
+        source.write_text(body, encoding="ascii")
+        launch(interpreter, source, status=status)
+        launch(compiler, source, executable, status=0)
+        launch(executable, status=status)
+    for body, code in (
+        ("Class Application { Private Static Function Main(): Int32 { Return 0; } }", "Exit005"),
+        ("Class Application { Static Function Main(): Bool { Return True; } }", "Exit005"),
+        ("Class A { Static Function Main(): Int32 { Return 0; } } "
+         "Class B { Static Function Main(): Int32 { Return 0; } }", "Unit004"),
+        ("Class Application { Static Function Main(): Int32 { Return 0; } } Function Main(): Int32 => 0;", "Unit004"),
+    ):
+        source.write_text(body, encoding="ascii")
+        for tool in (compiler, interpreter):
+            assert code in launch(tool, source, "--Verify", status=1).stderr
+
+    body = ("Function Main(args: Arguments): Int32 { "
+            'If (CommandArgumentCount(args) != 2) { Return 3; } '
+            'If (CommandArgumentAt(args, 0) != String("--flag") || CommandArgumentAt(args, 1) != String("with spaces")) { Return 4; } '
+            "Return 42; }")
+    for program in (body, "Class Application { Static " + body + " }"):
+        source.write_text(program, encoding="ascii")
+        launch(interpreter, source, "--", "--flag", "with spaces", status=42)
+        launch(compiler, source, executable, status=0)
+        launch(executable, "--flag", "with spaces", status=42)
+        launch(interpreter, source, status=3)
+    source.write_text("Function Main(args: Arguments): Int32 { Var text = CommandArgumentAt(args, -1); Return 42; }",
+                      encoding="ascii")
+    assert "ArgumentBounds" in launch(interpreter, source, "--Json", status=1).stderr
+
     source.write_text("""Import Robix.Core;
 ExitCatalog Application {
     MissingConfiguration = 64, "The application has no configuration.";

@@ -24,6 +24,22 @@ Ordinary aggregates use target ABI layout. Packed types and explicit offsets fol
 
 `Extern Function` declares a native symbol with a concrete signature. Calls use the declared argument and result representations and the named calling convention. Unsafe native calls require an explicit unsafe boundary. `Allocator Name = Reserve, Release;` connects a compatible reservation and release callback to a tracked ownership obligation. A custom allocator retains its callback pair through moves, adoption, and detachment.
 
+`@NativeLibrary("Answer.lib") Extern Function Answer(): Int32;` selects a static archive next to the application source. The attribute accepts a local archive basename with a `.lib` or `.a` extension. Native builds add each archive once to the link. Interpreter verification checks the declaration and archive path. Executing calls from a static archive requires a compiled executable.
+
+`@ExternalName("vendor_answer")` binds an `Extern` declaration to an exact native spelling. Calls retain the Robix declaration's name and signature. The linker uses the case-sensitive external symbol. The compiler rejects duplicate symbols and names reserved for the entry point or compiler internals.
+
+`@CallingConvention(Cdecl)`, `@CallingConvention(Win64)`, and `@CallingConvention(SysV64)` select the ABI of a native declaration and its calls. `Win64` and `SysV64` require x86-64. Declare a convention once, using the attribute or the existing spelling after `Extern`.
+
+`ForeignContract Consume = TakesOwnership;` describes a default-ABI `Unsafe Extern Function` with one `Ptr` argument and a `Void` result. `TransferToNative(Consume, Move(owner));` transfers a live automatic system cell to that routine. The caller's cleanup entry is removed before the call. The native implementation must release the cell with the compatible allocator, and ordinary calls to the sink are rejected. Kernel-profile code imports `TransferToNative` from `Robix.Language.Interop`.
+
 `Unsafe(Asm(instructions, constraints, memoryEffect, ownershipEffect, ...))` uses a literal assembly template and a literal constraint string. Operands are `Int32` values or pointers with a declared memory effect. An assembly expression returns one `Int32`, and an assembly statement returns no value. The constraint string identifies outputs, inputs, and clobbers, including condition codes through `~{cc}`. `NoMemory`, `ReadMemory`, `WriteMemory`, and `ReadWriteMemory` specify memory effects. Assembly operations are emitted as side-effecting instructions. Inline templates require `NoOwnership`. Extern assembly that allocates or releases must participate in a verified allocator pair with the declared memory and ownership effects.
+
+`Asm { "instruction"; "instruction"; } (constraints, memoryEffect, NoOwnership, ...)` supplies the template as a source block. It accepts one or more string instructions, each followed by a semicolon, and lowers them in source order under one operand and effect contract. The block uses the same `Unsafe` and hardware requirements as the call form.
+
+Inline assembly must return control to the following Robix instruction. The verifier accepts a bounded set of fallthrough x86 instruction mnemonics for register operations, addressing, arithmetic, and comparisons. It rejects labels, directives, calls, branches, and returns before lowering. Whole external assembly units continue to use their separate native contracts.
+
+`Asm Function` defines an unsafe application function whose body is one checked assembly template. The function can take `Int32` parameters and return `Int32` or `Void`. The compiler supplies the native function frame and return. Calls require an unsafe boundary, and execution requires a native target with hardware permission.
+
+Robix rejects `@Naked` and `@CustomPrologue` on source functions. Inline templates also reject explicit stack or frame pointer operands and clobbers. Native routines that supply their own frame belong in a separately assembled unit linked through an explicit `AssemblyContract`.
 
 External `.s` and `.asm` sources use the trusted assembler workflow. It validates the target and emits an object or executable. MASM is available for x86 Windows targets, and GNU-shaped assembly uses the selected target triple. Executables with a custom entry symbol use the corresponding target link contract. Assembly that depends on native hardware runs through the native tools or an explicitly selected emulator. Managed packages cannot register inline hardware or foreign assembly contracts.

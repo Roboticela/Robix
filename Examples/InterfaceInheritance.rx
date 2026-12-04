@@ -1,0 +1,12 @@
+Interface Reading {
+    Function Read(): Int32;
+}
+Class Counter {
+    Var baseValue: Int32;
+    Virtual Function Read(): Int32 { Return baseValue; }
+}
+Class AdjustedCounter: Counter, Reading {
+    Override Function Read(): Int32 { Return Base.Read() + 2; }
+}
+Function ReadTotal(value: Reading): Int32 { Return value.Read(); }
+Function Main(): Int32 { Return ReadTotal(AdjustedCounter(40)); }

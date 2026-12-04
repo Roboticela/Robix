@@ -34,6 +34,19 @@ Function Main() -> Int32 {
     run(compiler, output)
     assert subprocess.run([output], timeout=30).returncode == 42
 
+    source.write_text('''Function Main(): Int32 {
+    Var transformed = Map { 1: (Function (value: Int32): Int32 => value + 2)(40),
+                            2: (Function (value: Int32) { Return value * 2; })(21) };
+    Return MapGet(transformed, 1);
+}
+''', encoding="ascii")
+    run(interpreter, status=42)
+    run(compiler, output)
+    assert subprocess.run([output], timeout=30).returncode == 42
+    source.write_text("Function Main(): Int32 { Var broken = Map { 1 => 42 }; Return 0; }", encoding="ascii")
+    for tool in (compiler, interpreter):
+        run(tool, "--Verify", status=1, diagnostic="Collection004")
+
     for capture in ("Ref(number)", "MutRef(number)", "Move(number)", "Mut number", "unknown"):
         source.write_text(f"Function Main(): Int32 {{ Var number = 1; "
                           f"Var closure = Function [{capture}](value) => value; Return closure(0); }}",

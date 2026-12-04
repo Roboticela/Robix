@@ -33,7 +33,7 @@ def verify(build, work):
         "Async": "Async Await CancelTask TaskScope Mutex Lock Channel ChannelSend ChannelReceive DetachTask",
         "Iteration": "Iterator Yield", "Contracts": "Requires Ensures Invariant",
         "Extensions": "Extension", "Documentation": "Explain", "Testing": "Test Expect",
-        "Metaprogramming": "CompileTime Quote Splice", "Assembly": "Asm", "Interop": "Extern ForeignContract",
+        "Metaprogramming": "CompileTime Quote Splice Capture", "Assembly": "Asm", "Interop": "Extern ForeignContract",
     }
     for namespace, words in expected.items():
         assert all(entries[word]["Namespace"] == f"Robix.Language.{namespace}" for word in words.split())
@@ -416,6 +416,9 @@ Function Answer(): Int32 => 42;
 Expand Selected = Inputs => Total;
 Expand ExpandedAnswer = Suffixes => Answer;
 Expand QuotedAnswer = Brackets => Quote { 40 + 2 };
+Expand Reused = Inputs => Quote { Splice(left) + Splice(left) + 2 };
+Expand Hygienic = Inputs => Quote { Var temporary = Splice(left); temporary + 1 };
+Expand ReferTo = Named => Quote { Var amount = 2; Capture(field) + amount };
 ''', encoding="ascii")
     source.write_text("Import Syntax Acme.Math.{Add}; Function Main(): Int32 => 40 Add 2;", encoding="ascii")
     run(interpreter, source, status=42)
@@ -453,6 +456,34 @@ Expand QuotedAnswer = Brackets => Quote { 40 + 2 };
                       "Function Main(): Int32 { Var local = 42; Return QuotedAnswer[]; }", encoding="ascii")
     run(compiler, source, "--Verify", status=1, message="Binding004")
     package.write_text(original_package, encoding="ascii")
+    source.write_text("Import Syntax Acme.Math.{Reused}; "
+                      "Function Twenty(): Int32 => 20; Function Main(): Int32 => Reused(Twenty(), True);", encoding="ascii")
+    run(interpreter, source, status=42)
+    run(compiler, source, ir, "--Emit", "IR")
+    assert ir.read_text(encoding="ascii").count("call i32 @Robix.Twenty()") == 1
+    package.write_text(original_package.replace("Splice(left)", "Splice(missing)"), encoding="ascii")
+    run(compiler, source, "--Verify", status=1, message="Pattern006")
+    package.write_text(original_package, encoding="ascii")
+    source.write_text("Import Syntax Acme.Math.{Hygienic}; Function Main(): Int32 { "
+                      "Var temporary = 21; Return Hygienic(10, True) + Hygienic(9, False) + temporary; }", encoding="ascii")
+    run(interpreter, source, status=42)
+    run(compiler, source, "--Verify")
+    package.write_text(original_package.replace("temporary + 1", "Var temporary = 2; temporary"), encoding="ascii")
+    run(compiler, source, "--Verify", status=1, message="Pattern007")
+    package.write_text(original_package, encoding="ascii")
+    source.write_text("Import Syntax Acme.Math.{ReferTo}; Function Main(): Int32 { "
+                      "Mut Var amount = 40; Return ReferTo(amount); }", encoding="ascii")
+    run(interpreter, source, status=42)
+    run(compiler, source, "--Verify")
+    source.write_text(source.read_text().replace("ReferTo(amount)", "ReferTo(missing)"), encoding="ascii")
+    run(compiler, source, "--Verify", status=1, message="Pattern008")
+    source.write_text("Import Syntax Acme.Math.{Hygienic, Reused}; Function Main(): Int32 => "
+                      "Hygienic(Reused(10, True), False) + Hygienic(18, True);", encoding="ascii")
+    run(interpreter, source, status=42)
+    run(compiler, source, native)
+    run(native, status=42)
+    source.write_text("Function Main(): Int32 { Var quote = Quote { 42 }; Return 0; }", encoding="ascii")
+    run(compiler, source, "--Verify", status=1, message="Pattern009")
     source.write_text("Import Syntax Acme.Math.{Count, Pair}; Function Read(value: Count): Count => value; "
                       "Function Main(): Int32 { Var pair: Pair = [40, 2]; Return Read(pair[0]) + pair[1]; }", encoding="ascii")
     source.write_text(source.read_text().replace("Import Syntax Acme.Math.{Count, Pair};", "Import Acme.Math;"), encoding="ascii")
@@ -575,6 +606,9 @@ Expand QuotedAnswer = Brackets => Quote { 40 + 2 };
         ("Function Main(): Int32 { Var gate = Mutex(); Lock (gate) { Lock (gate) {} } Return 0; }", "Lock002"),
         ("Async Function Fetch(): Void {} Function Main(): Int32 { "
          "Var gate = Mutex(); Lock (gate) { Await(Fetch()); } Return 0; }", "Lock002"),
+        ("Async Function Fetch(): Int32 => 42; Function Read(): Int32 => Await(Fetch()); "
+         "Function Proxy(): Int32 => Read(); Function Main(): Int32 { "
+         "Var gate = Mutex(); Lock (gate) { Return Proxy(); } }", "Lock003"),
         ("Async Var answer = 42;", "expected"),
         ("Function Sync(): Int32 => 42; Function Main(): Int32 => Await(Sync());", "Async002"),
         ("Async Function Fetch(): Int32 => 42; Function Main(): Int32 => Fetch();", "Async002"),

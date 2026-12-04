@@ -34,7 +34,7 @@ def manifest_for(source, validate_tests=True):
         matches = []
         for candidate in sorted(directory.glob("*.rxp")):
             config = load(candidate) if validate_tests else Parser(candidate).manifest()
-            entries = [config.get("Entry"), *config.get("Test", []), *config.get("MemoryCheck", [])]
+            entries = [config.get("Entry"), *config.get("Source", []), *config.get("Test", []), *config.get("MemoryCheck", [])]
             entries.extend(artifact.get("Entry") for artifact in config.get("Artifact", {}).values())
             entries.extend(override.get("Entry") for artifact in config.get("Artifact", {}).values()
                            for override in artifact.get("Target", {}).values())
@@ -358,6 +358,7 @@ class Project:
 
             return self.cached("Task-" + job.name, inputs, job.config, no_cache, execute_task, job.output)
         source = inputs[0]
+        inputs.extend(inside(self.root, name, "Source") for name in self.settings.get("Source", []))
         inputs.extend(self.local_inputs(source))
         if self.config["Kind"] == "Package":
             # Source directives can add sibling files to the package entry.

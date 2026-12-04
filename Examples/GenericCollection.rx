@@ -1,0 +1,6 @@
+Function Identity<T: Copyable>(value: T): T { Return value; }
+Function Main(): Int32 {
+    Var samples: List<Int32, 2> = List[20, 22];
+    Var counts: Map<Int32, Int32, 2> = Map { 1: samples[0], 2: samples[1] };
+    Return Identity(MapGet(counts, 1)) + Identity(MapGet(counts, 2));
+}

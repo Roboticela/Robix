@@ -1,0 +1,4 @@
+Function Boot(): Void {
+    While (True) { }
+    Return;
+}

@@ -50,6 +50,14 @@ A package can declare a grammar pattern such as `Pattern Brackets = "[", "]";`. 
 
 `Expand Answer = Brackets => Quote { 40 + 2 };` constructs a scalar expression template. The compiler verifies the quoted expression when it expands the template. It uses the defining package's scope and the read-only expression subset. Caller locals are outside that scope. A quote contains at most 4096 source bytes.
 
+`Splice(name)` inserts the typed value of a pattern capture into a quote. The captured expression runs once before expansion, even when the quote splices its value more than once. A splice must name a scalar capture with exactly one value at the use site. An absent capture or a repeated capture with several values produces `Pattern006`.
+
+A quote can introduce immutable scalar bindings before its result expression. Each expansion has its own binding scope. A generated name cannot replace a caller's binding or a binding from another expansion. Repeating a generated name within one quote reports `Pattern007`.
+
+A quote uses `Capture(name)` to read a caller binding designated by a pattern element of type `Identifier`. Only scalar bindings are eligible. The identifier resolves at the call site, before the quote's generated bindings are introduced. Unknown bindings and incompatible captures report `Pattern008`.
+
+The declaring expansion owns its immutable quoted syntax. An invocation reads that template and owns its captured values for the duration of verification and lowering. Nested invocations use separate capture storage. The resulting scalar can leave the expansion, while the syntax and captures remain compiler data. Using `Quote` as a runtime value reports `Pattern009`.
+
 Expansion substitutes the selected template at the use site. The normal declaration, statement, or expression parser then verifies the expanded form. Nested expansions use the same mechanism and share a limit of 64 nested expansions and 4096 total expansions. A diagnostic can identify the use site and the declaration that supplied the syntax. `Diagnostic Name = Warning, "message";` gives a package-owned diagnostic a qualified identifier. `Note` and `Suggestion` are also permitted. Packages cannot issue arbitrary compiler actions or suppress mandatory language errors.
 
 The compiler resolves dependencies and checks package versions in import order before parsing the declarations that can use their syntax. Package validators and extension functions use the verified package contract and the normal semantic rules. This mechanism supports declarative aliases and verified functions. General syntax trees, typed grammar patterns, and quotation remain staged.

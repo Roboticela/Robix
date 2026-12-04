@@ -31,7 +31,105 @@ def verify(build, work):
     run(compiler, source, output)
     run(output, status=42)
 
+    archive_source = work / "Answer.c"
+    archive_source.write_text("#include <stdlib.h>\nint rx_Answer(void) { return 42; }\n"
+                              "int vendor_answer(void) { return 42; }\nvoid vendor_consume(void *value) { free(value); }\n",
+                              encoding="ascii")
+    archive_object = work / "Answer.o"
+    archive = work / ("Answer.lib" if os.name == "nt" else "libAnswer.a")
+    run("clang", "-c", archive_source, "-o", archive_object)
+    run("llvm-ar", "rcs", archive, archive_object)
+    declaration = f'@NativeLibrary("{archive.name}") Extern Function Answer(): Int32;'
+    source.write_text(declaration + " Function Main(): Int32 => Unsafe(Answer());", encoding="ascii")
+    run(interpreter, source, "--Verify")
+    assert "compiled execution" in run(interpreter, source, status=1).stderr
+    run(compiler, source, output)
+    run(output, status=42)
+    source.write_text('@ExternalName("vendor_answer") ' + declaration +
+                      " Function Main(): Int32 => Unsafe(Answer());", encoding="ascii")
+    run(interpreter, source, "--Verify")
+    run(compiler, source, output)
+    run(output, status=42)
+    source.write_text('@CallingConvention(Cdecl) @ExternalName("vendor_answer") ' + declaration +
+                      " Function Main(): Int32 => Unsafe(Answer());", encoding="ascii")
+    run(compiler, source, output)
+    run(output, status=42)
     if platform.machine().lower() in {"amd64", "x86_64"}:
+        source.write_text("@CallingConvention(Win64) Extern Function Answer(): Int32; "
+                          "Function Main(): Int32 => Unsafe(Answer());", encoding="ascii")
+        lowered = work / "Convention.ll"
+        run(compiler, source, lowered, "--Emit", "IR")
+        assert "call win64cc i32 @rx_Answer" in lowered.read_text(encoding="ascii")
+    for invalid in ("@CallingConvention(Unknown) Extern Function Answer(): Int32;",
+                    "@CallingConvention(Cdecl) Extern Cdecl Function Answer(): Int32;"):
+        source.write_text(invalid + " Function Main(): Int32 => 0;", encoding="ascii")
+        for tool in (compiler, interpreter):
+            assert "Native003" in run(tool, source, "--Verify", status=1).stderr
+    source.write_text('@ExternalName("vendor_answer") Extern Function First(): Int32; '
+                      '@ExternalName("vendor_answer") Extern Function Second(): Int32; '
+                      'Function Main(): Int32 => 0;', encoding="ascii")
+    assert "Native002" in run(compiler, source, "--Verify", status=1).stderr
+    source.write_text(declaration.replace(archive.name, "../" + archive.name) +
+                      " Function Main(): Int32 => 0;", encoding="ascii")
+    for tool in (compiler, interpreter):
+        assert "Native001" in run(tool, source, "--Verify", status=1).stderr
+
+    transfer = (f'@NativeLibrary("{archive.name}") @ExternalName("vendor_consume") '
+                'Unsafe Extern Function Consume(address: Ptr): Void; '
+                'ForeignContract Consume = TakesOwnership; '
+                'Function Main(): Int32 { Var owner = Own(42); TransferToNative(Consume, Move(owner)); Return 42; }')
+    source.write_text(transfer, encoding="ascii")
+    run(interpreter, source, "--Verify")
+    run(compiler, source, output)
+    run(output, status=42)
+    for changed, diagnostic in ((transfer.replace("Return 42;", "Return ReadCell(owner);"), "Ownership001"),
+                                (transfer.replace("TransferToNative(Consume, Move(owner))", "Unsafe(Consume(Unsafe(Address(owner))))"), "Native004"),
+                                (transfer.replace("TakesOwnership", "CallerSynchronized"), "Native004")):
+        source.write_text(changed, encoding="ascii")
+        for tool in (compiler, interpreter):
+            assert diagnostic in run(tool, source, "--Verify", status=1).stderr
+
+    if platform.machine().lower() in {"amd64", "x86_64"}:
+        assembly = '''Permit Hardware;
+Function Main(): Int32 {
+    Unsafe { Asm { "nop"; } ("", NoMemory, NoOwnership); }
+    Return Unsafe(Asm { "movl $1, $0"; "addl $$1, $0"; } ("=r,r,~{cc}", NoMemory, NoOwnership, 41));
+}
+'''
+        source.write_text(assembly, encoding="ascii")
+        run(interpreter, source, "--Verify")
+        run(compiler, source, output)
+        run(output, status=42)
+        source.write_text(assembly.replace('Asm { "nop"; }', 'Asm {}'), encoding="ascii")
+        assert "Assembly001" in run(compiler, source, "--Verify", status=1).stderr
+        for instruction in ("ret", "jmp elsewhere", "nop; call elsewhere", ".byte 0xc3", "entry: nop"):
+            source.write_text(assembly.replace('"nop"', f'"{instruction}"'), encoding="ascii")
+            for tool in (compiler, interpreter):
+                assert "Assembly002" in run(tool, source, "--Verify", status=1).stderr
+        only = '''Permit Hardware;
+Asm Function AddOne(value: Int32): Int32
+    Asm { "movl $1, $0"; "addl $$1, $0"; } ("=r,r,~{cc}", NoMemory, NoOwnership, value);
+Asm Function Pause(): Void Asm { "nop"; } ("", NoMemory, NoOwnership);
+Function Main(): Int32 {
+    Unsafe(Pause());
+    Return Unsafe(AddOne(41));
+}
+'''
+        source.write_text(only, encoding="ascii")
+        run(interpreter, source, "--Verify")
+        run(compiler, source, output)
+        run(output, status=42)
+        source.write_text(only.replace("Unsafe(AddOne(41))", "AddOne(41)"), encoding="ascii")
+        assert "Unsafe001" in run(compiler, source, "--Verify", status=1).stderr
+        for modifier in ("@Naked", "[CustomPrologue]"):
+            source.write_text(only.replace("Asm Function AddOne", modifier + " Asm Function AddOne"), encoding="ascii")
+            for tool in (compiler, interpreter):
+                assert "Assembly004" in run(tool, source, "--Verify", status=1).stderr
+        source.write_text(only.replace('"nop"', '"movl $$0, %esp"'), encoding="ascii")
+        assert "compiler-managed stack" in run(compiler, source, "--Verify", status=1).stderr
+        source.write_text(only.replace('("", NoMemory', '("~{rbp}", NoMemory'), encoding="ascii")
+        assert "compiler-managed stack" in run(compiler, source, "--Verify", status=1).stderr
+
         address_space = '''Permit Hardware;
 Function Main(): Int32 {
     Var storage = Buffer(2);
@@ -127,8 +225,10 @@ Function Main(): Int32 {
             assert "[Atomic001]" in run(tool, source, "--Verify", status=1).stderr
 
     for program, diagnostic in (
+        ("Function Main(): Int32 { Var buffer = Buffer(1); Unsafe { Var p = BufferAddress(buffer); "
+         "Store(p, 1); } Return Unsafe(Load(p)); }", "unknown value"),
         ("Function Main(): Int32 { Var buffer = Buffer(1); Var p = Unsafe(BufferAddress(buffer)); "
-         "Unsafe { Store(p, 1); } Return Load(p); }", "unknown value"),
+         "Unsafe { Store(p, 1); } Return Load(p); }", "Unsafe001"),
         ("Function Main(): Int32 { Unsafe { Var owner = Own(1); Var borrow = BorrowCell(owner); "
          "WriteCell(owner, 2); Return ReadRef(borrow); } }", "Borrow001"),
         ("Unsafe Extern Function Native(value: Int32): Int32; Function Main(): Int32 { Unsafe { "

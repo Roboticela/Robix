@@ -1,0 +1,5 @@
+Project SelectiveVerification {
+    Entry = "Application.rx";
+    Test = "Chosen.test.rx";
+    Test = "Other.test.rx";
+}

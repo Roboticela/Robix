@@ -1,0 +1,6 @@
+LanguageProfile Kernel;
+Import Syntax Showcase.Syntax.{When};
+Function Main(): Int32 {
+    When (True) { Return 42; }
+    Return 0;
+}

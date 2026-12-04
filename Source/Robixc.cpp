@@ -22,6 +22,7 @@
 #include <iostream>
 #include <iterator>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <cmath>
 #include <vector>
@@ -48,12 +49,21 @@ class Compiler {
     std::filesystem::path standardPackages;
     std::set<std::string> loaded, loading;
     size_t tokensRead = 0, syntaxExpansions = 0, syntaxDepth = 0, importedBytes = 0;
+    std::vector<robix::Diagnostic> recoveredSyntax;
     size_t localUseLookahead = 0;
     std::set<std::string> threadSafeExternals;
     std::set<std::string> foreignContracts;
+    std::set<std::string> nativeLibraries;
+    std::vector<std::string> nativeLibraryOrder;
+    std::map<std::string, std::string> externalSymbols;
+    std::set<std::string> nativeOwnershipSinks;
+    static bool nativeConvention(const std::string& word) {
+        return word == "Cdecl" || word == "Win64" || word == "SysV64";
+    }
     bool trustedBootstrap = false;
     std::set<std::string> verifiedSources;
     bool readingTestSubject = false;
+    bool readingSourceFile = false;
     std::set<std::string> packagePrefixes, packageBlocks;
     std::set<std::string> trustedPackages;
     std::map<std::string, std::string> packageVersions;
@@ -106,6 +116,16 @@ class Compiler {
         bool variadic = false;
     };
     std::map<std::string, Signature> functions;
+    std::string classEntry, classEntryResult;
+    struct TestFunction {
+        std::string name;
+        std::vector<std::string> invocations;
+    };
+    std::vector<TestFunction> testFunctions;
+    std::set<std::string> testNames;
+    bool testSection = false;
+    bool checkingExceptionAssertion = false;
+    bool entryArgumentsLayout = false, classEntryTakesArguments = false;
     struct Generator { Signature signature; size_t count; std::string cleanupLayout; };
     std::map<std::string, Generator> generators;
     std::set<std::string> forwardFunctions;
@@ -208,9 +228,15 @@ class Compiler {
     struct GrammarExpansion {
         std::string pattern, transformer;
         std::vector<std::string> arguments;
-        std::optional<QuotedSyntax> quote;
+        std::unique_ptr<const QuotedSyntax> quote;
     };
     std::map<std::string, GrammarExpansion> grammarExpansions;
+    struct SyntaxCapture {
+        Value value;
+        std::string externalName;
+    };
+    using GrammarCaptures = std::map<std::string, std::vector<SyntaxCapture>>;
+    std::optional<GrammarCaptures> quotedCaptures;
     bool script = false;
     bool freestanding = false;
     std::string allocatorMode;
@@ -1065,6 +1091,7 @@ done:
     }
 
     std::string irType(const std::string& name) {
+        if (name == "$EntryArguments") return "%robix.arguments";
         if (!name.empty() && name.front() == '[') return name;
         if (nullableType(name)) {
             const auto element = name.substr(0, name.size() - 1);
@@ -1507,6 +1534,13 @@ done:
             auto issue = error("Syntax001", "Unexpected token", "expected '" + expected + "', found '" + actual + "'");
             issue.expected = expected;
             issue.actual = actual;
+            if (expected == ";" && !activeFunction.empty() && !constantBody && !cleanupBody && !syntaxDepth &&
+                recoveredSyntax.size() < 8 &&
+                (token == "Var" || token == "Let" || token == "Mut" || token == "Return" || token == "If" || token == "While")) {
+                issue.suggestion = "Insert a semicolon before this statement.";
+                recoveredSyntax.push_back(std::move(issue));
+                return;
+            }
             if (expected == ";" || expected == ")" || expected == "}")
                 issue.suggestion = "Insert '" + expected + "' before " + actual + ".";
             throw robix::DiagnosticFailure(std::move(issue));
@@ -1881,6 +1915,9 @@ done:
             if (!collectionKeyType(key.type) || key.freshOwner || !key.borrowedFrom.empty())
                 throw robix::DiagnosticFailure(error("Collection001", "Invalid map key", key.type));
             keyType = key.type;
+            if (token == "=>")
+                throw robix::DiagnosticFailure(error("Collection004", "Invalid map entry separator",
+                    "separate a map key and value with ':'; '=>' introduces a function body"));
             expect(":");
             auto element = elementType.empty() ? concreteValue(value()) : typedValue(elementType);
             if (element.freshOwner || !element.borrowedFrom.empty())
@@ -2324,6 +2361,7 @@ done:
     size_t lastLocalUse(const std::string& name, size_t declaration) {
         auto last = declaration;
         size_t braces = 0;
+        bool crossTestSection = testSection && blockDepth == 0;
         for (size_t offset = tokenStart; offset < source.size();) {
             // Treat uses as unresolved when lookahead would exhaust the analysis budget.
             if (localUseLookahead == 500000) return SIZE_MAX;
@@ -2333,8 +2371,9 @@ done:
             if (item.kind == robix::TokenKind::Invalid) return SIZE_MAX;
             if (item.kind == robix::TokenKind::OpenBrace) ++braces;
             if (item.kind == robix::TokenKind::CloseBrace) {
-                if (!braces) break;
-                --braces;
+                if (braces) --braces;
+                else if (crossTestSection) crossTestSection = false;
+                else break;
             }
             if (item.kind == robix::TokenKind::Identifier && item.end - item.start == name.size() &&
                 source.compare(item.start, name.size(), name) == 0)
@@ -2521,8 +2560,11 @@ done:
     }
 
     void requireHardware(const std::string& operation) {
-        if (!hardwarePermission)
-            throw std::runtime_error(operation + " requires Permit Hardware");
+        if (!hardwarePermission) {
+            auto issue = error("Unsafe002", "Hardware permission required", operation + " requires Permit Hardware");
+            issue.suggestion = "Declare Permit Hardware in the application and select a native target.";
+            throw robix::DiagnosticFailure(std::move(issue));
+        }
         nativeHardwareUsed = true;
     }
 
@@ -2561,9 +2603,28 @@ done:
     Value inlineAssembly(bool statement) {
         requireLegacySyntax("Asm");
         requireHardware("Asm");
-        expect("Asm"); expect("(");
-        const auto text = assemblyString();
-        expect(",");
+        expect("Asm");
+        std::string text;
+        if (token == "{") {
+            advance();
+            while (token != "}") {
+                if (!text.empty()) text += "; ";
+                const auto instruction = assemblyString();
+                if (instruction.empty())
+                    throw robix::DiagnosticFailure(error("Assembly001", "Empty assembly block instruction", "provide an instruction string"));
+                text += instruction;
+                expect(";");
+                if (text.size() > 4096)
+                    throw robix::DiagnosticFailure(error("Assembly001", "Assembly block exceeds 4096 bytes", "split the template into smaller blocks"));
+            }
+            if (text.empty())
+                throw robix::DiagnosticFailure(error("Assembly001", "Empty assembly block", "provide an instruction string"));
+            expect("}"); expect("(");
+        } else {
+            expect("(");
+            text = assemblyString();
+            expect(",");
+        }
         const auto constraints = assemblyString();
         expect(",");
         const auto effects = token;
@@ -2572,6 +2633,11 @@ done:
         if (token != "NoOwnership")
             throw std::runtime_error("inline Asm requires NoOwnership; use an assembly allocator contract");
         advance();
+        try {
+            AssemblyExtension::verifyControlFlow(text);
+        } catch (const std::runtime_error& failure) {
+            throw robix::DiagnosticFailure(error("Assembly002", "Invalid inline assembly control flow", failure.what()));
+        }
         const AssemblyExtension assembly(constraints, effects, !statement);
         if (assembly.memory) instructions += "  ; robix.native.unsynchronized\n";
         std::string arguments;
@@ -2610,7 +2676,15 @@ done:
 
     void requireUnsafeContext() const {
         if (!loading.empty() || !packageScope.empty())
-            throw std::runtime_error("managed packages cannot use raw Unsafe operations");
+            throw robix::DiagnosticFailure(error("Unsafe003", "Unsafe operations are unavailable in managed packages",
+                "managed packages cannot use raw Unsafe operations"));
+    }
+
+    [[noreturn]] void unsafeBoundaryRequired(const std::string& operation, const robix::SourceSpan& site) const {
+        auto issue = error("Unsafe001", "Unsafe boundary required", operation + " requires Unsafe");
+        issue.span = site;
+        issue.suggestion = "Wrap the operation in Unsafe(...) or an Unsafe block.";
+        throw robix::DiagnosticFailure(std::move(issue));
     }
 
     static bool rawPointerType(const std::string& type) {
@@ -3124,6 +3198,31 @@ done:
     }
 
     Value primary(bool statement = false, const std::string& numericContext = {}) {
+        if (token == "Quote" && nextLexeme().kind == robix::TokenKind::OpenBrace) {
+            requireLegacySyntax(token);
+            throw robix::DiagnosticFailure(error("Pattern009", "Quote has no runtime value", "declare a Quote in a package expansion"));
+        }
+        if ((token == "Splice" || token == "Capture") && (quotedCaptures || (!functions.count(token) && !locals.count(token)))) {
+            const bool external = token == "Capture";
+            requireLegacySyntax(token);
+            if (!quotedCaptures)
+                throw robix::DiagnosticFailure(error("Pattern006", "Syntax capture requires a Quote expansion", token));
+            advance(); expect("(");
+            const auto name = identifier();
+            expect(")");
+            const auto capture = quotedCaptures->find(name);
+            if (capture == quotedCaptures->end() || capture->second.size() != 1)
+                throw robix::DiagnosticFailure(error("Pattern006", "Quote insertion requires exactly one captured value", name));
+            const auto& bound = capture->second.front();
+            if (external) {
+                if (bound.externalName.empty() || bound.value.type.empty())
+                    throw robix::DiagnosticFailure(error("Pattern008", "Explicit capture requires a scalar caller binding",
+                        bound.externalName.empty() ? name : bound.externalName));
+            } else if (!bound.externalName.empty()) {
+                throw robix::DiagnosticFailure(error("Pattern006", "Splice requires a scalar capture", name));
+            }
+            return bound.value;
+        }
         const auto literal = literalSyntax.find(locals.count(token) || allocation(token) ? std::string{} : syntaxKey(token));
         if (literal != literalSyntax.end())
             return expandSyntax(literal->first, token, [&] { advance(); return literal->second; });
@@ -3143,9 +3242,32 @@ done:
         const auto start = tokenStart, end = position;
         auto spelling = token;
         advance();
+        if ((spelling == "CommandArgumentCount" || spelling == "CommandArgumentAt") && !functions.count(spelling) && !locals.count(spelling)) {
+            const auto site = sourceSpan();
+            expect("(");
+            const auto collection = identifier();
+            const auto bound = locals.find(collection);
+            if (bound == locals.end() || bound->second.type != "$EntryArguments")
+                throw robix::DiagnosticFailure(error("Exit006", "Expected an entry-point argument collection", collection));
+            const auto count = emit("extractvalue %robix.arguments " + bound->second.operand + ", 0");
+            if (spelling == "CommandArgumentCount") {
+                expect(")");
+                return {"Int32", count};
+            }
+            expect(",");
+            const auto index = typedValue("Int32");
+            expect(")");
+            trapUnless(emit("icmp uge i32 " + index.operand + ", " + count), "ArgumentBounds", site);
+            const auto list = emit("extractvalue %robix.arguments " + bound->second.operand + ", 1");
+            const auto address = emit("getelementptr ptr, ptr " + list + ", i32 " + index.operand);
+            return loadValue("StringView", address);
+        }
         if (spelling == "Mut" && token == "Ref") { spelling = "MutRef"; advance(); }
         if (readingTestSubject && spelling == "Main" && !locals.count(spelling)) spelling = "SubjectMain";
         if (!locals.count(spelling)) spelling = resolveTypeAlias(referenceName(std::move(spelling)));
+        if (!(constantContext || constantBody) && token == "(" && rawExpressionName(spelling) &&
+            !functions.count(spelling) && !locals.count(spelling))
+            unsafeBoundaryRequired(spelling, robix::SourceSpan::at(sourcePath, source, start, end, sourceLineOffset, sourceColumnOffset));
         if ((constantContext || constantBody) && spelling != "(" && spelling != "-" && spelling != "True" &&
             spelling != "False" && !constantScalar(spelling) && !constants.count(spelling) &&
             !constantFunctions.count(spelling) && !locals.count(spelling) &&
@@ -3806,13 +3928,15 @@ done:
         }
         auto fn = functions.find(spelling);
         if (fn != functions.end()) {
+            if (nativeOwnershipSinks.count(spelling))
+                throw robix::DiagnosticFailure(error("Native004", "Ownership sink requires TransferToNative", spelling));
             if (asyncFunctions.count(spelling))
                 throw robix::DiagnosticFailure(error("Async002", "Async function requires a task call", spelling));
             if (assemblyOwnership.count(spelling) && assemblyOwnership.at(spelling) != "NoOwnership")
                 throw std::runtime_error("assembly ownership callback requires a tracked Allocator");
             const bool requiresUnsafe = external.count(spelling) && !threadSafeExternals.count(spelling) && !trustedBootstrap;
             if ((requiresUnsafe || allocatorCallbacks.count(spelling)) && !unsafeForeignCall && !insideUnsafeBlock)
-                throw std::runtime_error("native resource call '" + spelling + "' requires Unsafe");
+                unsafeBoundaryRequired(spelling, robix::SourceSpan::at(sourcePath, source, start, end, sourceLineOffset, sourceColumnOffset));
             if (unsafeFunctions.count(spelling) && !unsafeForeignCall && !insideUnsafeBlock)
                 throw robix::DiagnosticFailure(error("Unsafe001", "Unsafe function call requires Unsafe", spelling));
             // The boundary covers the named call, so nested argument expressions
@@ -4237,13 +4361,19 @@ done:
             receiver = concreteValue(receiver, {}, false, true);
             if (receiver.freshOwner) throw std::runtime_error("bind the destructible receiver before accessing it");
             if (token == "?") {
+                const auto site = sourceSpan();
                 advance();
                 const auto fn = functions.find(activeFunction);
                 const auto result = classes.find(receiver.type);
                 if (fn == functions.end() || result == classes.end() || !result->second.recoverableResult ||
-                    result->second.fields.size() != 3 || constantContext || constantBody)
-                    throw robix::DiagnosticFailure(error("Result002", "Invalid postfix propagation",
-                        "use a payload-bearing Recoverable Result in an ordinary Result-returning function"));
+                    result->second.fields.size() != 3 || constantContext || constantBody) {
+                    auto issue = error("Result002", "Invalid postfix propagation",
+                        "use a payload-bearing Recoverable Result in an ordinary Result-returning function");
+                    issue.span = site;
+                    if (nullableType(receiver.type))
+                        issue.suggestion = "Use Require(value), ?. or ?? to access a nullable value.";
+                    throw robix::DiagnosticFailure(std::move(issue));
+                }
                 propagateFailure(receiver, fn->second.result);
                 receiver = {result->second.fields[1].type,
                             emit("extractvalue " + irType(receiver.type) + " " + receiver.operand + ", 1")};
@@ -4885,6 +5015,7 @@ done:
     std::string importOwner() const {
         if (!activePackage.empty()) return activePackage;
         if (!legacyPackage.empty()) return legacyPackage;
+        if (readingSourceFile) return "<source:" + sourcePath + ">";
         return readingTestSubject ? "<test-subject>" : "";
     }
 
@@ -5510,7 +5641,7 @@ done:
             }
             fieldsFinished = true;
             const bool property = contextual("Property");
-            const auto methodSite = runtimeDiagnostics ? sourceSpan() : robix::SourceSpan{};
+            const auto methodSite = runtimeDiagnostics || warnRawExit ? sourceSpan() : robix::SourceSpan{};
             if (property) contextualKeyword("Property");
             else expect("Function");
             const auto method = identifier();
@@ -5527,7 +5658,8 @@ done:
                         })))
                         throw robix::DiagnosticFailure(error("Call001", "Duplicate method parameter", param));
                     expect(":");
-                    auto paramType = type();
+                    auto paramType = token == "Arguments" && method == "Main" && shared && activePackage.empty() &&
+                        legacyPackage.empty() && !freestanding ? entryArgumentType() : type();
                     if (!formalOperands.empty()) formalOperands += ", ";
                     formalOperands += irType(paramType) + " %arg." + param;
                     signature.names.push_back(param);
@@ -5542,6 +5674,18 @@ done:
             else expect(":");
             const auto result = type();
             signature.result = result;
+            if (method == "Main" && shared && activePackage.empty() && legacyPackage.empty() && instance.empty() && !readingTestSubject) {
+                if (property || access != Access::Public || structure || abstract || freestanding ||
+                    (!signature.parameters.empty() && !takesEntryArguments(signature)) || (result != "Int32" && !exitCodeType(result)))
+                    throw robix::DiagnosticFailure(error("Exit005", "Invalid static class entry point",
+                        "declare a public Static Function Main on a concrete class with zero parameters or one Arguments parameter, and an Int32 or ExitCode result"));
+                if (readingSourceFile || !classEntry.empty() || functions.count("Main") || !testFunctions.empty())
+                    throw robix::DiagnosticFailure(error("Unit004", "Multiple application entry points", name + ".Main"));
+                classEntry = name + ".Main";
+                classEntryResult = result;
+                classEntryTakesArguments = takesEntryArguments(signature);
+                if (warnRawExit && result == "Int32") warnIntegerExit(methodSite);
+            }
             auto inherited = cls.methods.find(method);
             if (overrideMethod) {
                 if (inherited == cls.methods.end() || inherited->second.owner == name ||
@@ -5957,6 +6101,7 @@ ready:
         }
         const auto frame = binding->address;
         expect(")");
+        instructions += "  ; robix.await\n";
         const auto id = std::to_string(nextRegister++);
         const auto poll = "taskPoll" + id, ready = "taskReady" + id;
         instructions += "  br label %" + poll + "\n" + poll + ":\n";
@@ -5978,8 +6123,10 @@ ready:
 
     std::set<std::string> external;
     std::string symbol(const std::string& name) const {
+        if (const auto bound = externalSymbols.find(name); bound != externalSymbols.end()) return bound->second;
         if (external.count(name)) return "rx_" + name;
-        if (name == "Main" && (!functions.count(name) || !exitCodeType(functions.at(name).result))) return "main";
+        if (name == "Main" && (!functions.count(name) || (!exitCodeType(functions.at(name).result) &&
+            !takesEntryArguments(functions.at(name))))) return "main";
         if (name.find('.') != std::string::npos) return name;
         return "Robix." + name;
     }
@@ -5992,6 +6139,19 @@ ready:
                exitCodeType(name) || exitCatalogs.count(name) || rx_kernel_primitive(name.c_str()) || rx_reserved_word(name.c_str()) || typeTemplates.count(name) || enums.count(name) || interfaces.count(name) || classes.count(name) || functions.count(name) ||
                constants.count(name) || typeAliases.count(name) || unionVariants.count(name) || generators.count(name) ||
                packagePrefixes.count(name) || packageAttributes.count(name) || attributeClasses.count(name);
+    }
+
+    static bool takesEntryArguments(const Signature& signature) {
+        return signature.parameters == std::vector<std::string>{"$EntryArguments"};
+    }
+
+    std::string entryArgumentType() {
+        expect("Arguments");
+        if (!entryArgumentsLayout) {
+            entryArgumentsLayout = true;
+            definitions += "%robix.arguments = type { i32, ptr }\n";
+        }
+        return "$EntryArguments";
     }
 
     void generatorDeclaration() {
@@ -6068,21 +6228,25 @@ ready:
 
     void functionDeclaration(bool package, bool infix = false, bool foreign = false, bool overload = false,
                              bool unsafeDeclaration = false, bool compileTime = false, bool forward = false,
-                             bool asynchronous = false, bool compileTimeOnly = false) {
+                             bool asynchronous = false, bool compileTimeOnly = false, const std::string& externalSymbol = {},
+                             std::string abi = {}, bool assemblyOnly = false) {
         auto attributes = std::exchange(appliedAttributes, {});
         if (foreign) requireLegacySyntax("Extern");
         if (foreign && (package || !packageScope.empty())) throw std::runtime_error("managed packages cannot declare native Extern callbacks");
         const auto declarationSite = runtimeDiagnostics || infix || warnRawExit || asynchronous ? sourceSpan() : robix::SourceSpan{};
         std::string convention;
-        if (foreign && (token == "Cdecl" || token == "Win64" || token == "SysV64")) {
-            if (token != "Cdecl") {
-#if defined(_M_X64) || defined(__x86_64__)
-                convention = token == "Win64" ? "win64cc " : "x86_64_sysvcc ";
-#else
-                throw std::runtime_error("calling convention requires an x86-64 target");
-#endif
-            }
+        if (foreign && nativeConvention(token)) {
+            if (!abi.empty())
+                throw robix::DiagnosticFailure(error("Native003", "Conflicting calling convention declarations", token));
+            abi = token;
             advance();
+        }
+        if (!abi.empty() && abi != "Cdecl") {
+#if defined(_M_X64) || defined(__x86_64__)
+            convention = abi == "Win64" ? "win64cc " : "x86_64_sysvcc ";
+#else
+            throw robix::DiagnosticFailure(error("Native003", "Calling convention requires an x86-64 target", abi));
+#endif
         }
         expect("Function");
         const auto leaf = identifier();
@@ -6097,6 +6261,11 @@ ready:
             throw robix::DiagnosticFailure(error("Binding004", "Invalid constant function", "Main must be an ordinary function"));
         if (package && leaf == "Main") throw std::runtime_error("packages cannot declare the application entry point");
         const bool subjectMain = readingTestSubject && leaf == "Main";
+        if (leaf == "Main" && readingSourceFile)
+            throw robix::DiagnosticFailure(error("Unit005", "Supplemental source cannot declare Main", "put Main in the project's Entry file"));
+        if (leaf == "Main" && !subjectMain && (!classEntry.empty() || !testFunctions.empty()))
+            throw robix::DiagnosticFailure(error("Unit004", "Multiple application entry points",
+                classEntry.empty() ? "a Test declaration supplies the entry point" : classEntry));
         const auto declaredName = subjectMain ? std::string("SubjectMain") :
             infix ? extensionName(leaf) : declarationName(leaf);
         auto name = declaredName;
@@ -6180,6 +6349,8 @@ ready:
                     overload || !parameterType.empty() || !constantParameter.empty())
                     throw robix::DiagnosticFailure(error("Call001", "Invalid ownership parameter", "Owned<Int32> requires an ordinary concrete function"));
                 declared = ownedCellType();
+            } else if (token == "Arguments" && leaf == "Main" && !freestanding && !writable && !pack) {
+                declared = entryArgumentType();
             } else {
                 declared = type(false, !foreign, false, !foreign);
             }
@@ -6248,6 +6419,11 @@ ready:
             if (token == "Throws")
                 throw robix::DiagnosticFailure(error("Ownership003", "Invalid ownership result", "an owned result cannot be combined with Throws"));
         } else sig.result = type(true, false, false, false, true);
+        if (assemblyOnly && (sig.variadic || token == "Throws" ||
+            (sig.result != "Int32" && sig.result != "Void") ||
+            std::any_of(sig.parameters.begin(), sig.parameters.end(), [](const auto& type) { return type != "Int32"; })))
+            throw robix::DiagnosticFailure(error("Assembly003", "Invalid assembly function signature",
+                "use Int32 parameters and an Int32 or Void result"));
         if (asynchronous && ((sig.result != "Void" && !cloneableType(sig.result)) || token == "Throws"))
             throw robix::DiagnosticFailure(error("Async003", "Invalid task result contract",
                 "use Void or a cloneable value result; represent recoverable failures in the result value"));
@@ -6285,11 +6461,11 @@ ready:
         }
         if (!constantParameter.empty()) args = "i32 %const" + (args.empty() ? "" : ", " + args);
         if (leaf == "Main") {
-            if (!args.empty() || !parameterType.empty() ||
+            if ((!args.empty() && !takesEntryArguments(sig)) || !parameterType.empty() ||
                 (sig.result != "Int32" && (freestanding || !exitCodeType(sig.result)))) {
                 auto issue = error("Exit005", "Invalid application entry point",
                     freestanding ? "Main must take no arguments and return Int32 in freestanding code" :
-                                   "Main must take no arguments and return ExitCode or Int32");
+                                   "Main must accept zero arguments or one Arguments collection and return ExitCode or Int32");
                 issue.expected = freestanding ? "Int32" : "ExitCode or Int32";
                 issue.actual = sig.result;
                 throw robix::DiagnosticFailure(std::move(issue));
@@ -6385,6 +6561,10 @@ ready:
             if (leaf == "Main" || !parameterType.empty()) throw std::runtime_error("invalid extern declaration");
             expect(";");
             activeFunction.clear();
+            const auto native = externalSymbol.empty() ? "rx_" + name : externalSymbol;
+            if (std::any_of(external.begin(), external.end(), [&](const auto& other) { return symbol(other) == native; }))
+                throw robix::DiagnosticFailure(error("Native002", "Native symbol is already declared", native));
+            if (!externalSymbol.empty()) externalSymbols.emplace(name, native);
             external.insert(name);
             if (unsafeDeclaration) unsafeExternals.insert(name);
             if (!convention.empty()) callingConventions.emplace(name, convention);
@@ -6416,9 +6596,13 @@ ready:
                 "UnsignedMinimum requires a bodyless Function(UInt32, UInt32): UInt32"));
         if (expression && (compileTime || sig.result == "Void" || sig.result == "Never" || sig.result == "$OwnedCell"))
             throw robix::DiagnosticFailure(error("Call001", "Invalid expression-bodied function", "use a block body for this function"));
-        expect(!intrinsic.empty() ? ";" : expression ? "=>" : "{");
+        if (!assemblyOnly) expect(!intrinsic.empty() ? ";" : expression ? "=>" : "{");
         if (unsafeBody) unsafeFunctions.insert(name);
-        if (!intrinsic.empty()) {
+        if (assemblyOnly) {
+            const auto result = inlineAssembly(sig.result == "Void");
+            expect(";");
+            emitReturn(result);
+        } else if (!intrinsic.empty()) {
             if (llvmIntrinsics.insert(intrinsic).second)
                 definitions += "declare i32 " + intrinsic + "(i32, i32)\n";
             const auto result = emit("call i32 " + intrinsic + "(" + args + ")");
@@ -6445,7 +6629,7 @@ ready:
                 else returnStatement(sig.result);
             }
         }
-        if (!expression && intrinsic.empty()) expect("}");
+        if (!assemblyOnly && !expression && intrinsic.empty()) expect("}");
         functionPostcondition = {};
         traceFrame.clear();
         functionThrows.clear();
@@ -6525,9 +6709,9 @@ ready:
                token == "Asm" || token == "Release" || token == "DropShared" || token == "GroupReset" || token == "PushOwned" || token == "WriteCell" ||
                token == "WriteRef" || token == "EndBorrow" || token == "BufferWrite" || token == "IteratorWrite" ||
                token == "EndIteration" || token == "ScopeBudget" ||
-               token == "PropagateFailure" ||
+               token == "PropagateFailure" || token == "TransferToNative" ||
                mutableSlots.count(token) || allocation(token) || token == "Unsafe" || token == "If" ||
-               (insideUnsafeBlock && !functions.count(token) && !locals.count(token) && rawStatementName(token) &&
+               (!functions.count(token) && !locals.count(token) && rawStatementName(token) &&
                 nextLexeme().kind == robix::TokenKind::OpenParenthesis) ||
                (token == "Using" && !functions.count(token) && !locals.count(token)) ||
                (token == "Defer" && !functions.count(token) && !locals.count(token)) ||
@@ -6641,6 +6825,8 @@ ready:
     }
 
     void returnStatement(const std::string& resultType, size_t* expressionEnd = nullptr) {
+        if (checkingExceptionAssertion)
+            throw robix::DiagnosticFailure(error("Test006", "Return cannot leave an exception assertion", "finish the asserted block normally or throw"));
         if (cleanupBody)
             throw robix::DiagnosticFailure(error("Cleanup001", "Return is unavailable in a cleanup block", "let the cleanup block finish normally"));
         if (resultType == "Never")
@@ -7418,6 +7604,23 @@ ready:
     }
 
     bool statement(const std::string& resultType) {
+        if (token == "TransferToNative") {
+            requireLegacySyntax(token);
+            const auto site = sourceSpan();
+            advance(); expect("(");
+            const auto name = identifier();
+            if (!nativeOwnershipSinks.count(name)) {
+                auto issue = error("Native004", "Missing native ownership-transfer contract", name);
+                issue.span = site;
+                throw robix::DiagnosticFailure(std::move(issue));
+            }
+            expect(",");
+            const auto owner = moveCellInput();
+            expect(")"); expect(";");
+            commitCellMove(owner, name);
+            instructions += "  call void @" + symbol(name) + "(ptr " + owner.operand + ")\n";
+            return false;
+        }
         if (token == "Lock" && !functions.count(token) && !locals.count(token)) {
             requireLegacySyntax(token);
             const auto site = sourceSpan();
@@ -7436,7 +7639,9 @@ ready:
             trapUnless(emit("icmp ne i32 " + previous + ", 0"), "LockBusy", site);
             const auto lock = allocations.size();
             trackAllocation({"$lock:" + name, address, false, {}, "@robix.mutex.release", "guard"});
+            instructions += "  ; robix.lock.begin\n";
             const auto terminated = scopedBlock(resultType);
+            instructions += "  ; robix.lock.end\n";
             if (!terminated) cleanup(lock);
             allocations.resize(lock);
             return terminated;
@@ -7532,6 +7737,11 @@ ready:
         }
         if (token == "Asm") {
             requireLegacySyntax(token);
+            if (insideUnsafeBlock) {
+                inlineAssembly(true);
+                expect(";");
+                return false;
+            }
             throw std::runtime_error("Asm syntax requires an unsafe assembly backend; instructions cannot be verified");
         }
         if (token == "Await") {
@@ -7659,8 +7869,9 @@ ready:
             expect(")"); expect(";");
             return false;
         }
-        if (insideUnsafeBlock && !functions.count(token) && !locals.count(token) && rawStatementName(token) &&
+        if (!functions.count(token) && !locals.count(token) && rawStatementName(token) &&
             nextLexeme().kind == robix::TokenKind::OpenParenthesis) {
+            if (!insideUnsafeBlock) unsafeBoundaryRequired(token, sourceSpan());
             rawStatement(token);
             expect(";");
             return false;
@@ -7828,6 +8039,17 @@ ready:
         expect("=");
         if (locals.count(name) || allocation(name))
             throw std::runtime_error("duplicate local '" + name + "'");
+        if (name == inspectSession && activeFunction == "Main" && token == "(") {
+            const auto cursor = parserPosition();
+            advance();
+            if (voidCallAtCursor()) {
+                primary(true);
+                expect(")"); expect(terminator);
+                std::cerr << "SessionType Void\n";
+                return;
+            }
+            restorePosition(cursor);
+        }
         if (alignment && (allocationInitializer(token) ? token != "Buffer" : !writable))
             throw robix::DiagnosticFailure(error("Layout001", "Invalid alignment target", "Align requires Buffer storage or a Mut Var"));
         if (token == "Channel" && !functions.count(token) && !locals.count(token) && !allocation(token) &&
@@ -8232,7 +8454,9 @@ ready:
     }
 
     void emitExitCodes(bool library) {
-        const bool typedMain = !library && functions.count("Main") && exitCodeType(functions.at("Main").result);
+        const auto entryResult = !classEntry.empty() ? classEntryResult :
+            functions.count("Main") ? functions.at("Main").result : "";
+        const bool typedMain = !library && exitCodeType(entryResult);
         if (exitLayoutDeclared || typedMain) {
             declareExitLayout();
             for (const auto& [key, code] : exitEntries) {
@@ -8243,13 +8467,27 @@ ready:
                                std::to_string(code.code) + ", ptr " + name + ", ptr " + message + " }\n";
             }
         }
-        if (!typedMain) return;
+        if (library) return;
+        const bool hasArguments = !classEntry.empty() ? classEntryTakesArguments :
+            functions.count("Main") && takesEntryArguments(functions.at("Main"));
+        const auto target = classEntry.empty() ? "Robix.Main" : classEntry;
+        const std::string header = hasArguments ? "define i32 @main(i32 %argc, ptr %argv) {\n" : "define i32 @main() {\n";
+        const std::string setup = hasArguments ?
+            "  %count = sub i32 %argc, 1\n"
+            "  %list = getelementptr ptr, ptr %argv, i32 1\n"
+            "  %counted = insertvalue %robix.arguments poison, i32 %count, 0\n"
+            "  %arguments = insertvalue %robix.arguments %counted, ptr %list, 1\n" : "";
+        const std::string args = hasArguments ? "%robix.arguments %arguments" : "";
+        if (!typedMain) {
+            if (!classEntry.empty() || hasArguments)
+                definitions += header + setup + "  %status = call i32 @" + target + "(" + args + ")\n  ret i32 %status\n}\n";
+            return;
+        }
         const auto settings = "i32 " + std::to_string(exitSettings);
         definitions += "declare void @rx_RobixExitStart(i32)\n"
-                       "declare void @rx_RobixExit(i32, ptr, ptr, i32)\n"
-                       "define i32 @main() {\n"
+                       "declare void @rx_RobixExit(i32, ptr, ptr, i32)\n" + header + setup +
                        "  call void @rx_RobixExitStart(" + settings + ")\n"
-                       "  %status = call ptr @Robix.Main()\n"
+                       "  %status = call ptr @" + target + "(" + args + ")\n" +
                        "  %code = load i32, ptr %status\n"
                        "  %nameSlot = getelementptr %robix.exit, ptr %status, i32 0, i32 1\n"
                        "  %messageSlot = getelementptr %robix.exit, ptr %status, i32 0, i32 2\n"
@@ -8785,8 +9023,7 @@ ready:
         grammarPatterns.emplace(name, GrammarPattern{std::move(elements), site});
     }
 
-    void matchGrammar(const std::vector<GrammarElement>& elements,
-                      std::map<std::string, std::vector<Value>>& captures) {
+    void matchGrammar(const std::vector<GrammarElement>& elements, GrammarCaptures& captures) {
         for (const auto& element : elements) {
             if (!element.group.empty()) {
                 for (size_t count = 0; token == element.group.front().literal; ++count) {
@@ -8798,14 +9035,29 @@ ready:
             } else if (element.capture.empty()) {
                 expect(element.literal);
             } else if (element.type == "Identifier") {
-                captures[element.capture].push_back({"$SyntaxIdentifier", identifier()});
+                const auto name = identifier();
+                Value value;
+                const auto local = locals.find(name);
+                if (local != locals.end()) {
+                    if (constantScalar(local->second.type) && local->second.borrowedFrom.empty()) {
+                        checkBorrow(name);
+                        const auto slot = mutableSlots.find(name);
+                        value = slot == mutableSlots.end() ? local->second : loadValue(local->second.type, slot->second);
+                    }
+                } else {
+                    const auto cursor = parserPosition();
+                    const auto constant = constants.find(referenceName(name));
+                    restorePosition(cursor);
+                    if (constant != constants.end() && constantScalar(constant->second.type)) value = constant->second;
+                }
+                captures[element.capture].push_back({std::move(value), name});
             } else {
-                captures[element.capture].push_back(typedValue(element.type));
+                captures[element.capture].push_back({typedValue(element.type), {}});
             }
         }
     }
 
-    Value compileQuotedExpression(const QuotedSyntax& quote, const std::string& context) {
+    Value compileQuotedExpression(const QuotedSyntax& quote, const std::string& context, GrammarCaptures captures) {
         const auto caller = parserPosition();
         auto callerSource = std::exchange(source, quote.body);
         auto callerPath = std::exchange(sourcePath, quote.site.file);
@@ -8818,12 +9070,26 @@ ready:
         auto callerSlots = std::exchange(mutableSlots, {});
         const auto previous = std::exchange(constantBody, true);
         const auto previousPredicate = std::exchange(contractPredicate, true);
+        auto previousCaptures = std::exchange(quotedCaptures, std::optional<GrammarCaptures>{std::move(captures)});
         position = 0;
         advance();
+        while (token == "Var") {
+            advance();
+            const auto name = identifier();
+            if (locals.count(name))
+                throw robix::DiagnosticFailure(error("Pattern007", "Duplicate generated binding", name));
+            expect("=");
+            auto value = concreteValue(this->value());
+            if (!constantScalar(value.type))
+                throw robix::DiagnosticFailure(error("Pattern007", "Generated binding requires a scalar value", name));
+            expect(";");
+            locals.emplace(name, std::move(value));
+        }
         const auto result = concreteValue(value(context), context);
         expect("");
         if (!constantScalar(result.type))
             throw robix::DiagnosticFailure(error("Pattern005", "Quote must produce a scalar expression", result.type));
+        quotedCaptures = std::move(previousCaptures);
         contractPredicate = previousPredicate;
         constantBody = previous;
         locals = std::move(callerLocals);
@@ -8842,16 +9108,16 @@ ready:
     Value expandGrammar(const GrammarExpansion& expansion, const std::string& context) {
         const auto& pattern = grammarPatterns.at(expansion.pattern);
         advance();
-        std::map<std::string, std::vector<Value>> captures;
+        GrammarCaptures captures;
         try {
             matchGrammar(pattern.elements, captures);
         } catch (robix::DiagnosticFailure& failure) {
             failure.detail.related.push_back({"Grammar pattern declared here", pattern.site});
             throw;
         }
-        if (expansion.quote) return compileQuotedExpression(*expansion.quote, context);
+        if (expansion.quote) return compileQuotedExpression(*expansion.quote, context, std::move(captures));
         std::vector<Value> arguments;
-        for (const auto& name : expansion.arguments) arguments.push_back(captures.at(name).front());
+        for (const auto& name : expansion.arguments) arguments.push_back(captures.at(name).front().value);
         const auto& result = functions.at(expansion.transformer).result;
         return {result, emit("call " + irType(result) + " @" + symbol(expansion.transformer) + "(" + methodOperands(arguments) + ")")};
     }
@@ -8884,7 +9150,8 @@ ready:
             expect("}"); expect(";");
             if (body.size() > 4096)
                 throw robix::DiagnosticFailure(error("Pattern005", "Quote exceeds 4096 source bytes", name));
-            GrammarExpansion expansion{pattern, {}, {}, QuotedSyntax{std::move(body), packageScope, activePackage, origin}};
+            auto quote = std::make_unique<const QuotedSyntax>(QuotedSyntax{std::move(body), packageScope, activePackage, origin});
+            GrammarExpansion expansion{pattern, {}, {}, std::move(quote)};
             grammarExpansions.emplace(name, std::move(expansion));
             syntaxOrigins.emplace(name, site);
             extensionOwners.emplace(name, activePackage);
@@ -9095,6 +9362,169 @@ ready:
         return argument;
     }
 
+    void testDeclaration(bool package) {
+        requireLegacySyntax(token);
+        const auto filename = std::filesystem::path(sourcePath).filename().string();
+        if (package || readingTestSubject || filename.size() <= 8 || filename.compare(filename.size() - 8, 8, ".test.rx") != 0 ||
+            !classEntry.empty() || functions.count("Main") || freestanding)
+            throw robix::DiagnosticFailure(error("Test001", "Invalid Test declaration",
+                "use Test in a hosted .test.rx source without an explicit entry point"));
+        const auto site = sourceSpan();
+        expect("Test");
+        std::string displayName;
+        if (!token.empty() && token.front() == '"') {
+            displayName = decodedLiteral(token);
+            if (displayName.empty() || displayName.size() > 128 ||
+                std::any_of(displayName.begin(), displayName.end(), [](unsigned char ch) { return ch < 32 || ch == 127; }))
+                throw robix::DiagnosticFailure(error("Test002", "Invalid test case name", "use a nonempty name of up to 128 bytes"));
+            if (!testNames.insert(displayName).second)
+                throw robix::DiagnosticFailure(error("Test002", "Duplicate test case name", displayName));
+            advance();
+        }
+        if (testFunctions.size() == 256)
+            throw robix::DiagnosticFailure(error("Test001", "Test suite exceeds 256 declarations", filename));
+        const auto name = "robix.test.case." + std::to_string(testFunctions.size());
+        TestFunction test{name, {}};
+        std::string formal;
+        if (token == "(") {
+            if (displayName.empty())
+                throw robix::DiagnosticFailure(error("Test007", "Parameterized test requires a name", filename));
+            advance();
+            const auto parameter = identifier();
+            expect(":");
+            const auto annotation = type();
+            if (!constantScalar(annotation))
+                throw robix::DiagnosticFailure(error("Test007", "Parameterized test requires a scalar input type", annotation));
+            expect("In"); expect("[");
+            do {
+                if (test.invocations.size() == 64)
+                    throw robix::DiagnosticFailure(error("Test007", "Parameterized test exceeds 64 inputs", displayName));
+                const auto argument = attributeScalar(annotation);
+                test.invocations.push_back(irType(annotation) + " " + argument.operand);
+                if (token != ",") break;
+                advance();
+            } while (true);
+            expect("]"); expect(")");
+            formal = irType(annotation) + " %test.argument";
+            locals.emplace(parameter, Value{annotation, "%test.argument"});
+        } else {
+            test.invocations.emplace_back();
+        }
+        expect("{");
+        activeFunction = name;
+        beginTrace(displayName.empty() ? name : "Test " + displayName, site);
+        for (const std::string phase : {"Setup", "Teardown", "Input", "Processing"}) {
+            if (token != phase) continue;
+            advance();
+            if (phase == "Teardown") {
+                registerCleanupBlock();
+                continue;
+            }
+            expect("{");
+            testSection = true;
+            if (statements("Int32") || token != "}")
+                throw robix::DiagnosticFailure(error("Test003", phase + " block must complete normally", "finish the test after its phases"));
+            testSection = false;
+            expect("}");
+        }
+        if (token == "Setup" || token == "Teardown" || token == "Input" || token == "Processing")
+            throw robix::DiagnosticFailure(error("Test003", "Test blocks are repeated or out of order", token));
+        if (token == "Expect") {
+            requireLegacySyntax(token);
+            advance(); expect("{");
+            if (token == "}")
+                throw robix::DiagnosticFailure(error("Test004", "Expect requires an assertion", "write a Bool expression followed by ';'"));
+            while (token != "}") {
+                const auto assertion = sourceSpan();
+                Value condition;
+                if (token == "Error" && nextLexeme().kind == robix::TokenKind::OpenParenthesis)
+                    condition = expectedRecoverableError();
+                else if (token == "Exception" && nextLexeme().kind == robix::TokenKind::OpenParenthesis)
+                    condition = expectedException();
+                else condition = typedValue("Bool");
+                expect(";");
+                const auto id = std::to_string(nextRegister++);
+                const auto passed = "expectPassed" + id, failed = "expectFailed" + id;
+                instructions.append(robix::ir::ConditionalBranch{condition.operand, passed, failed});
+                instructions += failed + ":\n";
+                runtimeFailure("TestExpectationFailed", assertion);
+                emitReturn({"Int32", "1"});
+                instructions += passed + ":\n";
+            }
+            expect("}");
+            if (token != "}")
+                throw robix::DiagnosticFailure(error("Test003", "Expect is the final test block", token));
+            emitReturn({"Int32", "0"});
+        } else if (!statements("Int32") && !terminateWithError()) {
+            if (token == "}") emitReturn({"Int32", "0"});
+            else returnStatement("Int32");
+        }
+        expect("}");
+        definitions += "define internal i32 @" + name + "(" + formal + ") {\n" + entryStorage + instructions.lower() + "}\n";
+        testFunctions.push_back(std::move(test));
+        instructions.clear();
+        entryStorage.clear();
+        allocations.clear();
+        locals.clear();
+        mutableSlots.clear();
+        activeFunction.clear();
+        traceFrame.clear();
+    }
+
+    Value expectedRecoverableError() {
+        expect("Error"); expect("(");
+        const auto outcome = concreteValue(value());
+        const auto found = classes.find(outcome.type);
+        if (found == classes.end() || !found->second.recoverableResult)
+            throw robix::DiagnosticFailure(error("Test005", "Error assertion requires a Recoverable result", outcome.type));
+        const auto& fields = found->second.fields;
+        expect(",");
+        const auto wanted = typedValue(fields.back().type);
+        expect(")");
+        const auto layout = irType(outcome.type);
+        const auto succeeded = emit("extractvalue " + layout + " " + outcome.operand + ", 0");
+        const auto failure = emit("extractvalue " + layout + " " + outcome.operand + ", " + std::to_string(fields.size() - 1));
+        const auto equal = equalValues({wanted.type, failure}, wanted);
+        return {"Bool", emit("select i1 " + succeeded + ", i1 false, i1 " + equal.operand)};
+    }
+
+    Value expectedException() {
+        expect("Exception"); expect("(");
+        const auto wanted = concreteValue(value());
+        expect(")");
+        if (!exceptionType(wanted.type) || wanted.freshOwner)
+            throw robix::DiagnosticFailure(error("Test006", "Invalid expected exception value", wanted.type));
+        const auto slot = reserveEntry(irType(wanted.type));
+        const auto matched = reserveEntry("i1");
+        storeValue({"Bool", "false"}, matched);
+        const auto id = std::to_string(nextRegister++);
+        const auto caught = "expectedException" + id, join = "exceptionChecked" + id;
+        catchTargets.push_back({wanted.type, slot, caught, allocations.size()});
+        const auto previous = std::exchange(checkingExceptionAssertion, true);
+        const auto terminated = scopedBlock("Int32");
+        checkingExceptionAssertion = previous;
+        catchTargets.pop_back();
+        if (!terminated) instructions += "  br label %" + join + "\n";
+        instructions += caught + ":\n";
+        storeValue(equalValues(loadValue(wanted.type, slot), wanted), matched);
+        instructions += "  br label %" + join + "\n" + join + ":\n";
+        return loadValue("Bool", matched);
+    }
+
+    void emitTestEntry() {
+        if (testFunctions.empty()) return;
+        definitions += "define i32 @main() {\n  br label %test0\n";
+        size_t index = 0;
+        for (const auto& test : testFunctions) for (const auto& arguments : test.invocations) {
+            const auto number = std::to_string(index++);
+            definitions += "test" + number + ":\n  %status" + number + " = call i32 @" + test.name + "(" + arguments + ")\n"
+                           "  %okay" + number + " = icmp eq i32 %status" + number + ", 0\n"
+                           "  br i1 %okay" + number + ", label %test" + std::to_string(index) +
+                           ", label %failed" + number + "\nfailed" + number + ":\n  ret i32 %status" + number + "\n";
+        }
+        definitions += "test" + std::to_string(index) + ":\n  ret i32 0\n}\n";
+    }
+
     void declaration(bool package) {
         if (token == "Import" || token == "Source" || contextual("LanguageProfile"))
             throw robix::DiagnosticFailure(error("Package010", "Misplaced package directive",
@@ -9107,6 +9537,65 @@ ready:
         if (extension != declarationSyntax.end())
             return expandSyntax(extension->first, extension->second, [&] { declaration(package); });
         requireLegacySyntax(token);
+        if (token == "Test") {
+            testDeclaration(package);
+            return;
+        }
+        if (token == "@") {
+            const auto next = nextLexeme();
+            const auto first = source.substr(next.start, next.end - next.start);
+            if (first == "Naked" || first == "CustomPrologue")
+                throw robix::DiagnosticFailure(error("Assembly004", "Custom function frame is unavailable",
+                    "use a separately assembled native unit with an explicit assembly contract"));
+            if (first == "NativeLibrary" || first == "ExternalName" || first == "CallingConvention") {
+                std::map<std::string, std::string> attributes;
+                while (token == "@") {
+                    advance();
+                    const auto kind = identifier();
+                    if ((kind != "NativeLibrary" && kind != "ExternalName" && kind != "CallingConvention") || attributes.count(kind))
+                        throw robix::DiagnosticFailure(error("Attribute005", "Invalid or duplicate native attribute", kind));
+                    expect("(");
+                    if (kind == "CallingConvention") {
+                        if (!nativeConvention(token))
+                            throw robix::DiagnosticFailure(error("Native003", "Unknown calling convention", token));
+                        attributes.emplace(kind, token);
+                    } else {
+                        if (token.empty() || token.front() != '"')
+                            throw robix::DiagnosticFailure(error("Native001", "Native attribute requires a string literal", kind));
+                        attributes.emplace(kind, decodedLiteral(token));
+                    }
+                    advance(); expect(")");
+                }
+                const bool unsafe = token == "Unsafe";
+                if (unsafe) advance();
+                if (package || (readingSourceFile && attributes.count("NativeLibrary")) || token != "Extern")
+                    throw robix::DiagnosticFailure(error("Attribute002", "Native attributes require an application Extern declaration", first));
+                if (const auto library = attributes.find("NativeLibrary"); library != attributes.end()) {
+                    const auto& name = library->second;
+                    const auto file = std::filesystem::path(name);
+                    if (freestanding || name.empty() || !std::isalnum(static_cast<unsigned char>(name.front())) ||
+                        name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-") != std::string::npos ||
+                        (file.extension() != ".lib" && file.extension() != ".a"))
+                        throw robix::DiagnosticFailure(error("Native001", "Invalid native archive name", "use the basename of a hosted .a or .lib file"));
+                    const auto path = std::filesystem::path(sourcePath).parent_path() / file;
+                    if (!std::filesystem::is_regular_file(path) || std::filesystem::is_symlink(path))
+                        throw robix::DiagnosticFailure(error("Native001", "Native archive is unavailable", name));
+                    if (nativeLibraries.insert(name).second) nativeLibraryOrder.push_back(name);
+                }
+                const auto name = attributes.find("ExternalName");
+                const auto convention = attributes.find("CallingConvention");
+                if (name != attributes.end() && (name->second.empty() ||
+                    (!rx_letter(name->second.front()) && name->second.front() != '_') ||
+                    name->second.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.$") != std::string::npos ||
+                    name->second.rfind("llvm.", 0) == 0 || name->second.rfind("robix.", 0) == 0 || name->second == "main"))
+                    throw robix::DiagnosticFailure(error("Native002", "Invalid external symbol spelling", name->second));
+                advance();
+                functionDeclaration(false, false, true, false, unsafe, false, false, false, false,
+                                    name == attributes.end() ? std::string{} : name->second,
+                                    convention == attributes.end() ? std::string{} : convention->second);
+                return;
+            }
+        }
         if (token == "Attribute") {
             const auto next = nextLexeme();
             if (next.end - next.start == 5 && source.compare(next.start, 5, "Class") == 0) {
@@ -9245,6 +9734,9 @@ ready:
             const auto site = sourceSpan();
             advance();
             const auto attribute = identifier();
+            if (attribute == "Naked" || attribute == "CustomPrologue")
+                throw robix::DiagnosticFailure(error("Assembly004", "Custom function frame is unavailable",
+                    "use a separately assembled native unit with an explicit assembly contract"));
             if (attribute == "SuppressSafety" || attribute == "Unchecked") {
                 auto issue = error("Safety001", "Mandatory safety verification",
                                    "mandatory safety verification cannot be suppressed");
@@ -9331,8 +9823,14 @@ ready:
                     !std::all_of(signature.parameters.begin(), signature.parameters.end(), scalar))
                     throw std::runtime_error("ThreadSafe requires a scalar Extern signature using the default ABI");
                 threadSafeExternals.insert(function);
+            } else if (policy == "TakesOwnership") {
+                const auto& signature = functions.at(function);
+                if (!unsafeExternals.count(function) || callingConventions.count(function) || signature.result != "Void" ||
+                    signature.parameters != std::vector<std::string>{"Ptr"})
+                    throw robix::DiagnosticFailure(error("Native004", "Invalid ownership sink signature", "use Unsafe Extern Function(Ptr): Void with the default ABI"));
+                nativeOwnershipSinks.insert(function);
             } else if (policy != "CallerSynchronized")
-                throw std::runtime_error("ForeignContract requires ThreadSafe or CallerSynchronized");
+                throw std::runtime_error("ForeignContract requires ThreadSafe, CallerSynchronized, or TakesOwnership");
         }
         else if (token == "AssemblyContract") {
             if (package || !packageScope.empty()) throw std::runtime_error("managed packages cannot register native assembly contracts");
@@ -9365,7 +9863,11 @@ ready:
             if (foreign) advance();
             functionDeclaration(package, false, foreign, false, true);
         }
-        else if (token == "Asm") throw std::runtime_error("Asm syntax requires an unsafe assembly backend; instructions cannot be verified");
+        else if (token == "Asm") {
+            requireLegacySyntax(token);
+            advance();
+            functionDeclaration(package, false, false, false, true, false, false, false, false, {}, {}, true);
+        }
         else if (token == "Async") {
             requireLegacySyntax(token);
             advance();
@@ -9390,6 +9892,7 @@ ready:
             const auto release = identifier();
             expect(";");
             if (!external.count(allocate) || !external.count(release) ||
+                nativeOwnershipSinks.count(allocate) || nativeOwnershipSinks.count(release) ||
                 callingConventions.count(allocate) || callingConventions.count(release) ||
                 functions.at(allocate).parameters != std::vector<std::string>{"USize"} ||
                 (functions.at(allocate).result != "Ptr" && functions.at(allocate).result != "Ptr?") ||
@@ -9547,10 +10050,10 @@ ready:
             constants.emplace(name, initial);
         } else if (token == "Return" || token == "Throw" || token == "Panic" || token == "Terminate" ||
                    startsStatement() || callAtCursor("Never")) {
-            if (package || !script || functions.count("Main")) {
+            if (package || !script || functions.count("Main") || !classEntry.empty()) {
                 auto issue = error("Unit001", "Executable statement outside an entry point",
                     package ? "package initialization must use compile-time constants; place executable code in a function" :
-                    functions.count("Main") ? "top-level script statements conflict with Main" :
+                    functions.count("Main") || !classEntry.empty() ? "top-level script statements conflict with Main" :
                     "top-level executable statements require --Script");
                 if (!package && !script) issue.suggestion = "Move the statement into Main or use --Script.";
                 throw robix::DiagnosticFailure(std::move(issue));
@@ -9577,18 +10080,19 @@ ready:
         }
     }
 
-    void loadTestSubject(const std::filesystem::path& path,
-                         const std::vector<std::pair<std::string, std::string>>& associations) {
+    void loadAssociatedSource(const std::filesystem::path& path, bool supplemental,
+                              const std::vector<std::pair<std::string, std::string>>& associations = {}) {
         if (!std::filesystem::is_regular_file(path) || std::filesystem::file_size(path) > 8 * 1024 * 1024)
-            throw std::runtime_error("test subject requires a regular source file of at most eight MiB");
+            throw std::runtime_error("associated source requires a regular source file of at most eight MiB");
         std::ifstream file(path, std::ios::binary);
-        if (!file) throw std::runtime_error("cannot open associated test subject");
+        if (!file) throw std::runtime_error("cannot open associated source");
         auto savedSource = std::move(source);
         auto savedPath = std::move(sourcePath);
         auto savedToken = std::move(token);
         const auto savedPosition = position, savedStart = tokenStart;
         const bool savedScript = script;
-        readingTestSubject = true;
+        readingTestSubject = !supplemental;
+        readingSourceFile = supplemental;
         script = false;
         sourcePath = path.generic_string();
         verifiedSources.insert(sourcePath);
@@ -9611,6 +10115,7 @@ ready:
         tokenStart = savedStart;
         script = savedScript;
         readingTestSubject = false;
+        readingSourceFile = false;
     }
 
     void prepareSource() {
@@ -9620,7 +10125,7 @@ ready:
             issue.span = robix::SourceSpan::at(sourcePath, source, offset, offset + width);
             throw robix::DiagnosticFailure(std::move(issue));
         }
-        rx_filename(sourcePath.c_str());
+        if (sourcePath != "<interactive>") rx_filename(sourcePath.c_str());
         // The naming pass is shared with the narrow self-hosted lexer. Shield
         // rich literal contents from its keyword casing recovery.
         std::string naming = source;
@@ -9656,13 +10161,15 @@ public:
     std::string compile(bool library, bool scriptProfile, bool freestandingProfile, uint64_t stackBudget, bool memoryReport,
                         bool strictGrowth, const std::string& inspect, const std::filesystem::path& subject,
                         const std::vector<std::pair<std::string, std::string>>& associations,
-                        const std::string& allocationPolicy, bool bootstrapForeign) try {
+                        const std::string& allocationPolicy, bool bootstrapForeign,
+                        const std::vector<std::filesystem::path>& sourceFiles) try {
         freestanding = freestandingProfile;
         allocatorMode = allocationPolicy;
         trustedBootstrap = bootstrapForeign;
         inspectSession = inspect;
         script = scriptProfile;
-        if (!subject.empty()) loadTestSubject(subject, associations);
+        for (const auto& file : sourceFiles) loadAssociatedSource(file, true);
+        if (!subject.empty()) loadAssociatedSource(subject, false, associations);
         if (token == "Package") {
             if (!library) throw std::runtime_error("package sources require library or verification mode");
             packageHeader({}, {});
@@ -9672,14 +10179,30 @@ public:
             declarations(true);
             importStack.pop_back();
         } else declarations(false);
+        if (!recoveredSyntax.empty()) {
+            auto last = std::move(recoveredSyntax.back());
+            recoveredSyntax.pop_back();
+            throw robix::DiagnosticFailure(std::move(last));
+        }
         if (!forwardFunctions.empty())
             throw robix::DiagnosticFailure(error("Call001", "Missing function definition", *forwardFunctions.begin()));
-        if (!library && !functions.count("Main"))
+        if (!library && !functions.count("Main") && classEntry.empty() && testFunctions.empty())
             throw robix::DiagnosticFailure(error("Unit002", "Missing entry point", "missing Main function"));
         emitExitCodes(library);
+        if (!library) emitTestEntry();
         emitTerminationHandler();
         emitAttributeMetadata();
         emitLetLayouts();
+        for (const auto& [spelling, key] : importScope().syntax) {
+            const auto statement = statementSyntax.find(key);
+            if (statement != statementSyntax.end()) {
+                const auto& kind = statement->second;
+                if (kind != "Var" && kind != "Mut")
+                    definitions += "; robix.interactive.block " + spelling + "\n";
+            }
+            if (grammarExpansions.count(key))
+                definitions += "; robix.interactive.expression " + spelling + "\n";
+        }
         if (namespacedImports) definitions += "; robix.packages\n";
         if (!executableSections.empty()) {
             std::istringstream input(definitions);
@@ -9709,6 +10232,8 @@ public:
         for (const auto& [name, object] : classes)
             if (object.ownedBytes) ownedObjectBytes.emplace(name, object.ownedBytes);
         const MemoryGrowth growth(definitions, std::move(ownedObjectBytes));
+        if (const auto violation = growth.suspensionInLock(); !violation.empty())
+            throw robix::DiagnosticFailure(error("Lock003", "Lock body can reach a suspension or unverifiable call", violation));
         if (!asyncFunctions.empty()) {
             std::set<std::string> unsynchronized;
             for (const auto& name : external)
@@ -9726,6 +10251,7 @@ public:
         if (memoryReport) growth.report(std::cerr, budget, growthRisks, trustedGrowthBounds);
         for (const auto& [function, effect] : assemblyOwnership)
             definitions += "; robix.assembly.contract " + symbol(function) + "\n";
+        for (const auto& name : nativeLibraryOrder) definitions += "; robix.native.library " + name + "\n";
         if (nativeHardwareUsed) definitions += "\n; robix.native.hardware\n";
         if (budget) {
             declareCleanupRuntime();
@@ -9734,8 +10260,15 @@ public:
         }
         return growth.enforce(definitions, budget, freestanding);
     } catch (const robix::DiagnosticFailure&) {
+        for (const auto& issue : recoveredSyntax) report(issue);
         throw;
+    } catch (const MemoryGrowth::Failure& failure) {
+        auto issue = error(failure.code, "Memory growth verification failed", failure.what());
+        if (issue.code == "Growth006") issue.suggestion = "Review the declared capacity and the configured byte limit.";
+        if (issue.code == "Growth007") issue.suggestion = "Provide a verified bound for the call or storage in question.";
+        throw robix::DiagnosticFailure(std::move(issue));
     } catch (const std::runtime_error& failure) {
+        for (const auto& issue : recoveredSyntax) report(issue);
         throw robix::DiagnosticFailure(error("Source001", "Invalid source", failure.what()));
     }
 };
@@ -9809,6 +10342,15 @@ static void printSyntaxRegistry() {
 int main(int argc, char** argv) {
     if (argc == 2 && std::string(argv[1]) == "--Keywords") { printKeywords(); return 0; }
     if (argc == 2 && std::string(argv[1]) == "--SyntaxRegistry") { printSyntaxRegistry(); return 0; }
+    if (argc == 2 && std::string(argv[1]) == "--DiagnosticRegistry") {
+        for (const auto& rule : robix::diagnosticRules)
+            std::cout << "{\"Family\":" << robix::jsonString(std::string(rule.family))
+                      << ",\"Section\":" << robix::jsonString(std::string(rule.section))
+                      << ",\"Document\":" << robix::jsonString("Documentation/Specification/" + std::string(rule.document))
+                      << ",\"CodeStatus\":" << robix::jsonString(std::string(robix::diagnosticRegistryStatus))
+                      << ",\"ReconciliationPhase\":" << robix::diagnosticRegistryReconciliationPhase << "}\n";
+        return 0;
+    }
     if (argc == 3 && std::string(argv[1]) == "--Tokens") {
         try { return inspectTokens(argv[2]); }
         catch (const std::exception& error) {
@@ -9857,6 +10399,8 @@ int main(int argc, char** argv) {
         first += 2;
     }
     std::string inspect;
+    const bool interactiveSource = first < argc && std::string(argv[first]) == "--InteractiveSource";
+    if (interactiveSource) ++first;
     if (first + 1 < argc && std::string(argv[first]) == "--InspectSession") {
         inspect = argv[first + 1];
         first += 2;
@@ -9883,6 +10427,15 @@ int main(int argc, char** argv) {
         first += 2;
     }
     std::filesystem::path subject, dependencyReport;
+    std::vector<std::filesystem::path> sourceFiles;
+    while (first + 1 < argc && std::string(argv[first]) == "--SourceFile") {
+        const auto file = std::filesystem::absolute(argv[first + 1]).lexically_normal();
+        if (file.extension() != ".rx" || file.filename().string().find(".test.rx") != std::string::npos ||
+            sourceFiles.size() == 128 || std::find(sourceFiles.begin(), sourceFiles.end(), file) != sourceFiles.end())
+            return 1;
+        sourceFiles.push_back(file);
+        first += 2;
+    }
     std::vector<std::pair<std::string, std::string>> associations;
     if (first + 1 < argc && std::string(argv[first]) == "--TestSubject") {
         subject = std::filesystem::absolute(argv[first + 1]).lexically_normal();
@@ -9926,6 +10479,8 @@ int main(int argc, char** argv) {
         const uint64_t stackBudget = stackLimit.empty() ? 0 : std::stoull(stackLimit);
         if (!stackLimit.empty() && !stackBudget) throw std::runtime_error("stack budget must be positive");
         const auto path = std::filesystem::absolute(argv[first]).lexically_normal();
+        if (std::find(sourceFiles.begin(), sourceFiles.end(), path) != sourceFiles.end())
+            throw std::runtime_error("supplemental source duplicates the entry file");
         if (path.extension()==".rxu" || path.extension()==".rx3d")
             throw robix::DiagnosticFailure({robix::Severity::Error, argv[first], "Unit004",
                                             "reserved for future development", "Reserved source format"});
@@ -9963,10 +10518,10 @@ int main(int argc, char** argv) {
         const auto toolDirectory = std::filesystem::absolute(argv[0]).parent_path();
         const auto installation = robix::installationRoot(toolDirectory);
         const auto standard = installation.empty() ? toolDirectory / "Packages" : installation / "Packages/Builtin";
-        Compiler compiler(input, packages, standard, std::move(trusted), argv[first],
+        Compiler compiler(input, packages, standard, std::move(trusted), interactiveSource ? "<interactive>" : argv[first],
                           diagnosticRecords, runtimeDiagnostics, warnRawExit, exitSettings);
         const auto ir = compiler.compile(library, script, freestanding, stackBudget, memoryReport, strictGrowth,
-                                         inspect, subject, associations, allocatorMode, bootstrapForeign);
+                                         inspect, subject, associations, allocatorMode, bootstrapForeign, sourceFiles);
         std::ofstream output(argv[first + 1]);
         output << ir;
         output.close();

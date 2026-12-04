@@ -67,6 +67,85 @@ Function Main(): Int32 { Return Increment(41); }
     assert set(results(subject, flags=("--Class", "Counter"))) == {class_case.name, method.name}
     assert results(smoke)[smoke.name]["execution"] == "Passed"
     assert results(other, status=5)[other.name]["execution"] == "Failed"
+    declared = write(work / "Declarations/Native.test.rx", at + "Function Increment\n"
+                     "LanguageProfile Kernel; Import Syntax Robix.Language.Testing.{Test}; "
+                     "Test { Return Increment(41) - 42; } Test {}")
+    assert results(declared)[declared.name]["execution"] == "Passed"
+    unavailable = write(work / "Declarations/Inactive.test.rx", "LanguageProfile Kernel; Test {}")
+    assert "Syntax005" in results(unavailable, status=1)[unavailable.name]["details"]
+    invalid = write(work / "Declarations/Invalid.rx", "Test {}")
+    assert "Test001" in results(invalid, status=1, flags=("--VerifyOnly",))[invalid.name]["details"]
+    named = write(work / "Declarations/Named.test.rx", 'Test "first case" {} Test "failed case" { Panic; }')
+    assert "Test failed case" in results(named, status=1)[named.name]["details"]
+    named.write_text('Test "same" {} Test "same" {}', encoding="ascii")
+    assert "Test002" in results(named, status=1)[named.name]["details"]
+    inputs = write(work / "Declarations/Inputs.test.rx",
+                   'Test "uses input" { Input { Var starting = Own(42); } Return ReadCell(starting) - 42; }')
+    assert results(inputs)[inputs.name]["execution"] == "Passed"
+    inputs.write_text('Test { Input { Return 0; } }', encoding="ascii")
+    assert "Test003" in results(inputs, status=1)[inputs.name]["details"]
+    process = write(work / "Declarations/Processing.test.rx",
+                    'Test { Input { Var value = 20; } Processing { Var total = value + 22; } Return total - 42; }')
+    assert results(process)[process.name]["execution"] == "Passed"
+    process.write_text('Test { Processing {} Input {} }', encoding="ascii")
+    assert "Test003" in results(process, status=1)[process.name]["details"]
+    expected = write(work / "Declarations/Expect.test.rx",
+                     '// TestKind Conformance\nTest "total" { Input { Var seed = 40; } '
+                     'Processing { Var value = seed + 2; } Expect { value == 42; value > 0; } }')
+    assert results(expected)[expected.name]["execution"] == "Passed"
+    expected.write_text('Test "total" { Expect { False; True; } }', encoding="ascii")
+    assert "TestExpectationFailed" in results(expected, status=1)[expected.name]["details"]
+    write(work / "Declarations/Packages/Recoverable.rx", (ROOT / "Packages/Recoverable.rx").read_text(encoding="ascii"))
+    failure = write(work / "Declarations/Error.test.rx", """Import Recoverable;
+Enum Status { Broken, Unknown }
+Test { Processing { Var failed = ResultVoid<Status>(False, Status.Broken); }
+       Expect { Error(failed, Status.Broken); } }
+""")
+    assert results(failure)[failure.name]["execution"] == "Passed"
+    failure.write_text(failure.read_text().replace("Error(failed, Status.Broken)", "Error(failed, Status.Unknown)"), encoding="ascii")
+    assert "TestExpectationFailed" in results(failure, status=1)[failure.name]["details"]
+    exceptions = write(work / "Declarations/Exception.test.rx", """Enum Failure { Broken, Unknown }
+Function BreakIt(): Void Throws Failure { Throw Failure.Broken; }
+Test { Expect { Exception(Failure.Broken) { BreakIt(); }; } }
+""")
+    assert results(exceptions)[exceptions.name]["execution"] == "Passed"
+    positive = exceptions.read_text()
+    for broken in (positive.replace("Exception(Failure.Broken)", "Exception(Failure.Unknown)"),
+                   positive.replace("{ BreakIt(); }", "{}")):
+        exceptions.write_text(broken, encoding="ascii")
+        assert "TestExpectationFailed" in results(exceptions, status=1)[exceptions.name]["details"]
+    check = write(work / "Declarations/Diagnostic.test.rx",
+                  "// TestDiagnostic Error Type001\nFunction Main(): Int32 => True;")
+    assert results(check)[check.name]["execution"] == "Passed"
+    check.write_text("// TestDiagnostic Error Name002\nFunction Main(): Int32 => True;", encoding="ascii")
+    assert "Missing expected diagnostic Error Name002" in results(check, status=1)[check.name]["details"]
+    check.write_text("// TestDiagnostic Warning Growth004\nTest { Var unused = Own(1); }", encoding="ascii")
+    assert results(check)[check.name]["execution"] == "Passed"
+    leak = write(work / "Declarations/Leak.test.rx",
+                 "// TestNoLeaks\n// TestKind Conformance\nTest { Input { Var owner = Own(42); } Expect { ReadCell(owner) == 42; } }")
+    assert results(leak)[leak.name]["execution"] == "Passed"
+    leak.write_text("// TestNoLeaks\nTest { Var owner = Allocate(42); }", encoding="ascii")
+    assert "Ownership002" in results(leak, status=1)[leak.name]["details"]
+    limits = write(work / "Declarations/Limits.test.rx", "// TestHeapBytes 8\n// TestAllocations 2\n"
+                   "Test { Var first = Own(20); Var second = Own(22); Return ReadCell(first) + ReadCell(second) - 42; }")
+    assert results(limits)[limits.name]["execution"] == "Passed"
+    permitted = limits.read_text()
+    for changed, message in ((permitted.replace("TestHeapBytes 8", "TestHeapBytes 7"), "Exceeded TestHeapBytes"),
+                             (permitted.replace("TestAllocations 2", "TestAllocations 1"), "Exceeded TestAllocations")):
+        limits.write_text(changed, encoding="ascii")
+        assert message in results(limits, status=1)[limits.name]["details"]
+    fixture = ('Test "fixture" { Setup { Var input = 40; } '
+               'Teardown { If (input != 40) { Panic; } } '
+               'Input { Var delta = 2; } Processing { Var total = input + delta; } Expect { total == 42; } }')
+    lifecycle = write(work / "Declarations/Fixture.test.rx", fixture)
+    assert results(lifecycle)[lifecycle.name]["execution"] == "Passed"
+    lifecycle.write_text(fixture.replace("input != 40", "input == 40"), encoding="ascii")
+    assert "Panic" in results(lifecycle, status=1)[lifecycle.name]["details"]
+    parameterized = 'Test "positive" (value: Int32 In [1, 21 * 2, 99]) { Expect { value > 0; } }'
+    table = write(work / "Declarations/Table.test.rx", parameterized)
+    assert results(table)[table.name]["execution"] == "Passed"
+    table.write_text(parameterized.replace("21 * 2", "0"), encoding="ascii")
+    assert "TestExpectationFailed" in results(table, status=1)[table.name]["details"]
     assert results(other, flags=("--VerifyOnly",))[other.name]["verification"] == "Passed"
     verified = results(other, flags=("--VerifyOnly",))[other.name]
     assert verified["verification_cached"] and verified["execution"] == "Skipped"

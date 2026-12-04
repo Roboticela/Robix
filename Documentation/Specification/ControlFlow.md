@@ -49,6 +49,8 @@ Only one task or executing function can own a transferred cell at a time. A pare
 
 The lock guard releases the mutex on fallthrough, `Return`, `Break`, `Continue`, typed error propagation and supported fatal unwind. `Lock002` rejects re-entering the same mutex or awaiting within its guarded block.
 
+Concurrency verification propagates suspension effects through direct calls and registered cleanup actions. A call from a lock body reports `Lock003` if its call chain can await or reaches an indirect target whose suspension behavior cannot be established.
+
 `Var pipe = Channel(capacity);` reserves a FIFO for `Int32` values. Its constant capacity must be between 1 and 4096. `ChannelSend(pipe, value)` returns `False` when the channel is full and keeps all previously queued values intact. `ChannelReceive(pipe)` returns the oldest queued value as `Int32?`, or `Null` on an empty channel. These operations return backpressure to the caller without blocking. A parameter of type `Channel<Int32>` accepts the channel for a synchronous call or a scoped child task. The channel stays owned by its original lexical scope, and the scheduler executes channel operations on one thread.
 
 The structured scheduler rejects `DetachTask(task)` with `Async011`. Every task is attached to a declaring scope that can await, cancel, or destroy it. Detachment is unavailable even when all arguments are transferable.

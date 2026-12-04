@@ -43,14 +43,40 @@ def exercise(root):
         }}
     }}"""
     project.write_text(manifest)
+    for section in ("Compilation", "Diagnostics"):
+        project.write_text(f"Project App {{ {section} {{}} }}", encoding="ascii")
+        assert "reserved in .rxp for Phase 49" in cmd("check", project, status=1).stderr
+    project.write_text(manifest)
+    sidecar = root / "Robix.Parser.toml"
+    sidecar.write_text("", encoding="ascii")
+    assert "settings belong in .rxp" in cmd("check", project, status=1).stderr
+    sidecar.unlink()
     for name in ["Syntax.rx", "Plugin.rx"]:
         (root / name).write_text("")
+    supplemental = root / "Values.rx"
+    supplemental.write_text("Function Value(): Int32 => 42;", encoding="ascii")
+    program.write_text("Function Main(): Int32 { Return Value(); }", encoding="ascii")
+    project.write_text('Project App { Entry = "App.rx"; Source = "Values.rx"; }')
+    cmd("interpret", project, status=42)
+    project.write_text(manifest.replace('Entry = "App.rx";', 'Entry = "App.rx"; Source = "Smoke.test.rx";'))
+    cmd("check", project, status=1)
+    program.write_text("Function Main(): Int32 { Return 42; }", encoding="ascii")
+    project.write_text(manifest)
     cmd("check", workspace)
     config = json.loads(cmd("check", project, "--Report").stdout)
     record = config["Dependency"]["Helpers"]
     assert (record["Requested"], record["Resolved"], record["Integrity"]) == ("^1", "1.0", checksum)
     assert record["Target"]["x86_64-pc-windows-msvc"]["Resolved"] == "1.1"
     assert json.loads((root / "Build/Reports/App.json").read_text()) == config
+    versioned = manifest.replace("Project App {", 'Project App { FormatVersion = "1"; Version = "2.0.1";')
+    project.write_text(versioned)
+    config = json.loads(cmd("check", project, "--Report").stdout)
+    assert config["FormatVersion"] == "1" and config["Version"] == "2.0.1"
+    for invalid in (versioned.replace('FormatVersion = "1"', 'FormatVersion = "2"'),
+                    versioned.replace('"2.0.1"', '"2.01.0"')):
+        project.write_text(invalid)
+        cmd("check", project, status=1)
+    project.write_text(manifest)
     (root / "Build/Cache").mkdir()
     (root / "Build/Cache/unused.cache").write_bytes(b"disposable")
     shutil.rmtree(root / "Build")

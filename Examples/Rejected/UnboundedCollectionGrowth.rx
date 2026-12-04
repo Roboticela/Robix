@@ -1,0 +1,8 @@
+Unsafe Extern Function AppendSample(value: Int32): Void;
+GrowthRisk AppendSample = Collection;
+Function Main(): Int32 {
+    While (True) {
+        Unsafe(AppendSample(1));
+    }
+    Return 0;
+}

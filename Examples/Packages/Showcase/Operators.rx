@@ -1,0 +1,3 @@
+Package Showcase.Operators Version "1.0.0" Edition "1";
+Extension Contract(NoAllocation, NoOwnership);
+Operator Function AddSteps(left: Int32, right: Int32): Int32 { Return left * 2 + right; }
