@@ -228,8 +228,7 @@ Function Main(): Int32 { Return Measure(); }
     available = {entry["Name"] for entry in catalog if entry["Status"] == "Available"}
     assert available == {"Robix.Core", "Robix.Language", "Robix.Memory"}
     for package in sorted(available):
-        name = package.split(".")[-1]
-        checked = command(*build, "package-check", ROOT / f"Packages/Builtin/Robix/{name}.rxp", "--Rounds", "1")
+        checked = command(*build, "package-check", ROOT / f"Packages/Builtin/{package}/{package}.rxp", "--Rounds", "1")
         assert "Memory growth" in checked.stderr and "median" in checked.stdout
 
     source.write_text("Import Robix.Language; [Predicate] Function Wrong(): Int32 { Return 0; } "

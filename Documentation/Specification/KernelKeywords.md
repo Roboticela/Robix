@@ -1,6 +1,6 @@
 # Edition 1 keyword registry
 
-Use `python -B Bootstrap/Build.py keywords` to read the machine-readable registry from the same [kernel tables](../../Source/Kernel.h) used by the lexer and compiler. Reserved words produce `ReservedKeyword` tokens and cannot bind ordinary declarations. Contextual spellings produce `Identifier` tokens and acquire special meaning at designated grammar positions. `Staged` records a spelling and intended role whose production or semantics belong to a later Phase 2 section.
+Use `python -B Bootstrap/Build.py keywords` to read the machine-readable registry from the same [kernel tables](../../Bootstrap/Include/Internal/Kernel.h) used by the lexer and compiler. Reserved words produce `ReservedKeyword` tokens and cannot bind ordinary declarations. Contextual spellings produce `Identifier` tokens and acquire special meaning at designated grammar positions. `Staged` records a spelling and intended role whose production or semantics belong to a later Phase 2 section.
 
 | Word | Classification | Role and scope |
 | --- | --- | --- |

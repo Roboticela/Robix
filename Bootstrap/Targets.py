@@ -62,6 +62,33 @@ def artifact_name(stem, triple, suffix):
     return f"{stem}-{target.name if target else triple}{suffix}"
 
 
+def artifact_suffix(kind, target, *, freestanding=False):
+    windows = target.system == "Windows"
+    return {
+        "executable": ".exe" if windows else ".elf" if freestanding else "",
+        "object": ".obj" if windows else ".o", "static": ".lib" if windows else ".a",
+        "shared": ".dll" if windows else ".so", "ir": ".ll", "bitcode": ".bc",
+        "assembly": ".s", "raw": ".bin", "image": ".img", "map": ".map",
+    }[kind]
+
+
+def package_artifact_name(package, target, role, module=None):
+    from Formats import FormatError
+
+    if (not re.fullmatch(r"[A-Z][A-Za-z0-9]*(?:\.[A-Z][A-Za-z0-9]*)+", package) or
+            (module is not None and not re.fullmatch(r"[A-Z][A-Za-z0-9]*", module)) or
+            (module is not None and role != "Object")):
+        raise FormatError("package artifacts require a qualified PascalCase package and optional object module")
+    target = identify(target)
+    if target is None or role not in {"Object", "Static", "Import", "Shared"}:
+        raise FormatError("package artifacts require a known target and native role")
+    if role == "Import" and target.system != "Windows":
+        raise FormatError("Import libraries use the Windows COFF format")
+    suffix = (f".{role}.lib" if target.system == "Windows" and role in {"Static", "Import"}
+              else artifact_suffix(role.lower(), target))
+    return ".".join([package, *([module] if module else []), target.name]) + suffix
+
+
 def hosted_target(host, requested=None):
     from Formats import FormatError
 
@@ -90,7 +117,7 @@ def linker_options(target, root, settings):
             resolved = Path(resolved)
             driver = {"lld-link": "lld", "link": "link"}.get(resolved.stem.casefold())
             if driver is None:
-                raise FormatError("Windows X64 requires lld-link or the MSVC linker")
+                raise FormatError(f"{target.name} requires lld-link or the MSVC linker")
             flags += ["-fuse-ld=" + driver, "-B" + str(resolved.parent), "-Wl,/Brepro"]
         else:
             flags += ["--ld-path=" + str(resolved)]
@@ -99,18 +126,27 @@ def linker_options(target, root, settings):
         path = (root / sysroot).resolve()
         if target.system != "Linux" or not path.is_dir():
             raise FormatError("Sysroot requires an existing Linux target sysroot directory")
+        from TargetSupport import object_machine
+        multiarch = target.triple.replace("-unknown-", "-")
+        libraries = [path / location for location in (f"lib/{multiarch}", f"usr/lib/{multiarch}", "lib", "usr/lib")]
+        if not any(directory.is_dir() for directory in libraries):
+            raise FormatError(f"Sysroot {path} does not contain Linux target library directories")
+        startup = [directory / name for directory in libraries for name in ("crt1.o", "Scrt1.o")]
+        if any(not object_machine(file.read_bytes(), target) for file in startup if file.is_file()):
+            raise FormatError(f"Sysroot {path} contains incompatible startup objects for {target.name}")
         flags += ["--sysroot=" + str(path)]
     sdk = settings.get("Sdk")
     if sdk:
         path = (root / sdk).resolve()
         if target.system != "Windows" or not path.is_dir():
             raise FormatError("Sdk requires an existing Windows SDK directory")
+        arch = target.architecture.lower()
         versions = sorted((path / "Lib").glob("*"))
-        libraries = [version for version in versions if all((version / part / "x64" / name).is_file()
+        libraries = [version for version in versions if all((version / part / arch / name).is_file()
                      for part, name in (("um", "kernel32.lib"), ("ucrt", "ucrt.lib")))]
         if not libraries:
-            raise FormatError(f"Sdk {path} lacks Windows X64 import libraries")
-        flags += ["-L" + str(libraries[-1] / part / "x64") for part in ("um", "ucrt")]
+            raise FormatError(f"Sdk {path} lacks {target.name} import libraries")
+        flags += ["-L" + str(libraries[-1] / part / arch) for part in ("um", "ucrt")]
     for folder in settings.get("LibraryDirectory", []):
         path = (root / folder).resolve()
         if not path.is_dir():

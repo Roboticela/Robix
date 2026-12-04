@@ -72,7 +72,7 @@ The [interactive specification](Interactive.md) defines submission completeness,
 
 The [verification specification](Verification.md) defines the frontend order, diagnostic evidence, and grammar disambiguation.
 
-This directory is the authoritative grammar registry for both the C++ bootstrap and the self-hosted Robix implementation. It follows the [Phase 1 acceptance record](../Phase1Acceptance.md). Edition 1 grammar version 1.0 establishes the notation and entry points. Subsequent Phase 2 work will expand the delegated source, statement, expression, and extension units into complete productions.
+This directory contains the accepted Edition 1 grammar and semantic contracts under grammar version 1.0. The C++ bootstrap and the self-hosted Robix stages use this specification within their implemented scope. The [Phase 2 acceptance record](../Phase2Acceptance.md) identifies the verification evidence, the [Phase 1 acceptance record](../Phase1Acceptance.md) records the foundation, and the [grammar ambiguity record](Ambiguities.md) lists resolved and deferred forms.
 
 ## EBNF notation
 

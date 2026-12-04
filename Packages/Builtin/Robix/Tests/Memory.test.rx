@@ -1,6 +1,0 @@
-Import Robix.Memory;
-Function Main(): Int32 {
-    Var cellResult = Robix.Memory.Managed.Cells.Add(20, 1);
-    Var bufferResult = Robix.Memory.Managed.Buffers.SumPair(7, 14);
-    Return cellResult + bufferResult - 42;
-}

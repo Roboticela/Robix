@@ -101,6 +101,17 @@ def require_host(root, target):
         raise FormatError(f"incompatible {target.name} native runtime archive")
 
 
+def validate_library(root, target):
+    inventory = Layout.library_inventory(target)
+    area = root / "Library"
+    directory = area / target.name
+    if (not area.is_dir() or area.resolve() != area or set(area.iterdir()) != {directory} or
+            not directory.is_dir() or directory.resolve() != directory or
+            set(directory.iterdir()) != {root / path for path in inventory.values()} or
+            any(not (root / path).is_file() or (root / path).resolve() != root / path for path in inventory.values())):
+        raise FormatError("native library area contains missing or unapproved components")
+
+
 def verify(root, manifest, host, files):
     minimal = manifest.get("MinimalTargetSupport")
     if type(minimal) is not bool:
@@ -130,11 +141,7 @@ def verify(root, manifest, host, files):
     allowed |= {f"Shared/Toolchain/Benchmarks/{name}" for name in Layout.BENCHMARK_ASSETS}
     if {name for name in files if name.startswith("Shared/")} != allowed:
         raise FormatError("shared support contains unapproved native files or SDK content")
-    library = f"Library/{host.name}"
-    approved = {f"{library}/{Layout.library_name(host.name)}",
-                *(f"{library}/{Layout.release_binary(name, host)}" for name in Layout.HELPERS)}
-    if {name for name in files if name.startswith("Library/")} != approved:
-        raise FormatError("native library area contains unapproved dependencies or SDK files")
+    validate_library(root, host)
     for name in identities:
         target = Targets.TARGETS[name.split("/")[1]]
         if (root / name).read_text(encoding="ascii") != identity(target):

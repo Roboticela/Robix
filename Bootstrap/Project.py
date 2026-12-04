@@ -1,7 +1,7 @@
 """Manifest build graph, locked package inputs and disposable incremental state."""
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 import hashlib
 import json
 import os
@@ -11,19 +11,17 @@ import subprocess
 import sys
 import tempfile
 
-from Formats import FormatError, Parser, load
-from PackageStore import Store, bounded_file, recorded_pins, requirements
+from Formats import FormatError, Parser, load, native_artifacts, project_files, project_sources, within
+from PackageStore import ASSET_LIMIT, Store, bounded_file, official_bundle, recorded_pins, requirements
+import Cache
 import Layout
+import Release
 import Targets
 import Trust
 
 
 def inside(root, relative, description):
-    path = root / relative
-    resolved = path.resolve()
-    if not resolved.is_relative_to(root.resolve()):
-        raise FormatError(f"{description} must stay within {root}")
-    return resolved
+    return within(root, relative, description)
 
 
 def manifest_for(source, validate_tests=True):
@@ -33,12 +31,17 @@ def manifest_for(source, validate_tests=True):
     for directory in source.parents:
         matches = []
         for candidate in sorted(directory.glob("*.rxp")):
-            config = load(candidate) if validate_tests else Parser(candidate).manifest()
+            config = Parser(candidate).manifest()
             entries = [config.get("Entry"), *config.get("Source", []), *config.get("Test", []), *config.get("MemoryCheck", [])]
             entries.extend(artifact.get("Entry") for artifact in config.get("Artifact", {}).values())
             entries.extend(override.get("Entry") for artifact in config.get("Artifact", {}).values()
                            for override in artifact.get("Target", {}).values())
-            if any(entry and (directory / entry).resolve() == source for entry in entries):
+            role = "Test" if source.name.endswith(".test.rx") else "Source"
+            if (any(entry and (directory / entry).resolve() == source for entry in entries) or
+                    any(source.is_relative_to(directory / folder) for folder in config.get(role + "Directory", ())) and
+                    source in project_files(directory, config, role)):
+                if validate_tests:
+                    load(candidate)
                 matches.append(candidate)
         if len(matches) > 1:
             raise FormatError(f"{source}: more than one .rxp declares this source")
@@ -59,11 +62,12 @@ def platform_settings(manifest, config, target, llvm):
             raise FormatError(f"{manifest}: toolchain targets {toolchain['TargetTriple']}, selected {target}")
         if toolchain.get("LLVMVersion", llvm) != llvm:
             raise FormatError(f"{manifest}: toolchain requires LLVM {toolchain['LLVMVersion']}, found {llvm}")
-        for key, supported in (("LanguageEdition", Layout.EDITION), ("RuntimeAbi", Layout.RUNTIME_ABI)):
+        for key in ("LanguageEdition", "RuntimeAbi", "BootstrapAbi", "ManifestSchema", "PackageVersionScheme"):
+            supported = Release.METADATA[key]
             if toolchain.get(key, supported) != supported:
                 raise FormatError(f"{manifest}: toolchain requires {key} {toolchain[key]}, found {supported}")
         inherited.update({key: value for key, value in toolchain.items()
-                          if key not in {"Kind", "Name", "HostTarget", "TargetTriple", "LLVMVersion", "LanguageEdition", "RuntimeAbi"}})
+                          if key not in {"Kind", "Name", "HostTarget", "TargetTriple", "LLVMVersion", *Release.FIELDS}})
         for key in ("Sdk", "Sysroot", "LinkerScript"):
             if key in inherited:
                 inherited[key] = str(path.parent / inherited[key])
@@ -80,7 +84,7 @@ def runtime(settings, freestanding=False, allocator=None):
     freestanding = freestanding or settings.get("Freestanding") == "True" or configured == "Freestanding" or bedrock
     if configured == "Hosted" and freestanding:
         raise FormatError("Hosted Runtime conflicts with Bedrock or Freestanding")
-    allocator = allocator or settings.get("Allocator")
+    allocator = allocator or settings.get("Allocator") or ("None" if bedrock else None)
     if freestanding and allocator == "System":
         raise FormatError("System Allocator requires a Hosted Runtime")
     return freestanding, allocator
@@ -104,14 +108,49 @@ def stage_packages(selected, work, build_dir):
     for name, (candidate, alias) in selected.items():
         relative = Path(*name.split(".")).with_suffix(".rx")
         if alias == "Official":
-            source = Layout.builtin(build_dir) / relative
-            if not source.is_file() or bounded_file(source, 1024 * 1024) != candidate.source:
+            if official_bundle(Layout.builtin(build_dir), name).integrity != candidate.integrity:
                 raise FormatError(f"bundled compiler package {name} differs from the locked official source")
             continue
         output = inside(root, relative, "staged package")
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_bytes(candidate.source)
     return root
+
+
+def native_inputs(manifest, config, selected, target):
+    sources = [(config, lambda name: bounded_file(manifest.parent / name, ASSET_LIMIT))]
+    for candidate, _ in selected.values():
+        sources.append((candidate.config, dict(candidate.assets).__getitem__))
+    return [(artifact, read(artifact["File"])) for package, read in sources
+            for artifact in native_artifacts(package) if artifact["TargetName"] == target.name]
+
+
+def stage_native_inputs(work, output, inputs, windows):
+    links = []
+    runtime = []
+    names = {}
+    for artifact, data in inputs:
+        role = artifact["Role"]
+        name = artifact.get("LoaderName", artifact["File"])
+        key = name.casefold() if windows else name
+        if key in names:
+            if names[key] != (role, data):
+                raise FormatError(f"conflicting package native dependency {name}")
+            continue
+        names[key] = role, data
+        directory = work / "PackageNative"
+        directory.mkdir(exist_ok=True)
+        staged = directory / name
+        staged.write_bytes(data)
+        if role == "Shared":
+            destination = output.with_name(name)
+            if (destination == output or destination.is_symlink() or
+                    (destination.exists() and (not destination.is_file() or bounded_file(destination, ASSET_LIMIT) != data))):
+                raise FormatError(f"package library would overwrite {destination}")
+            runtime.append((staged, destination))
+        if role != "Shared" or not windows:
+            links.append(staged)
+    return links, runtime
 
 
 def file_hash(path):
@@ -155,20 +194,26 @@ def fingerprint(settings, sources):
         if not source.is_file():
             raise FormatError(f"missing declared build input {source}")
         stable.append((source.as_posix(), file_hash(source)))
-    decoded = json.dumps([settings, stable], sort_keys=True, default=str)
+    decoded = json.dumps([Cache.VERSION, settings, stable], sort_keys=True, default=str)
     return hashlib.sha256(decoded.encode()).hexdigest()
 
 
 def compiler_inputs(build_dir, include_packages=True):
-    names = ["Seed", "Robix", "EmitObject"]
+    names = ["Seed", "Robix", "Robixc", "EmitObject"]
     binaries = [Layout.tool(build_dir, name) for name in names]
     runtime = [Layout.support(build_dir, name) for name in ("Host.o", *Layout.RUNTIME_IR)]
-    stdlib = sorted(Layout.builtin(build_dir).rglob("*.rx")) if include_packages else ()
-    tools = [Path(found) for name in ("clang", "opt", "llc", "llvm-link", "llvm-ar", "llvm-objcopy", "lld-link", "ld.lld", "lli")
+    stdlib = sorted(path for path in Layout.builtin(build_dir).rglob("*")
+                    if path.is_file() and path.suffix in {".rx", ".rxp", ".json"}) if include_packages else ()
+    tools = [Path(found) for name in ("clang", "opt", "llc", "llvm-link", "llvm-ar", "llvm-as", "llvm-objcopy",
+                                     "llvm-config", "lld-link", "ld.lld", "lli")
              if (found := shutil.which(name))]
     # Changes to orchestration can be as significant as changes to generated IR.
     scripts = sorted(Path(__file__).resolve().parent.glob("*.py"))
     return {path.as_posix(): file_hash(path) for path in (*binaries, *runtime, *stdlib, *tools, *scripts)}
+
+
+def extension_inputs(root, settings):
+    return [inside(root, path, role) for role in ("SyntaxExtension", "CompilerExtension") for path in settings.get(role, ())]
 
 
 @dataclass
@@ -181,13 +226,14 @@ class Job:
 
 
 EMIT = {"Executable": "executable", "Object": "object", "Static": "static",
-        "Shared": "shared", "Assembly": "assembly", "Raw": "raw"}
+        "Shared": "shared", "Assembly": "assembly", "Raw": "raw", "Image": "image", "IR": "ir", "Bitcode": "bitcode"}
 
 
 def suffix(emit):
     return {"executable": ".exe" if os.name == "nt" else "",
             "object": ".obj" if os.name == "nt" else ".o", "static": ".lib" if os.name == "nt" else ".a",
             "assembly": ".s", "raw": ".bin",
+            "image": ".img", "ir": ".ll", "bitcode": ".bc",
             "shared": ".dll" if os.name == "nt" else ".dylib" if os.sys.platform == "darwin" else ".so"}[emit]
 
 
@@ -203,11 +249,14 @@ class Project:
         self.config = load(self.manifest)
         if self.config["Kind"] not in {"Project", "Package"}:
             raise FormatError("select a Project or Package manifest to build")
+        if self.config.get("TemplateStatus") == "Reserved":
+            raise FormatError(f"{self.manifest}: reserved Bedrock scaffold requires platform configuration before building")
         self.native_target = Targets.hosted_target(target, requested_target or self.config.get("DefaultTarget"))
         inherited = {"ToolchainFile": toolchain} if toolchain else {}
         self.settings = platform_settings(self.manifest, {**inherited, **self.config}, target, llvm)
         self.toolchain = (self.root / self.settings["ToolchainFile"]).resolve() if "ToolchainFile" in self.settings else None
         self.target = target
+        self.llvm = llvm
         self.profile = profile
         self.build_dir = build_dir
         self.selected = required_packages(self.manifest, self.config, target, installed, builtin)
@@ -233,12 +282,20 @@ class Project:
                     if config.get("Emit", "Executable") not in EMIT or "Entry" not in config:
                         raise FormatError(f"Artifact {name} requires Entry and a supported Emit")
                     config.setdefault("Emit", "Executable")
-                    config.setdefault("Output", Targets.artifact_name(name, self.target, suffix(EMIT[config["Emit"]])))
-                    if config.get("LinkArtifact") and config["Emit"] not in {"Executable", "Shared", "Raw"}:
+                    if config.get("LinkArtifact") and config["Emit"] not in {"Executable", "Shared", "Raw", "Image"}:
                         raise FormatError(f"Artifact {name}: linking requires Executable, Shared or Raw")
                 elif not config.get("Command") or not config.get("Output"):
                     raise FormatError(f"Task {name} requires Command and Output")
-                output = inside(self.directory, config["Output"], f"{name} output")
+                if "Output" in config:
+                    output = inside(self.directory, config["Output"], f"{name} output")
+                else:
+                    emit = EMIT[config["Emit"]]
+                    selected = {**self.settings, **config}
+                    area = self.output_area(selected)
+                    freestanding, _ = runtime(selected)
+                    suffix = Targets.artifact_suffix(emit, self.native_target, freestanding=freestanding)
+                    filename = name + suffix
+                    output = Layout.artifact_output(area, emit, filename)
                 if output == self.directory or any(
                         parent in output.parents or output in parent.parents or output == parent for parent in occupied):
                     raise FormatError(f"overlapping build output for {name}")
@@ -259,11 +316,15 @@ class Project:
         validate_graph({name: job.needs for name, job in jobs.items()})
         return jobs
 
+    def output_area(self, settings):
+        profile = self.profile or settings.get("NativeProfile", "Development")
+        return Layout.build_area(self.root, self.config["Name"], self.native_target.name, profile)
+
     def sources(self, job):
         if job.kind == "Task":
             return [inside(self.root, path, "Task Input") for path in job.config.get("Input", [])]
         result = [inside(self.root, job.config["Entry"], "Artifact Entry")]
-        defaults = self.settings.get("LinkObject", []) if job.config["Emit"] in {"Executable", "Shared", "Raw"} else []
+        defaults = self.settings.get("LinkObject", []) if job.config["Emit"] in {"Executable", "Shared", "Raw", "Image"} else []
         result += [inside(self.root, path, "LinkObject")
                    for path in defaults + job.config.get("LinkObject", [])]
         return result
@@ -284,26 +345,30 @@ class Project:
             visit(name)
         return [self.jobs[name].output for name in reversed(result)]
 
-    def cached(self, name, inputs, settings, no_cache, action, output=None):
+    def cached(self, name, inputs, settings, no_cache, action, output=None, verify=None):
         if self.identity is None:
             raise RuntimeError("prepare the project before scheduling jobs")
         package_ids = {name: item[0].integrity for name, item in self.selected.items()}
         base_inputs = [self.manifest] + ([self.toolchain] if self.toolchain else [])
-        key = fingerprint([self.target, self.profile, self.identity, package_ids, settings, self.invocation,
+        key = fingerprint([asdict(self.native_target), self.target, self.llvm, self.profile, self.identity,
+                           package_ids, settings, self.invocation, str(output),
                            os.environ.get("PATH")],
                           [*base_inputs, *inputs])
-        stamp = inside(self.directory, Path("Cache") / (name + ".json"), "incremental cache")
-        if not no_cache and stamp.is_file():
-            try:
-                saved = json.loads(stamp.read_text(encoding="utf-8"))
-                if saved["Key"] == key and (output is None or (output.is_file() and file_hash(output) == saved["Output"])):
-                    return "Cached"
-            except (ValueError, KeyError, OSError):
-                pass
+        profile = self.profile or settings.get("NativeProfile", self.settings.get("NativeProfile", "Development"))
+        emit = settings.get("Emit")
+        category = "Tasks" if emit is None else "Linking" if emit in {"Executable", "Shared", "Raw", "Image"} else "Objects"
+        stamp = inside(self.directory, Cache.location(category, self.config["Name"], self.native_target.name, profile,
+                       name + ".json"), "incremental cache")
+        saved = Cache.read(stamp, key) if not no_cache else None
+        if saved is not None and output is not None and output.is_file() and not output.is_symlink():
+            if saved.get("Output") == file_hash(output):
+                if verify:
+                    verify()
+                return "Cached"
         status = action()
         if status:
             return status
-        atomic_json(stamp, {"Key": key, "Output": file_hash(output) if output else None})
+        atomic_json(stamp, Cache.receipt(key, {"Output": file_hash(output) if output else None}))
         return "Built"
 
     def local_inputs(self, source):
@@ -323,7 +388,7 @@ class Project:
             purpose = ", ".join([*tasks, *(["custom linker settings"] if native_tools else [])])
             raise FormatError(f"{self.manifest}: build requires --TrustBuild for {purpose}")
 
-    def run_job(self, job, work, package_root, no_cache, compile_native):
+    def run_job(self, job, work, package_root, no_cache, compile_native, verify_native):
         inputs = self.sources(job) + [self.jobs[name].output for name in sorted(job.needs)]
         if job.kind == "Task":
             command = job.config["Command"]
@@ -358,13 +423,16 @@ class Project:
 
             return self.cached("Task-" + job.name, inputs, job.config, no_cache, execute_task, job.output)
         source = inputs[0]
-        inputs.extend(inside(self.root, name, "Source") for name in self.settings.get("Source", []))
+        inputs.extend(project_sources(self.root, self.settings, source))
         inputs.extend(self.local_inputs(source))
         if self.config["Kind"] == "Package":
             # Source directives can add sibling files to the package entry.
             inputs.extend(sorted(path for path in source.parent.glob("*.rx")
-                                 if path != source and path.is_file() and not path.is_symlink()))
+                                 if path != source and path.is_file() and not path.is_symlink() and
+                                 not path.name.endswith(".test.rx")))
+            inputs.extend(self.root / artifact["File"] for artifact in native_artifacts(self.config))
         settings = {**self.settings, **job.config}
+        inputs.extend(extension_inputs(self.root, settings))
         if settings.get("LinkerScript"):
             inputs.append((self.root / settings["LinkerScript"]).resolve())
         if settings.get("Linker"):
@@ -373,24 +441,48 @@ class Project:
             if tool:
                 inputs.append(Path(tool).resolve())
         links = self.link_order(job)
+        if job.config["Emit"] in {"Executable", "Shared"}:
+            for artifact, data in native_inputs(self.manifest, self.config, self.selected, self.native_target):
+                if artifact["Role"] == "Shared":
+                    library = job.output.with_name(artifact.get("LoaderName", artifact["File"]))
+                    no_cache = no_cache or not library.is_file() or library.is_symlink() or bounded_file(library, ASSET_LIMIT) != data
 
         def execute_artifact():
             job.output.parent.mkdir(parents=True, exist_ok=True)
             compile_native(self, job, source, links, package_root)
 
         return self.cached("Artifact-" + job.name, [*inputs, *links], settings,
-                           no_cache, execute_artifact, job.output)
+                           no_cache, execute_artifact, job.output,
+                           lambda: verify_native(self, job, source, links, package_root))
 
-    def build(self, jobs, no_cache, compile_native, before_artifacts=None, test_inputs=()):
+    def task_dependencies(self, task):
+        if task not in self.jobs or self.jobs[task].kind != "Task":
+            raise FormatError(f"{self.manifest}: unknown custom task {task}")
+        selected = {task}
+        pending = [task]
+        while pending:
+            job = self.jobs[pending.pop()]
+            if job.kind != "Task":
+                raise FormatError(f"Task {task} depends on an artifact; run the managed build to verify it")
+            new = job.needs - selected
+            selected.update(new)
+            pending.extend(new)
+        return selected
+
+    def build(self, jobs, no_cache, compile_native, before_artifacts=None, test_inputs=(), *, task=None, verify_native=None):
         if not self.jobs:
+            if task is not None:
+                self.task_dependencies(task)
             return {}
+        selected = self.jobs.keys() if task is None else self.task_dependencies(task)
         self.identity = compiler_inputs(self.build_dir)
         with build_guard(self.directory), tempfile.TemporaryDirectory() as scratch:
             work = Path(scratch)
             package_root = stage_packages(self.selected, work, self.build_dir)
-            graph = {name: job.needs for name, job in self.jobs.items()}
+            graph = {name: self.jobs[name].needs for name in selected}
             def run(name):
-                return self.run_job(self.jobs[name], work, package_root, no_cache, compile_native)
+                return self.run_job(self.jobs[name], work, package_root, no_cache or verify_native is None and task is None,
+                                    compile_native, verify_native)
             if before_artifacts is None:
                 return schedule(graph, jobs, run)
             setup = {name for name, job in self.jobs.items() if job.output in test_inputs}

@@ -1,8 +1,0 @@
-Import Robix.Language;
-Function Main(): Int32 {
-    Writable Var value = 0;
-    RepeatWhile (value != 1000000) {
-        value = Choose(True, value + 1, 0);
-    }
-    Return value - 1000000;
-}

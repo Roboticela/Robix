@@ -11,11 +11,20 @@ from urllib.error import URLError
 from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from Formats import FormatError, Parser
-from Packages import HEADER, PACKAGE_NAME, SOURCE_LIMIT, VERSION
+from Formats import FormatError, Parser, load, native_artifacts
+from Packages import HEADER, PACKAGE_NAME, SOURCE_LIMIT, VERSION, official_layout, reserved_namespace
 import Targets
 import Trust
 import Encoding
+
+ASSET_LIMIT = 32 * 1024 * 1024
+DEVICE_NAMES = re.compile(r"(?i)(?:con|prn|aux|nul|com[1-9]|lpt[1-9])\Z")
+
+
+def package_directory(root, name):
+    if not re.fullmatch(PACKAGE_NAME, name) or DEVICE_NAMES.fullmatch(name.split(".", 1)[0]):
+        raise FormatError("expected a portable qualified package name")
+    return root / name
 
 
 def version_key(version):
@@ -51,17 +60,15 @@ def requirements(config, target):
 
 
 def package_location(root, name, version):
-    if not re.fullmatch(PACKAGE_NAME, name):
-        raise FormatError("expected a qualified package name")
     version_key(version)
-    return root / name / version
+    return package_directory(root, name) / version
 
 
 def contained(root, path):
     root = root.resolve()
     resolved = path.resolve()
-    if not resolved.is_relative_to(root):
-        raise FormatError("package path escapes its repository")
+    if not resolved.is_relative_to(root) or resolved != path.absolute() or path.is_symlink():
+        raise FormatError("package path escapes its repository or uses a linked entry")
     return resolved
 
 
@@ -81,32 +88,107 @@ class Bundle:
     manifest: bytes
     config: dict
     signature: bytes = b""
+    modules: tuple = ()
+    assets: tuple = ()
 
     @property
     def integrity(self):
         digest = hashlib.sha256()
-        for part in (self.manifest, self.source):
+        inputs = [self.manifest, self.source]
+        for filename, content in (*self.modules, *self.assets):
+            inputs.extend((filename.encode("utf-8"), content))
+        for part in inputs:
             digest.update(len(part).to_bytes(8, "big"))
             digest.update(part)
         return "sha256:" + digest.hexdigest()
 
 
-def bundle(name, version, source, manifest, signature=b""):
+def support_names(config):
+    names = [*(artifact["File"] for artifact in native_artifacts(config)),
+             *config.get("License", ()), *config.get("Attribution", ())]
+    seen = {"package.rx", "package.rxp", "package.sig"}
+    for name in names:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name) or name.casefold() in seen:
+            raise FormatError(f"invalid or repeated package support file {name}")
+        seen.add(name.casefold())
+    return sorted(names)
+
+
+def read_bundle(name, version, read, signature=b""):
+    manifest = read("Package.rxp", SOURCE_LIMIT)
+    config = Parser(Path("Package.rxp"), manifest).manifest()
+    if config.get("Entry") != "Package.rx":
+        raise FormatError(f"{name} {version}: installed manifest requires Package.rx as its entry")
+    assets = tuple((filename, read(filename, ASSET_LIMIT)) for filename in support_names(config))
+    return bundle(name, version, read("Package.rx", SOURCE_LIMIT), manifest, signature, assets=assets)
+
+
+def bundle(name, version, source, manifest, signature=b"", modules=(), assets=()):
     header = HEADER.match(Encoding.decode(source, f"{name} {version}/Package.rx"))
     parsed = Parser(Path("Package.rxp"), manifest).manifest()
     if not header or header.groups() != (name, version):
         raise FormatError(f"package source identity does not match {name} {version}")
     if parsed["Kind"] != "Package" or parsed["Name"] != name.rsplit(".", 1)[-1] or parsed.get("Version") != version:
         raise FormatError(f"package manifest identity does not match {name} {version}")
-    return Bundle(name, version, source, manifest, parsed, signature)
+    if [filename for filename, _ in assets] != support_names(parsed):
+        raise FormatError(f"package support files do not match {name} manifest")
+    return Bundle(name, version, source, manifest, parsed, signature, modules, assets)
+
+
+def official_bundle(root, name):
+    manifest, config, _ = official_layout(root.resolve(), name)
+    source = bounded_file(manifest.parent / config["Entry"], SOURCE_LIMIT)
+    modules = tuple((filename, bounded_file(manifest.parent / filename, SOURCE_LIMIT))
+                    for filename in sorted(config.get("Source", ())))
+    assets = tuple((filename, bounded_file(manifest.parent / filename, ASSET_LIMIT)) for filename in support_names(config))
+    return bundle(name, config["Version"], source, bounded_file(manifest, SOURCE_LIMIT), modules=modules, assets=assets)
 
 
 def disk_bundle(root, name, version):
     location = contained(root, package_location(root, name, version))
     signature = contained(root, location / "Package.sig")
-    return bundle(name, version, bounded_file(contained(root, location / "Package.rx"), SOURCE_LIMIT),
-                  bounded_file(contained(root, location / "Package.rxp"), SOURCE_LIMIT),
-                  bounded_file(signature, 4096) if signature.is_file() else b"")
+    return read_bundle(name, version, lambda filename, limit: bounded_file(contained(root, location / filename), limit),
+                       bounded_file(signature, 4096) if signature.is_file() else b"")
+
+
+def local_versions(root, name):
+    directory = contained(root, package_directory(root, name))
+    if not directory.is_dir():
+        return []
+    versions = []
+    for path in directory.iterdir():
+        if (not re.fullmatch(VERSION, path.name) or not path.is_dir() or path.is_symlink() or
+                not all((path / filename).is_file() for filename in ("Package.rx", "Package.rxp"))):
+            continue
+        try:
+            version_key(path.name)
+            disk_bundle(root, name, path.name)
+        except (FormatError, OSError):
+            continue
+        versions.append(path.name)
+    return sorted(versions, key=version_key, reverse=True)
+
+
+def usage_report(installed, manifests):
+    pins = {}
+    requested = {}
+    for manifest in manifests:
+        config = load(manifest)
+        for resolution in config.get("Resolution", {}).values():
+            for name, pin in resolution.get("Pin", {}).items():
+                pins.setdefault(name, set()).add(pin["Resolved"])
+        for name, requirement in config.get("Dependency", {}).items():
+            requested.setdefault(name, set()).add(requirement["Requested"])
+    records = []
+    if installed.is_dir():
+        for directory in sorted(installed.iterdir()):
+            name = directory.name
+            if not directory.is_dir() or directory.is_symlink() or not re.fullmatch(PACKAGE_NAME, name):
+                continue
+            for version in local_versions(installed, name):
+                used = version in pins.get(name, ()) or any(compatible(version, value) for value in requested.get(name, ()))
+                records.append({"Name": name, "Version": version, "Status": "Referenced" if used else "Unreferenced"})
+    return records
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -123,7 +205,7 @@ class Store:
         if {"Official", "Installed"} & self.repositories.keys():
             raise FormatError("Official and Installed are reserved repository names")
 
-    def read_remote(self, repository, tail):
+    def read_remote(self, repository, tail, limit=SOURCE_LIMIT):
         config = self.repositories[repository]
         location = config["Location"].rstrip("/") + "/" + "/".join(quote(part, safe="") for part in tail)
         headers = {}
@@ -135,10 +217,10 @@ class Store:
             headers["Authorization"] = "Bearer " + secret
         try:
             with build_opener(NoRedirect()).open(Request(location, headers=headers), timeout=20) as response:
-                data = response.read(SOURCE_LIMIT + 1)
+                data = response.read(limit + 1)
         except (OSError, URLError, ValueError) as error:
             raise FormatError(f"could not read repository {repository}") from error
-        if len(data) > SOURCE_LIMIT:
+        if len(data) > limit:
             raise FormatError(f"repository {repository} returned an oversized response")
         return data
 
@@ -151,14 +233,7 @@ class Store:
         return None if location.startswith("https://") else (self.manifest.parent / location).resolve()
 
     def official(self, name):
-        if not re.fullmatch(PACKAGE_NAME, name) or not name.startswith("Robix."):
-            raise FormatError(f"{name} is not an official package")
-        source = contained(self.builtin, self.builtin.joinpath(*name.split(".")).with_suffix(".rx"))
-        if not source.is_file():
-            raise FormatError(f"official package {name} is unavailable")
-        manifest = bounded_file(source.with_suffix(".rxp"), SOURCE_LIMIT)
-        version = Parser(source.with_suffix(".rxp"), manifest).manifest().get("Version", "")
-        return bundle(name, version, bounded_file(source, SOURCE_LIMIT), manifest)
+        return official_bundle(self.builtin, name)
 
     def versions(self, name, alias):
         if alias == "Official":
@@ -174,8 +249,7 @@ class Store:
             if not isinstance(candidates, list) or not all(isinstance(value, str) for value in candidates):
                 raise FormatError(f"invalid version index from {alias}")
         else:
-            directory = contained(root, root / name)
-            candidates = [path.name for path in directory.iterdir() if path.is_dir() and re.fullmatch(VERSION, path.name)] if directory.is_dir() else []
+            return local_versions(root, name)
         return sorted(set(candidates), key=version_key, reverse=True)
 
     def get(self, name, version, alias, installed_only=False):
@@ -192,8 +266,8 @@ class Store:
             signature = self.read_remote(alias, (name, version, "Package.sig")) if key else b""
             if len(signature) > 4096:
                 raise FormatError(f"oversized package signature from {alias}")
-            candidate = bundle(name, version, self.read_remote(alias, (name, version, "Package.rx")),
-                               self.read_remote(alias, (name, version, "Package.rxp")), signature)
+            candidate = read_bundle(name, version, lambda filename, limit:
+                                    self.read_remote(alias, (name, version, filename), limit), signature)
         else:
             candidate = disk_bundle(root, name, version)
         if key:
@@ -203,24 +277,38 @@ class Store:
         return candidate
 
     def install(self, candidate):
+        from Layout import allow_package_store
+
+        if reserved_namespace(candidate.name):
+            raise FormatError(f"{candidate.name} is reserved for toolchain releases")
+        allow_package_store(self.installed)
         destination = package_location(self.installed, candidate.name, candidate.version)
-        self.installed.mkdir(parents=True, exist_ok=True)
+        allow_package_store(destination)
+        self.installed.mkdir(mode=0o700, parents=True, exist_ok=True)
         contained(self.installed, destination)
         if not destination.exists():
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
+            destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix=".Install-", dir=destination.parent) as temp:
                 staged = Path(temp) / "Package"
-                staged.mkdir()
-                (staged / "Package.rx").write_bytes(candidate.source)
-                (staged / "Package.rxp").write_bytes(candidate.manifest)
+                staged.mkdir(mode=0o700)
+                files = [("Package.rx", candidate.source), ("Package.rxp", candidate.manifest), *candidate.assets]
                 if candidate.signature:
-                    (staged / "Package.sig").write_bytes(candidate.signature)
+                    files.append(("Package.sig", candidate.signature))
+                for name, data in files:
+                    descriptor = os.open(staged / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+                    with os.fdopen(descriptor, "wb") as stream:
+                        stream.write(data)
+                        stream.flush()
+                        os.fsync(stream.fileno())
                 try:
                     staged.rename(destination)
                 except OSError:
                     if not destination.is_dir():
                         raise
-        installed = disk_bundle(self.installed, candidate.name, candidate.version)
+        try:
+            installed = disk_bundle(self.installed, candidate.name, candidate.version)
+        except (OSError, FormatError) as error:
+            raise FormatError(f"existing package version is incomplete or invalid: {candidate.name} {candidate.version}") from error
         if installed.integrity != candidate.integrity or installed.signature != candidate.signature:
             raise FormatError(f"installed integrity mismatch for {candidate.name} {candidate.version}")
         return destination
@@ -240,7 +328,11 @@ class Store:
             remaining = pending[1:]
             pin = pins.get(name)
             source = request.get("Source") or (pin or {}).get("Source") or (
-                "Official" if name.startswith("Robix.") else inherited_source)
+                "Official" if reserved_namespace(name) else inherited_source)
+            if reserved_namespace(name) and source != "Official":
+                raise FormatError(f"{name} is reserved for toolchain releases and requires Official")
+            if ancestors and reserved_namespace(ancestors[-1]) and source != "Official":
+                raise FormatError(f"official package {ancestors[-1]} requires an Official dependency: {name}")
             exact = request.get("Resolved")
             checksum = request.get("Integrity")
             if pin:

@@ -12,13 +12,17 @@ DRIVER = ROOT / "Bootstrap/Build.py"
 EXT = ".exe" if os.name == "nt" else ""
 
 
-def cmd(*args, status=0):
-    result = subprocess.run([sys.executable, DRIVER, *args], capture_output=True, text=True)
+def command(*args, status=0, build=None):
+    options = ["--BuildDir", build] if build is not None else []
+    result = subprocess.run([sys.executable, "-B", DRIVER, *options, *args], capture_output=True, text=True)
     assert result.returncode == status, (args, result.returncode, result.stderr)
     return result
 
 
-def exercise(root):
+def exercise(root, build=None):
+    def cmd(*args, status=0):
+        return command(*args, status=status, build=build)
+
     project = root / "App.rxp"
     workspace = root / "Suite.rxp"
     package_dir = root / "Packages/Helpers"
@@ -82,7 +86,7 @@ def exercise(root):
     shutil.rmtree(root / "Build")
     cmd("compile", project)
     target = "WindowsX64" if os.name == "nt" else "LinuxX64"
-    assert subprocess.run([root / "Build" / (f"App-{target}" + EXT)]).returncode == 42
+    assert subprocess.run([root / "Build" / "App" / target / ("App" + EXT)]).returncode == 42
     cmd("interpret", project, status=42)
     cmd("test", workspace)
     test.write_text("Function Main(): Int32 { Return 5; }")
@@ -134,5 +138,5 @@ def exercise(root):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temp:
-        exercise(Path(temp))
+        exercise(Path(temp), Path(sys.argv[1]) if len(sys.argv) > 1 else None)
     print("Project formats, test selection, native artifacts and output separation passed")

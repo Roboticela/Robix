@@ -15,7 +15,7 @@ import Targets
 import TargetSupport
 
 
-def stage(output, bootstrap, builtin, scripts, target, llvm, minimal=False, cross=()):
+def stage(output, bootstrap, builtin, scripts, target, llvm, minimal=False, cross=(), include_documentation=False):
     output = output.absolute()
     if output.exists() or output.is_symlink():
         raise FormatError(f"distribution destination already exists: {output}")
@@ -53,7 +53,7 @@ def stage(output, bootstrap, builtin, scripts, target, llvm, minimal=False, cros
             shutil.copy2(verified_file(binary), directory / binary)
         for name in Layout.RUNTIME_IR:
             shutil.copyfile(verified_file(name), staged / "Shared" / target.name / name)
-        library = staged / "Library" / target.name / Layout.library_name(target.name)
+        library = staged / Layout.library_inventory(target)["TargetRuntime"]
         subprocess.run(["llvm-ar", "--format=gnu", "rcsD", library, verified_file("Host.o")], check=True)
         packages, files = Packages.builtin_snapshot(builtin)
         if {f"Packages/{relative.as_posix()}" for relative in files} != {
@@ -108,6 +108,13 @@ def stage(output, bootstrap, builtin, scripts, target, llvm, minimal=False, cros
         for relative, content in ((TargetSupport.CATALOG, support),
                                   (TargetSupport.LLVM, TargetSupport.llvm_dependencies(target, llvm))):
             (staged / relative).write_text(json.dumps(content, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        documents = Layout.RELEASE_DOCUMENTS if include_documentation else ()
+        guides = scripts.parent / "Documentation/Guides"
+        for name in documents:
+            source = guides / name
+            if source.resolve() != source or not source.is_file():
+                raise FormatError(f"missing release guide: {name}")
+            shutil.copyfile(source, staged / "Documentation" / name)
         manifest = {**version_info(target, llvm, channel),
                     "BuildProvenance": {"Source": hashes["source"], "CompilerGeneration": "Stage0",
                                         "BootstrapCompiler": hashes["stage0Compiler"]},
@@ -116,6 +123,8 @@ def stage(output, bootstrap, builtin, scripts, target, llvm, minimal=False, cros
                     "NativeDependencies": dependency_inventory(staged, target),
                     "BuiltinPackages": {package["Name"]: package["Version"] for package in packages if "Version" in package},
                     "Sha256": immutable_files(staged)}
+        if documents:
+            manifest["DocumentationFiles"] = list(documents)
         (staged / Layout.MANIFEST).write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         verify(staged)
         smoke(staged, target, manifest)

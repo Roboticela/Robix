@@ -1,0 +1,1 @@
+Function Main(): Int32 { Using Var owner = Allocate(42); Return 0; }

@@ -8,7 +8,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Bootstrap"))
-from Build import interpret_ir
+from Build import bootstrap_include_flags, interpret_ir
+from Repository import bootstrap_units
 
 EXAMPLES = ROOT / "Examples"
 EXE = ".exe" if os.name == "nt" else ""
@@ -26,7 +27,7 @@ def verify(build):
     compiler = build / ("Robixc" + EXE)
     ir = build / "test.ll"
     app = build / ("program" + EXE)
-    run("clang++", "-std=c++17", ROOT / "Source/Robixc.cpp", "-o", compiler)
+    run("clang++", "-std=c++17", *bootstrap_include_flags(), *bootstrap_units(ROOT, "Seed"), "-o", compiler)
     for file, status in [("ExitStatus.rx", 42), ("ObjectExitCode.rx", 7), ("Functions.rx", 42)]:
         run(compiler, EXAMPLES / file, ir)
         default = ir.read_bytes()
@@ -164,7 +165,8 @@ Function Main(): Int32 {
     run("clang", ir, "-o", app)
     run(app, expected=42)
     runtime = build / "InterpreterMemory.ll"
-    run("clang", "-I", ROOT / "Source", "-O0", "-S", "-emit-llvm", ROOT / "Bootstrap/InterpreterMemory.c", "-o", runtime)
+    memory, = bootstrap_units(ROOT, "InterpreterMemory")
+    run("clang", *bootstrap_include_flags(), "-O0", "-S", "-emit-llvm", memory, "-o", runtime)
     assert interpret_ir(ir, build, runtime) == 42
     for body, diagnostic in [
         ("Var value: Int8 = Int32(1); Return 0;", "expected Int8, found Int32"),

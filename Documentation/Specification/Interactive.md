@@ -4,7 +4,7 @@ The interpreter accepts declarations, scalar session bindings and assignments, a
 
 A `Void` call submitted with `:Eval` or as an expression runs once and produces no result event. `:Type` reports `Void` without executing the call.
 
-The primary prompt is `>`, and the continuation prompt is `.`. The lexer ignores delimiter characters inside comments and strings. An unclosed brace, bracket, parenthesis, string, or block comment requests more input. The session discards unfinished input on `:Cancel`. `:Reset` also clears stored imports, declarations, and scalar bindings, and `:Quit` ends the session.
+The primary prompt is `>`, and the continuation prompt is `.`. The lexer ignores delimiter characters inside comments and strings. An unclosed brace, bracket, parenthesis, string, or block comment requests more input. The session discards unfinished input on `:Cancel`. `:Reset` also clears stored imports, declarations, and scalar bindings. Use `:Help` to list the session commands and `:Exit` or `:Quit` to leave.
 
 The REPL learns imported statement and expression forms from the compiler after it verifies an import. A block form keeps the continuation prompt until a body arrives. A grammar expansion name on its own also requests more input. Completed statement forms execute without a result value.
 

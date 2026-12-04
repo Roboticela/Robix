@@ -1,24 +1,41 @@
+#ifndef _WIN32
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 extern uint32_t robix_mix(uint32_t, uint32_t) __asm__("Robix.Mix");
 extern uint32_t c_mix(uint32_t, uint32_t);
 typedef uint32_t (*operation)(uint32_t, uint32_t);
 
+static double monotonic_seconds(void) {
+#ifdef _WIN32
+    LARGE_INTEGER frequency, sample;
+    if (!QueryPerformanceFrequency(&frequency) || !QueryPerformanceCounter(&sample)) return -1.0;
+    return (double)sample.QuadPart / (double)frequency.QuadPart;
+#else
+    struct timespec sample;
+    if (clock_gettime(CLOCK_MONOTONIC, &sample) != 0) return -1.0;
+    return sample.tv_sec + sample.tv_nsec / 1.0e9;
+#endif
+}
+
 static double measure(operation mix, uint32_t count, uint32_t *checksum) {
     uint32_t state = 19, sum = 0;
-    const clock_t start = clock();
+    const double start = monotonic_seconds();
     for (uint32_t index = 0; index < count; ++index) {
         state = state * UINT32_C(1664525) + UINT32_C(1013904223);
         sum += mix(state, index);
     }
-    const clock_t end = clock();
+    const double end = monotonic_seconds();
     *checksum = sum;
-    return start == (clock_t)-1 || end == (clock_t)-1 ? -1.0 :
-           1.0e9 * (double)(end - start) / CLOCKS_PER_SEC / count;
+    return start < 0.0 || end < start ? -1.0 : 1.0e9 * (end - start) / count;
 }
 
 int main(int argc, char **argv) {

@@ -1,6 +1,6 @@
 # Edition 1 lexical tokens
 
-The [lexical grammar](LexicalGrammar.ebnf) defines productions for the token categories. The [shared source lexer](../../Source/Lexer.h) implements them for the Edition 1 compiler frontend used by compilation, interpretation, and verification. The narrower self-hosting bootstrap retains its subset lexer. Use `python -B Bootstrap/Build.py tokens Example.rx` to inspect the shared lexer output as JSON lines.
+The [lexical grammar](LexicalGrammar.ebnf) defines productions for the token categories. The [shared source lexer](../../Bootstrap/Include/Internal/Lexer.h) implements them for the Edition 1 compiler frontend used by compilation, interpretation, and verification. The narrower self-hosting bootstrap retains its subset lexer. Use `python -B Bootstrap/Build.py tokens Example.rx` to inspect the shared lexer output as JSON lines.
 
 | Token | Recognition and example |
 | --- | --- |

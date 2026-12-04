@@ -28,6 +28,10 @@ def verify(build, work):
     assert not session.stderr, session.stderr
     events = {(event["Event"], event["Value"]) for event in map(json.loads, session.stdout.splitlines())}
     assert {("Cancelled", "Input cancelled"), ("Bound", "seed = 40"), ("Result", "42")} <= events
+    exit_session = run(interpreter, "--Json", input=":Help\n:Exit\n:Eval 42\n")
+    help_event, = map(json.loads, exit_session.stdout.splitlines())
+    assert help_event["Event"] == "Help" and ":Exit" in help_event["Value"]
+    assert not exit_session.stderr
     void = run(interpreter, "--Json", input=(
         "Function Finish(): Void { Return; }\n"
         ":Eval Finish()\n"
@@ -71,7 +75,7 @@ def verify(build, work):
     ))
     events = [(event["Event"], event["Value"]) for event in map(json.loads, resources.stdout.splitlines())]
     assert ("Bound", "cell = Own(40)") in events and ("Result", "42") in events
-    assert any(event == "Memory" and "1 owned cells" in value for event, value in events)
+    assert any(event == "Memory" and "1 owned cells, 4 payload bytes" in value for event, value in events)
     assert ("Released", "cell") in events and ("Reset", "Session reset") in events and ("Result", "9") in events
     eof = run(interpreter, "--Json", input="Var cell = Own(42);\n")
     assert not eof.stderr, eof.stderr

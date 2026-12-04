@@ -1,0 +1,11 @@
+Function First(left: Int32, right: Int32): Int32 {
+    Return (left & right) ^ left;
+}
+
+Function Second(left: Int32, right: Int32): Int32 {
+    Return (left | right) & (right ^ 0x5555);
+}
+
+Function Mix(left: Int32, right: Int32): Int32 {
+    Return First(left, right) ^ Second(left, right);
+}

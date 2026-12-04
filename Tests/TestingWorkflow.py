@@ -148,7 +148,7 @@ Test { Expect { Exception(Failure.Broken) { BreakIt(); }; } }
     assert "TestExpectationFailed" in results(table, status=1)[table.name]["details"]
     assert results(other, flags=("--VerifyOnly",))[other.name]["verification"] == "Passed"
     verified = results(other, flags=("--VerifyOnly",))[other.name]
-    assert verified["verification_cached"] and verified["execution"] == "Skipped"
+    assert not verified["verification_cached"] and verified["execution"] == "Skipped"
     both = results(method, benchmark)
     assert all(record["verification"] == "Passed" for record in both.values())
     assert results(skip)[skip.name]["execution"] == "Skipped"
@@ -179,7 +179,7 @@ Test { Expect { Exception(Failure.Broken) { BreakIt(); }; } }
     assert repaired[imported.name]["execution"] == "Passed" and repaired[independent.name]["execution"] == "Cached"
 
     target = "WindowsX64" if os.name == "nt" else "LinuxX64"
-    artifact = work / "Build" / (f"Suite-{target}" + EXT)
+    artifact = work / "Build" / "Suite" / target / ("Suite" + EXT)
     blocked = command(build, "build", manifest, status=1)
     assert "pre-build tests failed" in blocked.stderr and not artifact.exists()
     other.write_text(at + "Function Decrement\nFunction Main(): Int32 { Return Decrement(43) - 42; }\n",

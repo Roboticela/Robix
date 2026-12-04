@@ -25,9 +25,12 @@ static fs::path outputPath(const fs::path& base, const fs::path& source, const O
     if (options.emit == "Static") bucket /= fs::path("Libraries") / "Static";
     if (options.emit == "Shared") bucket /= fs::path("Libraries") / "Shared";
     fs::path output = options.positional.size() == 2 ? fs::u8path(options.positional[1]) : bucket / fs::u8path(stem + suffix);
+    const auto resolvedOutput = fs::weakly_canonical(fs::absolute(output));
+    if (robix::insideInstallationLibrary(fs::absolute(output)) || robix::insideInstallationLibrary(resolvedOutput))
+        throw std::runtime_error("write project output outside the Robix installation");
     const auto installation = robix::installationRoot(base);
     if (!installation.empty()) {
-        const auto relative = fs::weakly_canonical(fs::absolute(output)).lexically_relative(fs::canonical(installation));
+        const auto relative = resolvedOutput.lexically_relative(fs::canonical(installation));
         if (!relative.empty() && *relative.begin() != "..")
             throw std::runtime_error("write project output outside the Robix installation");
     }

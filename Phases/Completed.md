@@ -1579,3 +1579,733 @@
 51.26 Create an interactive REPL example.
 51.27 Create a freestanding Bedrock example.
 51.30 Assign each example to the specification rules it verifies.
+52.01 Complete the authoritative lexical grammar.
+52.02 Complete the initial kernel EBNF grammar.
+52.03 Complete the contextual keyword registry.
+52.04 Complete the package-defined syntax registry.
+52.05 Complete the operator precedence and associativity table.
+52.06 Complete declaration and expression specifications.
+52.07 Complete the fundamental type-system specification.
+52.08 Complete object-oriented and procedural semantic rules.
+52.09 Complete ownership, borrowing and lifetime semantics.
+52.10 Complete automatic and manual memory-management rules.
+52.11 Complete mandatory memory-safety verification rules.
+52.12 Complete memory-growth and retention semantics.
+52.13 Complete unsafe, native layout and interoperability contracts.
+52.14 Complete error, exception and resource-cleanup semantics.
+52.15 Complete concurrency and asynchronous semantic contracts.
+52.16 Complete syntax-extension grammar and transformation contracts.
+52.17 Complete application entry-point and ExitCode semantics.
+52.18 Complete test-source and selective-testing semantic rules.
+52.19 Complete the bootstrap .rxp grammar.
+52.20 Complete the interactive interpreter grammar.
+52.21 Complete the semantic verification ordering specification.
+52.22 Resolve or explicitly defer all identified grammar ambiguities.
+52.23 Verify consistency with every confirmed Phase 1 requirement.
+52.24 Confirm that no garbage-collected runtime is required.
+52.25 Confirm that no separate lock or dependency file is introduced.
+52.26 Confirm that .rxu and .rx3d implementation remains excluded.
+52.27 Record approved architectural decisions and their reasons.
+52.28 Approve the specification as the implementation reference for subsequent phases.
+
+## Phase 3
+
+01.01 Establish Robix as the root development repository.
+01.02 Initialize the Git repository.
+01.03 Separate development sources from generated build artifacts.
+01.04 Separate bootstrap C++ sources from Robix implementation sources.
+01.05 Separate compiler and interpreter entry-point implementations.
+01.06 Establish a shared frontend architecture for both executables.
+01.07 Separate compiler-specific native code generation from interpretation.
+01.08 Establish a common location for shared implementation components.
+01.09 Establish a dedicated location for native bindings.
+01.10 Establish a dedicated location for automated development tests.
+01.11 Establish a dedicated location for benchmark programs.
+01.12 Establish a dedicated location for development scripts and tools.
+01.13 Establish a dedicated location for release-generation infrastructure.
+01.14 Establish a dedicated location for architectural specifications.
+01.15 Prevent development-only directories from becoming mandatory end-user installation directories.
+01.16 Document the purpose and ownership of every root directory.
+01.17 Enforce PascalCase naming for Robix-managed directories.
+01.18 Identify exceptions for conventional external-tool filenames and directories.
+02.01 Create the Bootstrap directory.
+02.02 Create Bootstrap/Source for C++ implementation sources.
+02.03 Create Bootstrap/Include for C++ declarations and public headers.
+02.04 Create Bootstrap/Tests for bootstrap-specific tests.
+02.05 Create Bootstrap/Bindings for necessary native interoperability bindings.
+02.06 Create Bootstrap/Platform for platform-specific implementations.
+02.07 Create Bootstrap/Runtime for minimal native startup and runtime support.
+02.08 Create Bootstrap/Tools for bootstrap-only development utilities.
+02.09 Create Bootstrap/CMakeLists.txt.
+02.10 Create the initial C++ bootstrap entry-point source file.
+02.11 Create the initial bootstrap build target.
+02.12 Separate internal implementation headers from public native bindings.
+02.13 Keep all bootstrap-generated object files outside source directories.
+02.14 Keep generated LLVM artifacts outside source directories.
+02.15 Define how bootstrap sources are identified and compiled.
+02.16 Define the supported bootstrap compiler configurations.
+02.17 Prevent unnecessary application frameworks from entering the bootstrap.
+02.18 Document the minimum responsibilities of the C++ bootstrap.
+03.01 Reserve a source-management component.
+03.02 Reserve a diagnostic component.
+03.03 Reserve a lexical-analysis component.
+03.04 Reserve a parsing component.
+03.05 Reserve a syntax-tree component.
+03.06 Reserve a symbol-resolution component.
+03.07 Reserve a type-system component.
+03.08 Reserve a semantic-verification component.
+03.09 Reserve an ownership-analysis component.
+03.10 Reserve a lifetime-analysis component.
+03.11 Reserve a memory-growth-analysis component.
+03.12 Reserve a control-flow component.
+03.13 Reserve an intermediate-representation component.
+03.14 Reserve an LLVM-lowering component.
+03.15 Reserve a native-target component.
+03.16 Reserve an object-emission component.
+03.17 Reserve a linking component.
+03.18 Reserve a minimal project-loading component.
+03.19 Reserve a bootstrap module-loading component.
+03.20 Reserve a conformance-testing component.
+03.21 Allow closely related components to share directories until their size justifies separation.
+03.22 Prevent speculative empty source files from being mistaken for implemented functionality.
+04.01 Create a dedicated Source directory for the Robix-written toolchain.
+04.02 Create/Compiler for compiler-specific implementation and orchestration.
+04.03 Create Interpreter for interpreter-specific implementation and orchestration.
+04.04 Create Shared for common internal toolchain components.
+04.05 Create Runtime for Robix-written runtime components.
+04.06 Create Tools for package, project and development-tool orchestration.
+04.07 Create the initial Compiler.rxp project definition.
+04.08 Create the initial Interpreter.rxp project definition.
+04.09 Create the initial Runtime.rxp project definition where separately built runtime artifacts are required.
+04.10 Establish one authoritative implementation for each shared compiler component.
+04.11 Define how Robix-written components are consumed by both executables.
+04.12 Support progressive replacement of C++ components with Robix implementations.
+04.13 Prevent duplicated lexer, parser and semantic-analysis implementations in the mature tools.
+04.14 Reserve Robix-native interface boundaries for LLVM bindings.
+04.15 Reserve Robix-native interface boundaries for platform bindings.
+04.16 Ensure all Robix implementation source files use .rx.
+04.17 Ensure all Robix implementation test files use .test.rx.
+04.18 Ensure every Robix project and package manifest uses .rxp.
+04.19 Prohibit separate proprietary implementation metadata formats.
+04.20 Document which components initially belong to C++ and which belong to Robix.
+05.01 Establish the Robixc application entry-point location.
+05.02 Establish native compilation orchestration.
+05.03 Establish compilation-context management.
+05.04 Establish target-selection orchestration.
+05.05 Establish verified intermediate-representation generation.
+05.06 Establish LLVM lowering.
+05.07 Establish LLVM optimization orchestration.
+05.08 Establish target object emission.
+05.09 Establish native linking orchestration.
+05.10 Establish executable-generation orchestration.
+05.11 Establish static-library-generation orchestration.
+05.12 Establish shared-library-generation orchestration.
+05.13 Establish native debugging-information generation.
+05.14 Establish compiler-specific warning handling.
+05.15 Reserve the compiler-only raw integer exit-code warning implementation location.
+05.16 Keep reusable compiler algorithms in Robix.Compiler rather than duplicating them in the Robixc executable.
+05.17 Keep the Robixc executable primarily responsible for coordinating reusable compiler infrastructure.
+06.01 Establish the Robix application entry-point location.
+06.02 Establish file-execution orchestration.
+06.03 Establish interactive REPL orchestration.
+06.04 Establish interpreted execution-state management.
+06.05 Establish verified intermediate-representation execution.
+06.06 Establish session-variable and declaration management.
+06.07 Establish runtime allocation tracking.
+06.08 Establish runtime resource tracking.
+06.09 Establish interactive memory-inspection support.
+06.10 Establish source-level interpretation debugging.
+06.11 Establish selective test-execution orchestration.
+06.12 Establish standalone assembly-execution orchestration.
+06.13 Establish command-line package-management orchestration.
+06.14 Establish project-creation orchestration.
+06.15 Establish custom project-task execution.
+06.16 Reuse the shared compiler verification infrastructure.
+06.17 Prevent interpreter-specific implementations from weakening mandatory language rules.
+06.18 Exclude compiler-only warning policies from ordinary interpreter verification.
+07.01 Identify components required by both Robix and Robixc.
+07.02 Establish shared command-line argument handling.
+07.03 Establish shared source-file handling.
+07.04 Establish shared diagnostic representation.
+07.05 Establish shared diagnostic rendering.
+07.06 Establish shared terminal color infrastructure.
+07.07 Establish shared package and import resolution.
+07.08 Establish shared project configuration loading.
+07.09 Establish shared frontend orchestration.
+07.10 Establish shared semantic verification.
+07.11 Establish shared ownership verification.
+07.12 Establish shared memory-growth verification.
+07.13 Establish shared test-selection infrastructure.
+07.14 Establish shared dependency verification.
+07.15 Establish shared execution-summary formatting.
+07.16 Establish shared exit-code handling.
+07.17 Establish shared version and build information.
+07.18 Establish shared target identification.
+07.19 Prevent cyclic dependencies between shared components and executable entry points.
+07.20 Assign reusable public functionality to the appropriate professional built-in package.
+08.01 Establish a dedicated native-binding source location.
+08.02 Define the native interface between Robix and LLVM.
+08.03 Prefer stable C-compatible interfaces where practical.
+08.04 Define the location of C++ bridge implementations for facilities unavailable through existing native interfaces.
+08.05 Define platform-specific Windows bindings.
+08.06 Define platform-specific Linux bindings.
+08.07 Reserve architecture-specific native interfaces.
+08.08 Define native memory-allocation entry points.
+08.09 Define native executable-startup entry points.
+08.10 Define operating-system termination entry points.
+08.11 Define native file and terminal integration boundaries.
+08.12 Define native thread and synchronization integration boundaries.
+08.13 Define native assembly integration boundaries.
+08.14 Define native debugger integration boundaries.
+08.15 Require explicit ownership contracts for native handles.
+08.16 Separate binding declarations from higher-level Robix package implementations.
+08.17 Keep platform-specific dependencies outside the portable language kernel.
+08.18 Prevent C++ standard-library objects from becoming part of Robix's public ABI.
+08.19 Document required native symbols and calling conventions.
+08.20 Ensure native binding artifacts are distinguishable by target architecture.
+09.01 Define the directory or build-stage identity of Stage0.
+09.02 Define the directory or build-stage identity of Stage1.
+09.03 Define the directory or build-stage identity of Stage2.
+09.04 Define the directory or build-stage identity of Stage3.
+09.05 Keep bootstrap-generation executables separate from distributed executables.
+09.06 Prevent one compiler generation from overwriting the previous generation.
+09.07 Record which compiler generated each bootstrap-stage artifact.
+09.08 Record the source revision used for each bootstrap generation.
+09.09 Record target and optimization settings for bootstrap artifacts.
+09.10 Support rebuilding Robix-written components with Stage0.
+09.11 Support rebuilding the complete compiler with Stage1.
+09.12 Support comparison of Stage2 and Stage3 outputs.
+09.13 Reserve generated locations for bootstrap equivalence reports.
+09.14 Support rollback to a previously verified compiler generation.
+09.15 Preserve the original C++ bootstrap as a recovery implementation.
+09.16 Allow C++ components to be retired progressively without moving unrelated Robix source files.
+09.17 Define a clear boundary between bootstrap-specific code and permanent native bindings.
+09.18 Document the complete bootstrap dependency chain.
+10.01 Create Packages.
+10.02 Create Packages/Builtin.
+10.03 Create Packages/Installed.
+10.04 Require Packages/Installed to be empty in a fresh distribution.
+10.05 Use one directory for each independently distributed built-in package.
+10.06 Use qualified PascalCase package names as directory names.
+10.07 Keep each built-in package directory flat according to the established design.
+10.08 Allow a package to contain numerous related .rx source modules.
+10.09 Allow a package to contain numerous related .test.rx files.
+10.10 Require package manifests to use .rxp.
+10.11 Allow namespaces to organize public APIs without separate package installation.
+10.12 Prevent unnecessary independently distributed micro-packages.
+10.13 Allow source files and compiled native artifacts to coexist in built-in package directories.
+10.14 Support multiple target architectures within each built-in package directory.
+10.15 Use target-qualified artifact names to prevent collisions.
+10.16 Define which package source and test files are distributed.
+10.17 Ensure built-in package paths can be resolved without external registry access.
+10.18 Prevent built-in packages from depending implicitly on user-installed packages.
+10.19 Prevent the package manager from silently replacing built-in packages.
+10.20 Define how official built-in package versions are associated with toolchain releases.
+11.01 Create Packages/Builtin/Robix.Core.
+11.02 Create Packages/Builtin/Robix.Language.
+11.03 Create Packages/Builtin/Robix.Memory.
+11.04 Create Packages/Builtin/Robix.Collections.
+11.05 Create Packages/Builtin/Robix.Text.
+11.06 Create Packages/Builtin/Robix.Numerics.
+11.07 Create Packages/Builtin/Robix.Console.
+11.08 Create Packages/Builtin/Robix.Files.
+11.09 Create Packages/Builtin/Robix.Time.
+11.10 Create Packages/Builtin/Robix.Diagnostics.
+11.11 Create Packages/Builtin/Robix.Testing.
+11.12 Define the package manifest naming convention.
+11.13 Create minimal valid manifests when the bootstrap project loader can consume them.
+11.14 Define package ownership and intended API boundaries.
+11.15 Mark unimplemented package capabilities accurately.
+11.16 Do not expose placeholder implementations as production-ready APIs.
+12.01 Create Packages/Builtin/Robix.Compiler.
+12.02 Create Packages/Builtin/Robix.Projects.
+12.03 Create Packages/Builtin/Robix.Development.
+12.04 Assign reusable frontend components to Robix.Compiler.
+12.05 Assign lexical and parsing extension APIs to Robix.Compiler.
+12.06 Assign semantic and memory-analysis extension APIs to Robix.Compiler.
+12.07 Assign typed intermediate-representation APIs to Robix.Compiler.
+12.08 Assign project and package-management APIs to Robix.Projects.
+12.09 Assign build-graph and incremental-build APIs to Robix.Projects.
+12.10 Assign debugging and language-server infrastructure to Robix.Development.
+12.11 Assign formatter, refactoring and completion infrastructure to Robix.Development.
+12.12 Keep executable orchestration separate from reusable public APIs.
+12.13 Prevent circular dependencies between compiler and development packages.
+13.01 Reserve Packages/Builtin/Robix.Systems.
+13.02 Reserve Packages/Builtin/Robix.Hardware.
+13.03 Reserve Packages/Builtin/Robix.Assembly.
+13.04 Reserve Packages/Builtin/Robix.Interop.
+13.05 Define native package dependency boundaries.
+13.06 Define architecture-specific namespaces within Robix.Assembly.
+13.07 Define platform-specific namespaces within Robix.Systems.
+13.08 Define hardware abstraction namespaces within Robix.Hardware.
+13.09 Define ABI and foreign-function namespaces within Robix.Interop.
+13.10 Define which packages support hosted execution.
+13.11 Define which packages support freestanding execution.
+13.12 Define which packages require platform-native libraries.
+13.13 Prevent hardware-specific APIs from becoming mandatory Robix.Core dependencies.
+14.01 Reserve Robix.Concurrency.
+14.02 Reserve Robix.Network.
+14.03 Reserve Robix.Serialization.
+14.04 Reserve Robix.Security.
+14.05 Reserve Robix.Database.
+14.06 Reserve Robix.Application.
+14.07 Reserve Robix.Web.
+14.08 Reserve Robix.Mathematics.
+14.09 Reserve Robix.Physics.
+14.10 Reserve Robix.Science.
+14.11 Reserve Robix.Media.
+14.12 Reserve Robix.Simulation.
+14.13 Reserve Robix.Robotics.
+14.14 Reserve Robix.ArtificialIntelligence.
+14.15 Reserve Robix.Graphics for programmatic graphics functionality.
+14.16 Reserve Robix.Gaming for supported non-declarative game-development functionality.
+14.17 Defer the implementation of Robix.UserInterface.
+14.18 Defer package functionality requiring the .rxu frontend.
+14.19 Defer package functionality requiring the .rx3d frontend.
+14.20 Create physical package directories when implementation begins rather than requiring empty placeholders for every future package.
+14.21 Document package dependency layering and ownership.
+14.22 The custom package can name anything but can't start from Robix. for example Robix.Smething.
+15.01 Require a PackageName.rxp manifest.
+15.02 Allow a primary PackageName.rx source module.
+15.03 Allow additional descriptive .rx source modules.
+15.04 Allow corresponding descriptive .test.rx test files.
+15.05 Require PascalCase source filenames.
+15.06 Use .test.rx as the canonical test filename suffix.
+15.07 Prevent test files from being discovered as production source.
+15.08 Define source-module identities independently from physical filenames where necessary.
+15.09 Define how one package exposes declarations from multiple files.
+15.10 Define namespace-to-module relationships.
+15.11 Define public API and internal implementation visibility.
+15.12 Allow package documentation in conventional documentation formats.
+15.13 Allow conventional license and attribution files.
+15.14 Allow required native binary dependencies.
+15.15 Allow target-specific object files and libraries.
+15.16 Require package manifests to identify source, test and native artifact roles.
+15.17 Keep all authoritative package metadata in .rxp.
+15.18 Prohibit separate lock files inside package directories.
+15.19 Prohibit hidden package configuration formats that duplicate .rxp.
+16.01 Define Packages/Installed/PackageName/Version as the canonical installed-package path.
+16.02 Support multiple versions of the same package simultaneously.
+16.03 Prevent different versions from overwriting one another.
+16.04 Require installed packages to contain a valid .rxp manifest.
+16.05 Store package integrity information in the corresponding .rxp records.
+16.06 Define exact package-version directory naming.
+16.07 Validate package names before using them as filesystem paths.
+16.08 Prevent package names from escaping the installation root.
+16.09 Define staging locations for incomplete package installations.
+16.10 Ensure incomplete installations are never treated as installed packages.
+16.11 Support atomic installation completion.
+16.12 Define behavior when an identical package version is already installed.
+16.13 Define behavior when package content conflicts with an existing version.
+16.14 Prevent removal from one project from deleting versions needed elsewhere.
+16.15 Provide an explicit cleanup policy for unused installed versions.
+16.16 Define package installation permissions.
+16.17 Avoid requiring administrator privileges for routine user-package management where possible.
+16.18 Define configurable installation roots where supported.
+16.19 Ensure project dependency information remains inside the project .rxp.
+16.20 Prohibit generation of Robix.lock or equivalent dependency files.
+17.01 Use .exe for Windows executable outputs.
+17.02 Use conventional executable names without mandatory extensions on Linux.
+17.03 Use .obj or the approved native object extension for Windows targets.
+17.04 Use .o for Linux target object files.
+17.05 Use .lib for Windows static libraries and import libraries.
+17.06 Use .a for Linux static libraries.
+17.07 Use .dll for Windows shared libraries.
+17.08 Use .so for Linux shared libraries.
+17.09 Reserve .ll for optional emitted LLVM textual IR.
+17.10 Reserve .bc for optional emitted LLVM bitcode.
+17.11 Support conventional .asm and .s assembly files.
+17.12 Support .elf and .bin for applicable Bedrock outputs.
+17.13 Support .img and other conventional bootable image formats where required.
+17.14 Support native debug information formats.
+17.15 Support conventional linker-map outputs.
+17.16 Use target-qualified names for native package artifacts.
+17.17 Distinguish WindowsX64 and WindowsARM64 artifacts.
+17.18 Distinguish LinuxX64 and LinuxARM64 artifacts.
+17.19 Distinguish static libraries from import libraries when both use .lib.
+17.20 Define artifact naming for individual source modules.
+17.21 Define artifact naming for package-level compiled libraries.
+17.22 Prevent filename collisions between different source modules.
+17.23 Prevent filename collisions between different target architectures.
+17.24 Prevent incompatible build configurations from overwriting cached artifacts.
+17.25 Preserve native-loader-compatible library filenames when staging application dependencies.
+18.01 Create a dedicated generated Build directory.
+18.02 Keep build artifacts outside authoritative source directories.
+18.03 Use Build/ProjectName/Target as the standard final-output hierarchy.
+18.04 Use Build/FileName/Target for standalone native compilation.
+18.05 Support WindowsX64 output directories.
+18.06 Support WindowsARM64 output directories.
+18.07 Support LinuxX64 output directories.
+18.08 Support LinuxARM64 output directories.
+18.09 Reserve target directories for future Bedrock compilation.
+18.10 Separate final executables from intermediate objects.
+18.11 Separate static libraries from shared libraries where necessary.
+18.12 Separate debugging symbols from temporary compiler outputs.
+18.13 Reserve generated report locations.
+18.14 Reserve generated test-output locations.
+18.15 Reserve generated assembly and LLVM IR locations.
+18.16 Reserve temporary compilation locations.
+18.17 Define internal build-profile separation.
+18.18 Prevent Debug and Release artifacts from being incorrectly reused.
+18.19 Keep bootstrap builds separate from user-project builds.
+18.20 Allow Build to be removed and regenerated.
+18.21 Prevent Clean operations from deleting authoritative source or configuration.
+19.01 Establish generated cache locations.
+19.02 Reserve lexical-analysis cache storage.
+19.03 Reserve syntax-tree cache storage.
+19.04 Reserve symbol-resolution cache storage.
+19.05 Reserve semantic-verification cache storage.
+19.06 Reserve ownership-verification cache storage.
+19.07 Reserve lifetime-analysis cache storage.
+19.08 Reserve memory-growth-analysis cache storage.
+19.09 Reserve syntax-expansion cache storage.
+19.10 Reserve test-result cache storage.
+19.11 Reserve compiled-object cache storage.
+19.12 Reserve native-linking cache storage.
+19.13 Define content-based cache identity principles.
+19.14 Include compiler-version identity in applicable cache keys.
+19.15 Include dependency-content identity in applicable cache keys.
+19.16 Include syntax-extension versions in applicable cache keys.
+19.17 Include target architecture and ABI in applicable cache keys.
+19.18 Include optimization and safety settings in applicable cache keys.
+19.19 Define cache invalidation after relevant source changes.
+19.20 Define cache invalidation after relevant dependency changes.
+19.21 Prevent outdated verification results from bypassing mandatory safety checks.
+19.22 Prevent cached test results from altering explicit test-selection scope.
+19.23 Ensure cache corruption cannot silently authorize invalid compilation.
+19.24 Allow complete cache removal without losing project configuration.
+19.25 Do not treat generated cache records as separate dependency lock files.
+20.01 Define the installed Robix root directory.
+20.02 Create the Bin directory.
+20.03 Create the Packages directory.
+20.04 Create Packages/Builtin.
+20.05 Create Packages/Installed.
+20.06 Create the Shared directory.
+20.07 Create the Documentation directory.
+20.08 Create the Library directory.
+20.09 Preserve the agreed installation hierarchy.
+20.10 Keep compiler implementation source directories out of the normal installed distribution.
+20.11 Keep C++ bootstrap source directories out of the normal installed distribution.
+20.12 Keep development-only build scripts out of the normal installed distribution.
+20.13 Ensure installed tools can locate their associated packages.
+20.14 Ensure installed tools can locate native runtime support files.
+20.15 Support relocating the installation where practical.
+20.16 Resolve installation-relative paths reliably.
+20.17 Prevent reliance on the current working directory for locating built-in packages.
+20.18 Document required and optional installation components.
+21.01 Reserve Bin/Robix for the Linux interpreter executable.
+21.02 Reserve Bin/Robixc for the Linux compiler executable.
+21.03 Reserve Bin/Robix.exe for the Windows interpreter executable.
+21.04 Reserve Bin/Robixc.exe for the Windows compiler executable.
+21.05 Require Robix to be a native executable.
+21.06 Require Robixc to be a native executable.
+21.07 Prohibit shell scripts as replacements for the primary executables.
+21.08 Reserve an optional native Assembler executable when necessary.
+21.09 Define how executables determine their installation root.
+21.10 Support installation of the Bin directory into the user's PATH.
+21.11 Define executable permissions for Linux installations.
+21.12 Define Windows executable deployment requirements.
+21.13 Prevent development bootstrap executables from replacing production Robix binaries.
+21.14 Ensure executable names retain the established capitalization.
+21.15 Reserve version-reporting and platform-identification metadata.
+21.16 Ensure executable startup can detect incomplete or incompatible installations.
+22.01 Reserve Shared for platform-specific and cross-compilation support files.
+22.02 Define Windows target-support organization.
+22.03 Define Linux target-support organization.
+22.04 Separate X64 and ARM64 target-support files.
+22.05 Reserve target-specific native startup objects.
+22.06 Reserve target-specific runtime libraries.
+22.07 Reserve target-specific linker support.
+22.08 Reserve supported native system-library interfaces.
+22.09 Reserve LLVM runtime dependencies where distribution requires them.
+22.10 Reserve native binding libraries where appropriate.
+22.11 Define target sysroot references and compatibility requirements.
+22.12 Identify SDK and toolchain components that must be supplied externally.
+22.13 Prevent unauthorized redistribution of restricted third-party SDK files.
+22.14 Record native dependency licenses and attribution.
+22.15 Prevent incompatible architecture files from being loaded at runtime.
+22.16 Validate target-support availability before compilation.
+22.17 Distinguish host-required files from cross-compilation-only files.
+22.18 Allow unused target-support components to be omitted from smaller installations.
+23.01 Reserve Library exclusively for compiled components belonging to Robix itself.
+23.02 Store compiled shared toolchain components in Library where required.
+23.03 Store compiled compiler-infrastructure artifacts in Library where required.
+23.04 Store compiled interpreter-infrastructure artifacts in Library where required.
+23.05 Store compiled internal runtime support artifacts in Library where appropriate.
+23.06 Distinguish target-specific internal libraries.
+23.07 Distinguish host-only toolchain libraries from target runtime libraries.
+23.08 Use conventional native object and library formats.
+23.09 Prevent ordinary user-project object files from entering Library.
+23.10 Prevent ordinary user-project executables from entering Library.
+23.11 Prevent user-installed packages from being stored in Library.
+23.12 Prevent Library from becoming a second general-purpose package directory.
+23.13 Ensure internal-library dependencies can be located reliably.
+23.14 Document the relationship between Library, Shared and Packages/Builtin.
+24.01 Keep the initially installed Documentation directory empty as requested.
+24.02 Maintain development specifications separately from the initially distributed Documentation directory.
+24.03 Reserve development documentation for the Phase 1 constitution.
+24.04 Reserve development documentation for the Phase 2 grammar.
+24.05 Reserve architectural decision records.
+24.06 Reserve bootstrap architecture documentation.
+24.07 Reserve ownership and memory-model documentation.
+24.08 Reserve project-system documentation.
+24.09 Reserve package-system documentation.
+24.10 Reserve diagnostic-system documentation.
+24.11 Reserve native ABI documentation.
+24.12 Reserve future language-book content.
+24.13 Reserve future standard-package API references.
+24.14 Reserve future compiler and interpreter command references.
+24.15 Reserve future assembly and Bedrock development guides.
+24.16 Separate contributor documentation from end-user documentation.
+24.17 Use conventional documentation formats without introducing new Robix language formats.
+24.18 Define how completed documentation is staged into the installed Documentation directory.
+25.01 Create a central Tests directory for toolchain-wide verification.
+25.02 Reserve bootstrap conformance tests.
+25.03 Reserve lexer conformance tests.
+25.04 Reserve parser conformance tests.
+25.05 Reserve semantic verification tests.
+25.06 Reserve type-system tests.
+25.07 Reserve ownership and lifetime tests.
+25.08 Reserve memory-leak rejection tests.
+25.09 Reserve memory-growth rejection tests.
+25.10 Reserve syntax-extension tests.
+25.11 Reserve interpreter execution tests.
+25.12 Reserve native compiler execution tests.
+25.13 Reserve interpreter-versus-compiler differential tests.
+25.14 Reserve bootstrap-stage comparison tests.
+25.15 Reserve package-management tests.
+25.16 Reserve project-system tests.
+25.17 Reserve command-line interface tests.
+25.18 Reserve diagnostic-rendering tests.
+25.19 Reserve native interoperability tests.
+25.20 Reserve assembly tests.
+25.21 Reserve target-specific tests.
+25.22 Reserve security and malformed-input tests.
+25.23 Keep package-specific .test.rx tests within their appropriate package directories.
+25.24 Prevent negative test fixtures from entering production source discovery.
+25.25 Define how expected-invalid programs are represented in conformance tests.
+25.26 Define temporary and generated test-output locations.
+25.27 Support selective testing without requiring execution of unrelated test suites.
+25.28 Ensure test dependencies are verified independently of test-suite selection.
+26.01 Create a Benchmarks directory.
+26.02 Reserve equivalent C benchmark implementations.
+26.03 Reserve equivalent Robix benchmark implementations.
+26.04 Reserve arithmetic benchmarks.
+26.05 Reserve function-call benchmarks.
+26.06 Reserve collection benchmarks.
+26.07 Reserve memory-allocation benchmarks.
+26.08 Reserve ownership and destruction benchmarks.
+26.09 Reserve native interoperability benchmarks.
+26.10 Reserve scientific computation benchmarks.
+26.11 Reserve concurrency benchmarks.
+26.12 Reserve startup-time benchmarks.
+26.13 Reserve executable-size benchmarks.
+26.14 Reserve compiler-performance benchmarks.
+26.15 Reserve long-running memory-stability benchmarks.
+26.16 Separate safe and explicitly low-level benchmark variants.
+26.17 Record benchmark target and toolchain information.
+26.18 Keep generated benchmark executables and measurements outside source directories.
+26.19 Prevent benchmarks from being mistaken for language conformance tests.
+27.01 Define the default generated project root.
+27.02 Require the main project definition to use ProjectName.rxp.
+27.03 Create a standard Source directory for general project sources.
+27.04 Create a standard Tests directory when testing infrastructure is required.
+27.05 Create a standard Assets directory when appropriate.
+27.06 Create a standard Tools directory for project-specific automation where required.
+27.07 Create Build only when generated artifacts are needed.
+27.08 Support project templates with different directory requirements.
+27.09 Support user-defined source and test directories through .rxp.
+27.10 Support standalone .rx files without requiring a project directory.
+27.11 Support standalone .test.rx files without requiring .rxp.
+27.12 Support testing explicitly selected directories without .rxp.
+27.13 Prevent mandatory generation of unrelated project directories.
+27.14 Prohibit creation of Robix.lock.
+27.15 Prohibit creation of separate dependency manifests.
+27.16 Ensure project dependencies remain referenced from .rxp rather than unnecessarily copied into each project.
+28.01 Define the Application project category.
+28.02 Define the initial Console application layout.
+28.03 Reserve the Network application layout.
+28.04 Reserve the Window application layout without implementing .rxu.
+28.05 Define the standard Main.rx source location.
+28.06 Define default entry-point configuration.
+28.07 Define default source-discovery patterns.
+28.08 Define default test-discovery patterns.
+28.09 Define initial dependency configuration.
+28.10 Define optional application asset locations.
+28.11 Define the target-specific output layout.
+28.12 Support Robix New ProjectName.
+28.13 Support Robix New .
+28.14 Support interactive project creation through Robix New.
+28.15 Prevent accidental overwriting of existing nonempty project directories.
+29.01 Define Canvas as the minimal project category.
+29.02 Create the smallest useful Canvas project layout.
+29.03 Allow Canvas projects without a predefined application architecture.
+29.04 Avoid unnecessary source directories for very small projects.
+29.05 Do not force classes, services or frameworks into Canvas projects.
+29.06 Do not force hosted console dependencies into every Canvas project.
+29.07 Allow developers to configure package dependencies as needed.
+29.08 Allow Canvas projects to evolve into larger projects.
+29.09 Define standalone file discovery in Canvas projects.
+29.10 Keep Canvas project generation consistent with the five-format policy.
+30.01 Define Bedrock as the low-level project category.
+30.02 Define the Kernel project layout.
+30.03 Define the OS project layout.
+30.04 Define the BIOS project layout.
+30.05 Define the Driver project layout.
+30.06 Define the Bootloader project layout.
+30.07 Define the Firmware project layout.
+30.08 Reserve source locations for custom startup routines.
+30.09 Reserve conventional assembly-file locations.
+30.10 Reserve conventional linker-script locations.
+30.11 Reserve hardware-specific source locations.
+30.12 Reserve target-specific runtime components.
+30.13 Support custom entry points.
+30.14 Support custom allocator implementations.
+30.15 Support target-specific executable and raw binary output.
+30.16 Prevent mandatory hosted console runtime dependencies.
+30.17 Prevent mandatory operating-system services.
+30.18 Prevent mandatory heap allocation.
+30.19 Keep all authoritative Bedrock project configuration inside .rxp.
+30.20 Document which Bedrock templates are reserved rather than initially operational.
+31.01 Use portable internal path abstractions.
+31.02 Support Windows path separators.
+31.03 Support Linux path separators.
+31.04 Normalize paths without changing their intended filesystem identity.
+31.05 Support absolute and relative paths.
+31.06 Resolve relative project paths against the appropriate project root.
+31.07 Resolve installation-relative package paths against the installation root.
+31.08 Support spaces in directory and source-file names where naming rules permit.
+31.09 Handle case-sensitive Linux filesystems.
+31.10 Handle common case-insensitive Windows filesystems.
+31.11 Enforce Robix identifier casing independently of host filesystem behavior.
+31.12 Detect filename collisions that differ only in case.
+31.13 Handle Unicode filesystem paths.
+31.14 Define symbolic-link handling.
+31.15 Detect recursive symbolic-link discovery loops.
+31.16 Prevent unsafe traversal outside intended package and build roots.
+31.17 Define filesystem permission error reporting.
+31.18 Define missing-file and missing-directory error reporting.
+31.19 Handle inaccessible native libraries gracefully.
+31.20 Avoid hardcoded development-machine paths.
+31.21 Ensure generated directory structures can be created on supported platforms.
+32.01 Define one authoritative source of the toolchain version.
+32.02 Define Robix and Robixc version consistency.
+32.03 Define language specification versioning.
+32.04 Define .rxp schema versioning.
+32.05 Define package-version compatibility metadata.
+32.06 Define native ABI-version compatibility metadata.
+32.07 Define bootstrap implementation compatibility.
+32.08 Define compiler-generation identity.
+32.09 Define host platform and architecture metadata.
+32.10 Define supported compilation-target metadata.
+32.11 Record LLVM compatibility requirements.
+32.12 Record build provenance where appropriate.
+32.13 Keep version metadata inside appropriate .rxp records or generated binary information.
+32.14 Prevent conflicting manually maintained version values.
+32.15 Ensure Robix Version reports the actual executable version.
+32.16 Ensure Robixc Version reports the actual compiler version.
+32.17 Support distinguishing development, prerelease and production builds.
+33.01 Define the repository's source-control boundaries.
+33.02 Track authoritative C++ bootstrap source files.
+33.03 Track authoritative Robix source files.
+33.04 Track authoritative .test.rx files.
+33.05 Track authoritative .rxp project and package files.
+33.06 Track formal grammar and architectural documentation.
+33.07 Track required native binding source files.
+33.08 Track conventional build scripts required to reproduce the bootstrap.
+33.09 Ignore generated Build artifacts.
+33.10 Ignore generated cache directories.
+33.11 Ignore temporary compiler and interpreter files.
+33.12 Ignore generated benchmark executables.
+33.13 Ignore ordinary generated native objects unless explicitly required as bootstrap seeds.
+33.14 Ignore user-installed package contents.
+33.15 Prevent accidental committing of credentials and secrets.
+33.16 Document any intentionally tracked bootstrap binaries.
+33.17 Record third-party source and binary provenance.
+33.18 Define line-ending policies.
+33.19 Define repository formatting conventions.
+33.20 Require reproducible checkout and bootstrap procedures.
+34.01 Establish a generated distribution-staging directory.
+34.02 Generate the installed Bin hierarchy from verified executables.
+34.03 Stage appropriate built-in package source files.
+34.04 Stage appropriate built-in package test files.
+34.05 Stage built-in .rxp manifests.
+34.06 Stage required target-specific package libraries.
+34.07 Stage required Shared support files.
+34.08 Stage required internal Library artifacts.
+34.09 Generate an empty Packages/Installed directory.
+34.10 Generate the initially empty Documentation directory.
+34.11 Exclude bootstrap development sources from normal release packages.
+34.12 Exclude ordinary development caches from release packages.
+34.13 Exclude temporary files from release packages.
+34.14 Exclude unintended debugging artifacts.
+34.15 Include required third-party licenses.
+34.16 Verify executable and package version compatibility.
+34.17 Verify that all required runtime dependencies are present.
+34.18 Verify that no garbage-collected host runtime is required.
+34.19 Support separate host distributions for supported architectures.
+34.20 Allow selected cross-compilation support to be bundled.
+34.21 Define reproducible distribution-generation procedures.
+34.22 Prevent distribution staging from modifying authoritative package sources.
+35.01 Define the installation-root selection policy.
+35.02 Define per-user installation support.
+35.03 Define system-wide installation support where appropriate.
+35.04 Define PATH registration behavior.
+35.05 Define installation permission requirements.
+35.06 Define safe updates of Robix and Robixc.
+35.07 Prevent partial executable replacement during an update.
+35.08 Preserve user-installed packages during ordinary toolchain updates.
+35.09 Detect incompatible built-in package versions.
+35.10 Define preservation of user project files.
+35.11 Define uninstall behavior for toolchain binaries.
+35.12 Define optional removal of user-installed packages.
+35.13 Prevent uninstallation from deleting unrelated directories.
+35.14 Provide explicit error messages for incomplete installations.
+35.15 Provide a repair or verification mechanism for missing installation components.
+36.01 Verify that the C++ bootstrap directory can be built independently.
+36.02 Verify that Robix-written implementation sources have a stable location.
+36.03 Verify that compiler and interpreter source organization permits shared verification.
+36.04 Verify that foundational package directories follow the agreed naming rules.
+36.05 Verify that built-in package directories remain flat.
+36.06 Verify that installed package paths support independent versions.
+36.07 Verify target-specific native artifact naming.
+36.08 Verify that Debug and Release intermediate artifacts cannot collide.
+36.09 Verify that native executable and library outputs use appropriate target formats.
+36.10 Verify that generated build data can be removed safely.
+36.11 Verify that Build cleanup cannot remove authoritative source files.
+36.12 Verify that the installed distribution contains the required five root directories.
+36.13 Verify that Packages/Installed is initially empty.
+36.14 Verify that installed Documentation is initially empty.
+36.15 Verify that ordinary user-project artifacts cannot enter Library.
+36.16 Verify that target-support files belong to the intended Shared locations.
+36.17 Verify that all project and package configuration uses .rxp.
+36.18 Verify that no separate dependency or lock file is generated.
+36.19 Verify that .test.rx files are excluded from production source discovery.
+36.20 Verify that .rxu and .rx3d implementation directories are not unnecessarily introduced.
+36.21 Verify compatibility of the repository architecture with progressive self-hosting.
+36.22 Verify that source ownership and package responsibilities are documented.
+37.01 Approve the development repository hierarchy.
+37.02 Approve the C++ bootstrap directory structure.
+37.03 Approve the Robix implementation directory structure.
+37.04 Approve the compiler and interpreter source boundaries.
+37.05 Approve shared frontend and verification ownership.
+37.06 Approve the native binding organization.
+37.07 Approve the bootstrap-generation output structure.
+37.08 Approve the built-in package directory standard.
+37.09 Approve the installed-package versioned directory standard.
+37.10 Approve native artifact naming conventions.
+37.11 Approve intermediate and final build-output locations.
+37.12 Approve cache organization and invalidation boundaries.
+37.13 Approve the end-user installation hierarchy.
+37.14 Approve user-project template layouts.
+37.15 Approve documentation and development-specification organization.
+37.16 Approve cross-platform filesystem rules.
+37.17 Approve repository and version-control rules.
+37.18 Approve distribution-staging and installation boundaries.
+37.19 Confirm compatibility with the Phase 1 constitution.
+37.20 Confirm compatibility with the Phase 2 specification.
+37.21 Confirm that no additional proprietary Robix formats are introduced.
+37.22 Confirm that no separate lock file is required.
+37.23 Confirm that the architecture supports C++ to Robix self-hosting.
+37.24 Confirm that all unresolved directory decisions are documented.
+37.25 Prepare the repository for Phase 4 implementation.

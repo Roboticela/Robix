@@ -11,19 +11,19 @@ import tempfile
 import time
 from collections import Counter
 
-from Formats import FormatError, Parser, load, source_role
-from PackageStore import Store, bounded_file, package_location, recorded_pins, requirements
-from Packages import SOURCE_LIMIT
+from Formats import FormatError, Parser, checked_names, discovery_error, load, project_files, project_sources, source_role
+from PackageStore import Store, official_bundle, package_location, recorded_pins, requirements
 import Project
 import Encoding
 import Layout
+import Cache
 import Trust
 
 KINDS = ("Unit", "Memory", "Performance", "Regression", "Conformance")
 NAME = r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*"
 STRING = r'"(?:[^"\\\x00-\x1f]|\\.)*"'
 ASSOCIATION = re.compile(rf"({STRING})(?:\s+(Function|Method|Class)\s+({NAME}))?\s*\Z")
-EXCLUDED = {"Build", ".git", "Packages"}
+EXCLUDED = {"build", "packages"}
 DIAGNOSTIC_LEVELS = ("Fatal", "Error", "Warning", "Note", "Suggestion", "Information")
 DIAGNOSTIC_RECORD = re.compile(rf'^RobixDiagnostic ([0-5]) {STRING} "([A-Za-z0-9_.-]+)" ')
 
@@ -128,11 +128,15 @@ def read_case(path):
 
 
 def directory_tests(directory):
-    for root, dirs, files in os.walk(directory):
-        dirs[:] = sorted(child for child in dirs if child not in EXCLUDED)
+    for root, dirs, files in os.walk(directory, onerror=discovery_error):
+        checked_names(root, dirs + files)
+        dirs[:] = sorted(child for child in dirs if not child.startswith(".") and child.casefold() not in EXCLUDED and
+                         not (Path(root) / child).is_symlink() and
+                         (Path(root) / child).resolve() == Path(root) / child)
         for name in sorted(files):
-            if name.endswith(".test.rx"):
-                yield (Path(root) / name).resolve()
+            path = Path(root) / name
+            if not name.startswith(".") and name.endswith(".test.rx") and not path.is_symlink() and path.is_file():
+                yield path
 
 
 def owning_manifest(source):
@@ -148,6 +152,10 @@ def project_cases(manifest, inherited=None):
                 for case, owner, defaults in project_cases((manifest.parent / child).resolve(), toolchain)]
     declared = dict.fromkeys(config.get("Test", []))
     declared.update(dict.fromkeys(config.get("MemoryCheck", []), "Memory"))
+    if config.get("TestDirectory"):
+        for path in project_files(manifest.parent, config, "Test"):
+            if path.is_relative_to(manifest.parent):
+                declared.setdefault(path.relative_to(manifest.parent).as_posix(), None)
     cases = []
     for relative, kind in declared.items():
         path = Project.inside(manifest.parent, relative, "test suite")
@@ -372,10 +380,12 @@ class Environment:
         for name, (candidate, alias) in self.dependencies.items():
             relative = Path(*name.split(".")).with_suffix(".rx")
             if alias == "Official":
-                path = Layout.builtin(runner.build) / relative
-                self.path_names[path.resolve()] = name
+                root = Layout.builtin(runner.build)
+                package = root / name
+                for filename in (candidate.config["Entry"], *candidate.config.get("Source", ())):
+                    self.path_names[(package / filename).resolve()] = name
                 try:
-                    matches = path.is_file() and bounded_file(path, SOURCE_LIMIT) == candidate.source
+                    matches = official_bundle(root, name).integrity == candidate.integrity
                 except (FormatError, OSError):
                     matches = False
                 if not matches:
@@ -475,7 +485,9 @@ class Runner:
         if case.kind == "Memory" or case.budget:
             budget = min(budget, case.budget or 8192) if budget else case.budget or 8192
         strict = case.kind == "Memory" or env.settings.get("GrowthPolicy") == "Strict"
-        identity = [self.identity, self.target, self.trusted, self.timeout, case.kind, budget, strict,
+        if env.manifest:
+            inputs.extend(Project.extension_inputs(env.manifest.parent, env.settings))
+        identity = [self.identity, self.target, self.llvm, self.trusted, self.timeout, case.kind, budget, strict,
                     differential, native, case.static, case.skip, str(self.package_root), env.settings, str(self.installed)]
         stamp_name = hashlib.sha256(path.encode()).hexdigest()[:24] + ".json"
         if (cache_root / "Build").resolve() != cache_root / "Build":
@@ -483,19 +495,12 @@ class Runner:
         verify_only = self.verify_only or case.static
         category = "Verification" if verify_only else "Tests"
         Layout.allow_output(self.build, cache_root / "Build")
-        stamp = Project.inside(cache_root / "Build", Path("Cache") / category / stamp_name, "test cache")
+        stamp = Project.inside(cache_root / "Build", Cache.location(category, stamp_name), "test cache")
         try:
             key = Project.fingerprint(identity, inputs)
         except (FormatError, OSError) as failure:
             return Result(path, "Failed", "Blocked", 1, details=str(failure))
-        if not self.no_cache and (verify_only or case.kind != "Performance"):
-            try:
-                cached = json.loads(stamp.read_text(encoding="utf-8"))
-                if cached["Key"] == key and all(digest and env.checksum(item) == digest for item, digest in cached["Dependencies"].items()):
-                    return Result(path, "Passed", "Skipped" if verify_only else "Cached",
-                                  details=cached.get("Diagnostics", ""), verification_cached=True)
-            except (ValueError, KeyError, OSError, AttributeError):
-                pass
+        cached = Cache.read(stamp, key) if not self.no_cache and (verify_only or case.kind != "Performance") else None
         ir = work / "Test.ll"
         report = work / "Dependencies.json"
         command = [exe(self.build, "Seed")]
@@ -516,8 +521,8 @@ class Runner:
         command += ["--RuntimeDiagnostics", "--ExitSettings", "2"]
         for name in self.trusted:
             command += ["--TrustPackage", name]
-        for name in env.settings.get("Source", []):
-            source = Project.inside(env.manifest.parent, name, "Source")
+        sources = project_sources(env.manifest.parent, env.settings) if env.settings.get("Kind") == "Project" else ()
+        for source in sources:
             if source not in inputs:
                 command += ["--SourceFile", source]
         if case.subject:
@@ -556,14 +561,18 @@ class Runner:
         problems = env.failed_dependency(dependencies, diagnostics)
         if problems:
             return Result(path, "Failed", "Blocked", 1, details="\n".join(problems))
-        def save(diagnostics):
-            fingerprints = {item: env.checksum(item) for item in map(env.signature, dependencies)}
+        fingerprints = {item: env.checksum(item) for item in map(env.signature, dependencies)}
+        details = "\n".join(filter(None, [diagnostics, case.skip])) if verify_only else diagnostics
+        record = {"Dependencies": fingerprints, "Diagnostics": details}
+        if cached == record and all(fingerprints.values()):
+            return Result(path, "Passed", "Skipped" if verify_only else "Cached", details=details)
+
+        def save():
             if all(fingerprints.values()):
-                Project.atomic_json(stamp, {"Key": key, "Dependencies": fingerprints, "Diagnostics": diagnostics})
+                Project.atomic_json(stamp, Cache.receipt(key, record))
 
         if verify_only:
-            details = "\n".join(filter(None, [diagnostics, case.skip]))
-            save(details)
+            save()
             return Result(path, "Passed", "Skipped", details=details)
         start = time.monotonic()
         interpreted = None
@@ -601,7 +610,7 @@ class Runner:
                 return Result(path, "Passed", "Failed", 1, elapsed, heap_failures[status])
             return Result(path, "Passed", "Failed", status, elapsed, env.diagnostics("\n".join(filter(None, [diagnostics, text(out, err)]))))
         if case.kind != "Performance":
-            save(diagnostics)
+            save()
         return Result(path, "Passed", "Passed", elapsed_ms=elapsed, details=diagnostics)
 
 

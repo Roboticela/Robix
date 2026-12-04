@@ -1,7 +1,9 @@
 """File roles and the declarative bootstrap .rxp format."""
 import json
-from pathlib import Path
+import os
+from pathlib import Path, PureWindowsPath
 import re
+import unicodedata
 from urllib.parse import urlsplit
 import Encoding
 import Trust
@@ -11,8 +13,18 @@ class FormatError(ValueError):
     pass
 
 
+DEFERRED_FRONTENDS = (".rxu", ".rx3d")
+PROJECT_KINDS = {
+    "Application": ("Console", "Network", "Window"),
+    "Canvas": (),
+    "Bedrock": ("Kernel", "OS", "BIOS", "Driver", "Bootloader", "Firmware"),
+}
+PROJECT_DIRECTORIES = ("SourceDirectory", "TestDirectory", "AssetsDirectory", "ToolsDirectory")
+DISCOVERY_EXCLUDED = {"build", "packages"}
+
+
 def source_role(path):
-    if path.suffix in {".rxu", ".rx3d"}:
+    if path.suffix in DEFERRED_FRONTENDS:
         raise FormatError(f"{path}: reserved for future development")
     if path.suffix != ".rx":
         raise FormatError(f"{path}: Robix source must use .rx or .test.rx")
@@ -25,19 +37,25 @@ IDENT = re.compile(r"[A-Za-z_][A-Za-z_0-9]*\Z")
 QUALIFIED = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*\Z")
 MANIFEST_VERSION = re.compile(r"(?:0|[1-9][0-9]{0,9})(?:\.(?:0|[1-9][0-9]{0,9})){1,2}\Z")
 REPEATED = {"Test", "TestInput", "SyntaxExtension", "CompilerExtension", "Member", "MemoryCheck", "Benchmark",
-            "LinkObject", "LinkArgument", "LinkArtifact", "LibraryDirectory", "Input", "Argument", "DependsOn", "ForTarget"}
+            "LinkObject", "LinkArgument", "LinkArtifact", "LibraryDirectory", "Input", "Argument", "DependsOn", "ForTarget",
+            "License", "Attribution", "SourceDirectory", "TestDirectory"}
 BUILD = {"NativeProfile", "Cpu", "StackBudget", "GrowthPolicy", "Lto", "LinkObject", "LinkArgument", "ToolchainFile",
-         "Runtime", "Allocator", "Linker", "Sdk", "Sysroot", "LibraryDirectory", "EntryPoint", "LinkerScript"}
+         "Runtime", "Allocator", "Linker", "Sdk", "Sysroot", "LibraryDirectory", "EntryPoint", "LinkerScript",
+         "DebugInfo", "LinkMap"}
 ARTIFACT = (BUILD - {"ToolchainFile"}) | {"Entry", "Emit", "Output", "DependsOn", "LinkArtifact", "ForTarget",
                                          "Freestanding", "EntryPoint"}
 TASK = {"Command", "Argument", "Input", "Output", "DependsOn", "ForTarget"}
 COMMON = BUILD | {"Entry", "Test", "TestInput", "SyntaxExtension", "CompilerExtension", "Dependency",
                   "Repository", "Resolution", "Target", "Artifact", "Task"}
 ROLES = {
-    "Project": COMMON | {"FormatVersion", "Version", "Category", "Kind", "DefaultTarget", "Source"},
-    "Package": COMMON | {"FormatVersion", "Version", "Documentation", "MemoryCheck", "Benchmark"},
+    "Project": COMMON | {"FormatVersion", "Version", "Category", "Kind", "DefaultTarget", "Source",
+                         "Layout", "TemplateStatus", *PROJECT_DIRECTORIES},
+    "Package": COMMON | {"FormatVersion", "Version", "Documentation", "MemoryCheck", "Benchmark", "Source",
+                         "License", "Attribution", "NativeArtifact"},
     "Workspace": {"FormatVersion", "Version", "Member", "ToolchainFile"},
-    "Toolchain": BUILD - {"ToolchainFile"} | {"FormatVersion", "Version", "HostTarget", "TargetTriple", "LLVMVersion", "LanguageEdition", "RuntimeAbi"},
+    "Toolchain": BUILD - {"ToolchainFile"} | {"FormatVersion", "Version", "HostTarget", "TargetTriple", "LLVMVersion",
+                                             "LanguageEdition", "RuntimeAbi", "ReleaseChannel", "ManifestSchema",
+                                             "BootstrapAbi", "DistributionLayout", "PackageVersionScheme"},
     "Dependency": {"Requested", "Resolved", "Integrity", "Source", "Target"},
     "DependencyTarget": {"Requested", "Resolved", "Integrity", "Source"},
     "Target": BUILD,
@@ -48,8 +66,15 @@ ROLES = {
     "ArtifactTarget": ARTIFACT,
     "Task": TASK | {"Target"},
     "TaskTarget": TASK,
+    "NativeArtifact": {"File", "Role", "TargetName", "LoaderName"},
 }
-BLOCKS = {"Dependency", "Target", "Repository", "Resolution", "Pin", "Artifact", "Task"}
+BLOCKS = {"Dependency", "Target", "Repository", "Resolution", "Pin", "Artifact", "Task", "NativeArtifact"}
+PATH_FIELDS = {
+    "Entry", "Source", "SourceDirectory", "Test", "TestDirectory", "TestInput", "AssetsDirectory",
+    "ToolsDirectory", "SyntaxExtension", "CompilerExtension", "Member", "MemoryCheck", "Benchmark",
+    "LinkObject", "LibraryDirectory", "Output", "Input", "ToolchainFile", "Sdk", "Sysroot", "LinkerScript",
+    "Documentation", "License", "Attribution", "File",
+}
 RESERVED_SECTIONS = {"Compilation", "Diagnostics"}
 INLINE_SECRET = re.compile(
     r"^\s*(?:--?(?:password|passphrase|token|api[-_]?key|secret)(?=\s|=|$)|"
@@ -143,15 +168,19 @@ class Parser:
                 self.take("=")
                 value_span = (self.start, self.pos)
                 value = self.string()
+                if key in PATH_FIELDS and not (key == "Source" and kind not in {"Project", "Package"}):
+                    value = value.replace("\\", "/")
                 self.take(";")
-                if key == "FormatVersion" and value != "1":
-                    self.fail(f"unsupported FormatVersion {value!r}; expected '1'")
+                if key == "FormatVersion":
+                    from Release import METADATA
+                    if value != METADATA["ManifestSchema"]:
+                        self.fail(f"unsupported FormatVersion {value!r}; expected {METADATA['ManifestSchema']!r}")
                 if key == "Version" and (not MANIFEST_VERSION.fullmatch(value) or
                                          any(int(part) > 0xffffffff for part in value.split("."))):
                     self.fail("Version requires two or three canonical unsigned 32-bit components")
                 if key in {"Argument", "LinkArgument"} and INLINE_SECRET.search(value):
                     self.fail("pass task and linker credentials through the environment")
-                if key in REPEATED or (key == "Source" and kind == "Project"):
+                if key in REPEATED or (key == "Source" and kind in {"Project", "Package"}):
                     values = result.setdefault(key, [])
                     if value in values and key not in {"Argument", "LinkArgument"}:
                         self.fail(f"duplicate {key} {value!r}")
@@ -190,20 +219,139 @@ class Parser:
 
 def check_sidecars(directory, standalone=False):
     for entry in directory.iterdir():
-        name = entry.name.lower()
-        if standalone and not (name.endswith(".rxlock") or name.startswith("robix.")):
+        name = entry.name.lower().lstrip(".")
+        if standalone and not (name == "rxlock" or name.endswith(".rxlock") or name.startswith("robix.")):
             continue
         separate_deps = entry.suffix.lower() in {".json", ".toml", ".yaml", ".yml", ".ini", ".xml"} and (
-            entry.stem.lower() in {"dependencies", "deps", "robix.dependencies", "robix.deps"})
+            entry.stem.lower().lstrip(".") in {"dependencies", "deps", "robix.dependencies", "robix.deps"})
         separate_configuration = entry.suffix.lower() in {".json", ".toml", ".yaml", ".yml", ".ini", ".xml"} and (
-            entry.stem.lower() in {"robix.compilation", "robix.diagnostics", "robix.parser"})
+            entry.stem.lower().lstrip(".") in {"robix", "robix.compilation", "robix.diagnostics", "robix.parser",
+                                             "robix.package", "package", "package.config"})
         if entry.is_file() and separate_configuration:
             raise FormatError(f"{entry}: Robix compilation and diagnostic settings belong in .rxp")
         if entry.is_file() and (separate_deps or name.endswith((".rxlock", ".lock")) or name in {
-            ".rxlock", "robix.lock", "package-lock.json", "packages.lock.json",
+                "rxlock", "lock", "robix.lock", "package-lock.json", "packages.lock.json",
             "robix.dependencies", "robix.dependencies.json", "dependencies.json"
         }):
             raise FormatError(f"{entry}: store Robix dependency and lock records inside the project .rxp")
+
+
+def native_artifacts(config):
+    from Targets import TARGETS
+
+    files = set()
+    for name, artifact in config.get("NativeArtifact", {}).items():
+        file, role, target_name = (artifact.get(key, "") for key in ("File", "Role", "TargetName"))
+        target = TARGETS.get(target_name)
+        formats = {"Object": {".obj", ".o"} if target and target.system == "Windows" else {".o"},
+                   "Static": {".lib"} if target and target.system == "Windows" else {".a"},
+                   "Import": {".lib"} if target and target.system == "Windows" else set(),
+                   "Shared": {".dll"} if target and target.system == "Windows" else {".so"}}
+        loader = artifact.get("LoaderName", "")
+        qualified = file.split(".")
+        extension = Path(file).suffix
+        if (not target or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", file) or file.casefold() in files or
+                extension not in formats.get(role, ()) or len(qualified) < 3 or
+                qualified[-(3 if extension == ".lib" else 2)] != target_name or
+                (extension == ".lib" and qualified[-2] != role) or
+                ("LoaderName" in artifact and (role != "Shared" or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", loader)
+                 or (Path(loader).suffix not in formats["Shared"] and
+                     (target.system == "Windows" or not re.search(r"\.so(?:\.\d+)+$", loader)))))):
+            raise FormatError(f"NativeArtifact {name} requires a unique file, supported role, and named target")
+        files.add(file.casefold())
+    return config.get("NativeArtifact", {}).values()
+
+
+def check_package_files(path, config):
+    leaf = config["Name"]
+    if path.name not in {f"{leaf}.rxp", "Package.rxp"} and not path.stem.endswith("." + leaf):
+        raise FormatError(f"{path}: package manifest filename must identify Package {leaf}")
+    for key in ("Entry", "Source", "Test", "MemoryCheck", "Benchmark"):
+        values = config.get(key, ())
+        for value in (values,) if isinstance(values, str) else values:
+            suffix = ".test.rx" if key in {"Test", "MemoryCheck"} else ".rx"
+            if not re.fullmatch(r"[A-Z][A-Za-z0-9]*" + re.escape(suffix), Path(value).name):
+                raise FormatError(f"{path}: {key} requires a PascalCase {suffix} filename")
+    for filename in (*config.get("License", ()), *config.get("Attribution", ()),
+                     *(artifact["File"] for artifact in native_artifacts(config))):
+        candidate = path.parent / filename
+        if candidate.parent != path.parent or candidate.is_symlink() or not candidate.is_file():
+            raise FormatError(f"{path}: package support file must be a local regular file: {filename}")
+
+
+def path_key(name):
+    return unicodedata.normalize("NFC", name).casefold()
+
+
+def checked_names(directory, names):
+    seen = {}
+    for name in names:
+        key = path_key(name)
+        if key in seen and seen[key] != name:
+            raise FormatError(f"{directory}: colliding filenames {seen[key]!r} and {name!r}")
+        seen[key] = name
+
+
+def within(root, relative, role):
+    candidate = root / relative
+    if os.name != "nt" and PureWindowsPath(relative).drive:
+        raise FormatError(f"{role} uses a Windows drive on this host: {relative}")
+    try:
+        resolved = candidate.resolve()
+    except (OSError, RuntimeError) as error:
+        raise FormatError(f"{role} cannot resolve {candidate}: {error}") from error
+    if not resolved.is_relative_to(root.resolve()):
+        raise FormatError(f"{role} must stay within {root}")
+    return resolved
+
+
+def discovery_error(error):
+    raise FormatError(f"cannot discover project files: {error}") from error
+
+
+def project_directory(root, relative, role):
+    requested = Path(relative)
+    directory = root / requested
+    if requested.anchor or ".." in requested.parts or not directory.is_relative_to(root):
+        raise FormatError(f"{role} must name a directory inside the project: {relative}")
+    if (within(root, requested, role) != directory or directory.is_symlink() or
+            any(part.startswith(".") or part.casefold() in DISCOVERY_EXCLUDED for part in requested.parts)):
+        raise FormatError(f"{role} requires a local, unlinked project directory: {relative}")
+    if not directory.is_dir():
+        raise FormatError(f"{role} directory is missing or inaccessible: {directory}")
+    return directory
+
+
+def project_files(root, config, role):
+    """Combine explicit files and opted-in project directories in stable order."""
+    files = [(root / relative).resolve() for relative in config.get(role, ())]
+    folders = config.get(role + "Directory", ())
+    auxiliary = {root / config[key] for key in ("AssetsDirectory", "ToolsDirectory") if config.get(key)}
+    if role == "Source":
+        auxiliary.update(root / relative for relative in config.get("TestDirectory", ()))
+    for relative in folders:
+        directory = project_directory(root, relative, role + "Directory")
+        for parent, children, names in os.walk(directory, onerror=discovery_error):
+            current = Path(parent)
+            if current != root and any(name.endswith(".rxp") for name in names):
+                children.clear()
+                continue
+            checked_names(current, children + names)
+            children[:] = sorted(name for name in children if not name.startswith(".") and
+                                 name.casefold() not in DISCOVERY_EXCLUDED and current / name not in auxiliary and
+                                 not (current / name).is_symlink() and (current / name).resolve() == current / name)
+            for name in sorted(names):
+                if name.startswith(".") or not name.endswith(".rx"):
+                    continue
+                file = current / name
+                if source_role(file) == role and file.is_file() and not file.is_symlink() and file.resolve() == file:
+                    files.append(file)
+    return list(dict.fromkeys(files))
+
+
+def project_sources(root, config, entry_path=None):
+    primary = (root / config["Entry"]).resolve() if config.get("Entry") else None
+    return [path for path in project_files(root, config, "Source") if path not in {primary, entry_path}]
 
 
 def load(path, ancestors=(), validate_tests=True):
@@ -214,15 +362,24 @@ def load(path, ancestors=(), validate_tests=True):
         raise FormatError(f"{path}: cyclic workspace membership")
     check_sidecars(path.parent)
     config = Parser(path).manifest()
+    if config["Kind"] == "Package":
+        check_package_files(path, config)
     if config["Kind"] == "Project":
         category = config.get("Category", "Application")
-        kinds = {"Application": {"Console", "Window", "Network"}, "Canvas": set(),
-                 "Bedrock": {"Kernel", "OS", "BIOS", "Driver", "Bootloader", "Firmware"}}
-        if category not in kinds:
+        if category not in PROJECT_KINDS:
             raise FormatError(f"{path}: Category must be Application, Canvas or Bedrock")
         project_kind = config.get("ProjectKind", "Console" if category == "Application" else None)
-        if (category == "Bedrock" and not project_kind) or (project_kind and project_kind not in kinds[category]):
+        if (category == "Bedrock" and not project_kind) or (project_kind and project_kind not in PROJECT_KINDS[category]):
             raise FormatError(f"{path}: invalid project Kind for {category}")
+        if "Layout" in config and (config["Layout"] != "Standard" or path.name != f"{config['Name']}.rxp"):
+            raise FormatError(f"{path}: a standard project requires Layout = \"Standard\" in {config['Name']}.rxp")
+        if "TemplateStatus" in config and (category != "Bedrock" or config["TemplateStatus"] != "Reserved"):
+            raise FormatError(f"{path}: TemplateStatus = \"Reserved\" identifies a reserved Bedrock scaffold")
+        for role in PROJECT_DIRECTORIES:
+            values = config.get(role, ())
+            for relative in (values,) if isinstance(values, str) else values:
+                if role != "TestDirectory" or validate_tests:
+                    project_directory(path.parent, relative, role)
         if "DefaultTarget" in config:
             from Targets import identify
             if identify(config["DefaultTarget"]) is None:
@@ -259,13 +416,18 @@ def load(path, ancestors=(), validate_tests=True):
             raise FormatError(f"{path}: GrowthPolicy must be Strict")
         if "StackBudget" in settings and not re.fullmatch(r"[1-9][0-9]{0,18}", settings["StackBudget"]):
             raise FormatError(f"{path}: StackBudget requires a positive byte count")
-        for boolean in ("Lto", "Freestanding"):
+        for boolean in ("Lto", "Freestanding", "DebugInfo", "LinkMap"):
             if boolean in settings and settings[boolean] not in {"True", "False"}:
                 raise FormatError(f"{path}: {boolean} requires True or False")
         for field in ("Target", "Artifact"):
             for override in settings.get(field, {}).values():
                 validate(override)
     validate(config)
+    if config.get("Category") == "Bedrock":
+        for settings in (config, *config.get("Target", {}).values(), *config.get("Artifact", {}).values(),
+                         *(override for job in config.get("Artifact", {}).values() for override in job.get("Target", {}).values())):
+            if settings.get("Runtime") == "Hosted" or settings.get("Allocator") == "System":
+                raise FormatError(f"{path}: Bedrock requires Freestanding with a None or External allocator")
     if "Source" in config:
         seen = {(path.parent / config["Entry"]).resolve()} if config.get("Entry") else set()
         for relative in config["Source"]:
@@ -280,7 +442,7 @@ def load(path, ancestors=(), validate_tests=True):
             continue
         values = config.get(key, [])
         for value in [values] if isinstance(values, str) else values:
-            file = path.parent / value
+            file = within(path.parent, value, key) if config["Kind"] == "Project" else path.parent / value
             role = source_role(file)
             is_test = key in {"Test", "MemoryCheck"}
             if is_test != (role == "Test"):

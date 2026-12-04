@@ -108,7 +108,11 @@ def canvas(build, work):
     (root / "Numbers.rx").rename(source / "Numbers.rx")
     manifest.write_text(contents.replace('SourceDirectory = ".";', 'SourceDirectory = "Source";').replace(
         "\n}", '\n    Dependency "Robix.Core" { Requested = "1.0.0"; }\n}'), encoding="ascii")
+    project_files = {path.relative_to(root) for path in root.rglob("*") if path.is_file()}
     run("restore", manifest)
+    assert {path.relative_to(root) for path in root.rglob("*") if path.is_file()} == project_files
+    assert 'Resolved = "1.0.0"' in manifest.read_text(encoding="ascii")
+    assert 'Integrity = "sha256:' in manifest.read_text(encoding="ascii")
     run("interpret", manifest, status=42)
     assert "Dependency" in manifest.read_text(encoding="ascii") and not (root / "Packages").exists()
 

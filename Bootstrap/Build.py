@@ -1,4 +1,4 @@
-"""Build and verify the native Robix bootstrap.
+"""Build and verify the native Robix bootstrap. See Bootstrap/README.md.
 
 Recovery: install matching clang, clang++, llvm-config, LLVM C headers/library
 and your platform linker/SDK. Windows builds use lld-link. Run
@@ -68,29 +68,39 @@ import time
 if Path(__file__).resolve().parent.name == "Toolchain":
     sys.dont_write_bytecode = True
 
-from Formats import FormatError, Parser, entry, load, source_role
+from Formats import DEFERRED_FRONTENDS, FormatError, Parser, entry, load, project_sources, source_role
 import Assembly
 import Benchmark
+import Cache
 import Distribution
 import Encoding
-import Foundation
 import Layout
+import NewProject
 import Packages
 import PackageStore
 import Project
-import Specification
+import Release
 import SourceTrivia
 import Testing
 import Targets
+import TargetSupport
 import Trust
 from Performance import NativeOptions, PRESETS
 
 HERE = Path(__file__).resolve().parent
-INSTALLATION = HERE.parents[1] if HERE.name == "Toolchain" and Layout.installed(HERE.parents[1]) else None
-ROOT = INSTALLATION or HERE.parent
-INSTALLED = ROOT / "Packages/Installed"
+INSTALLATION = Layout.managed_installation(HERE)
+if INSTALLATION is None:
+    import Components
+    import Foundation
+    import Generations
+    import Phase2
+    import Repository
+    import Specification
+    import ToolchainSource
+
+ROOT = INSTALLATION or Repository.development_root(HERE)
+INSTALLED = Path(os.environ["ROBIX_INSTALLED_ROOT"]).expanduser() if os.environ.get("ROBIX_INSTALLED_ROOT") else ROOT / "Packages/Installed"
 BUILTIN = ROOT / "Packages/Builtin"
-UNITS = [ROOT / "Packages/Builtin/BootstrapText.rx", ROOT / "Source/SelfHost/Compiler.rx"]
 WINDOWS = os.name == "nt"
 EXT = ".exe" if WINDOWS else ""
 LINK = ["-fuse-ld=lld", "-Wl,/Brepro"] if WINDOWS else []
@@ -119,13 +129,13 @@ def exe(directory, name):
 
 
 def lower(source, directory, includes=()):
-    ir = directory / "module.ll"
+    ir = Repository.bootstrap_output(ROOT, directory) / "module.ll"
     run(["clang", *CFLAGS, *includes, "-x", "c", "-", "-S", "-emit-llvm", "-o", ir], input=source)
     return ir
 
 
 def native(ir, output, build, work):
-    obj = work / "module.o"
+    obj = Repository.bootstrap_output(ROOT, work) / "module.o"
     run([exe(build, "EmitObject"), ir, obj])
     run(["clang", obj, Layout.support(build, "Host.o"), *LINK, "-o", output])
 
@@ -149,54 +159,130 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def build(directory):
-    directory.mkdir(parents=True, exist_ok=True)
+def bootstrap_include_flags():
+    include = Repository.bootstrap_headers(ROOT)
+    return ["-I", include, "-I", include / "Internal", "-I", HERE / "Bindings",
+            "-I", ROOT / "Native/Include", "-I", ROOT / "Native/Platform"]
+
+
+def build_drivers(directory, version=None, llvm=None):
+    directory = Repository.bootstrap_output(ROOT, directory)
+    Components.check_shared_dependencies(ROOT)
+    version = version or Release.metadata()
+    llvm = llvm or tool_info("--version")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+_-]*", llvm):
+        raise FormatError("LLVM reported an invalid build version")
+    macros = {"LANGUAGE_EDITION": "LanguageEdition", "TOOLCHAIN_RELEASE": "ToolchainRelease",
+              "RUNTIME_ABI": "RuntimeAbi", "LAYOUT_VERSION": "LayoutVersion", "RELEASE_CHANNEL": "ReleaseChannel",
+              "MANIFEST_SCHEMA": "ManifestSchema", "BOOTSTRAP_ABI": "BootstrapAbi"}
+    flags = ["clang++", "-std=c++17", "-O2", *bootstrap_include_flags(), f'-DROBIX_LLVM_VERSION="{llvm}"',
+             *(f'-DROBIX_{macro}="{version[field]}"' for macro, field in macros.items())]
+    with tempfile.TemporaryDirectory(dir=directory) as temporary:
+        objects = []
+        for component in Repository.bootstrap_units(ROOT, "DriverShared"):
+            obj = Path(temporary) / f"{component.stem}.o"
+            run([*flags, "-c", component, "-o", obj])
+            objects.append(obj)
+        for name, implementation in (("Robixc", "Compiler"), ("Robix", "Interpreter")):
+            run([*flags, *Repository.bootstrap_units(ROOT, implementation),
+                 *objects, *LINK, "-o", exe(directory, name)])
+
+
+def build_native_emitter(directory):
     flags = ([str(Path(tool_info("--libdir")) / "LLVM-C.lib")] if WINDOWS else
              shlex.split(tool_info("--link-shared", "--ldflags", "--libs", "--system-libs")))
-    run(["clang", HERE / "EmitObject.c", "-I", tool_info("--includedir"), *flags,
+    sources = Repository.bootstrap_units(ROOT, "ObjectEmitter")
+    run(["clang", *sources, "-I", ROOT / "Native/Include", "-I", tool_info("--includedir"), *flags,
          *LINK, "-o", exe(directory, "EmitObject")])
-    run(["clang++", "-std=c++17", "-O2", ROOT / "Source/Robixc.cpp", *LINK,
-         "-o", exe(directory, "Seed")])
+
+
+def build(directory, channel=None):
+    ToolchainSource.check_layout(ROOT)
+    directory = Repository.bootstrap_output(ROOT, directory)
+    return Generations.build(ROOT, directory,
+                             lambda candidate, revision: assemble_bootstrap(candidate, revision, Release.metadata(channel)))
+
+
+def assemble_bootstrap(directory, revision, version):
+    stage_root = directory / "Stages"
+    stages = {f"Stage{number}": stage_root / f"Stage{number}" for number in range(4)}
+    for path in stages.values():
+        path.mkdir(parents=True)
+    seed = exe(stages["Stage0"], "Seed")
+    build_native_emitter(directory)
+    includes = bootstrap_include_flags()
+    run(["clang++", "-std=c++17", "-O2", *includes, *Repository.bootstrap_units(ROOT, "Seed"), *LINK,
+         "-o", seed])
     # Feeding bytes on stdin avoids embedding checkout/build paths in IR.
-    source = b"\n".join(unit.read_bytes() for unit in UNITS)
-    unit = directory / "Compiler.rx"
+    source = ToolchainSource.source_bundle(ROOT, "Compiler")
+    unit = stages["Stage1"] / "Compiler.rx"
     unit.write_bytes(source)
     with tempfile.TemporaryDirectory(dir=directory) as tmp:
         work = Path(tmp)
-        host_ir = lower((HERE / "Host.c").read_bytes(), work, ["-I", ROOT / "Source"])
+        host, = Repository.bootstrap_units(ROOT, "Host")
+        startup = host.read_bytes()
+        host_ir = lower(startup, work, includes)
         run([exe(directory, "EmitObject"), host_ir, directory / "Host.o"])
         # Keep runtime helpers in interpreter-supported IR. Optimizing these C
         # helpers can introduce freeze and vector operations unsupported by lli.
-        interpreter_host = lower((HERE / "Host.c").read_bytes(), work, ["-I", ROOT / "Source", "-O0"])
+        interpreter_host = lower(startup, work, [*includes, "-O0"])
         (directory / "Host.ll").write_bytes(interpreter_host.read_bytes())
-        interpreter_ir = lower((HERE / "InterpreterMemory.c").read_bytes(), work, ["-I", ROOT / "Source", "-O0"])
+        memory, = Repository.bootstrap_units(ROOT, "InterpreterMemory")
+        interpreter_ir = lower(memory.read_bytes(), work, [*includes, "-O0"])
         (directory / "InterpreterMemory.ll").write_bytes(interpreter_ir.read_bytes())
         ir = work / "module.ll"
         # These tracked bootstrap units use the smaller Stage2 grammar and call the bundled C host.
-        run([exe(directory, "Seed"), "--TrustBootstrap", unit, ir])
-        frontend = exe(directory, "Stage1")
+        run([seed, "--TrustBootstrap", unit, ir])
+        frontend = exe(stages["Stage1"], "Compiler")
         native(ir, frontend, directory, work)
-        for name in ["Stage2", "SelfHost"]:
+        for name in ("Stage2", "Stage3"):
             generated = translate(frontend, source)
-            (directory / (name + ".c")).write_bytes(generated)
-            frontend = exe(directory, name)
+            (stages[name] / "Compiler.c").write_bytes(generated)
+            frontend = exe(stages[name], "Compiler")
             native(lower(generated, work), frontend, directory, work)
-    for name in ("Robix", "Robixc"):
-        compiler_tool = ["-DROBIX_COMPILER_TOOL"] if name == "Robixc" else []
-        run(["clang++", "-std=c++17", "-O2", *compiler_tool, ROOT / "Source/ToolDriver.cpp",
-             *LINK, "-o", exe(directory, name)])
-    standard = directory / "Packages" / "Robix"
-    standard.mkdir(parents=True, exist_ok=True)
-    for package in sorted((ROOT / "Packages/Builtin/Robix").glob("*.rx")):
-        shutil.copyfile(package, standard / package.name)
+    # Keep the established development entry points while retaining each canonical stage.
+    shutil.copy2(seed, exe(directory, "Seed"))
+    shutil.copy2(unit, directory / "Compiler.rx")
+    for stage, alias in (("Stage1", "Stage1"), ("Stage2", "Stage2"), ("Stage3", "SelfHost")):
+        shutil.copy2(exe(stages[stage], "Compiler"), exe(directory, alias))
+        if stage != "Stage1":
+            shutil.copy2(stages[stage] / "Compiler.c", directory / (alias + ".c"))
+    llvm = tool_info("--version")
+    build_drivers(directory, version, llvm)
+    _, package_files = Packages.builtin_snapshot(BUILTIN, exe(directory, "Seed"))
+    for relative in package_files:
+        destination = directory / "Packages" / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(BUILTIN / relative, destination)
     artifacts = ["Compiler.rx", "Stage2.c", "SelfHost.c", "Host.ll", "Host.o", "InterpreterMemory.ll"]
     artifacts += [name + EXT for name in ("Seed", "EmitObject", "Stage1", "Stage2", "SelfHost", "Robix", "Robixc")]
-    artifacts += [path.relative_to(directory).as_posix() for path in sorted(standard.glob("*.rx"))
-                  if (ROOT / "Packages/Builtin/Robix" / path.name).is_file()]
+    artifacts += [(Path("Packages") / relative).as_posix() for relative in package_files]
+    stage_artifacts = {
+        name: {path.name: digest(path) for path in sorted(folder.iterdir())}
+        for name, folder in stages.items()
+    }
+    artifacts.extend(f"Stages/{stage}/{name}" for stage, files in stage_artifacts.items() for name in files)
     hashes = {name: digest(directory / name) for name in artifacts}
     if hashes["Stage2.c"] != hashes["SelfHost.c"] or hashes["Stage2" + EXT] != hashes["SelfHost" + EXT]:
         raise RuntimeError("self-compilation failed to reach a native fixed point")
-    manifest = {"llvm": tool_info("--version"), "target": tool_info("--host-target"), "sha256": hashes}
+    target = tool_info("--host-target")
+    stage0_compiler = subprocess.check_output(["clang++", "--version"], text=True).splitlines()[0]
+    provenance = {
+        stage: {"ProducedBy": producer, "Target": target, "Optimization": optimization,
+                "Source": revision, "Sha256": stage_artifacts[stage]}
+        for stage, producer, optimization in (
+            ("Stage0", stage0_compiler, "-O2"),
+            ("Stage1", "Stage0", "LLVM Default Generic"),
+            ("Stage2", "Stage1", "-O2 and LLVM Default Generic"),
+            ("Stage3", "Stage2", "-O2 and LLVM Default Generic"),
+        )
+    }
+    report = directory / "Reports/BootstrapEquivalence.json"
+    Project.atomic_json(report, {"Stage2": stage_artifacts["Stage2"], "Stage3": stage_artifacts["Stage3"],
+                                 "Equivalent": stage_artifacts["Stage2"] == stage_artifacts["Stage3"]})
+    hashes[report.relative_to(directory).as_posix()] = digest(report)
+    manifest = {"llvm": llvm, "target": target, "source": revision, "stage0Compiler": stage0_compiler, "release": version,
+                "stages": provenance, "sha256": hashes}
     (directory / "Hashes.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 
@@ -204,11 +290,13 @@ def build(directory):
 def program_ir(source, build_dir, work, seed, library=False, script=False, freestanding=False,
                stack_budget=None, memory_report=False, strict_growth=False, warn_raw_exit=False,
                exit_settings=0, trusted_packages=(), package_root=None, installed=INSTALLED, respect_project=True,
-               allocator=None, source_files=()):
+               allocator=None, source_files=(), debug_info=False):
     manifest = Project.manifest_for(source) if respect_project else None
     if manifest:
         config = load(manifest)
-        source_files = [manifest.parent / value for value in config.get("Source", [])]
+        if config["Kind"] == "Project":
+            selected_entry = manifest.parent / config["Entry"] if source.suffix == ".rxp" and config.get("Entry") else source
+            source_files = project_sources(manifest.parent, config, selected_entry.resolve())
         host = tool_info("--host-target")
         settings = Project.platform_settings(manifest, config, host, tool_info("--version"))
         allocator = allocator or settings.get("Allocator")
@@ -232,6 +320,7 @@ def program_ir(source, build_dir, work, seed, library=False, script=False, frees
          *(["--StackBudget", str(stack_budget)] if stack_budget is not None else []),
          *(["--PackageRoot", package_root.resolve()] if package_root is not None else []),
          *(["--WarnRawExit"] if warn_raw_exit else []),
+         *(["--DebugInfo"] if debug_info else []),
          *(["--ExitSettings", str(exit_settings)] if exit_settings else []),
          *(arg for name in trusted_packages for arg in ("--TrustPackage", name)),
          *(arg for file in source_files for arg in ("--SourceFile", file.resolve())), source, ir])
@@ -301,6 +390,31 @@ def interpret_ir(ir, work, runtime, host=None):
     return subprocess.run(["lli", "--force-interpreter", textual]).returncode
 
 
+def run_robix_toolchain(role, source, directory, frontend):
+    if source_role(source) != "Source":
+        raise FormatError("the Robix toolchain prototype requires ordinary .rx source")
+    ToolchainSource.shared_frontend(ROOT)
+    with tempfile.TemporaryDirectory() as temporary:
+        work = Path(temporary)
+        bundle = work / "Toolchain.rx"
+        bundle.write_bytes(ToolchainSource.source_bundle(ROOT, role))
+        if frontend in {"Seed", "Stage0"}:
+            ir = work / "Toolchain.ll"
+            run([exe(directory, "Seed"), "--TrustBootstrap", bundle, ir])
+        else:
+            compiler = "SelfHost" if frontend == "Stage3" else frontend
+            ir = lower(translate(exe(directory, compiler), bundle.read_bytes()), work)
+        tool = exe(work, role)
+        native(ir, tool, directory, work)
+        translated = translate(tool, source.read_bytes())
+        module = lower(translated, work)
+        if role == "Compiler":
+            sys.stdout.buffer.write(translated)
+            return 0
+        return interpret_ir(module, work, Layout.support(directory, "InterpreterMemory.ll"),
+                            Layout.support(directory, "Host.ll"))
+
+
 def interpret_program(source, build_dir, seed=False, script=False, stack_budget=None, memory_report=False,
                       strict_growth=False, exit_report="Auto", exit_time=False, trusted_packages=(), package_root=None,
                       installed=INSTALLED, respect_project=True):
@@ -322,7 +436,8 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
                     trusted_assembly=False, target=None, dialect="Gnu", options=None,
                     exit_report="Auto", exit_time=False, trusted_packages=(), package_root=None,
                     installed=INSTALLED, respect_project=True, link_arguments=(), allocator=None, native_target=None,
-                    platform_flags=(), source_files=()):
+                    platform_flags=(), source_files=(), debug_info=False, link_map=False, package_native=(),
+                    generated_area=None, verification_only=False):
     Layout.allow_output(build_dir, output)
     if options is None:
         manifest_profile = load(source).get("NativeProfile") if source.suffix == ".rxp" else None
@@ -333,21 +448,34 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
             raise FormatError("Robix optimization options require Robix source")
         if emit not in {"object", "executable"} or link_objects or assembly_sources:
             raise FormatError("standalone assembly supports object or executable output")
+        if verification_only:
+            with tempfile.TemporaryDirectory() as temp:
+                Assembly.assemble(source, Path(temp) / output.name, emit=emit, target=target, dialect=dialect,
+                                  trusted=trusted_assembly, entry_point=entry_point, linker_script=linker_script)
+            return
+        if generated_area is not None:
+            Layout.prepare_area(generated_area)
         Assembly.assemble(source, output, emit=emit, target=target, dialect=dialect,
                           trusted=trusted_assembly, entry_point=entry_point, linker_script=linker_script)
         return
     if native_target is None:
         native_target = Targets.hosted_target(tool_info("--host-target"), target)
     windows = native_target.system == "Windows"
-    linked_image = emit in {"executable", "raw"}
-    if emit == "raw" and not freestanding:
-        raise FormatError("raw output requires a Freestanding Runtime")
+    raw = emit in {"raw", "image"}
+    linked_image = emit == "executable" or raw
+    if raw and not freestanding:
+        raise FormatError("raw and image outputs require a Freestanding Runtime")
+    if link_map and not (linked_image or emit == "shared"):
+        raise FormatError("LinkMap requires a linked output")
     if assembly_sources and (emit != "executable" or not trusted_assembly):
         raise FormatError("AssemblySource requires executable output and --TrustedAssembly")
-    if link_objects and (emit not in {"executable", "shared", "raw"} or any(
-            not x.is_file() or x.suffix.lower() not in {".o", ".obj", ".a", ".lib"} for x in link_objects)):
+    if link_objects and (not (linked_image or emit == "shared") or any(
+            x.suffix.lower() not in {".o", ".obj", ".a", ".lib"} for x in link_objects)):
         raise FormatError("LinkObject requires existing files and executable, shared or raw output")
-    if link_arguments and emit not in {"executable", "shared", "raw"}:
+    for library in link_objects:
+        if not library.is_file():
+            raise FormatError(f"native library or object is missing or inaccessible: {library}")
+    if link_arguments and not (linked_image or emit == "shared"):
         raise FormatError("LinkArgument requires executable, shared or raw output")
     if entry_point and (not freestanding or not linked_image or
                         not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.$]*", entry_point)):
@@ -364,6 +492,7 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
         raise FormatError("use test for .test.rx sources; tests are excluded from production artifacts")
     protected = {".rx", ".rxp", ".rxu", ".rx3d", ".rxlock", ".lock"}
     formats = {"executable": {"", ".exe", ".out", ".elf"}, "object": {".o", ".obj"}, "raw": {".bin"},
+               "image": {".img"}, "ir": {".ll"}, "bitcode": {".bc"},
                "assembly": {".s", ".asm"}, "static": {".a", ".lib"},
                "shared": {".dll", ".so", ".dylib"}}
     if output.suffix.lower() in protected or output.suffix.lower() not in formats[emit]:
@@ -373,15 +502,22 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
         if source.suffix == ".rxp":
             selected = [item for item in selected if item[0].subject in {None, entry(source).resolve()}]
         prebuild_tests(selected, build_dir, installed, trusted_packages, package_root=package_root)
-    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+    scratch = output.parent
+    if generated_area is not None and not verification_only:
+        Layout.prepare_area(generated_area)
+        scratch = Project.inside(generated_area, "Temp", "native compilation workspace")
+        scratch.mkdir(exist_ok=True)
+        output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=None if verification_only else scratch) as tmp:
         work = Path(tmp)
+        debug_info = debug_info or options.profile == "Debug"
         ir = program_ir(source, build_dir, work, seed, library=emit != "executable" or bool(entry_point), script=script, freestanding=freestanding,
                         stack_budget=stack_budget, memory_report=memory_report,
                         strict_growth=strict_growth or options.profile == "RealTime",
                         warn_raw_exit=emit == "executable" and not freestanding,
                         exit_settings={"Auto": 0, "Always": 1, "Never": 2}[exit_report] | (4 if exit_time else 0),
                         trusted_packages=trusted_packages, package_root=package_root, installed=installed,
-                        respect_project=respect_project, allocator=allocator, source_files=source_files)
+                        respect_project=respect_project, allocator=allocator, source_files=source_files, debug_info=debug_info)
         run(["opt", "-passes=verify", "-disable-output", ir])
         declared_libraries = re.findall(rb"(?m)^; robix\.native\.library ([A-Za-z0-9][A-Za-z0-9._-]*\.(?:a|lib))\r?$",
                                         ir.read_bytes())
@@ -393,7 +529,18 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
             ir = pruned
         if options.profile == "RealTime" and b"; robix.heap.allocate" in ir.read_bytes():
             raise FormatError("RealTime profile requires allocation-free Robix code")
-        additional = [*link_objects, *native_libraries]
+        if verification_only:
+            return
+        if respect_project and (linked_image or emit == "shared"):
+            manifest = Project.manifest_for(source)
+            if manifest:
+                config = load(manifest)
+                selected = Project.required_packages(manifest, config, native_target.triple, installed, BUILTIN)
+                package_native = Project.native_inputs(manifest, config, selected, native_target)
+        dependency_links, runtime_files = Project.stage_native_inputs(work, output, package_native, windows)
+        if runtime_files and freestanding:
+            raise FormatError("freestanding outputs cannot require shared package libraries")
+        additional = [*link_objects, *native_libraries, *dependency_links]
         if assembly_sources:
             contracts = set(re.findall(rb"(?m)^; robix\.assembly\.contract ([^\r\n]+)\r?$", ir.read_bytes()))
             if not contracts:
@@ -408,9 +555,14 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
                     raise FormatError(f"{asm}: every exported assembly symbol requires an AssemblyContract")
                 additional.append(addition)
         ir = options.optimize(ir, work)
-        result = work / ("artifact" + output.suffix)
+        result = work / "Final" / output.name
+        result.parent.mkdir()
         custom_linker = any(flag.startswith(("-fuse-ld=", "--ld-path=")) for flag in platform_flags)
         base_link_flags = [] if custom_linker else LINK
+        map_file = work / "Link.map"
+        staged_map = [f"-Wl,/map:{map_file}" if windows else f"-Wl,-Map,{map_file}"] if link_map else []
+        debug_link = ["-Wl,/debug:dwarf"] if windows and debug_info else []
+        runtime_link = ["-Wl,-rpath,$ORIGIN"] if runtime_files and not windows else []
         if linked_image:
             obj = work / "module.o"
             run(options.object_command(exe(build_dir, "EmitObject"), ir, obj))
@@ -420,22 +572,27 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
                 link_flags += ["-nostdlib"]
                 if windows:
                     link_flags += [f"-Wl,/entry:{entry_point}", "-Wl,/subsystem:console", "-Wl,/nodefaultlib"]
-                    if emit == "raw":
+                    if raw:
                         link_flags += ["-Wl,/fixed"]
                 else:
                     link_flags += ["-static", "-Xlinker", "-e", "-Xlinker", entry_point]
-                    if emit == "raw":
+                    if raw:
                         link_flags += ["-no-pie", "-Wl,--build-id=none"]
             else:
                 objects.append(Layout.support(build_dir, "Host.o"))
             if linker_script:
                 link_flags += ["-Xlinker", "-T", "-Xlinker", linker_script.resolve()]
-            image = work / ("image.exe" if windows else "image.elf") if emit == "raw" else result
-            run(["clang", *objects, *link_flags, *platform_flags, *link_arguments, "-o", image])
-            if emit == "raw":
+            image = work / ("image.exe" if windows else "image.elf") if raw else result
+            run(["clang", *objects, *link_flags, *platform_flags, *link_arguments,
+                 *staged_map, *debug_link, *runtime_link, "-o", image])
+            if raw:
                 Targets.raw_image(image, result, windows)
         elif emit == "assembly":
             run(["llc", *options.assembly_flags(), "-filetype=asm", ir, "-o", result])
+        elif emit == "ir":
+            shutil.copyfile(ir, result)
+        elif emit == "bitcode":
+            run(["llvm-as", ir, "-o", result])
         else:
             obj = work / "module.o"
             run(options.object_command(exe(build_dir, "EmitObject"), ir, obj))
@@ -450,20 +607,36 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
                                                        "--defined-only", obj], text=True)
                     exports = ["-Wl,/export:" + line.split()[0] for line in defined.splitlines()
                                if len(line.split()) >= 2 and line.split()[1] == "T"]
+                    import_library = work / (output.stem + ".Import.lib")
+                    exports.append(f"-Wl,/implib:{import_library}")
+                else:
+                    exports = [f"-Wl,-soname,{output.name}"]
                 run(["clang", "-shared", obj, *additional, Layout.support(build_dir, "Host.o"), *base_link_flags, *platform_flags, *exports,
-                     *link_arguments, "-o", result])
+                     *link_arguments, *staged_map, *debug_link, *runtime_link, "-o", result])
+                if windows and import_library.is_file():
+                    Project.atomic_copy(import_library, output.with_name(import_library.name))
+        if link_map:
+            symbols = Project.inside(generated_area, "Symbols", "native debugging output") if generated_area else output.parent
+            Project.atomic_copy(map_file, symbols / (output.name + ".map"))
+        for library, path in runtime_files:
+            if not path.exists():
+                Project.atomic_copy(library, path)
         os.replace(result, output)
 
 
 def verify(report=None):
+    components = Components.check(ROOT)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         first = root / "first"
         expected = build(first)
+        expected["bootstrapComponents"] = {"Mapped": sum(item["State"] == "Mapped" for item in components),
+                                           "Reserved": sum(item["State"] == "Reserved" for item in components)}
         independent = build(root / "independent")
         for artifact, checksum in expected["sha256"].items():
             if independent["sha256"][artifact] != checksum:
                 raise RuntimeError("independent clean builds differ for " + artifact)
+        run([sys.executable, "-B", HERE / "Tests/SeedSmoke.py", exe(first, "Seed")])
         for name, status, seed in [("Bootstrap", 42, False), ("ExitStatus", 42, False),
                                    ("ObjectExitCode", 7, True), ("Functions", 42, True)]:
             app = exe(root, "example")
@@ -809,7 +982,17 @@ Function Main(): Int32 { Return Fixed(); }
         run([sys.executable, "-B", ROOT / "Tests/OwnershipTransfers.py", first, root / "OwnershipTransfers"])
         run([sys.executable, "-B", ROOT / "Tests/MemoryGrowth.py", first, root / "MemoryGrowth"])
         run([sys.executable, "-B", ROOT / "Tests/NativeAccess.py", first, root / "NativeAccess"])
+        run([sys.executable, "-B", ROOT / "Tests/NativeCompiler.py", first, root / "NativeCompiler"])
+        run([sys.executable, "-B", ROOT / "Tests/RepositoryLayout.py", first, root / "RepositoryLayout"])
+        run([sys.executable, "-B", ROOT / "Tests/BootstrapGenerations.py", first, root / "BootstrapGenerations"])
+        run([sys.executable, "-B", ROOT / "Tests/BuiltinLayout.py", first, root / "BuiltinLayout"])
+        run([sys.executable, "-B", ROOT / "Tests/PackageCatalog.py", first, root / "PackageCatalog"])
+        run([sys.executable, "-B", ROOT / "Tests/InstalledStorage.py", root / "InstalledStorage"])
+        run([sys.executable, "-B", ROOT / "Tests/ArtifactFormats.py", first, root / "ArtifactFormats"])
+        run([sys.executable, "-B", ROOT / "Tests/BuildLayout.py", first, root / "BuildLayout"])
+        run([sys.executable, "-B", ROOT / "Tests/ProjectTemplates.py", first, root / "ProjectTemplates"])
         run([sys.executable, "-B", ROOT / "Tests/InteractiveSyntax.py", first, root / "InteractiveSyntax"])
+        run([sys.executable, "-B", ROOT / "Tests/InterpreterVerification.py", first, root / "InterpreterVerification"])
         session_root = root / "Session"
         (session_root / "Packages").mkdir(parents=True)
         (session_root / "Packages/MathTools.rx").write_text(
@@ -854,7 +1037,7 @@ Function Main(): Int32 { Return Fixed(); }
         for command, name in [(interpreter_tool, "Robix"), (compiler_tool, "Robixc")]:
             colored = run([command, "--Version", "--Color", "Always"], capture_output=True, text=True).stdout
             plain = run([command, "--Version", "--Color", "Never"], capture_output=True, text=True).stdout
-            if colored.count("\x1b[") < len(name) * 2 or "\x1b" in plain or name + " Edition 1" not in plain:
+            if colored.count("\x1b[") < len(name) * 2 or "\x1b" in plain or name + " " + Layout.RELEASE not in plain:
                 raise RuntimeError("terminal branding or color mode failed")
         trace = root / "Trace.rx"
         trace.write_text("""
@@ -903,6 +1086,7 @@ Function Main(): Int32 {
         expected["benchmark"] = Benchmark.compare(exe(first, "Seed"), rounds=3)
         expected["foundation"] = Foundation.check(ROOT)
         expected["specification"] = Specification.check(ROOT)
+        expected["phase2Acceptance"] = Phase2.check_record(ROOT)
         expected["specification"]["SharedFrontendExamples"] = Specification.check_frontend_overlap(
             exe(first, "Seed"), exe(first, "SelfHost"), root / "SharedFrontend", CFLAGS)
         if report:
@@ -1000,6 +1184,11 @@ def versioned_publish(manifest, repository, build_dir, installed, trusted, signi
     # Publish portable dependency metadata, excluding local tasks and repository configuration.
     quote = json.dumps
     lines = [f'Package {config["Name"]} {{ Version = {quote(version)}; Entry = "Package.rx";']
+    for role in ("License", "Attribution"):
+        lines.extend(f"  {role} = {quote(filename)};" for filename in config.get(role, ()))
+    for artifact, fields in config.get("NativeArtifact", {}).items():
+        settings = " ".join(f"{key} = {quote(value)};" for key, value in fields.items())
+        lines.append(f"  NativeArtifact {quote(artifact)} {{ {settings} }}")
     def dependency_values(spec):
         return " ".join(f"{field} = {quote(spec[field])};"
                         for field in ("Requested", "Resolved", "Integrity", "Source") if field in spec)
@@ -1009,7 +1198,9 @@ def versioned_publish(manifest, repository, build_dir, installed, trusted, signi
             lines.append(f"    Target {quote(target)} {{ {dependency_values(spec)} }}")
         lines.append("  }")
     lines.append("}")
-    candidate = PackageStore.bundle(name, version, data, ("\n".join(lines) + "\n").encode())
+    assets = tuple((filename, PackageStore.bounded_file(manifest.resolve().parent / filename, PackageStore.ASSET_LIMIT))
+                   for filename in PackageStore.support_names(config))
+    candidate = PackageStore.bundle(name, version, data, ("\n".join(lines) + "\n").encode(), assets=assets)
     target = tool_info("--host-target")
     selected = Project.required_packages(manifest, config, target, installed, BUILTIN)
     with tempfile.TemporaryDirectory() as temp:
@@ -1031,25 +1222,33 @@ def versioned_publish(manifest, repository, build_dir, installed, trusted, signi
     return {"Name": name, "Version": version, "Integrity": candidate.integrity, "Directory": str(published)}
 
 
-def compile_artifact(project, job, source, links, package_root, trusted):
+def compile_artifact(project, job, source, links, package_root, trusted, *, verification_only=False):
     config = {**project.settings, **job.config}
     emit = Project.EMIT[job.config["Emit"]]
     options = NativeOptions(project.profile or config.get("NativeProfile", "Development"),
                             config.get("Cpu", "Generic"),
                             setting_flag(config if emit == "executable" else job.config, "Lto"))
     objects = (*project.sources(job)[1:], *links)
-    arguments = (project.settings.get("LinkArgument", []) if emit in {"executable", "shared", "raw"} else []) + job.config.get("LinkArgument", [])
+    linked = emit in {"executable", "shared", "raw", "image"}
+    arguments = (project.settings.get("LinkArgument", []) if linked else []) + job.config.get("LinkArgument", [])
     budget = stack_budget_value(config["StackBudget"]) if "StackBudget" in config else None
     freestanding, allocator = Project.runtime(config)
     compile_program(source, job.output, project.build_dir, True, emit=emit, options=options,
-                    freestanding=freestanding, allocator=allocator, entry_point=config.get("EntryPoint"),
-                    linker_script=project.root / config["LinkerScript"] if "LinkerScript" in config else None,
+                    freestanding=freestanding, allocator=allocator,
+                    entry_point=config.get("EntryPoint") if emit in {"executable", "raw", "image"} else None,
+                    linker_script=project.root / config["LinkerScript"]
+                    if emit in {"executable", "raw", "image"} and "LinkerScript" in config else None,
                     link_objects=objects, link_arguments=arguments, stack_budget=budget,
                     strict_growth=config.get("GrowthPolicy") == "Strict", exit_report="Never",
                     trusted_packages=trusted, package_root=package_root, respect_project=False,
                     native_target=project.native_target,
-                    source_files=[project.root / name for name in config.get("Source", [])],
-                    platform_flags=Targets.linker_options(project.native_target, project.root, config))
+                    source_files=project_sources(project.root, config, source.resolve())
+                    if config["Kind"] == "Project" else (),
+                    platform_flags=Targets.linker_options(project.native_target, project.root, config),
+                    package_native=Project.native_inputs(project.manifest, project.config, project.selected, project.native_target)
+                    if linked else (), generated_area=project.output_area(config),
+                    debug_info=setting_flag(config, "DebugInfo"), link_map=setting_flag(config, "LinkMap"),
+                    verification_only=verification_only)
 
 
 def prebuild_tests(selected, build_dir, installed, trusted, jobs=1, no_cache=False, package_root=None):
@@ -1057,7 +1256,7 @@ def prebuild_tests(selected, build_dir, installed, trusted, jobs=1, no_cache=Fal
     if not selected:
         return
     runner = Testing.Runner(build_dir, installed, BUILTIN, tool_info("--host-target"), tool_info("--version"),
-                            trusted, package_root, jobs, no_cache)
+                            trusted, package_root, jobs, True)
     if Testing.present(runner.execute(selected)):
         raise FormatError("pre-build tests failed; native compilation was blocked")
 
@@ -1109,21 +1308,68 @@ def project_operation(source, build_dir, args):
         test_inputs = {case.subject for case, _, _ in selected if case.subject and case.skip is None}
         outcomes = project.build(args.jobs, args.no_cache,
                                  lambda *parameters: compile_artifact(*parameters, args.trusted_packages),
-                                 before, test_inputs)
+                                 before, test_inputs,
+                                 verify_native=lambda *parameters: compile_artifact(
+                                     *parameters, args.trusted_packages, verification_only=True))
         for name, outcome in outcomes.items():
             print(f"{project.manifest.stem}/{name} {outcome}")
     return 0
 
 
 def main():
+    if INSTALLATION is not None:
+        TargetSupport.require_host(INSTALLATION, Layout.require_installation(INSTALLATION))
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--BuildDir", dest="build_dir", type=Path, default=INSTALLATION or ROOT / "Build/Bootstrap")
     sub = parser.add_subparsers(dest="command", required=True)
     build_cmd = sub.add_parser("build")
     build_cmd.add_argument("manifest", type=Path, nargs="?", help="build a project instead of the bootstrap")
+    build_cmd.add_argument("--Channel", dest="channel", choices=Release.CHANNELS, help="build identity for the bootstrap")
+    clean_cmd = sub.add_parser("clean", help="remove an owned target and profile build directory")
+    clean_cmd.add_argument("source", type=Path)
+    clean_cmd.add_argument("--Target", dest="target")
+    clean_cmd.add_argument("--Profile", dest="profile", choices=tuple(PRESETS))
+    clean_cmd.add_argument("--Cache", dest="cache", action="store_true", help="remove only generated cache records")
     verify_cmd = sub.add_parser("verify")
+    if not INSTALLATION:
+        import Conformance
+
+        conformance_cmd = sub.add_parser("conformance", help="run selected development conformance groups")
+        conformance_cmd.add_argument("--Suite", action="append", choices=tuple(Conformance.GROUPS))
+        conformance_cmd.add_argument("--List", action="store_true")
     sub.add_parser("phase1-check", help="check the Phase 1 acceptance record and Phase 2 handoff")
+    phase3_cmd = sub.add_parser("phase3-check", help="verify the Phase 3 repository and distribution")
+    phase3_cmd.add_argument("release", type=Path)
+    phase3_cmd.add_argument("--CMake", default="cmake")
+    phase3_cmd.add_argument("--ArchitectureOnly", action="store_true", help="verify section 3.36 only")
     sub.add_parser("specification-check", help="check the editioned EBNF and conformance examples")
+    sub.add_parser("bootstrap-components", help="report the development bootstrap component inventory")
+    rollback_cmd = sub.add_parser("bootstrap-rollback", help="activate a verified bootstrap generation")
+    rollback_cmd.add_argument("generation")
+    new_cmd = sub.add_parser("new", help="create an Application, Canvas or Bedrock project")
+    new_cmd.add_argument("destination", nargs="?")
+    new_cmd.add_argument("--Name", dest="name", help="project name when generating in the current directory")
+    new_cmd.add_argument("--Category", dest="category", choices=tuple(NewProject.PROJECT_KINDS))
+    new_cmd.add_argument("--Kind", dest="kind")
+    new_cmd.add_argument("--NoTests", dest="no_tests", action="store_true")
+    new_cmd.add_argument("--Templates", dest="templates", action="store_true", help="list available and reserved templates")
+    new_cmd.add_argument("--Assets", dest="assets", action="store_true", help="include an Assets directory")
+    new_cmd.add_argument("--Tools", dest="tools", action="store_true", help="include a Tools directory")
+    task_cmd = sub.add_parser("task", help="run a trusted project task and its task dependencies")
+    task_cmd.add_argument("manifest", type=Path)
+    task_cmd.add_argument("name")
+    task_cmd.add_argument("--TrustBuild", dest="trusted_builds", action="append", default=[], type=Path)
+    task_cmd.add_argument("--NoCache", dest="no_cache", action="store_true")
+    sub.add_parser("robix-toolchain-layout", help="verify the Robix implementation tree and project roles")
+    toolchain_cmd = sub.add_parser("robix-toolchain", help="exercise the Robix-written toolchain subset")
+    toolchain_cmd.add_argument("role", choices=("Compiler", "Interpreter"))
+    toolchain_cmd.add_argument("source", type=Path)
+    toolchain_cmd.add_argument("--Frontend", choices=("Seed", "Stage0", "Stage1", "Stage2", "Stage3", "SelfHost"), default="Seed",
+                               help="frontend used to build the Robix-written executable")
+    phase2_cmd = sub.add_parser("phase2-check", help="verify the Phase 2 acceptance criteria")
+    phase2_mode = phase2_cmd.add_mutually_exclusive_group()
+    phase2_mode.add_argument("--Criterion", help="run one acceptance criterion by checklist ID")
+    phase2_mode.add_argument("--RecordOnly", action="store_true", help="validate the published acceptance record")
     sub.add_parser("keywords", help="show the Edition 1 keyword registry as JSON lines")
     sub.add_parser("syntax-registry", help="show the Edition 1 package syntax registry as JSON lines")
     sub.add_parser("diagnostic-registry", help="show provisional diagnostic families and specification sections")
@@ -1136,8 +1382,24 @@ def main():
     docs_cmd.add_argument("source", type=Path)
     verify_cmd.add_argument("--Report", dest="report", type=Path, help="save build hashes and benchmark results as JSON")
     distribute_cmd = sub.add_parser("distribute", help="stage a relocatable Robix installation from a verified bootstrap build")
-    distribute_cmd.add_argument("destination", type=Path)
+    distribute_cmd.add_argument("destination", type=Path, nargs="?", help="defaults to Build/Release for this host and channel")
+    distribute_cmd.add_argument("--Minimal", dest="minimal", action="store_true", help="omit reserved cross-target components")
+    distribute_cmd.add_argument("--IncludeDocumentation", action="store_true", help="stage completed end-user guides")
+    distribute_cmd.add_argument("--CrossTarget", dest="cross_targets", action="append", default=[],
+                                choices=tuple(Targets.TARGETS), help="stage the selected cross-target toolchain reference")
     distribution_check = sub.add_parser("check-distribution", help="verify the installed layout and immutable file hashes")
+    toolchain_install = sub.add_parser("install-toolchain", help="install a verified staged Robix release")
+    toolchain_install.add_argument("release", type=Path)
+    operation = toolchain_install.add_mutually_exclusive_group()
+    operation.add_argument("--Update", action="store_true")
+    operation.add_argument("--Repair", action="store_true")
+    toolchain_uninstall = sub.add_parser("uninstall-toolchain", help="remove a managed Robix installation")
+    toolchain_uninstall.add_argument("--RemovePackages", action="store_true")
+    toolchain_path = sub.add_parser("toolchain-path", help="print the selected installation's Bin path")
+    for command in (toolchain_install, toolchain_uninstall, toolchain_path):
+        scope = command.add_mutually_exclusive_group()
+        scope.add_argument("--Root", type=Path)
+        scope.add_argument("--System", action="store_true")
     distribution_check.add_argument("directory", type=Path)
     sub.add_parser("capabilities", help="show language, ABI, platform and package availability")
     sub.add_parser("packages", help="list the standard package domains and available capabilities")
@@ -1157,11 +1419,16 @@ def main():
     install_cmd.add_argument("--Version", dest="version", required=True)
     install_cmd.add_argument("--Source", dest="source", required=True, help="repository alias in the manifest")
     install_cmd.add_argument("--Target", dest="target")
+    usage_cmd = sub.add_parser("package-usage", help="report installed versions and references from selected projects")
+    usage_cmd.add_argument("manifests", nargs="+", type=Path)
+    usage_cmd.add_argument("--InstalledRoot", dest="installed_root", type=Path, default=INSTALLED)
     quality_cmd = sub.add_parser("package-check", help="run a package's tests, memory checks and benchmarks")
     quality_cmd.add_argument("manifest", type=Path)
     quality_cmd.add_argument("--Rounds", dest="rounds", type=int, default=3)
     benchmark_cmd = sub.add_parser("benchmark", help="compare the same native scalar workload in C and Robix")
     benchmark_cmd.add_argument("--Rounds", type=int, default=7, dest="rounds")
+    benchmark_cmd.add_argument("--Workload", default="Arithmetic", choices=tuple(Benchmark.WORKLOADS))
+    benchmark_cmd.add_argument("--List", action="store_true")
     benchmark_cmd.add_argument("--Iterations", type=int, default=4_000_000, dest="iterations")
     compile_cmd = sub.add_parser("compile")
     compile_cmd.add_argument("source", type=Path)
@@ -1170,6 +1437,8 @@ def main():
     compile_cmd.add_argument("--EntryPoint", dest="entry_point", help="native symbol for freestanding startup")
     compile_cmd.add_argument("--LinkObject", dest="link_objects", type=Path, action="append", default=[], help="link an additional native object")
     compile_cmd.add_argument("--LinkerScript", dest="linker_script", type=Path, help="ELF linker script")
+    compile_cmd.add_argument("--LinkMap", dest="link_map", action="store_true")
+    compile_cmd.add_argument("--DebugInfo", dest="debug_info", action="store_true")
     compile_cmd.add_argument("--Freestanding", dest="freestanding", action="store_true", help="emit without hosted allocation services")
     compile_cmd.add_argument("--Runtime", dest="runtime", choices=("Hosted", "Freestanding"))
     compile_cmd.add_argument("--Allocator", dest="allocator", choices=("System", "None", "External"))
@@ -1193,7 +1462,8 @@ def main():
     test_cmd.add_argument("--Differential", dest="differential", action="store_true")
     test_cmd.add_argument("--Timeout", dest="timeout", type=int, default=30, help="per-command timeout in seconds")
     test_cmd.add_argument("--Json", dest="json", action="store_true")
-    interpret_cmd = sub.add_parser("interpret", help="run a Robix source file using the LLVM interpreter")
+    interpret_cmd = sub.add_parser("interpret", aliases=["run-assembly"],
+                                   help="run a Robix source file or reviewed standalone assembly")
     interpret_cmd.add_argument("source", type=Path)
     interpret_cmd.add_argument("--Edition1Seed", dest="edition1_seed", action="store_true")
     compile_cmd.add_argument("--AssemblySource", dest="assembly_sources", type=Path, action="append", default=[])
@@ -1240,17 +1510,102 @@ def main():
         if args.manifest is None:
             if INSTALLATION or Layout.installed(args.build_dir):
                 raise FormatError("bootstrap rebuilds require the development checkout")
-            print(json.dumps(build(args.build_dir.resolve()), indent=2))
+            print(json.dumps(build(args.build_dir.resolve(), args.channel), indent=2))
         else:
+            if args.channel:
+                raise FormatError("Channel selects the bootstrap build identity")
             raise SystemExit(project_operation(args.manifest, args.build_dir.resolve(), args))
+    elif args.command == "bootstrap-rollback":
+        if INSTALLATION or Layout.installed(args.build_dir):
+            raise FormatError("bootstrap rollback requires the development checkout")
+        directory = Repository.bootstrap_output(ROOT, args.build_dir)
+        print(json.dumps(Generations.rollback(directory, args.generation), indent=2))
+    elif args.command == "clean":
+        source = args.source.resolve()
+        if not source.is_file():
+            raise FormatError("Clean requires an existing source or project manifest")
+        if args.cache:
+            directory = source.parent / "Build"
+            Layout.allow_output(args.build_dir, directory)
+            cache = directory / "Cache"
+            if directory.resolve() != directory or cache.resolve() != cache:
+                raise FormatError("cache cleaning requires an unlinked Build/Cache directory")
+            if not cache.is_dir():
+                print(json.dumps({"Directory": str(cache), "RecordsRemoved": 0}))
+                return
+            with Project.build_guard(directory):
+                print(json.dumps({"Directory": str(cache), "RecordsRemoved": Cache.clear(directory)}))
+            return
+        config = load(source) if source.suffix == ".rxp" else {}
+        if not config and source.suffix.lower() not in Assembly.SOURCES:
+            source_role(source)
+        owner = Project.manifest_for(source) if source.suffix.lower() not in Assembly.SOURCES else None
+        settings = load(owner) if owner else config
+        target = args.target or settings.get("DefaultTarget") or tool_info("--host-target")
+        if owner:
+            settings = Project.platform_settings(owner, settings, target, tool_info("--version"))
+        area = Layout.build_area(source.parent, config.get("Name", source.stem), target,
+                                 args.profile or settings.get("NativeProfile", "Development"))
+        Layout.allow_output(args.build_dir, area)
+        if area.exists():
+            with Project.build_guard(source.parent / "Build"):
+                print(json.dumps({"Directory": str(area), "Removed": Layout.clean_area(area)}))
+        else:
+            print(json.dumps({"Directory": str(area), "Removed": False}))
     elif args.command == "verify":
         if INSTALLATION:
             raise FormatError("full verification requires the development checkout")
         verify(args.report)
     elif args.command == "phase1-check":
+        if INSTALLATION:
+            raise FormatError("Phase 1 verification requires the development checkout")
         print(json.dumps(Foundation.check(ROOT), indent=2))
+    elif args.command == "robix-toolchain-layout":
+        if INSTALLATION:
+            raise FormatError("the Robix toolchain layout requires the development checkout")
+        print(json.dumps(ToolchainSource.check_layout(ROOT), indent=2))
+    elif args.command == "robix-toolchain":
+        if INSTALLATION:
+            raise FormatError("the Robix toolchain prototype requires the development checkout")
+        raise SystemExit(run_robix_toolchain(args.role, args.source, args.build_dir.resolve(), args.Frontend))
+    elif args.command == "new":
+        if args.templates:
+            print(json.dumps(NewProject.templates(), indent=2))
+            return
+        print(NewProject.create_project(args.destination, args.build_dir.resolve(), name=args.name,
+                                        category=args.category, kind=args.kind, tests=not args.no_tests,
+                                        assets=args.assets, tools=args.tools))
+    elif args.command == "task":
+        project = Project.Project(args.manifest, args.build_dir.resolve(), tool_info("--host-target"),
+                                  tool_info("--version"), INSTALLED, BUILTIN)
+        project.authorize_build({path.resolve() for path in args.trusted_builds})
+        for name, state in project.build(1, args.no_cache, None, task=args.name).items():
+            print(f"{name} {state}")
+    elif args.command == "bootstrap-components":
+        if INSTALLATION:
+            raise FormatError("bootstrap component inventory requires the development checkout")
+        print(json.dumps(Components.check(ROOT), indent=2))
     elif args.command == "specification-check":
+        if INSTALLATION:
+            raise FormatError("specification verification requires the development checkout")
         print(json.dumps(Specification.check(ROOT), indent=2))
+    elif args.command == "conformance":
+        result = Conformance.GROUPS if args.List else Conformance.run(ROOT, args.build_dir.resolve(), args.Suite)
+        print(json.dumps(result, indent=2))
+    elif args.command == "phase3-check":
+        if INSTALLATION:
+            raise FormatError("Phase 3 verification requires the development checkout")
+        import Phase3
+
+        print(json.dumps(Phase3.verify(ROOT, args.build_dir.resolve(), args.release.resolve(),
+                                       cmake=args.CMake, architecture_only=args.ArchitectureOnly,
+                                       c_flags=CFLAGS), indent=2))
+    elif args.command == "phase2-check":
+        if INSTALLATION:
+            raise FormatError("Phase 2 verification requires the development checkout")
+        report = Phase2.check_record(ROOT) if args.RecordOnly else Phase2.verify(
+            ROOT, args.build_dir.resolve(), args.Criterion, c_flags=CFLAGS)
+        print(json.dumps(report, indent=2))
     elif args.command == "keywords":
         raise SystemExit(subprocess.run([exe(args.build_dir.resolve(), "Seed"), "--Keywords"]).returncode)
     elif args.command == "syntax-registry":
@@ -1269,20 +1624,50 @@ def main():
                 raise SystemExit(int(formatted != source))
             sys.stdout.buffer.write(formatted)
     elif args.command == "distribute":
+        if INSTALLATION:
+            raise FormatError("release staging requires the development checkout")
+        sys.path.insert(0, str(ROOT / "Distribution"))
+        from Stage import stage
+
         target = Targets.hosted_target(tool_info("--host-target"))
-        print(json.dumps(Distribution.stage(args.destination, args.build_dir.resolve(), BUILTIN, HERE,
-                                            target, tool_info("--version")), indent=2))
+        bootstrap = args.build_dir.resolve()
+        metadata = json.loads((bootstrap / "Hashes.json").read_text(encoding="utf-8")).get("release", {})
+        channel = metadata.get("ReleaseChannel")
+        version = Release.metadata(channel)
+        default = ROOT / "Build" / "Release" / target.name / f"{version['ToolchainRelease']}-{version['ReleaseChannel']}"
+        output = Repository.bootstrap_output(ROOT, args.destination or default)
+        print(json.dumps(stage(output, bootstrap, BUILTIN, HERE, target, tool_info("--version"),
+                               minimal=args.minimal, cross=args.cross_targets,
+                               include_documentation=args.IncludeDocumentation), indent=2))
+    elif args.command in {"install-toolchain", "uninstall-toolchain", "toolchain-path"}:
+        if INSTALLATION:
+            raise FormatError("installation maintenance requires the development checkout")
+        sys.path.insert(0, str(ROOT / "Distribution"))
+        from Install import install, root_path, uninstall
+
+        root = root_path(args.Root, args.System)
+        try:
+            if args.command == "install-toolchain":
+                install(args.release, root, update=args.Update, repair=args.Repair)
+            elif args.command == "uninstall-toolchain":
+                uninstall(root, remove_packages=args.RemovePackages)
+            else:
+                print(root / "Bin")
+        except PermissionError as error:
+            raise FormatError(f"installation maintenance needs write permission for {root} and its parent. "
+                              f"Close running Robix tools before retrying. {error}") from error
     elif args.command == "check-distribution":
-        print(json.dumps(Distribution.verify(args.directory), indent=2))
+        print(json.dumps(Distribution.verify(args.directory, compatible_release=True), indent=2))
     elif args.command == "capabilities":
         host = tool_info("--host-target")
         target = Targets.identify(host)
         compatibility = Distribution.version_info(target, tool_info("--version")) if target else None
-        print(json.dumps({"Compatibility": compatibility, **Targets.catalog(host), "Packages": Packages.catalog(BUILTIN),
+        print(json.dumps({"Compatibility": compatibility, **Targets.catalog(host),
+                          "Packages": Packages.catalog(BUILTIN, development=INSTALLATION is None),
                           "FileRoles": {".rx": "Available", ".test.rx": "Available", ".rxp": "Available",
-                                        ".rxu": "Reserved", ".rx3d": "Reserved"}}, indent=2))
+                                        **dict.fromkeys(DEFERRED_FRONTENDS, "Reserved")}}, indent=2))
     elif args.command == "packages":
-        print(json.dumps(Packages.catalog(ROOT / "Packages/Builtin"), indent=2))
+        print(json.dumps(Packages.catalog(BUILTIN, development=INSTALLATION is None), indent=2))
     elif args.command == "platforms":
         print(json.dumps({**Targets.catalog(tool_info("--host-target")), "Profiles": list(PRESETS)}, indent=2))
     elif args.command == "publish":
@@ -1306,11 +1691,16 @@ def main():
             if source != "Official":
                 store.install(candidate)
         print(json.dumps(PackageStore.resolution_records(selected), indent=2))
+    elif args.command == "package-usage":
+        manifests = [path for manifest in args.manifests for path, _ in project_members(manifest.resolve())]
+        print(json.dumps(PackageStore.usage_report(args.installed_root.resolve(), manifests), indent=2))
     elif args.command == "package-check":
-        Packages.catalog(ROOT / "Packages/Builtin")
+        Packages.catalog(BUILTIN, development=INSTALLATION is None)
         package_quality(args.manifest, args.build_dir.resolve(), args.rounds)
     elif args.command == "benchmark":
-        print(json.dumps(Benchmark.compare(exe(args.build_dir.resolve(), "Seed"), args.rounds, args.iterations), indent=2))
+        result = Benchmark.catalog() if args.List else Benchmark.compare(
+            exe(args.build_dir.resolve(), "Seed"), args.rounds, args.iterations, args.Workload)
+        print(json.dumps(result, indent=2))
     elif args.command == "check":
         config = load(args.manifest)
         report = json.dumps(Trust.redact_data(config, config), indent=2)
@@ -1329,7 +1719,9 @@ def main():
         Assembly.disassemble(args.object)
     elif args.command == "debug":
         Assembly.debug(args.executable, args.debugger, args.breakpoint)
-    elif args.command == "interpret":
+    elif args.command in {"interpret", "run-assembly"}:
+        if args.command == "run-assembly" and args.source.suffix.lower() not in Assembly.SOURCES:
+            raise FormatError("standalone assembly execution requires .s or .asm")
         if args.source.suffix.lower() in Assembly.SOURCES:
             raise SystemExit(Assembly.run_assembly(args.source, trusted=args.trusted_assembly,
                 target=args.target, dialect=args.dialect, entry_point=args.entry_point, emulator=args.emulator, emulator_args=args.emulator_args,
@@ -1358,6 +1750,8 @@ def main():
             host = tool_info("--host-target")
             config = load(manifest)
             native_target = Targets.hosted_target(host, args.target or config.get("DefaultTarget"))
+            if config.get("TemplateStatus") == "Reserved":
+                raise FormatError(f"{manifest}: reserved Bedrock scaffold requires platform configuration before building")
             if args.source.suffix == ".rxp" and not config.get("Entry") and config.get("Artifact"):
                 raise FormatError("use build with this manifest to compile its artifact graph")
             settings = Project.platform_settings(manifest, config, host, tool_info("--version"))
@@ -1368,31 +1762,38 @@ def main():
             settings["Runtime"] = args.runtime
         freestanding, allocator = Project.runtime(settings, args.freestanding, args.allocator)
         output = args.output
-        if output is None:
-            if args.source.suffix.lower() not in Assembly.SOURCES:
-                entry(args.source)
-            suffix = Project.suffix(args.emit)
-            triple = (args.target or Assembly.host_target()) if assembly else (native_target or Targets.hosted_target(
-                tool_info("--host-target"), args.target)).triple
-            if assembly and args.target:
-                pe_coff = "windows" in triple or "mingw" in triple
-                suffix = {"executable": ".exe" if pe_coff else ".elf",
-                          "object": ".obj" if pe_coff else ".o"}.get(args.emit, suffix)
-            output = args.source.parent / "Build" / Targets.artifact_name(args.source.stem, triple, suffix)
-            Layout.allow_output(args.build_dir, output)
-            output.parent.mkdir(parents=True, exist_ok=True)
         options = NativeOptions(args.profile or settings.get("NativeProfile", "Development"),
                                 args.cpu or settings.get("Cpu", "Generic"), args.lto or setting_flag(settings, "Lto"),
                                 args.profile_generate, args.profile_use)
+        area = None
+        if output is None:
+            if args.source.suffix.lower() not in Assembly.SOURCES:
+                entry(args.source)
+            triple = (args.target or Assembly.host_target()) if assembly else (native_target or Targets.hosted_target(
+                tool_info("--host-target"), args.target)).triple
+            selected_target = Targets.identify(triple)
+            suffix = (Targets.artifact_suffix(args.emit, selected_target, freestanding=freestanding) if selected_target
+                      else Project.suffix(args.emit))
+            name = config["Name"] if args.source.suffix == ".rxp" else args.source.stem
+            area = Layout.build_area(args.source.parent, name, triple, options.profile)
+            output = Layout.artifact_output(area, args.emit, name + suffix)
+            Layout.allow_output(args.build_dir, output)
+            output.parent.mkdir(parents=True, exist_ok=True)
         root = manifest.parent if manifest else Path.cwd()
-        link_objects = args.link_objects + [root / path for path in settings.get("LinkObject", [])]
-        linker_script = args.linker_script or (root / settings["LinkerScript"] if "LinkerScript" in settings else None)
+        executable_image = args.emit in {"executable", "raw", "image"}
+        linked = executable_image or args.emit == "shared"
+        link_objects = args.link_objects + ([root / path for path in settings.get("LinkObject", [])] if linked else [])
+        linker_script = args.linker_script or (root / settings["LinkerScript"]
+                                               if executable_image and "LinkerScript" in settings else None)
         compile_program(args.source, output.absolute(), args.build_dir.resolve(), args.edition1_seed, args.emit, args.script, freestanding,
-                        args.stack_budget, args.memory_report, args.strict_growth, args.entry_point or settings.get("EntryPoint"), linker_script, link_objects,
+                        args.stack_budget, args.memory_report, args.strict_growth,
+                        args.entry_point or (settings.get("EntryPoint") if executable_image else None), linker_script, link_objects,
                         args.assembly_sources, args.trusted_assembly, args.target, args.dialect, options,
                         args.exit_report, args.exit_time, args.trusted_packages, args.package_root, args.installed_root,
-                        link_arguments=settings.get("LinkArgument", []), allocator=allocator, native_target=native_target,
-                        platform_flags=Targets.linker_options(native_target, root, settings) if native_target else ())
+                        link_arguments=settings.get("LinkArgument", []) if linked else (), allocator=allocator, native_target=native_target,
+                        platform_flags=Targets.linker_options(native_target, root, settings) if native_target else (),
+                        debug_info=args.debug_info or setting_flag(settings, "DebugInfo"),
+                        link_map=args.link_map or setting_flag(settings, "LinkMap"), generated_area=area)
 
 
 if __name__ == "__main__":

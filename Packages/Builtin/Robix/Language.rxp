@@ -1,1 +1,0 @@
-Package Language { Entry = "Language.rx"; Version = "1.0.0"; Documentation = "Packages.md"; Test = "Tests/Language.test.rx"; MemoryCheck = "Tests/Language.test.rx"; Benchmark = "Benchmarks/Language.rx"; }

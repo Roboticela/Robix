@@ -1,6 +1,7 @@
 """Check canonical output hierarchy, profile isolation, and safe cleaning."""
 from pathlib import Path
 from argparse import Namespace
+from concurrent.futures import ThreadPoolExecutor
 import subprocess
 import sys
 from unittest.mock import patch
@@ -15,6 +16,11 @@ from Project import file_hash
 
 def verify(build, work):
     work.mkdir()
+    marker_area = work / "ConcurrentMarker"
+    with ThreadPoolExecutor(max_workers=8) as jobs:
+        list(jobs.map(Layout.prepare_area, [marker_area] * 32))
+    assert {entry.name for entry in marker_area.iterdir()} == {Layout.BUILD_MARKER}
+    assert (marker_area / Layout.BUILD_MARKER).read_text(encoding="ascii") == Layout.BUILD_MARKER_TEXT
     target = Layout.host_folder()
     cli = (sys.executable, "-B", ROOT / "Bootstrap/Build.py", "--BuildDir", build)
 
@@ -34,15 +40,18 @@ def verify(build, work):
     run(*cli, "build", manifest, "--Profile", "Debug")
     debug = area / "Profiles/Debug"
     run(debug / executable, status=42)
-    for profile in ("Development", "Debug"):
+    run(*cli, "build", manifest, "--Profile", "Release")
+    release = area / "Profiles/Release"
+    run(release / executable, status=42)
+    for profile in ("Development", "Debug", "Release"):
         stamp = work / "Build/Cache/Linking/Example" / target / profile / "Artifact-Example.json"
         assert stamp.is_file()
     assert "Cached" in run(*cli, "build", manifest).stdout
     cache = work / "Build/Cache/Linking/Example" / target / "Development/Artifact-Example.json"
     cache.write_text(cache.read_text(encoding="utf-8").replace('"Output"', '"OutpuX"'), encoding="utf-8")
     assert "Built" in run(*cli, "build", manifest).stdout
-    assert '"RecordsRemoved": 2' in run(*cli, "clean", manifest, "--Cache").stdout
-    assert (area / executable).is_file() and (debug / executable).is_file() and manifest.is_file()
+    assert '"RecordsRemoved": 3' in run(*cli, "clean", manifest, "--Cache").stdout
+    assert all((folder / executable).is_file() for folder in (area, debug, release)) and manifest.is_file()
     assert "Built" in run(*cli, "build", manifest).stdout
     initial = source.read_bytes()
     source.write_text("Function Main(): Int32 { Return True; }", encoding="ascii")

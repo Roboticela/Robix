@@ -46,10 +46,10 @@ def verify(build, work):
     assert config["Kind"] == "Project" and config["ProjectKind"] == "Network"
     assert "planned" in command("build", manifest, "--Target", "LinuxARM64", success=False)
     command("build", manifest, "--Target", host)
-    output = manifest.parent / "Build"
-    assert subprocess.run([output / (f"Program-{host}" + (".exe" if WINDOWS else ""))]).returncode == 42
-    assert subprocess.check_output(["llvm-ar", "t", output / (f"Archive-{host}" + (".lib" if WINDOWS else ".a"))]).strip()
-    library = ctypes.CDLL(str(output / (f"Library-{host}" + (".dll" if WINDOWS else ".so"))))
+    output = manifest.parent / "Build" / config["Name"] / host / "Profiles/Release"
+    assert subprocess.run([output / ("Program" + (".exe" if WINDOWS else ""))]).returncode == 42
+    assert subprocess.check_output(["llvm-ar", "t", output / "Libraries/Static" / ("Archive" + (".lib" if WINDOWS else ".a"))]).strip()
+    library = ctypes.CDLL(str(output / "Libraries/Shared" / ("Library" + (".dll" if WINDOWS else ".so"))))
     assert getattr(library, "Robix.Number")() == 42
     if WINDOWS:
         import _ctypes
@@ -87,7 +87,7 @@ def verify(build, work):
         Artifact Image { Entry = "Start.rx"; Emit = "Raw"; EntryPoint = "Robix.Start"; }
     }''')
     command("build", bedrock)
-    raw = (bedrock.parent / "Build" / f"Image-{host}.bin").read_bytes()
+    raw = (bedrock.parent / "Build" / "Image" / host / "Images/Image.bin").read_bytes()
     assert raw and raw[:4] not in {b"\x7fELF", b"MZ\x90\0"} and not raw.startswith(b"MZ")
     assert "Freestanding projects require native execution" in command("interpret", bedrock, success=False)
     command("compile", start, start.with_suffix(".bin"), "--Emit", "raw", "--EntryPoint", "Robix.Start")

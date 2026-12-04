@@ -1,1 +1,0 @@
-Package Memory { Entry = "Memory.rx"; Version = "1.0.0"; Documentation = "Packages.md"; Test = "Tests/Memory.test.rx"; MemoryCheck = "Tests/Memory.test.rx"; Benchmark = "Benchmarks/Memory.rx"; }

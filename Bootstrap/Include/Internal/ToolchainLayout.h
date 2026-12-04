@@ -36,5 +36,18 @@ inline std::filesystem::path supportFile(const std::filesystem::path& toolDirect
     }
     return root / "Shared" / target / name;
 }
+
+inline bool insideInstallationLibrary(std::filesystem::path path) {
+    while (path.has_relative_path()) {
+        const auto parent = path.parent_path();
+        if (std::filesystem::is_regular_file(parent / "Shared/Distribution.json")) {
+            std::error_code error;
+            if (path.filename() == "Library" || std::filesystem::equivalent(path, parent / "Library", error))
+                return true;
+        }
+        path = parent;
+    }
+    return false;
+}
 }
 #endif

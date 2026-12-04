@@ -35,7 +35,7 @@ The Phase 1 constitution is recorded in the ordered [Phase 1 requirements](../Ph
 | 25.03 | The C++ seed builds the checked Robix bootstrap and successive stages reach the same native fixed point. [Full verification](../Bootstrap/Build.py) rebuilds from independent directories and compares hashes. |
 | 25.04 | The naming policy defines casing, acronym handling, and spelling diagnostics. [Naming checks](../Tests/Naming.py) cover accepted and warned spellings. |
 | 25.05 | `.rx`, `.test.rx`, and `.rxp` have active roles. `.rxu` and `.rx3d` are reserved. Dependency locks stay inside `.rxp`. [Format checks](../Tests/Formats.py) exercise the active and rejected paths. |
-| 25.06 | Keep safety, data representation, and verified lowering in the [kernel](../Source/Kernel.h). Put reusable capabilities and opt-in extensions in [packages](../Tests/PackageArchitecture.py). |
+| 25.06 | Keep safety, data representation, and verified lowering in the [kernel](../Bootstrap/Include/Internal/Kernel.h). Put reusable capabilities and opt-in extensions in [packages](../Tests/PackageArchitecture.py). |
 | 25.07 | Accept static typing, classes, explicit interfaces, and procedural functions. [Edition 1 checks](../Tests/Edition1.py) exercise dispatch and reject invalid uses. |
 | 25.08 | Accept scoped ownership, deterministic destruction, and optional sharing. Programs require no tracing garbage collector. [Edition 1 checks](../Tests/Edition1.py) cover lifecycle and cleanup. |
 | 25.09 | Accept mandatory safety checks and growth controls. [Edition 1 checks](../Tests/Edition1.py) reject invalid access, ownership and unbounded growth. |

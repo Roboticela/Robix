@@ -46,6 +46,13 @@ def verify(work):
     rejects(lambda: package_location(root, name, "01.0.0"), "canonical")
     assert [row["Status"] for row in usage_report(root, [project])] == ["Unreferenced", "Referenced"]
     assert first.is_dir() and second.is_dir()
+    installation = work / "Distribution"
+    (installation / "Shared").mkdir(parents=True)
+    (installation / "Shared/Distribution.json").write_text("{}", encoding="ascii")
+    forbidden = installation / "Library/User"
+    invalid_store = Store(forbidden, ROOT / "Packages/Builtin", project, {})
+    rejects(lambda: invalid_store.install(package("1.0.0", 1)), "outside the Robix installation's Library")
+    assert not forbidden.exists()
 
 
 if __name__ == "__main__":

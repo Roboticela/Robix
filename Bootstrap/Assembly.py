@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 
 from Formats import FormatError
+import Targets
 
 SOURCES = {".s", ".asm"}
 NATIVE_SUFFIX = ".exe" if os.name == "nt" else ""
@@ -32,7 +33,8 @@ def assemble(source, output, *, emit="object", target=None, dialect="Gnu",
         raise FormatError("assembly object output requires .o or .obj")
     if emit == "executable" and output.suffix.lower() not in {"", ".exe", ".elf", ".out"}:
         raise FormatError("assembly executable requires a native executable destination")
-    selected = target or host_target()
+    named = Targets.identify(target) if target else None
+    selected = named.triple if named else target or host_target()
     pe_coff = "windows" in selected or "mingw" in selected
     if linker_script and (emit != "executable" or pe_coff or "darwin" in selected or
                           not linker_script.is_file()):
