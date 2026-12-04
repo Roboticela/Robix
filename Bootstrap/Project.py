@@ -279,6 +279,16 @@ class Project:
                 if name in jobs:
                     raise FormatError(f"duplicate build job {name}")
                 if kind == "Artifact":
+                    conditions = config.get("ForProcessorFeature", ())
+                    if conditions:
+                        settings = {**self.settings, **config}
+                        model = Targets.PROCESSOR_MODELS[self.native_target.architecture]
+                        if not set(conditions) <= {*model.baseline_features, *model.optional_features}:
+                            raise FormatError(f"Target004: unsupported processor condition in Artifact {name}")
+                        selection = Targets.processor_selection(self.native_target, settings.get("Cpu", "Generic"),
+                                                                settings.get("ProcessorFeatures", ""))
+                        if not set(conditions) <= set(selection["EnabledFeatures"]):
+                            continue
                     if config.get("Emit", "Executable") not in EMIT or "Entry" not in config:
                         raise FormatError(f"Artifact {name} requires Entry and a supported Emit")
                     config.setdefault("Emit", "Executable")
@@ -309,6 +319,15 @@ class Project:
             for linked in job.config.get("LinkArtifact", []):
                 if linked not in jobs or jobs[linked].kind != "Artifact" or jobs[linked].config["Emit"] not in {"Static", "Object"}:
                     raise FormatError(f"{job.name}: LinkArtifact requires an active static or object artifact")
+                consumer = {**self.settings, **job.config}
+                provider = {**self.settings, **jobs[linked].config}
+                requested = Targets.processor_selection(self.native_target, consumer.get("Cpu", "Generic"),
+                                                       consumer.get("ProcessorFeatures", ""))
+                required = Targets.processor_selection(self.native_target, provider.get("Cpu", "Generic"),
+                                                      provider.get("ProcessorFeatures", ""))
+                if (required["Cpu"] not in {"Generic", requested["Cpu"]} or
+                        not set(required["RequiredFeatures"]) <= set(requested["EnabledFeatures"])):
+                    raise FormatError(f"Target004: {job.name} does not satisfy {linked}'s processor requirements")
                 job.needs.add(linked)
             for dependency in job.needs:
                 if dependency not in jobs:

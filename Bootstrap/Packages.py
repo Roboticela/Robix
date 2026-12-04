@@ -161,7 +161,9 @@ def official_layout(root, name):
     pattern = r"[A-Z][A-Za-z0-9]*"
     artifacts = set()
     for target in Targets.TARGETS.values():
-        types = ("obj", "Static.lib", "Import.lib", "dll") if target.system == "Windows" else ("o", "a", "so")
+        types = ["obj"] if target.object_format == "COFF" else ["o"]
+        for library in target.library_formats:
+            types.append(library.role + library.suffix if library.suffix == ".lib" else library.suffix[1:])
         native = rf"{re.escape(name)}(?:\.{pattern})?\.{target.name}\.(?:{'|'.join(map(re.escape, types))})"
         generated = rf"{pattern}\.{target.name}\.(?:ll|asm)"
         artifacts.update(filename for filename in members if re.fullmatch(rf"(?:{native}|{generated})", filename))

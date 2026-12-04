@@ -1,0 +1,11 @@
+# Native primitive types
+
+The Edition 1 representation table and integer bounds are specified in [Primitive types](../../Documentation/Specification/Primitives.md). Byte is a transparent alias for UInt8 with the same constructor, bounds, and ABI. ISize and USize use the selected native backend's pointer width. SizeOf and AlignOf report allocation size and ABI alignment through LLVM.
+
+Int128 and UInt128 are reserved. Adding them requires signed and unsigned constants, checked arithmetic, target-specific alignment and calling conventions, and identical interpreted and compiled results. LLVM's i128 storage in the target layout report does not grant language support. Float16 is reserved for IEEE binary16. Its target lowering must preserve binary16 rounding and exceptional values whether implemented with native instructions or promotion and helpers. Edition 1 exposes only binary32 and binary64. Extended formats such as x87 extended precision and binary128 require a later language extension or an explicit foreign or software representation.
+
+Bool uses LLVM i1 with a one-byte allocation size and alignment. At C function boundaries x64 uses the LLVM zero-extension attribute on Boolean arguments and results. The registered AArch64 conventions pass i1 without that attribute. Robix.Core.Values.Logic.ToByte emits 0 or 1 for a byte-oriented interface, and FromByte compares its argument with zero.
+
+Raw addresses use LLVM pointers in their declared address space. Ref and MutRef use an address with lifetime and access restrictions verified by the frontend. Nullable address types use a null address. Other nullable values use a presence bit and a payload, with size and padding selected by LLVM. Void and Never lower to a void result. A Never call terminates its basic block.
+
+The compiler intrinsic registry lives in [Kernel.h](../../Bootstrap/Include/Internal/Kernel.h). Core APIs use primitive parameters and return values directly. [The primitive fixture](../../Tests/Primitives.py) exercises scalar values and Core conversions through both entry points. [The native fixture](../../Tests/NativeAccess.py) verifies the lowered Boolean signature and calls a C function from a compiled Robix executable.

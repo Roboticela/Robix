@@ -105,8 +105,10 @@ def stage(output, bootstrap, builtin, scripts, target, llvm, minimal=False, cros
             if name in cross:
                 path.with_name("Toolchain.rxp").write_bytes(TargetSupport.cross_reference(
                     target, Targets.TARGETS[name], llvm).encode("utf-8"))
+        has_native_profile = "nativeToolchain" in hashes
         for relative, content in ((TargetSupport.CATALOG, support),
-                                  (TargetSupport.LLVM, TargetSupport.llvm_dependencies(target, llvm))):
+                                  (TargetSupport.LLVM, TargetSupport.llvm_dependencies(
+                                      target, llvm, native_profile=has_native_profile))):
             (staged / relative).write_text(json.dumps(content, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         documents = Layout.RELEASE_DOCUMENTS if include_documentation else ()
         guides = scripts.parent / "Documentation/Guides"
@@ -115,7 +117,8 @@ def stage(output, bootstrap, builtin, scripts, target, llvm, minimal=False, cros
             if source.resolve() != source or not source.is_file():
                 raise FormatError(f"missing release guide: {name}")
             shutil.copyfile(source, staged / "Documentation" / name)
-        manifest = {**version_info(target, llvm, channel),
+        manifest = {**version_info(target, llvm, channel, native_profile=has_native_profile,
+                                   registry_version=Targets.REGISTRY_VERSION),
                     "BuildProvenance": {"Source": hashes["source"], "CompilerGeneration": "Stage0",
                                         "BootstrapCompiler": hashes["stage0Compiler"]},
                     "MinimalTargetSupport": minimal,
@@ -125,6 +128,10 @@ def stage(output, bootstrap, builtin, scripts, target, llvm, minimal=False, cros
                     "Sha256": immutable_files(staged)}
         if documents:
             manifest["DocumentationFiles"] = list(documents)
+        if has_native_profile:
+            manifest["NativeToolchain"] = hashes["nativeToolchain"]
+        if "buildPlatform" in hashes:
+            manifest["BuildPlatform"] = hashes["buildPlatform"]
         (staged / Layout.MANIFEST).write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         verify(staged)
         smoke(staged, target, manifest)

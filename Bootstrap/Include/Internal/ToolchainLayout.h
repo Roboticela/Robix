@@ -5,10 +5,15 @@
 #include <stdexcept>
 #include <string>
 #include "Architecture/HostTarget.h"
+#include "Architecture/TargetTriple.h"
 
 namespace robix {
 inline std::string hostFolder() {
     return ROBIX_HOST_FOLDER;
+}
+
+inline const char* nativeTargetTriple() {
+    return ROBIX_PROCESS_TRIPLE;
 }
 
 inline std::filesystem::path installationRoot(const std::filesystem::path& toolDirectory) {

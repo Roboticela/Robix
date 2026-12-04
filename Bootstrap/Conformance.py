@@ -35,7 +35,8 @@ GROUPS = {
     "Diagnostics": ("Diagnostics",),
     "NativeInterop": ("NativeAccess", "NativeCompiler"),
     "Assembly": ("PlatformWorkflow",),
-    "Targets": ("PlatformWorkflow", "ArtifactFormats", "PortablePaths"),
+    "Targets": ("TargetRegistry", "LLVMTargets", "ProcessorArchitecture", "ProcessorFeatures", "PlatformWorkflow",
+                "ArtifactFormats", "PortablePaths"),
     "MalformedInput": ("TrustWorkflow", "NegativeFixtures"),
 }
 

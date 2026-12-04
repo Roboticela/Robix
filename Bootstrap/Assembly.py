@@ -35,7 +35,7 @@ def assemble(source, output, *, emit="object", target=None, dialect="Gnu",
         raise FormatError("assembly executable requires a native executable destination")
     named = Targets.identify(target) if target else None
     selected = named.triple if named else target or host_target()
-    pe_coff = "windows" in selected or "mingw" in selected
+    pe_coff = named.object_format == "COFF" if named else ("windows" in selected or "mingw" in selected)
     if linker_script and (emit != "executable" or pe_coff or "darwin" in selected or
                           not linker_script.is_file()):
         raise FormatError("assembly LinkerScript requires an existing script and ELF executable output")
@@ -60,7 +60,7 @@ def assemble(source, output, *, emit="object", target=None, dialect="Gnu",
                     flags += [f"-Wl,/entry:{entry_point}", "-Wl,/subsystem:console", "-Wl,/nodefaultlib"]
                 else:
                     flags += ["-static", "-Xlinker", "-e", "-Xlinker", entry_point]
-            elif selected != host_target():
+            elif not Targets.same(selected, host_target()):
                 raise FormatError("foreign assembly executable requires --EntryPoint")
             if linker_script:
                 flags += ["-Xlinker", "-T", "-Xlinker", linker_script.resolve()]
@@ -71,7 +71,7 @@ def assemble(source, output, *, emit="object", target=None, dialect="Gnu",
 def run_assembly(source, *, trusted, target=None, dialect="Gnu", entry_point=None, emulator=None, emulator_args=(), linker_script=None):
     if emulator_args and not emulator:
         raise FormatError("EmulatorArg requires --Emulator")
-    if target and target != host_target() and not emulator:
+    if target and not Targets.same(target, host_target()) and not emulator:
         raise FormatError("foreign assembly execution requires --Emulator")
     with tempfile.TemporaryDirectory() as tmp:
         program = Path(tmp) / ("assembly" + NATIVE_SUFFIX)
@@ -86,9 +86,7 @@ def disassemble(path):
     subprocess.run(["llvm-objdump", "-d", path.resolve()], check=True)
 
 
-def debug(path, debugger=None, breakpoint=None):
-    if breakpoint and not re.fullmatch(r"(?:[A-Za-z_.$][A-Za-z0-9_.$]*|0x[0-9A-Fa-f]+)", breakpoint):
-        raise FormatError("Breakpoint must be a function name or hexadecimal address")
+def debugger_path(debugger=None):
     if debugger is None and os.name == "nt":
         debugger = shutil.which("cdb")
         if not debugger:
@@ -96,7 +94,17 @@ def debug(path, debugger=None, breakpoint=None):
             candidate = kits / "Windows Kits/10/Debuggers/x64/cdb.exe"
             if candidate.is_file():
                 debugger = str(candidate)
-    debugger = debugger or "gdb"
+    path = shutil.which(debugger or "gdb")
+    if not path:
+        raise FormatError("debugging requires CDB from the Windows SDK or GDB 8.1 or later" if os.name == "nt"
+                          else "debugging requires GDB 8.1 or later")
+    return path
+
+
+def debug(path, debugger=None, breakpoint=None):
+    if breakpoint and not re.fullmatch(r"(?:[A-Za-z_.$][A-Za-z0-9_.$]*|0x[0-9A-Fa-f]+)", breakpoint):
+        raise FormatError("Breakpoint must be a function name or hexadecimal address")
+    debugger = debugger_path(debugger)
     if Path(debugger).stem.lower() == "cdb":
         location = breakpoint or "@$exentry"
         if breakpoint and not breakpoint.startswith("0x"):
@@ -106,6 +114,10 @@ def debug(path, debugger=None, breakpoint=None):
         command = f"bp {location}; g; r; db @$ip L10; u @$ip L8; q"
         subprocess.run([debugger, "-sins", "-y", ".", "-c", command, path.resolve()], check=True)
         return
+    version = subprocess.check_output([debugger, "--version"], text=True, errors="replace").splitlines()
+    match = re.match(r"GNU gdb(?: \([^)]*\))*\s+(\d+)\.(\d+)", version[0]) if version else None
+    if not match or tuple(map(int, match.groups())) < (8, 1):
+        raise FormatError("debugging requires GDB 8.1 or later")
     commands = ["starti"] if not breakpoint else [
         "break " + ("*" if breakpoint.startswith("0x") else "") + breakpoint, "run"]
     commands += ["info registers", "x/16bx $pc", "x/8i $pc"]

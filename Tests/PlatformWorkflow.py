@@ -5,10 +5,15 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
 WINDOWS = os.name == "nt"
+sys.path.insert(0, str(ROOT / "Bootstrap"))
+from Formats import FormatError
+import Layout
+import Targets
 
 
 def verify(build, work):
@@ -30,6 +35,45 @@ def verify(build, work):
     assert all(targets[name]["status"] == "Planned" for name in ("WindowsARM64", "LinuxARM64"))
     host = "WindowsX64" if WINDOWS else "LinuxX64"
     assert platforms["Host"]["name"] == host and "Release" in platforms["Profiles"]
+    assert platforms["Target"]["name"] == host and platforms["Runtime"] == "Hosted"
+    assert platforms["HostIdentity"] == {"system": "Windows" if WINDOWS else "Linux",
+                                        "architecture": "X64", "process_architecture": "X64"}
+    assert platforms["BuildPlatform"] == platforms["HostIdentity"]
+    assert targets["WindowsX64"]["instruction_set"] == "X86_64" and targets["WindowsX64"]["object_format"] == "COFF"
+    assert targets["LinuxARM64"]["instruction_set"] == "AArch64" and targets["LinuxARM64"]["object_format"] == "ELF"
+    selected = json.loads(command("platforms", "--Target", "LinuxARM64", "--Runtime", "Freestanding", "--Profile", "MinSize"))
+    assert (selected["Target"]["name"], selected["Runtime"], selected["Profile"]) == ("LinuxARM64", "Freestanding", "MinSize")
+    assert "Target001" in command("platforms", "--Target", "UnknownTarget", success=False)
+    emulated = Targets.Host("Windows" if WINDOWS else "Linux", "ARM64", "X64")
+    with patch.object(Targets, "host_identity", return_value=emulated):
+        try:
+            Targets.hosted_target(platforms["HostTriple"])
+        except FormatError as error:
+            assert "Host001" in str(error) and "X64 process architecture" in str(error)
+        else:
+            raise AssertionError("emulated host incorrectly selected the process ABI")
+
+    native = Layout.tool(build, "Robixc")
+    version = json.loads(subprocess.check_output([native, "--Version", "--Json"]))
+    assert version["HostArchitecture"] == version["ProcessArchitecture"] == "X64"
+    probe = write("Identity/Main.rx", "Function Main(): Int32 { Return 0; }\n")
+    object_name = work / ("Native.obj" if WINDOWS else "Native.o")
+    subprocess.run([native, probe, object_name, "--Emit", "Object", "--Target", platforms["HostTriple"]], check=True)
+    foreign = "LinuxX64" if WINDOWS else "WindowsX64"
+    rejected = subprocess.run([native, probe, object_name, "--Emit", "Object", "--Target", foreign, "--Json"],
+                              capture_output=True, text=True)
+    assert rejected.returncode == 1 and json.loads(rejected.stderr)["Code"] == "Target002"
+    for name, metadata in (("ForeignTriple", f'target triple = "{targets[foreign]["triple"]}"'),
+                           ("ForeignLayout", 'target datalayout = "E-p:32:32"')):
+        ir = write(f"Identity/{name}.ll", metadata + "\ndefine i32 @main() { ret i32 0 }\n")
+        output = work / f"{name}.o"
+        result = subprocess.run([Layout.tool(build, "EmitObject"), ir, output], capture_output=True, text=True)
+        assert result.returncode == 1 and "Target002" in result.stderr and not output.exists()
+    assembly = write("Identity/Probe.s", ".text\n.globl Probe\nProbe:\n    ret\n")
+    cross_object = work / "Cross.o"
+    command("compile", assembly, cross_object, "--TrustedAssembly", "--Target", "LinuxARM64", "--Emit", "object")
+    headers = subprocess.check_output(["llvm-readobj", "--file-headers", cross_object], text=True)
+    assert "elf64-littleaarch64" in headers and "EM_AARCH64" in headers
 
     write("App/Main.rx", "Function Main(): Int32 { Return 42; }\n")
     write("App/Number.rx", "Function Number(): Int32 { Return 42; }\n")

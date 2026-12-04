@@ -2,12 +2,18 @@
 #define ROBIX_TOOL_SUPPORT_H
 
 #include <filesystem>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 namespace robix::driver {
 namespace fs = std::filesystem;
 using Arguments = std::vector<std::string>;
+
+struct PlatformError : std::runtime_error {
+    const char* code;
+    PlatformError(const char* code, const std::string& message) : std::runtime_error(message), code(code) {}
+};
 
 class Workspace {
 public:

@@ -2,11 +2,13 @@
 #include "ExitCode.h"
 #include "Terminal.h"
 #include "ToolDriver.h"
+#include "ToolchainLayout.h"
 #include "VerifiedFrontend.h"
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 using namespace robix::driver;
 
@@ -33,7 +35,8 @@ int robix::toolMain(int argc, char** argv, const char* identity, const ToolActio
                           << "Exit reporting: --ExitReport Auto|Always|Never --ExitTime\n";
                 std::cout << "Package options: --PackageRoot directory --TrustPackage qualified.name\n";
                 std::cout << "Allocation options: --Allocator System|None|External\n";
-                if (compiler) std::cout << "Native options: --Target host --Cpu Generic|Native --Profile Development|Debug|Release|MinSize\n"
+                if (compiler) std::cout << "Native options: --Target name-or-triple --Cpu Generic|Native|name --Features list\n"
+                                        << "Profiles: --Profile Development|Debug|Release|MinSize\n"
                                         << "Runtime: --Runtime Hosted|Freestanding --Freestanding --EntryPoint symbol\n"
                                         << "Diagnostics: --DebugInfo --LinkMap --RawExitWarning On|Off\n";
                 else std::cout << "Managed commands: Test, Assembly, Package, New, Task\n";
@@ -79,6 +82,11 @@ int robix::toolMain(int argc, char** argv, const char* identity, const ToolActio
             throw std::runtime_error("System Allocator requires a Hosted Runtime");
         robix::Terminal terminal(options.color, options.json);
         const auto base = toolDirectory(argv[0]);
+        const auto processPlatform = robix::hostFolder();
+        if (!options.version && (std::string_view(hostArchitecture()) != ROBIX_HOST_ARCHITECTURE ||
+            (processPlatform != "WindowsX64" && processPlatform != "LinuxX64")))
+            throw PlatformError("Host001", std::string("unsupported host ") + ROBIX_HOST_SYSTEM + "/" +
+                                hostArchitecture() + " with " + ROBIX_HOST_ARCHITECTURE + " process architecture");
         validateInstallation(base);
         if (options.version) { terminal.banner(label, platformName()); return 0; }
         if (!compiler && options.positional.empty() && !options.verify && !options.script && !options.runIR)
@@ -133,6 +141,10 @@ int robix::toolMain(int argc, char** argv, const char* identity, const ToolActio
         if (!compiler) return actions.interpret(base, work.directory, ir, source, options, terminal, nativeLibraries);
 
         return actions.compile(base, work.directory, source, ir, options, nativeLibraries);
+    } catch (const PlatformError& error) {
+        robix::Terminal(options.color, options.json).diagnostic(
+            {robix::Severity::Error, label, error.code, error.what(), "Unsupported platform"});
+        return 1;
     } catch (const std::exception& error) {
         robix::Terminal(options.color, options.json).diagnostic(
             {robix::Severity::Error, label, "Tool001", error.what(), "Tool invocation failed"});

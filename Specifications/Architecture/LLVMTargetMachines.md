@@ -1,0 +1,9 @@
+# LLVM target machines
+
+The [target registry](TargetRegistry.md) supplies the LLVM backend mappings. Robix uses the canonical x86-64 and AArch64 architecture spellings. Vendor omissions and versioned MSVC suffixes resolve to the registered ABI. The bare-metal AArch64 mapping uses `aarch64-unknown-none-elf` for LLVM operations and accepts the existing `aarch64-none-elf` registry spelling. [LLVM target triples and data layouts](https://releases.llvm.org/18.1.8/docs/LangRef.html#target-triple)
+
+The private emitter resolves and checks the selected target before creating a machine. It initializes the target, machine-code, assembler, and printer components compiled into LLVM. `Generic` uses LLVM's portable CPU baseline for the selected triple. `Native` uses LLVM's detected host CPU and features on the matching native target. Object generation selects PIC by default and supports an explicit static model. Private probes can select the default or small code model and the None, Default, or Aggressive optimization level.
+
+The C++ recovery seed can still emit LLVM IR independently. Before the toolchain consumes that IR, the compiler and test driver prepare it with the selected canonical triple and the layout read from the target machine. The interpreter prepares its program, host runtime, and memory runtime before linking. An explicitly conflicting triple or layout produces `Target002`. The private emitter reports missing registrations or LLVM backends as `Target003`. Module preparation preserves Robix compiler directives needed by later stages.
+
+Each emitter call owns its target machine, target data, context, and modules. The backend disposes of these resources on successful and failed paths. Private target-machine probes cover the six registry entries. The public compiler continues to enforce hosted target availability. [LLVM C target-machine interface](https://github.com/llvm/llvm-project/blob/llvmorg-18.1.8/llvm/include/llvm-c/TargetMachine.h)

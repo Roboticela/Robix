@@ -13,7 +13,18 @@ struct AssemblyExtension {
     std::vector<std::string> inputs;
     bool memory = false;
 
+    static bool privilegedRegister(std::string name) {
+        for (auto& ch : name) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        const auto bank = name.substr(0, 2);
+        return name == "xcr0" || name == "msr" ||
+               (name.size() > 2 && (bank == "cr" || bank == "dr" || bank == "tr") &&
+                name.find_first_not_of("0123456789", 2) == std::string::npos);
+    }
+
     static void verifyControlFlow(const std::string& source) {
+#if !defined(_M_X64) && !defined(__x86_64__)
+        throw std::runtime_error("inline assembly requires the checked x86-64 instruction subset");
+#endif
         static const std::set<std::string> instructions{
             "nop", "mov", "movb", "movw", "movl", "movq", "movzbl", "movzwl",
             "lea", "leal", "leaq", "add", "addb", "addw", "addl", "addq",
@@ -34,6 +45,9 @@ struct AssemblyExtension {
                 const auto end = piece.find_first_of(" \t\r", first);
                 auto opcode = piece.substr(first, end - first);
                 for (auto& ch : opcode) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                if (opcode == "hlt" || opcode == "cli" || opcode == "sti" || opcode == "invlpg" ||
+                    opcode == "rdmsr" || opcode == "wrmsr")
+                    throw std::runtime_error("privileged instructions are unavailable in inline assembly");
                 if (!instructions.count(opcode) || piece.find_first_of(":{}\\\"#") != std::string::npos)
                     throw std::runtime_error("inline assembly must fall through; unavailable instruction or operand syntax '" + opcode + "'");
                 if (end != std::string::npos) {
@@ -48,6 +62,8 @@ struct AssemblyExtension {
                             ++offset;
                         auto operand = piece.substr(start, offset - start);
                         for (auto& ch : operand) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                        if (privilegedRegister(operand))
+                            throw std::runtime_error("inline assembly cannot access privileged processor registers");
                         if (frameRegisters.count(operand))
                             throw std::runtime_error("inline assembly cannot access the compiler-managed stack or frame pointer");
                     }
@@ -73,6 +89,8 @@ struct AssemblyExtension {
             if (field.empty()) throw std::runtime_error("empty assembly operand constraint");
             if (field.rfind("~{", 0) == 0 && field.size() > 3 && field.back() == '}') {
                 const auto reg = field.substr(2, field.size() - 3);
+                if (privilegedRegister(reg))
+                    throw std::runtime_error("Asm cannot clobber privileged processor registers");
                 if (reg == "sp" || reg == "esp" || reg == "rsp" || reg == "spl" ||
                     reg == "bp" || reg == "ebp" || reg == "rbp" || reg == "bpl")
                     throw std::runtime_error("Asm cannot clobber the compiler-managed stack or frame pointer");

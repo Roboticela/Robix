@@ -5,6 +5,9 @@
 #include "ToolSupport.h"
 
 namespace robix::driver {
+int prepareLLVM(const fs::path& base, const fs::path& source, const fs::path& destination,
+                const Terminal* terminal = nullptr, const char* label = "LLVM",
+                const std::string& cpu = "Generic", const std::string& features = {});
 struct Options {
     bool verify = false, debug = false, script = false, report = false, strict = false, runIR = false;
     bool json = false, version = false, trustIR = false;
@@ -19,6 +22,7 @@ struct Options {
     Arguments trustedPackages;
     Arguments positional;
     Arguments programArguments;
+    std::string features;
 };
 
 int generate(const fs::path& base, const fs::path& source, const fs::path& ir,

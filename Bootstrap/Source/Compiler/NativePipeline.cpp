@@ -38,11 +38,12 @@ int optimizeLLVM(CompilationContext& context) {
 int emitObject(const CompilationContext& context, const fs::path& object) {
     const auto& profile = context.options.profile;
     const auto level = profile == "Debug" ? "None" : profile == "Release" ? "Aggressive" : "Default";
-    return execute({tool(context.base, "EmitObject"), context.ir.u8string(), object.u8string(), level, context.options.cpu});
+    return execute({tool(context.base, "EmitObject"), context.ir.u8string(), object.u8string(), level, "Generic",
+                    "--Cpu", context.options.cpu, "--Features", context.options.features});
 }
 
 int linkExecutable(const CompilationContext& context, const fs::path& object, const fs::path& executable) {
-    Arguments link{"clang", object.u8string()};
+    Arguments link{"clang", "-target", robix::nativeTargetTriple(), object.u8string()};
     if (!context.options.freestanding) link.push_back(robix::supportFile(context.base, "Host.o").u8string());
     for (const auto& library : context.nativeLibraries) link.push_back(library.u8string());
 #ifdef _WIN32
@@ -81,7 +82,8 @@ int emitStaticLibrary(const CompilationContext& context, const fs::path& object)
 
 int emitSharedLibrary(const CompilationContext& context, const fs::path& object) {
     const auto artifact = context.work / context.output.filename();
-    Arguments link{"clang", "-shared", object.u8string(), robix::supportFile(context.base, "Host.o").u8string()};
+    Arguments link{"clang", "-target", robix::nativeTargetTriple(), "-shared",
+                   object.u8string(), robix::supportFile(context.base, "Host.o").u8string()};
     for (const auto& library : context.nativeLibraries) link.push_back(library.u8string());
 #ifdef _WIN32
     const auto exports = context.work / "Exports.txt";

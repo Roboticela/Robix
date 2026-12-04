@@ -132,10 +132,27 @@ def verify(build, work):
     invoke(compact / "Bin" / ("Robix" + EXT), source, status=42)
     cross_stage = work / "Robix Cross"
     cross_name = "LinuxARM64" if WINDOWS else "WindowsARM64"
-    cross_release = json.loads(command("distribute", cross_stage, "--Minimal", "--CrossTarget", cross_name).stdout)
-    assert cross_release["CrossTargets"] == [cross_name]
+    cross_release = json.loads(command("distribute", cross_stage, "--Minimal", "--CrossTarget", cross_name,
+                                       "--CrossTarget", "BareMetalX64").stdout)
+    assert cross_release["CrossTargets"] == ["BareMetalX64", cross_name]
+    assert cross_release["TargetRegistryVersion"] == 2 and cross_release["SupportedTargets"]["BareMetalX64"] == "Planned"
+    catalog_path = cross_stage / "Shared/Targets.json"
+    original_catalog = catalog_path.read_bytes()
+    catalog = json.loads(original_catalog)
+    bare = catalog["Targets"]["BareMetalX64"]
+    assert bare["Availability"] == "Configured" and bare["Descriptor"]["availability"] == "Planned"
+    assert bare["SDK"] is None and (cross_stage / "Shared/BareMetalX64/Toolchain.rxp").is_file()
     assert (cross_stage / "Shared" / cross_name / "Toolchain.rxp").is_file()
     assert not (cross_stage / "Shared" / cross_name / "Host.ll").exists()
+    bare["Descriptor"]["availability"] = "Operational"
+    catalog_path.write_text(json.dumps(catalog), encoding="utf-8")
+    cross_manifest = cross_stage / "Shared/Distribution.json"
+    original_manifest = cross_manifest.read_bytes()
+    cross_release["Sha256"]["Shared/Targets.json"] = hashlib.sha256(catalog_path.read_bytes()).hexdigest()
+    cross_manifest.write_text(json.dumps(cross_release), encoding="utf-8")
+    assert "incompatible target-support inventory" in command("check-distribution", cross_stage, status=1).stderr
+    catalog_path.write_bytes(original_catalog)
+    cross_manifest.write_bytes(original_manifest)
 
     identity = compact / "Shared/Toolchain.id"
     old_identity = identity.read_bytes()

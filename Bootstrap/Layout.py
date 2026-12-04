@@ -22,6 +22,7 @@ MANAGED_MODULES = (
 )
 BENCHMARK_ASSETS = ("C/Measure.c", "C/Reference.c", "Robix/Mix.rx")
 LLVM_TOOLS = ("clang", "opt", "llvm-link", "lli", "llc", "llvm-ar", "llvm-as", "llvm-objcopy", "llvm-config", "llvm-readobj")
+NATIVE_LLVM_TOOLS = (*LLVM_TOOLS, "llvm-dis", "llvm-nm")
 EDITION = Release.METADATA["LanguageEdition"]
 RELEASE = Release.METADATA["ToolchainRelease"]
 RUNTIME_ABI = Release.METADATA["RuntimeAbi"]
@@ -79,7 +80,10 @@ def startup_info(target, llvm, channel=None, *, release=None):
 
 
 def host_folder():
-    return "WindowsX64" if os.name == "nt" else "LinuxX64"
+    from Targets import host_identity
+
+    host = host_identity()
+    return host.system + host.process_architecture
 
 
 def binary_name(name):

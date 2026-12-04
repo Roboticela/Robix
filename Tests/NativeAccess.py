@@ -33,12 +33,29 @@ def verify(build, work):
 
     archive_source = work / "Answer.c"
     archive_source.write_text("#include <stdlib.h>\nint rx_Answer(void) { return 42; }\n"
-                              "int vendor_answer(void) { return 42; }\nvoid vendor_consume(void *value) { free(value); }\n",
+                              "int vendor_answer(void) { return 42; }\nvoid vendor_consume(void *value) { free(value); }\n"
+                              "_Bool vendor_invert(_Bool value) { return !value; }\n",
                               encoding="ascii")
     archive_object = work / "Answer.o"
     archive = work / ("Answer.lib" if os.name == "nt" else "libAnswer.a")
     run("clang", "-c", archive_source, "-o", archive_object)
     run("llvm-ar", "rcs", archive, archive_object)
+    source.write_text(f'@NativeLibrary("{archive.name}") @ExternalName("vendor_invert") '
+                      'Extern Function Invert(value: Bool): Bool; '
+                      'Function Main(): Int32 { Unsafe { If (Invert(True) || !Invert(False)) { Return 1; } } Return 42; }',
+                      encoding="ascii")
+    lowered = work / "Bool.ll"
+    run(compiler, source, lowered, "--Emit", "IR")
+    ir = lowered.read_text(encoding="ascii")
+    if platform.machine().lower() in {"amd64", "x86_64"}:
+        assert "declare zeroext i1 @vendor_invert(i1 zeroext" in ir
+        assert "call zeroext i1 @vendor_invert(i1 zeroext" in ir
+    else:
+        assert "declare i1 @vendor_invert(i1 " in ir
+        assert "call i1 @vendor_invert(i1 " in ir
+    run(interpreter, source, "--Verify")
+    run(compiler, source, output)
+    run(output, status=42)
     declaration = f'@NativeLibrary("{archive.name}") Extern Function Answer(): Int32;'
     source.write_text(declaration + " Function Main(): Int32 => Unsafe(Answer());", encoding="ascii")
     run(interpreter, source, "--Verify")

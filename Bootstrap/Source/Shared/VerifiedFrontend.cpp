@@ -1,8 +1,31 @@
 #include "VerifiedFrontend.h"
 #include "ExitCode.h"
+#include "ToolchainLayout.h"
 #include <sstream>
 
 namespace robix::driver {
+int prepareLLVM(const fs::path& base, const fs::path& source, const fs::path& destination,
+                const Terminal* terminal, const char* label, const std::string& cpu, const std::string& features) {
+    Arguments command{tool(base, "EmitObject"), "--Prepare", source.u8string(), destination.u8string(),
+                      "--Target", robix::nativeTargetTriple()};
+    if (cpu != "Generic" || !features.empty())
+        command.insert(command.end(), {"--Cpu", cpu, "--Features", features});
+    if (!terminal) return execute(command);
+    const auto errors = destination.parent_path() / "TargetDiagnostics.txt";
+    const auto status = execute(command, errors);
+    if (status) {
+        std::istringstream messages(read(errors));
+        for (std::string line; std::getline(messages, line);) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line.rfind("Target002: ", 0) == 0 || line.rfind("Target003: ", 0) == 0 || line.rfind("Target004: ", 0) == 0)
+                terminal->diagnostic({Severity::Error, label, line.substr(0, 9), line.substr(11),
+                                      "Incompatible LLVM target"});
+            else terminal->diagnostic(line, true);
+        }
+    }
+    return status;
+}
+
 int verifyLLVM(const fs::path& ir, const Terminal& terminal, const char* label, bool generated, const fs::path& scratch) {
     const auto errors = (scratch.empty() ? ir.parent_path() : scratch) / "VerifierDiagnostics.txt";
     const auto status = execute({"opt", "-passes=verify", "-disable-output", ir.u8string()}, errors);
@@ -62,8 +85,12 @@ int generate(const fs::path& base, const fs::path& source, const fs::path& ir,
         command.push_back(name);
     }
     command.push_back(source.u8string());
-    command.push_back(ir.u8string());
-    if (!terminal) return execute(command);
+    const auto raw = fs::u8path(ir.u8string() + ".raw.ll");
+    command.push_back(raw.u8string());
+    if (!terminal) {
+        const auto status = execute(command);
+        return status ? status : prepareLLVM(base, raw, ir, nullptr, "LLVM", options.cpu, options.features);
+    }
     const auto messages = ir.parent_path() / "Diagnostics.txt";
     const auto status = execute(command, messages);
     std::istringstream input(read(messages));
@@ -73,6 +100,6 @@ int generate(const fs::path& base, const fs::path& source, const fs::path& ir,
         if (inspection && line.rfind("SessionType ", 0) == 0) *inspection = line.substr(12);
         else terminal->diagnostic(line);
     }
-    return status;
+    return status ? status : prepareLLVM(base, raw, ir, terminal, "LLVM", options.cpu, options.features);
 }
 }

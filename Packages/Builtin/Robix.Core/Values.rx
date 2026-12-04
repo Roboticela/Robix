@@ -14,5 +14,10 @@ Namespace Values {
     Module Logic {
         Function All(left: Bool, right: Bool): Bool { Return left & right; }
         Function Any(left: Bool, right: Bool): Bool { Return left | right; }
+        Function ToByte(value: Bool): Byte {
+            If (value) { Return Byte(1); }
+            Return Byte(0);
+        }
+        Function FromByte(value: Byte): Bool { Return value != Byte(0); }
     }
 }

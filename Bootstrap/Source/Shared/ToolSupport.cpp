@@ -1,6 +1,7 @@
 #include "ToolSupport.h"
 #include "ToolchainLayout.h"
 #include "ToolVersion.h"
+#include "Architecture/TargetTriple.h"
 #include <charconv>
 #include <fstream>
 #include <iterator>
@@ -52,12 +53,7 @@ static bool runtimeIR(const fs::path& file) {
         if (line.rfind(key, 0) != 0) continue;
         const auto end = line.find('"', key.size());
         if (end == std::string::npos) return false;
-        const auto triple = std::string_view(line).substr(key.size(), end - key.size());
-#ifdef _WIN32
-        return triple.substr(0, 7) == "x86_64-" && triple.find("-windows-msvc") != std::string_view::npos;
-#else
-        return triple.substr(0, 7) == "x86_64-" && triple.find("-linux-gnu") != std::string_view::npos;
-#endif
+        return robix_matches_process_triple(line.substr(key.size(), end - key.size()).c_str());
     }
     return false;
 }

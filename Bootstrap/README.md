@@ -12,6 +12,8 @@ Robix-written compiler components stay in `Source` as their build stages advance
 
 The seed uses C++17, the standard library, and operating-system facilities. The [CMake target](CMakeLists.txt) builds Seed independently of the LLVM library. The full bootstrap additionally uses Clang, LLVM tools and headers, the LLVM C library, and the platform linker. Application frameworks and reusable language capabilities belong in separate projects or packages.
 
+The [native toolchain policy](../Specifications/Architecture/NativeToolchain.md) records the selected LLVM version, supported bootstrap compilers, platform linkers, and release dependencies.
+
 From the checkout root, build the seed and run its smoke test with CMake 3.20 or newer:
 
 ```text

@@ -1,4 +1,5 @@
 Interface LLVMBackend {
     Function VerifyModule(ir: StringView): Bool;
     Function EmitObject(ir: StringView, destination: StringView): Bool;
+    Function QueryTargetLayout(ir: StringView, target: StringView): StringView;
 }

@@ -2,6 +2,7 @@
 #include "ToolSupport.h"
 #include <iostream>
 #include <stdexcept>
+#include <string_view>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -10,6 +11,9 @@
 #include <cerrno>
 #include <fcntl.h>
 #include <sys/wait.h>
+#if defined(__linux__)
+#include <sys/utsname.h>
+#endif
 #include <unistd.h>
 #endif
 
@@ -111,4 +115,37 @@ fs::path robix::driver::toolDirectory(const char* invocation) {
 
 std::string robix::driver::platformName() {
     return ROBIX_HOST_SYSTEM ROBIX_HOST_DISPLAY_ARCH;
+}
+
+const char* robix::driver::hostArchitecture() {
+#ifdef _WIN32
+    using QueryMachine = BOOL (WINAPI *)(HANDLE, USHORT*, USHORT*);
+    const auto query = reinterpret_cast<QueryMachine>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "IsWow64Process2"));
+    USHORT process = 0, machine = 0;
+    if (query && query(GetCurrentProcess(), &process, &machine)) {
+        switch (machine) {
+            case IMAGE_FILE_MACHINE_AMD64: return "X64";
+            case IMAGE_FILE_MACHINE_ARM64: return "ARM64";
+            case IMAGE_FILE_MACHINE_I386: return "X86";
+            default: return "Unknown";
+        }
+    }
+    SYSTEM_INFO system{};
+    GetNativeSystemInfo(&system);
+    switch (system.wProcessorArchitecture) {
+        case PROCESSOR_ARCHITECTURE_AMD64: return "X64";
+        case PROCESSOR_ARCHITECTURE_ARM64: return "ARM64";
+        case PROCESSOR_ARCHITECTURE_INTEL: return "X86";
+        default: return "Unknown";
+    }
+#elif defined(__linux__)
+    utsname name{};
+    if (!uname(&name)) {
+        const std::string_view machine = name.machine;
+        if (machine == "x86_64") return "X64";
+        if (machine == "aarch64") return "ARM64";
+        if (machine == "i386" || machine == "i686") return "X86";
+    }
+#endif
+    return "Unknown";
 }

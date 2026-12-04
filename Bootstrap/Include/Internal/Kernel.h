@@ -2,6 +2,7 @@
 #define ROBIX_KERNEL_H
 
 #include <string.h>
+#include "Architecture/HostTarget.h"
 
 /* These names have type, literal, or instruction semantics supplied by the
    compiler. Public APIs, including native-backed APIs, enter lookup through
@@ -49,7 +50,8 @@ static const char *rx_kernel_type(const char *name) {
         {"Char", "i32"}, {"String", "ptr"}, {"StringView", "ptr"}, {"Ptr", "ptr"}, {"Void", "void"}, {"Never", "void"}
     };
     if (!strcmp(name, "ISize") || !strcmp(name, "USize"))
-        return sizeof(void *) == 8 ? "i64" : "i32";
+        return ROBIX_TARGET_POINTER_BITS == 64 ? "i64" :
+               ROBIX_TARGET_POINTER_BITS == 32 ? "i32" : NULL;
     for (size_t index = 0; index < sizeof types / sizeof *types; ++index)
         if (!strcmp(name, types[index].name)) return types[index].ir;
     return NULL;
@@ -64,6 +66,7 @@ static const char *rx_primitive_reason(const char *name) {
         {"ArgumentAt", "read one bounds-checked element of a variadic argument pack"},
         {"Int", "alias for Int32"},
         {"UInt", "alias for UInt32"},
+        {"Byte", "alias for UInt8"},
         {"IsType", "test the current type tag of a dynamic local"},
         {"AsType", "read a dynamic local after verifying its current type"},
         {"Null", "construct an absent pointer"},

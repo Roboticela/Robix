@@ -5,6 +5,7 @@
 | `Int8`, `Int16`, `Int32`, `Int64` | Signed two's-complement integers of the specified bit width. |
 | `UInt8`, `UInt16`, `UInt32`, `UInt64` | Unsigned integers of the specified bit width. |
 | `Int`, `UInt` | Transparent aliases for `Int32` and `UInt32`, independent of pointer width. |
+| `Byte` | Transparent alias for `UInt8`. |
 | `ISize`, `USize` | Signed and unsigned integers with the selected target's pointer width. |
 | `Bool` | `False` and `True`; an LLVM `i1` with byte-addressable storage. |
 | `Char` | Unicode scalar value stored in 32 bits. |

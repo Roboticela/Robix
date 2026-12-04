@@ -1,6 +1,7 @@
 #include "CompilerDriver.h"
 #include "CompilerWarnings.h"
 #include "ToolchainLayout.h"
+#include "Architecture/TargetTriple.h"
 #include <cctype>
 #include <stdexcept>
 
@@ -9,6 +10,7 @@ bool parseCompilerOption(Options& options, const std::string& argument, const Pa
     if (argument == "--Runtime") options.runtime = parameter();
     else if (argument == "--Emit") options.emit = parameter();
     else if (argument == "--Cpu") options.cpu = parameter();
+    else if (argument == "--Features") options.features = parameter();
     else if (argument == "--Target") options.target = parameter();
     else if (argument == "--Profile") options.profile = parameter();
     else if (argument == "--DebugInfo") options.debugInfo = true;
@@ -25,10 +27,10 @@ bool parseCompilerOption(Options& options, const std::string& argument, const Pa
 
 void validateCompilerOptions(Options& options) {
     options.warnRawExit = enableRawExitWarning(options.warnRawExit, options.freestanding, options.emit);
-    if (options.cpu != "Generic" && options.cpu != "Native")
-        throw std::runtime_error("Cpu must be Generic or Native");
-    if (!options.target.empty() && options.target != robix::hostFolder())
-        throw std::runtime_error("the native compiler currently targets " + robix::hostFolder());
+    if (!options.target.empty() && options.target != robix::hostFolder() &&
+        !robix_matches_process_triple(options.target.c_str()))
+        throw PlatformError("Target002", "target " + options.target +
+                            " is unsupported by the native compiler on " + robix::hostFolder());
     if (options.profile != "Development" && options.profile != "Debug" &&
         options.profile != "Release" && options.profile != "MinSize")
         throw std::runtime_error("Profile must be Development, Debug, Release or MinSize");

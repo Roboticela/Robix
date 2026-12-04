@@ -78,8 +78,10 @@ int compileNative(const fs::path& base, const fs::path& work, const fs::path& so
     if (options.emit == "IR") { writeLLVM(context); return 0; }
     if (options.emit == "Bitcode" || options.emit == "Assembly") {
         const auto file = work / ("Output" + output.extension().u8string());
-        const auto tool = options.emit == "Bitcode" ? "llvm-as" : "llc";
-        status = execute({tool, ir.u8string(), "-o", file.u8string()});
+        const Arguments command = options.emit == "Bitcode" ? Arguments{"llvm-as", ir.u8string(), "-o", file.u8string()} :
+            Arguments{tool(base, "EmitObject"), "--Assembly", ir.u8string(), file.u8string(),
+                      "--Cpu", options.cpu, "--Features", options.features};
+        status = execute(command);
         if (!status) fs::copy_file(file, output, fs::copy_options::overwrite_existing);
         return status;
     }

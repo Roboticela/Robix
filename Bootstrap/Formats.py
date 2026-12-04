@@ -38,12 +38,12 @@ QUALIFIED = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*\Z")
 MANIFEST_VERSION = re.compile(r"(?:0|[1-9][0-9]{0,9})(?:\.(?:0|[1-9][0-9]{0,9})){1,2}\Z")
 REPEATED = {"Test", "TestInput", "SyntaxExtension", "CompilerExtension", "Member", "MemoryCheck", "Benchmark",
             "LinkObject", "LinkArgument", "LinkArtifact", "LibraryDirectory", "Input", "Argument", "DependsOn", "ForTarget",
-            "License", "Attribution", "SourceDirectory", "TestDirectory"}
+            "License", "Attribution", "SourceDirectory", "TestDirectory", "RequireFeature", "ForProcessorFeature"}
 BUILD = {"NativeProfile", "Cpu", "StackBudget", "GrowthPolicy", "Lto", "LinkObject", "LinkArgument", "ToolchainFile",
          "Runtime", "Allocator", "Linker", "Sdk", "Sysroot", "LibraryDirectory", "EntryPoint", "LinkerScript",
-         "DebugInfo", "LinkMap"}
+         "DebugInfo", "LinkMap", "ProcessorFeatures"}
 ARTIFACT = (BUILD - {"ToolchainFile"}) | {"Entry", "Emit", "Output", "DependsOn", "LinkArtifact", "ForTarget",
-                                         "Freestanding", "EntryPoint"}
+                                         "Freestanding", "EntryPoint", "ForProcessorFeature"}
 TASK = {"Command", "Argument", "Input", "Output", "DependsOn", "ForTarget"}
 COMMON = BUILD | {"Entry", "Test", "TestInput", "SyntaxExtension", "CompilerExtension", "Dependency",
                   "Repository", "Resolution", "Target", "Artifact", "Task"}
@@ -66,7 +66,7 @@ ROLES = {
     "ArtifactTarget": ARTIFACT,
     "Task": TASK | {"Target"},
     "TaskTarget": TASK,
-    "NativeArtifact": {"File", "Role", "TargetName", "LoaderName"},
+    "NativeArtifact": {"File", "Role", "TargetName", "LoaderName", "RequireFeature"},
 }
 BLOCKS = {"Dependency", "Target", "Repository", "Resolution", "Pin", "Artifact", "Task", "NativeArtifact"}
 PATH_FIELDS = {
@@ -237,16 +237,14 @@ def check_sidecars(directory, standalone=False):
 
 
 def native_artifacts(config):
-    from Targets import TARGETS
+    from Targets import TARGETS, feature_settings
 
     files = set()
     for name, artifact in config.get("NativeArtifact", {}).items():
         file, role, target_name = (artifact.get(key, "") for key in ("File", "Role", "TargetName"))
         target = TARGETS.get(target_name)
-        formats = {"Object": {".obj", ".o"} if target and target.system == "Windows" else {".o"},
-                   "Static": {".lib"} if target and target.system == "Windows" else {".a"},
-                   "Import": {".lib"} if target and target.system == "Windows" else set(),
-                   "Shared": {".dll"} if target and target.system == "Windows" else {".so"}}
+        formats = {library.role: {library.suffix} for library in target.library_formats} if target else {}
+        formats["Object"] = {".obj", ".o"} if target and target.object_format == "COFF" else {".o"}
         loader = artifact.get("LoaderName", "")
         qualified = file.split(".")
         extension = Path(file).suffix
@@ -259,6 +257,7 @@ def native_artifacts(config):
                      (target.system == "Windows" or not re.search(r"\.so(?:\.\d+)+$", loader)))))):
             raise FormatError(f"NativeArtifact {name} requires a unique file, supported role, and named target")
         files.add(file.casefold())
+        feature_settings(target, ",".join("+" + feature for feature in artifact.get("RequireFeature", ())))
     return config.get("NativeArtifact", {}).values()
 
 
@@ -410,8 +409,8 @@ def load(path, ancestors=(), validate_tests=True):
             "Debug", "Development", "Release", "MinSize", "RealTime"
         }:
             raise FormatError(f"{path}: unknown NativeProfile")
-        if "Cpu" in settings and settings["Cpu"] not in {"Generic", "Native"}:
-            raise FormatError(f"{path}: Cpu requires Generic or Native")
+        if "Cpu" in settings and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", settings["Cpu"]):
+            raise FormatError(f"{path}: invalid Cpu name")
         if "GrowthPolicy" in settings and settings["GrowthPolicy"] != "Strict":
             raise FormatError(f"{path}: GrowthPolicy must be Strict")
         if "StackBudget" in settings and not re.fullmatch(r"[1-9][0-9]{0,18}", settings["StackBudget"]):

@@ -1747,6 +1747,7 @@ done:
     std::string resolveTypeAlias(std::string name) const {
         if (name == "Int") return "Int32";
         if (name == "UInt") return "UInt32";
+        if (name == "Byte") return "UInt8";
         const auto alias = typeAliases.find(name);
         return alias == typeAliases.end() ? name : alias->second;
     }
@@ -2128,7 +2129,7 @@ done:
 
     static unsigned integerWidth(const std::string& type) {
         if (!rx_kernel_type(type.c_str())) return 0;
-        if (type == "ISize" || type == "USize") return sizeof(void *) * 8;
+        if (type == "ISize" || type == "USize") return ROBIX_TARGET_POINTER_BITS;
         if (type.rfind("Int", 0) == 0) return std::stoul(type.substr(3));
         if (type.rfind("UInt", 0) == 0) return std::stoul(type.substr(4));
         return 0;
@@ -3995,7 +3996,8 @@ done:
                     instructions += "  store " + irType(concrete) + " " + arg.operand + ", ptr " + slot + "\n";
                     arg.operand = slot;
                 }
-                args += irType(formal) + " " + arg.operand;
+                args += irType(formal) + (ROBIX_C_BOOL_ZERO_EXTEND && external.count(spelling) && formal == "Bool"
+                    ? " zeroext " : " ") + arg.operand;
             }
             for (const auto& arg : arguments)
                 if (arg.type == "$OwnedCell") commitCellMove(arg, spelling);
@@ -4006,7 +4008,10 @@ done:
                 return checkedCall(spelling, signature, args,
                     robix::SourceSpan::at(sourcePath, source, start, end, sourceLineOffset, sourceColumnOffset));
             }
-            const auto call = "call " + (callingConventions.count(spelling) ? callingConventions.at(spelling) : "") + irType(signature.result) + " @" + symbol(spelling) + "(" + args + ")";
+            const char* extension = ROBIX_C_BOOL_ZERO_EXTEND && external.count(spelling) && signature.result == "Bool"
+                ? "zeroext " : "";
+            const auto call = "call " + (callingConventions.count(spelling) ? callingConventions.at(spelling) : "") +
+                extension + irType(signature.result) + " @" + symbol(spelling) + "(" + args + ")";
             if (signature.result == "Void" || signature.result == "Never") {
                 if (!statement) throw std::runtime_error(signature.result + " call requires statement position");
                 instructions += "  " + call + "\n";
@@ -6407,7 +6412,8 @@ ready:
             sig.names.push_back(param);
             sig.defaults.push_back(std::move(fallback));
             if (compileTime) constantParameters.push_back(param);
-            args += irType(declared) + " " + operand;
+            args += irType(declared) + (ROBIX_C_BOOL_ZERO_EXTEND && foreign && declared == "Bool"
+                ? " zeroext " : " ") + operand;
             if (token != ",") break;
             advance();
             if (token == ")") throw std::runtime_error("expected parameter");
@@ -6573,7 +6579,8 @@ ready:
             external.insert(name);
             if (unsafeDeclaration) unsafeExternals.insert(name);
             if (!convention.empty()) callingConventions.emplace(name, convention);
-            definitions += "declare " + convention + irType(sig.result) + " @" + symbol(name) + "(" + args + ")\n";
+            const char* extension = ROBIX_C_BOOL_ZERO_EXTEND && sig.result == "Bool" ? "zeroext " : "";
+            definitions += "declare " + convention + extension + irType(sig.result) + " @" + symbol(name) + "(" + args + ")\n";
             locals.clear();
             return;
         }
@@ -6899,7 +6906,7 @@ ready:
         if (const auto enumeration = enums.find(type); enumeration != enums.end())
             return packedFieldSize(enumeration->second.underlying);
         if (type == "Float64") return 8;
-        if (rawPointerType(type) || textType(type) || exitCodeType(type)) return sizeof(void*);
+        if (rawPointerType(type) || textType(type) || exitCodeType(type)) return ROBIX_TARGET_POINTER_BITS / 8;
         if (!type.empty() && type.front() == '[') return std::stoull(type.substr(1));
         if (const auto array = arrayTypes.find(type); array != arrayTypes.end())
             return packedFieldSize(array->second.first) * array->second.second;

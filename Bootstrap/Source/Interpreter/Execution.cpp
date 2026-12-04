@@ -133,9 +133,16 @@ int interpret(const fs::path& base, const fs::path& work, const fs::path& ir, bo
         }
         return result;
     };
-    auto status = verifyLLVM(inputPath, terminal, "Robix", false, work);
+    const auto prepared = work / "ConfiguredProgram.ll";
+    const auto host = work / "ConfiguredHost.ll";
+    const auto memory = work / "ConfiguredMemory.ll";
+    auto status = prepareLLVM(base, inputPath, prepared, &terminal, "Robix");
     if (status) return status;
-    status = runTool({"llvm-link", "--only-needed", inputPath.u8string(), robix::supportFile(base, "Host.ll").u8string(), "-o", linked});
+    status = prepareLLVM(base, robix::supportFile(base, "Host.ll"), host, &terminal, "Robix");
+    if (status) return status;
+    status = prepareLLVM(base, robix::supportFile(base, "InterpreterMemory.ll"), memory, &terminal, "Robix");
+    if (status) return status;
+    status = runTool({"llvm-link", "--only-needed", prepared.u8string(), host.u8string(), "-o", linked});
     if (status) return status;
     status = runTool({"llvm-dis", linked, "-o", textual.u8string()});
     if (status) return status;
@@ -144,8 +151,7 @@ int interpret(const fs::path& base, const fs::path& work, const fs::path& ir, bo
         replace(source, std::string(name) + " = internal thread_local global",
                         std::string(name) + " = internal global");
     write(textual, interpreterSymbols(source));
-    status = runTool({"llvm-link", "--only-needed", textual.u8string(),
-                      robix::supportFile(base, "InterpreterMemory.ll").u8string(), "-o", linked});
+    status = runTool({"llvm-link", "--only-needed", textual.u8string(), memory.u8string(), "-o", linked});
     if (status) return status;
     const auto lowered = (work / "Lowered.bc").u8string();
     status = runTool({"opt", "-vectorize-loops=false", "-vectorize-slp=false",

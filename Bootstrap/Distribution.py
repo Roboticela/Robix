@@ -19,11 +19,13 @@ import TargetSupport
 DIRECTORIES = Layout.INSTALL_DIRECTORIES
 
 
-def version_info(target, llvm, channel=None):
+def version_info(target, llvm, channel=None, *, native_profile=False, registry_version=1):
+    names = Targets.LEGACY_TARGET_NAMES if registry_version == 1 else Targets.TARGETS
+    registry = {"TargetRegistryVersion": registry_version} if registry_version != 1 else {}
     return {**Release.metadata(channel), "Target": target.name, "TargetTriple": target.triple,
             "PlatformAbi": target.abi, "LLVMVersion": llvm,
-            "SupportedTargets": {name: value.status for name, value in Targets.TARGETS.items()},
-            "ExternalTools": list(Layout.LLVM_TOOLS)}
+            "SupportedTargets": {name: Targets.TARGETS[name].status for name in names},
+            "ExternalTools": list(Layout.NATIVE_LLVM_TOOLS if native_profile else Layout.LLVM_TOOLS), **registry}
 
 
 def immutable_files(root):
@@ -55,14 +57,13 @@ def native_executable(path, target, role=None):
             machine, _, _, _, _, optional, flags = struct.unpack_from("<HHIIIHH", data, header + 4)
             magic, = struct.unpack_from("<H", data, header + 24)
             entry, = struct.unpack_from("<I", data, header + 40)
-            expected = {"X64": 0x8664, "ARM64": 0xAA64}[target.architecture]
             valid = (data.startswith(b"MZ") and header >= 64 and data[header:header + 4] == b"PE\0\0" and
-                     machine == expected and optional >= 64 and magic == 0x20B and flags & 2 and not flags & 0x2000 and entry)
+                     machine == target.machine_id and optional >= 64 and magic == 0x20B and
+                     flags & 2 and not flags & 0x2000 and entry)
         else:
             kind, machine = struct.unpack_from("<HH", data, 16)
             entry, = struct.unpack_from("<Q", data, 24)
-            expected = {"X64": 62, "ARM64": 183}[target.architecture]
-            valid = data.startswith(b"\x7fELF\x02\x01\x01") and kind in {2, 3} and machine == expected and entry
+            valid = data.startswith(b"\x7fELF\x02\x01\x01") and kind in {2, 3} and machine == target.machine_id and entry
     except struct.error:
         valid = False
     identity = ("RobixNativeTool=" + role + "\0").encode("ascii") if role else None
@@ -134,12 +135,16 @@ def verify(root, *, compatible_release=False):
     target = Targets.TARGETS.get(manifest.get("Target")) if isinstance(manifest, dict) else None
     if not target or target.status != "Initial" or not isinstance(manifest.get("LLVMVersion"), str):
         raise FormatError("invalid distribution target or version metadata")
+    registry_version = manifest.get("TargetRegistryVersion", 1)
+    if type(registry_version) is not int or registry_version not in {1, Targets.REGISTRY_VERSION}:
+        raise FormatError("unsupported distribution target registry version")
     channel = manifest.get("ReleaseChannel")
     descriptor = Release.read(root / "Shared/Toolchain/Release.rxp")
     expected_descriptor = Release.metadata(channel)
     if compatible_release:
         expected_descriptor["ToolchainRelease"] = descriptor["ToolchainRelease"]
-    expected_version = version_info(target, manifest["LLVMVersion"], channel)
+    expected_version = version_info(target, manifest["LLVMVersion"], channel,
+                                    native_profile="NativeToolchain" in manifest, registry_version=registry_version)
     expected_version.update(expected_descriptor)
     if any(manifest.get(key) != value for key, value in expected_version.items()):
         raise FormatError("incompatible distribution version metadata")
@@ -177,6 +182,13 @@ def verify(root, *, compatible_release=False):
         raise FormatError("invalid release documentation inventory; initial releases require an empty Documentation directory")
     if manifest.get("NativeDependencies") != dependency_inventory(root, target):
         raise FormatError("incorrect release native dependency inventory")
+    if "NativeToolchain" in manifest:
+        profile = manifest["NativeToolchain"]
+        if (not isinstance(profile, dict) or profile.get("Backend") != "LLVM" or
+                profile.get("Target") != target.name or profile.get("LLVMVersion") != manifest["LLVMVersion"] or
+                not isinstance(profile.get("Tools"), dict) or
+                any(profile["Tools"].get(name) != manifest["LLVMVersion"] for name in (*Layout.NATIVE_LLVM_TOOLS, "clang++"))):
+            raise FormatError("incompatible native toolchain provenance")
     TargetSupport.verify(root, manifest, target, actual)
     packages = Packages.catalog(root / "Packages/Builtin", development=False)
     if manifest.get("BuiltinPackages") != {row["Name"]: row["Version"] for row in packages if "Version" in row}:

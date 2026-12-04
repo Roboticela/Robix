@@ -1,6 +1,7 @@
 """Exercise the managed package lifecycle and constrained compiler extensions."""
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -182,7 +183,12 @@ Function Main(): Int32 { Return Measure(); }
     command(interpreter, source, "--PackageRoot", repo, status=42)
     command(compiler, source, annotated, "--PackageRoot", repo, "--Emit", "IR")
     lowered = annotated.read_text(encoding="ascii")
-    assert "@Robix.Read() alwaysinline" in lowered and "@main() noinline" in lowered
+    for symbol, attribute in (("Robix.Read", "alwaysinline"), ("main", "noinline")):
+        definition = re.search(rf"(?m)^define [^\n]*@{re.escape(symbol)}\(\)[^\n]*$", lowered)
+        assert definition, lowered
+        group = re.search(r"#(\d+)", definition[0])
+        attributes = re.search(rf"(?m)^attributes #{group[1]} = \{{([^\n]*)\}}$", lowered)[1] if group else definition[0]
+        assert re.search(rf"\b{attribute}\b", attributes), attributes
     source.write_text(source.read_text().replace("@InlineCall Function", "@InlineCall @SeparateCall Function"))
     assert "[Attribute005]" in command(compiler, source, "--PackageRoot", repo, "--Verify", status=1).stderr
     intrinsic = repo / "Acme/Arithmetic.rx"

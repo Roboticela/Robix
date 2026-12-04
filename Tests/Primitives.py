@@ -17,7 +17,8 @@ def verify(build, work):
         if diagnostic:
             assert diagnostic in process.stderr, process.stderr
 
-    source.write_text("""Const LOWEST: Int = Int.Min;
+    source.write_text("""Import Robix.Core;
+Const LOWEST: Int = Int.Min;
 Const HIGHEST: UInt = UInt.Max;
 Function Echo(view: StringView): StringView { Return view; }
 Function Stop(): Never { Panic; }
@@ -36,6 +37,11 @@ Function Main(): Int32 {
     If (SizeOf(Char) != USize(4)) { Return 7; }
     If (AlignOf(ISize) != AlignOf(Ptr)) { Return 8; }
     If (SizeOf(ISize) != SizeOf(Ptr)) { Return 9; }
+    Var byte: Byte = Byte.Max;
+    If (SizeOf(Byte) != USize(1) || byte != UInt8.Max) { Return 10; }
+    If (SizeOf(Bool) != USize(1) || AlignOf(Bool) != USize(1)) { Return 11; }
+    If (!Robix.Core.Values.Logic.FromByte(byte) || Robix.Core.Values.Logic.FromByte(Byte(0))) { Return 12; }
+    If (Robix.Core.Values.Logic.ToByte(True) != UInt8(1) || Robix.Core.Values.Logic.ToByte(False) != UInt8(0)) { Return 13; }
     Return 42;
 }
 """, encoding="ascii")
@@ -50,6 +56,8 @@ Function Main(): Int32 {
         ("Function NeverValue(): Never { Panic; } Function Main(): Int32 { Return NeverValue(); }", "statement position"),
         ("Function Main(): Int32 { Var value: Void = 1; Return 0; }", "Void is only a return type"),
         ("Type Unsupported = Float16;", "Type001"),
+        ("Type Unsupported = Int128;", "Type001"),
+        ("Type Unsupported = UInt128;", "Type001"),
     ):
         source.write_text(text, encoding="ascii")
         for tool in compiler, interpreter:

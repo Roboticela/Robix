@@ -1,5 +1,9 @@
 Package Robix.Memory Version "1.0.0" Edition "1";
 Namespace Managed {
+    Module Layout {
+        Function PointerBytes(): USize => SizeOf(Ptr);
+        Function PointerAlignment(): USize => AlignOf(Ptr);
+    }
     Module Cells {
         Function Add(value: Int32, increment: Int32): Int32 {
             Var cell = Own(value);

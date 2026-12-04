@@ -1,9 +1,31 @@
 """Native optimization settings. All profiles share the verified input IR."""
 from dataclasses import dataclass
+import hashlib
+import json
 from pathlib import Path
 import subprocess
 
 from Formats import FormatError
+
+
+def dispatch(build, baseline, optimized, report):
+    import Targets
+
+    row = json.loads(report.read_text(encoding="utf-8"))
+    if not isinstance(row, dict) or row.get("Cpu") != "Generic" or row.get("Kind") != "executable":
+        raise FormatError("processor dispatch requires an executable report for Generic CPU plus explicit features")
+    names = row.get("RequiredFeatures")
+    target_name = row.get("Target")
+    target = Targets.TARGETS.get(target_name) if isinstance(target_name, str) else None
+    if not target or not isinstance(names, list) or any(not isinstance(name, str) for name in names):
+        raise FormatError("invalid processor report")
+    requirements = Targets.feature_settings(target, ",".join("+" + name for name in names))
+    if row.get("Artifact") != optimized.name or row.get("Sha256") != hashlib.sha256(optimized.read_bytes()).hexdigest():
+        raise FormatError("processor report does not match the optimized executable")
+    hardware = Targets.detect_hardware(build)
+    selected = optimized if hardware["Host"] == target.name and all(
+        hardware["Extensions"].get(name, False) for name in requirements) else baseline
+    return selected.resolve(strict=True)
 
 # Development intentionally preserves the bootstrap's usual code-generation level.
 PRESETS = {
@@ -22,10 +44,11 @@ class NativeOptions:
     lto: bool = False
     profile_generate: bool = False
     profile_use: Path | None = None
+    features: str = ""
 
     def validate(self, emit, freestanding):
-        if self.profile not in PRESETS or self.cpu not in {"Generic", "Native"}:
-            raise FormatError("unknown native profile or CPU option")
+        if self.profile not in PRESETS:
+            raise FormatError("unknown native profile")
         if self.profile_generate and self.profile_use:
             raise FormatError("ProfileGenerate and ProfileUse are mutually exclusive")
         if self.profile_use and not self.profile_use.is_file():
@@ -50,7 +73,7 @@ class NativeOptions:
     def object_command(self, emitter, ir, output):
         opt = PRESETS[self.profile]
         if not self.clang_backend:
-            return [emitter, ir, output, opt[2], self.cpu]
+            return [emitter, ir, output, opt[2], "Generic", *self.processor_flags()]
         command = ["clang", "-" + opt[0]]
         if self.cpu == "Native":
             command += ["-march=native"]
@@ -72,6 +95,5 @@ class NativeOptions:
             flags += ["-fprofile-generate"]
         return flags
 
-    def assembly_flags(self):
-        level = {"None": "0", "Default": "2", "Aggressive": "3"}[PRESETS[self.profile][2]]
-        return ["-O" + level, "-mcpu=" + ("native" if self.cpu == "Native" else "generic")]
+    def processor_flags(self):
+        return ["--Cpu", self.cpu, "--Features", self.features] if self.cpu != "Generic" or self.features else []

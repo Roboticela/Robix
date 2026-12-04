@@ -2309,3 +2309,150 @@
 37.23 Confirm that the architecture supports C++ to Robix self-hosting.
 37.24 Confirm that all unresolved directory decisions are documented.
 37.25 Prepare the repository for Phase 4 implementation.
+
+## Phase 4
+
+01.01 Establish LLVM as the official native code-generation backend.
+01.02 Establish C++ as the initial bootstrap implementation language.
+01.03 Select the C++ language standard required by the chosen LLVM release.
+01.04 Select supported C++ bootstrap compilers.
+01.05 Support an appropriate Windows native C++ toolchain.
+01.06 Support an appropriate Linux native C++ toolchain.
+01.07 Establish CMake as the temporary bootstrap build infrastructure.
+01.08 Select compatible native linkers.
+01.09 Select compatible static library archivers.
+01.10 Select native object-file inspection tools.
+01.11 Select native executable inspection tools.
+01.12 Select native disassembly tools.
+01.13 Select native debugging facilities.
+01.14 Define minimum supported toolchain versions.
+01.15 Define tested toolchain-version combinations.
+01.16 Record the selected LLVM release and compatibility requirements.
+01.17 Prevent ordinary Robix developers from requiring a C++ compiler for normal Robix compilation.
+01.18 Keep the complete toolchain free from mandatory garbage-collected runtime dependencies.
+01.19 Document which external tools must be bundled and which may be supplied by the developer.
+02.01 Define Host as the platform executing Robix or Robixc.
+02.02 Define Target as the platform for which native code is generated.
+02.03 Define BuildPlatform separately where necessary for compiler bootstrapping.
+02.04 Define operating-system identity.
+02.05 Define processor-architecture identity.
+02.06 Define processor instruction-set identity.
+02.07 Define ABI identity.
+02.08 Define native object-format identity.
+02.09 Define runtime-environment identity.
+02.10 Define build-profile identity.
+02.11 Detect the actual host operating system.
+02.12 Detect the actual host processor architecture.
+02.13 Distinguish host architecture from process architecture.
+02.14 Support explicit target selection.
+02.15 Use a compatible host target when no target is specified.
+02.16 Prevent accidental use of host ABI rules during cross-compilation.
+02.17 Define unsupported host and target diagnostics.
+02.18 Support future target registration without modifying fundamental language syntax.
+03.01 Register WindowsX64.
+03.02 Register WindowsARM64.
+03.03 Register LinuxX64.
+03.04 Register LinuxARM64.
+03.05 Register BareMetalX64.
+03.06 Register BareMetalARM64.
+03.07 Distinguish hosted targets from freestanding targets.
+03.08 Define canonical PascalCase target identifiers.
+03.09 Define target aliases only where necessary.
+03.10 Define target architecture and operating-system relationships.
+03.11 Define target pointer width.
+03.12 Define target endianness.
+03.13 Define target ABI.
+03.14 Define target object format.
+03.15 Define target executable format.
+03.16 Define target library formats.
+03.17 Define target debug-information format.
+03.18 Define target processor-feature capabilities.
+03.19 Define target runtime requirements.
+03.20 Define target linker requirements.
+03.21 Define target installation-support requirements.
+03.22 Define target availability states.
+03.23 Prevent planned but unimplemented targets from being reported as operational.
+03.24 Reserve extensibility for additional architectures and operating systems.
+04.01 Define the mapping between Robix targets and LLVM target triples.
+04.02 Map WindowsX64 to the selected Windows x86-64 LLVM environment.
+04.03 Map WindowsARM64 to the selected Windows AArch64 LLVM environment.
+04.04 Map LinuxX64 to the selected Linux x86-64 LLVM environment.
+04.05 Map LinuxARM64 to the selected Linux AArch64 LLVM environment.
+04.06 Map BareMetalX64 to an appropriate freestanding x86-64 target environment.
+04.07 Map BareMetalARM64 to an appropriate freestanding AArch64 target environment.
+04.08 Normalize LLVM target triples.
+04.09 Validate target triples before code generation.
+04.10 Initialize the required LLVM target backends.
+04.11 Create target machines using the selected target triple.
+04.12 Define target CPU selection.
+04.13 Define processor-feature selection.
+04.14 Define relocation-model selection.
+04.15 Define code-model selection.
+04.16 Define target optimization-level selection.
+04.17 Obtain native data layouts from the configured target machine.
+04.18 Apply the selected target triple to every LLVM module.
+04.19 Apply the selected data layout to every LLVM module.
+04.20 Prevent incompatible LLVM modules from being linked.
+04.21 Define diagnostics for unavailable LLVM targets.
+04.22 Define target-machine ownership and deterministic disposal.
+05.01 Define the x86-64 architecture model.
+05.02 Define the AArch64 architecture model.
+05.03 Define processor register categories.
+05.04 Define integer register capabilities.
+05.05 Define floating-point register capabilities.
+05.06 Define vector register capabilities.
+05.07 Define instruction-pointer representation.
+05.08 Define stack-pointer representation.
+05.09 Define processor-status and flag representation.
+05.10 Define register-width information.
+05.11 Define target-supported instruction sets.
+05.12 Define optional processor extensions.
+05.13 Define architecture-specific addressing capabilities.
+05.14 Define instruction-alignment requirements.
+05.15 Define architecture-specific atomic-operation capabilities.
+05.16 Define architecture-specific memory-ordering behaviour.
+05.17 Define hardware capability detection.
+05.18 Define architecture-specific restrictions for privileged instructions.
+05.19 Prevent architecture-specific assumptions from entering portable Robix code.
+06.01 Define a portable baseline CPU for each supported target.
+06.02 Define generic processor-feature profiles.
+06.03 Support explicitly selected target CPUs.
+06.04 Support explicitly enabled processor features.
+06.05 Support explicitly disabled processor features.
+06.06 Distinguish portable builds from host-optimized builds.
+06.07 Define the behaviour of native CPU optimization during cross-compilation.
+06.08 Support x86-64 SIMD feature selection.
+06.09 Support AArch64 SIMD feature selection.
+06.10 Define floating-point hardware requirements.
+06.11 Define optional hardware acceleration requirements.
+06.12 Define compile-time processor-feature queries.
+06.13 Define runtime processor-feature detection.
+06.14 Support conditional compilation based on processor capabilities.
+06.15 Define diagnostics for unsupported processor features.
+06.16 Prevent unsupported instructions from silently entering portable builds.
+06.17 Define runtime dispatch for optional optimized implementations.
+06.18 Record required CPU features in applicable package and artifact metadata.
+07.01 Define target pointer sizes.
+07.02 Define target pointer alignment.
+07.03 Define primitive integer sizes.
+07.04 Define primitive integer alignments.
+07.05 Define floating-point sizes and alignments.
+07.06 Define Boolean storage representation.
+07.07 Define character storage representation.
+07.08 Define native-sized integer representation.
+07.09 Define aggregate alignment rules.
+07.10 Define array element stride.
+07.11 Define struct field offsets.
+07.12 Define internal struct padding.
+07.13 Define trailing struct padding.
+07.14 Define maximum supported alignment.
+07.15 Define explicit custom alignment.
+07.16 Define packed-layout behaviour.
+07.17 Define unaligned-access restrictions.
+07.18 Define zero-sized type representation if supported.
+07.19 Define target endianness.
+07.20 Define address-space-specific pointer layouts.
+07.21 Expose target-dependent layout information to Robix.Compiler.
+07.22 Expose appropriate layout information through Robix.Memory.
+07.23 Require layout calculations to use target information rather than host sizeof results.
+07.24 Verify Robix layout calculations against LLVM target data.

@@ -554,9 +554,11 @@ class Runner:
                 tracked_test_heap(ir, case)
             except (FormatError, OSError) as failure:
                 return Result(path, "Failed", "Blocked", 1, details=str(failure))
-        status, out, err = run_process(["opt", "-passes=verify", "-disable-output", ir], self.timeout)
+        configured = work / "Configured.ll"
+        status, out, err = run_process([exe(self.build, "EmitObject"), "--Prepare", ir, configured], self.timeout)
         if status:
             return Result(path, "Failed", "Blocked", status, details=text(out, err))
+        ir = configured
         dependencies = [Path(file) for file in json.loads(report.read_text(encoding="utf-8"))]
         problems = env.failed_dependency(dependencies, diagnostics)
         if problems:

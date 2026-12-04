@@ -24,29 +24,36 @@ def identity(target):
     return f"Target={target.name}\nPlatformAbi={target.abi}\n"
 
 
-def llvm_dependencies(host, llvm):
+def llvm_dependencies(host, llvm, *, native_profile=False):
     return {"Provider": "LLVM Project", "Version": llvm, "Delivery": "External",
-            "Tools": list(Layout.LLVM_TOOLS),
+            "Tools": list(Layout.NATIVE_LLVM_TOOLS if native_profile else Layout.LLVM_TOOLS),
             "NativeLibrary": "LLVM-C.dll" if host.system == "Windows" else "LLVM shared library",
             "License": "Apache-2.0 WITH LLVM-exception", "Attribution": "https://llvm.org/LICENSE.txt"}
 
 
-def catalog(host, minimal=False, cross=()):
+def catalog(host, minimal=False, cross=(), *, registry_version=Targets.REGISTRY_VERSION):
     rows = {}
-    for target in Targets.TARGETS.values():
+    names = Targets.LEGACY_TARGET_NAMES if registry_version == 1 else Targets.TARGETS
+    for name in names:
+        target = Targets.TARGETS[name]
         actual = target == host
+        hosted = target.environment == "Hosted"
         prefix = f"Shared/{target.name}"
         rows[target.name] = {
             "TargetTriple": target.triple, "PlatformAbi": target.abi,
             "Role": "HostRequired" if actual else "CrossOnly",
             "Availability": "Installed" if actual else "Configured" if target.name in cross else "Omitted" if minimal else "Reserved",
-            "PlatformProvider": "Windows SDK and MSVC runtime" if target.system == "Windows" else "Linux sysroot and GNU runtime",
-            "SDK": {"Source": "External", "Arch": target.architecture, "Abi": target.abi},
-            "Support": {role: {**fields, "Directory": prefix + "/" + fields["Directory"]} for role, fields in ROLES.items()},
+            "PlatformProvider": ("Windows SDK and MSVC runtime" if target.system == "Windows" else
+                                 "Linux sysroot and GNU runtime" if hosted else "Project startup and memory layout"),
+            "SDK": {"Source": "External", "Arch": target.architecture, "Abi": target.abi} if hosted else None,
+            "Support": {role: {**fields, "Directory": prefix + "/" + fields["Directory"]}
+                        for role, fields in ROLES.items() if hosted or role != "SystemLibraries"},
             "RuntimeIr": [f"{prefix}/{name}" for name in Layout.RUNTIME_IR] if actual else [],
             "RuntimeLibrary": f"Library/{target.name}/{Layout.library_name(target.name)}" if actual else None,
         }
-    return {"Schema": 1, "Host": host.name, "Minimal": minimal, "Targets": rows}
+        if registry_version != 1:
+            rows[target.name]["Descriptor"] = Targets.describe(target, host)
+    return {"Schema": registry_version, "Host": host.name, "Minimal": minimal, "Targets": rows}
 
 
 def cross_reference(host, target, llvm):
@@ -55,11 +62,14 @@ def cross_reference(host, target, llvm):
 
 
 def object_machine(data, target):
-    if target.system == "Windows":
-        machine = {"X64": 0x8664, "ARM64": 0xAA64}[target.architecture]
-        return len(data) >= 20 and data[:2] == struct.pack("<H", machine)
-    machine = {"X64": 62, "ARM64": 183}[target.architecture]
-    return len(data) >= 64 and data.startswith(b"\x7fELF\x02\x01") and data[16:20] == struct.pack("<HH", 1, machine)
+    if target.object_format == "COFF":
+        return len(data) >= 20 and data[:2] == struct.pack("<H", target.machine_id)
+    if target.object_format != "ELF":
+        return False
+    elf_class, header_size = (2, 64) if target.pointer_width == 64 else (1, 52)
+    encoding, byte_order = (1, "<") if target.endianness == "Little" else (2, ">")
+    return (len(data) >= header_size and data.startswith(b"\x7fELF" + bytes((elf_class, encoding))) and
+            data[16:20] == struct.pack(byte_order + "HH", 1, target.machine_id))
 
 
 def check_archive(data, target):
@@ -117,13 +127,16 @@ def verify(root, manifest, host, files):
     if type(minimal) is not bool:
         raise FormatError("release must declare its target-support profile")
     cross = manifest.get("CrossTargets")
-    if (not isinstance(cross, list) or any(not isinstance(name, str) or name not in Targets.TARGETS or name == host.name
+    registry_version = manifest.get("TargetRegistryVersion", 1)
+    names = Targets.LEGACY_TARGET_NAMES if registry_version == 1 else Targets.TARGETS
+    if (not isinstance(cross, list) or any(not isinstance(name, str) or name not in names or name == host.name
                                           for name in cross) or cross != sorted(set(cross))):
         raise FormatError("invalid cross-target release inventory")
-    expected = catalog(host, minimal, cross)
+    expected = catalog(host, minimal, cross, registry_version=registry_version)
     if json.loads((root / CATALOG).read_text(encoding="utf-8")) != expected:
         raise FormatError("incompatible target-support inventory")
-    if json.loads((root / LLVM).read_text(encoding="utf-8")) != llvm_dependencies(host, manifest["LLVMVersion"]):
+    dependencies = llvm_dependencies(host, manifest["LLVMVersion"], native_profile="NativeToolchain" in manifest)
+    if json.loads((root / LLVM).read_text(encoding="utf-8")) != dependencies:
         raise FormatError("incorrect LLVM dependency inventory or attribution")
     license_text = (root / LLVM_LICENSE).read_text(encoding="utf-8")
     if "Apache License" not in license_text or "LLVM Exceptions" not in license_text:

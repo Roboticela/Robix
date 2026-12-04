@@ -50,7 +50,7 @@ an external emulator selected with --Emulator. Host.c supplies bootstrap I/O
 and text primitives. Python orchestrates builds and package resolution.
 """
 import argparse
-from dataclasses import replace
+from dataclasses import asdict, replace
 import hashlib
 import json
 import os
@@ -77,6 +77,7 @@ import Encoding
 import Layout
 import NewProject
 import Packages
+import Performance
 import PackageStore
 import Project
 import Release
@@ -93,6 +94,7 @@ if INSTALLATION is None:
     import Components
     import Foundation
     import Generations
+    import NativeToolchain
     import Phase2
     import Repository
     import Specification
@@ -175,7 +177,8 @@ def build_drivers(directory, version=None, llvm=None):
     macros = {"LANGUAGE_EDITION": "LanguageEdition", "TOOLCHAIN_RELEASE": "ToolchainRelease",
               "RUNTIME_ABI": "RuntimeAbi", "LAYOUT_VERSION": "LayoutVersion", "RELEASE_CHANNEL": "ReleaseChannel",
               "MANIFEST_SCHEMA": "ManifestSchema", "BOOTSTRAP_ABI": "BootstrapAbi"}
-    flags = ["clang++", "-std=c++17", "-O2", *bootstrap_include_flags(), f'-DROBIX_LLVM_VERSION="{llvm}"',
+    flags = ["clang++", f"-std=c++{NativeToolchain.POLICY['CxxStandard']}", "-O2",
+             *bootstrap_include_flags(), f'-DROBIX_LLVM_VERSION="{llvm}"',
              *(f'-DROBIX_{macro}="{version[field]}"' for macro, field in macros.items())]
     with tempfile.TemporaryDirectory(dir=directory) as temporary:
         objects = []
@@ -192,18 +195,39 @@ def build_native_emitter(directory):
     flags = ([str(Path(tool_info("--libdir")) / "LLVM-C.lib")] if WINDOWS else
              shlex.split(tool_info("--link-shared", "--ldflags", "--libs", "--system-libs")))
     sources = Repository.bootstrap_units(ROOT, "ObjectEmitter")
-    run(["clang", *sources, "-I", ROOT / "Native/Include", "-I", tool_info("--includedir"), *flags,
-         *LINK, "-o", exe(directory, "EmitObject")])
+    with tempfile.TemporaryDirectory(dir=directory) as scratch:
+        include = Path(scratch)
+        rows = ("{" + json.dumps(target.name) + ", " + json.dumps(Targets.llvm_triple(target.name)) + "},\n"
+                for target in Targets.TARGETS.values())
+        (include / "LLVMTargets.inc").write_text("".join(rows), encoding="ascii")
+        rows = []
+        for architecture, model in Targets.PROCESSOR_MODELS.items():
+            for cpu, llvm in Targets.CPU_PROFILES[architecture].items():
+                rows.append(f'    {{"{architecture}", "{cpu}", "{llvm}"}},\n')
+        (include / "LLVMCPUs.inc").write_text("".join(rows), encoding="ascii")
+        rows = []
+        for architecture, model in Targets.PROCESSOR_MODELS.items():
+            for index, name in enumerate(model.optional_features):
+                dependencies = sum(1 << model.optional_features.index(item)
+                                   for item in Targets.FEATURE_PREREQUISITES.get(name, ()))
+                required = int(architecture == "ARM64" and name in {"FP", "AdvSIMD"})
+                rows.append(f'    {{"{architecture}", "{name}", "{Targets.LLVM_PROCESSOR_FEATURES[name]}", '
+                            f'{1 << index}, {dependencies}, {required}}},\n')
+        (include / "LLVMFeatures.inc").write_text("".join(rows), encoding="ascii")
+        run(["clang", *sources, "-I", include, "-I", ROOT / "Native/Include", "-I", tool_info("--includedir"), *flags,
+             *LINK, "-o", exe(directory, "EmitObject")])
 
 
 def build(directory, channel=None):
+    native_profile = NativeToolchain.check(bootstrap=True)
     ToolchainSource.check_layout(ROOT)
     directory = Repository.bootstrap_output(ROOT, directory)
     return Generations.build(ROOT, directory,
-                             lambda candidate, revision: assemble_bootstrap(candidate, revision, Release.metadata(channel)))
+                             lambda candidate, revision: assemble_bootstrap(
+                                 candidate, revision, Release.metadata(channel), native_profile))
 
 
-def assemble_bootstrap(directory, revision, version):
+def assemble_bootstrap(directory, revision, version, native_profile):
     stage_root = directory / "Stages"
     stages = {f"Stage{number}": stage_root / f"Stage{number}" for number in range(4)}
     for path in stages.values():
@@ -211,7 +235,8 @@ def assemble_bootstrap(directory, revision, version):
     seed = exe(stages["Stage0"], "Seed")
     build_native_emitter(directory)
     includes = bootstrap_include_flags()
-    run(["clang++", "-std=c++17", "-O2", *includes, *Repository.bootstrap_units(ROOT, "Seed"), *LINK,
+    run(["clang++", f"-std=c++{native_profile['CxxStandard']}", "-O2", *includes,
+         *Repository.bootstrap_units(ROOT, "Seed"), *LINK,
          "-o", seed])
     # Feeding bytes on stdin avoids embedding checkout/build paths in IR.
     source = ToolchainSource.source_bundle(ROOT, "Compiler")
@@ -282,6 +307,8 @@ def assemble_bootstrap(directory, revision, version):
                                  "Equivalent": stage_artifacts["Stage2"] == stage_artifacts["Stage3"]})
     hashes[report.relative_to(directory).as_posix()] = digest(report)
     manifest = {"llvm": llvm, "target": target, "source": revision, "stage0Compiler": stage0_compiler, "release": version,
+                "buildPlatform": asdict(Targets.host_identity()),
+                "nativeToolchain": native_profile,
                 "stages": provenance, "sha256": hashes}
     (directory / "Hashes.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
@@ -311,6 +338,7 @@ def program_ir(source, build_dir, work, seed, library=False, script=False, frees
             configured = stack_budget_value(manifest_budget)
             stack_budget = min(stack_budget, configured) if stack_budget is not None else configured
     source = entry(source)
+    raw = work / "source.raw.ll"
     ir = work / "module.ll"
     run([exe(build_dir, "Seed"), *(["--Library"] if library else []), *(["--Script"] if script else []),
          *(["--Freestanding"] if freestanding else []),
@@ -323,14 +351,21 @@ def program_ir(source, build_dir, work, seed, library=False, script=False, frees
          *(["--DebugInfo"] if debug_info else []),
          *(["--ExitSettings", str(exit_settings)] if exit_settings else []),
          *(arg for name in trusted_packages for arg in ("--TrustPackage", name)),
-         *(arg for file in source_files for arg in ("--SourceFile", file.resolve())), source, ir])
+         *(arg for file in source_files for arg in ("--SourceFile", file.resolve())), source, raw])
+    run([exe(build_dir, "EmitObject"), "--Prepare", raw, ir])
     return ir
 
-def interpret_ir(ir, work, runtime, host=None):
+def interpret_ir(ir, work, runtime, host=None, *, build_dir):
     if b"; robix.native.hardware" in ir.read_bytes().splitlines():
         raise FormatError("hardware operations require native execution")
     linked = work / "program.bc"
-    modules = [ir, host] if host else [ir]
+    modules = []
+    for index, source in enumerate([ir, host] if host else [ir]):
+        prepared = work / f"LinkInput{index}.ll"
+        run([exe(build_dir, "EmitObject"), "--Prepare", source, prepared])
+        modules.append(prepared)
+    memory = work / "ConfiguredMemory.ll"
+    run([exe(build_dir, "EmitObject"), "--Prepare", runtime, memory])
     run(["llvm-link", "--only-needed", *modules, "-o", linked])
     textual = work / "interpreter.ll"
     run(["llvm-dis", linked, "-o", textual])
@@ -346,7 +381,7 @@ def interpret_ir(ir, work, runtime, host=None):
     names = b"|".join(re.escape(name) for name in replacements)
     symbols = re.compile(rb'"(?:[^"\\]|\\.)*"|@(' + names + rb')(?![A-Za-z0-9_.$-])')
     textual.write_bytes(symbols.sub(lambda m: b"@" + replacements[m[1]] if m[1] else m[0], data))
-    run(["llvm-link", "--only-needed", textual, runtime, "-o", linked])
+    run(["llvm-link", "--only-needed", textual, memory, "-o", linked])
     executable_ir = work / "interpreted.bc"
     # lli's single-threaded interpreter cannot execute atomicrmw.
     run(["opt", "-vectorize-loops=false", "-vectorize-slp=false",
@@ -412,7 +447,7 @@ def run_robix_toolchain(role, source, directory, frontend):
             sys.stdout.buffer.write(translated)
             return 0
         return interpret_ir(module, work, Layout.support(directory, "InterpreterMemory.ll"),
-                            Layout.support(directory, "Host.ll"))
+                            Layout.support(directory, "Host.ll"), build_dir=directory)
 
 
 def interpret_program(source, build_dir, seed=False, script=False, stack_budget=None, memory_report=False,
@@ -461,6 +496,9 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
     if native_target is None:
         native_target = Targets.hosted_target(tool_info("--host-target"), target)
     windows = native_target.system == "Windows"
+    processor = Targets.processor_selection(native_target, options.cpu, options.features)
+    if options.clang_backend and processor["Portability"] == "TargetSpecific":
+        raise FormatError("Target004: LTO and PGO currently require a portable or Native CPU selection")
     raw = emit in {"raw", "image"}
     linked_image = emit == "executable" or raw
     if raw and not freestanding:
@@ -519,6 +557,10 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
                         trusted_packages=trusted_packages, package_root=package_root, installed=installed,
                         respect_project=respect_project, allocator=allocator, source_files=source_files, debug_info=debug_info)
         run(["opt", "-passes=verify", "-disable-output", ir])
+        if options.processor_flags():
+            configured = work / "Processor.ll"
+            run([exe(build_dir, "EmitObject"), "--Prepare", ir, configured, *options.processor_flags()])
+            ir = configured
         declared_libraries = re.findall(rb"(?m)^; robix\.native\.library ([A-Za-z0-9][A-Za-z0-9._-]*\.(?:a|lib))\r?$",
                                         ir.read_bytes())
         source_directory = entry(source).parent if source.suffix == ".rxp" else source.parent
@@ -538,6 +580,10 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
                 selected = Project.required_packages(manifest, config, native_target.triple, installed, BUILTIN)
                 package_native = Project.native_inputs(manifest, config, selected, native_target)
         dependency_links, runtime_files = Project.stage_native_inputs(work, output, package_native, windows)
+        for artifact, _ in package_native:
+            required = Targets.feature_settings(native_target, ",".join("+" + item for item in artifact.get("RequireFeature", ())))
+            if not required.keys() <= set(processor["EnabledFeatures"]):
+                raise FormatError(f"Target004: {artifact['File']} requires processor features {', '.join(required)}")
         if runtime_files and freestanding:
             raise FormatError("freestanding outputs cannot require shared package libraries")
         additional = [*link_objects, *native_libraries, *dependency_links]
@@ -547,7 +593,7 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
                 raise FormatError("linked assembly requires a Robix AssemblyContract")
             for index, asm in enumerate(assembly_sources):
                 addition = work / f"assembly{index}.o"
-                Assembly.assemble(asm, addition, trusted=True, dialect=dialect)
+                Assembly.assemble(asm, addition, trusted=True, target=native_target.triple, dialect=dialect)
                 symbols = subprocess.check_output(["llvm-nm", "--format=posix", "--extern-only",
                                                    "--defined-only", addition])
                 exports = {line.split()[0] for line in symbols.splitlines() if line.split()}
@@ -588,7 +634,8 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
             if raw:
                 Targets.raw_image(image, result, windows)
         elif emit == "assembly":
-            run(["llc", *options.assembly_flags(), "-filetype=asm", ir, "-o", result])
+            run([exe(build_dir, "EmitObject"), "--Assembly", ir, result, PRESETS[options.profile][2],
+                 "Generic", *options.processor_flags()])
         elif emit == "ir":
             shutil.copyfile(ir, result)
         elif emit == "bitcode":
@@ -1227,7 +1274,8 @@ def compile_artifact(project, job, source, links, package_root, trusted, *, veri
     emit = Project.EMIT[job.config["Emit"]]
     options = NativeOptions(project.profile or config.get("NativeProfile", "Development"),
                             config.get("Cpu", "Generic"),
-                            setting_flag(config if emit == "executable" else job.config, "Lto"))
+                            setting_flag(config if emit == "executable" else job.config, "Lto"),
+                            features=config.get("ProcessorFeatures", ""))
     objects = (*project.sources(job)[1:], *links)
     linked = emit in {"executable", "shared", "raw", "image"}
     arguments = (project.settings.get("LinkArgument", []) if linked else []) + job.config.get("LinkArgument", [])
@@ -1332,6 +1380,10 @@ def main():
     clean_cmd.add_argument("--Cache", dest="cache", action="store_true", help="remove only generated cache records")
     verify_cmd = sub.add_parser("verify")
     if not INSTALLATION:
+        native_cmd = sub.add_parser("toolchain-check", help="report and verify the selected LLVM toolchain")
+        native_cmd.add_argument("--Bootstrap", action="store_true", help="check C++ and LLVM build dependencies")
+        native_cmd.add_argument("--Probe", action="store_true", help="build, inspect, and run a native probe")
+        native_cmd.add_argument("--Policy", action="store_true", help="show supported hosts, versions, and tool delivery")
         import Conformance
 
         conformance_cmd = sub.add_parser("conformance", help="run selected development conformance groups")
@@ -1403,7 +1455,16 @@ def main():
     distribution_check.add_argument("directory", type=Path)
     sub.add_parser("capabilities", help="show language, ABI, platform and package availability")
     sub.add_parser("packages", help="list the standard package domains and available capabilities")
-    sub.add_parser("platforms", help="show the toolchain host and hosted target catalog")
+    platform_cmd = sub.add_parser("platforms", help="show host, build platform and selected target identities")
+    platform_cmd.add_argument("--Target", help="inspect a registered target without enabling code generation")
+    platform_cmd.add_argument("--Runtime", choices=("Hosted", "Freestanding"))
+    platform_cmd.add_argument("--Profile", choices=tuple(PRESETS), default="Development")
+    platform_cmd.add_argument("--DetectHardware", action="store_true", help="query the native host CPU and extensions")
+    platform_cmd.add_argument("--Cpu", default="Generic")
+    platform_cmd.add_argument("--Features", default="")
+    layout_cmd = sub.add_parser("target-layout", help="inspect LLVM ABI layouts for target storage types")
+    layout_cmd.add_argument("--Target")
+    layout_cmd.add_argument("--Input", type=Path, help="query global types in an LLVM IR file")
     publish_cmd = sub.add_parser("publish", help="verify and publish package source to a local repository")
     publish_cmd.add_argument("manifest", type=Path)
     publish_cmd.add_argument("--Repository", dest="repository", type=Path, required=True)
@@ -1443,7 +1504,14 @@ def main():
     compile_cmd.add_argument("--Runtime", dest="runtime", choices=("Hosted", "Freestanding"))
     compile_cmd.add_argument("--Allocator", dest="allocator", choices=("System", "None", "External"))
     compile_cmd.add_argument("--Profile", choices=tuple(PRESETS), dest="profile")
-    compile_cmd.add_argument("--Cpu", choices=("Generic", "Native"), dest="cpu")
+    compile_cmd.add_argument("--Cpu", dest="cpu")
+    compile_cmd.add_argument("--Features", dest="features")
+    compile_cmd.add_argument("--ProcessorReport", type=Path, help="write CPU requirements and artifact hash as JSON")
+    dispatch_cmd = sub.add_parser("processor-dispatch", help="select a compatible implementation at runtime")
+    dispatch_cmd.add_argument("baseline", type=Path)
+    dispatch_cmd.add_argument("optimized", type=Path)
+    dispatch_cmd.add_argument("report", type=Path)
+    dispatch_cmd.add_argument("arguments", nargs=argparse.REMAINDER)
     compile_cmd.add_argument("--Lto", action="store_true", dest="lto")
     compile_cmd.add_argument("--ProfileGenerate", action="store_true", dest="profile_generate")
     compile_cmd.add_argument("--ProfileUse", type=Path, dest="profile_use")
@@ -1589,6 +1657,10 @@ def main():
         if INSTALLATION:
             raise FormatError("specification verification requires the development checkout")
         print(json.dumps(Specification.check(ROOT), indent=2))
+    elif args.command == "toolchain-check":
+        profile = NativeToolchain.POLICY if args.Policy else NativeToolchain.check(
+            bootstrap=args.Bootstrap, probe=args.Probe)
+        print(json.dumps(profile, indent=2))
     elif args.command == "conformance":
         result = Conformance.GROUPS if args.List else Conformance.run(ROOT, args.build_dir.resolve(), args.Suite)
         print(json.dumps(result, indent=2))
@@ -1661,15 +1733,50 @@ def main():
     elif args.command == "capabilities":
         host = tool_info("--host-target")
         target = Targets.identify(host)
-        compatibility = Distribution.version_info(target, tool_info("--version")) if target else None
+        compatibility = Distribution.version_info(target, tool_info("--version"),
+                                                  registry_version=Targets.REGISTRY_VERSION) if target else None
         print(json.dumps({"Compatibility": compatibility, **Targets.catalog(host),
                           "Packages": Packages.catalog(BUILTIN, development=INSTALLATION is None),
                           "FileRoles": {".rx": "Available", ".test.rx": "Available", ".rxp": "Available",
                                         **dict.fromkeys(DEFERRED_FRONTENDS, "Reserved")}}, indent=2))
     elif args.command == "packages":
         print(json.dumps(Packages.catalog(BUILTIN, development=INSTALLATION is None), indent=2))
+    elif args.command == "target-layout":
+        target = Targets.identify(args.Target) if args.Target else Targets.hosted_target(tool_info("--host-target"))
+        if target is None:
+            raise FormatError(f"Target001: unknown target {args.Target}")
+        emitter = exe(args.build_dir.resolve(), "EmitObject")
+        if args.Input:
+            run([emitter, "--Layout", args.Input.resolve(strict=True), "--Target", target.name])
+        else:
+            print(json.dumps(Targets.storage_layout(emitter, target), indent=2))
     elif args.command == "platforms":
-        print(json.dumps({**Targets.catalog(tool_info("--host-target")), "Profiles": list(PRESETS)}, indent=2))
+        triple = tool_info("--host-target")
+        if args.Target:
+            target = Targets.identify(args.Target)
+            if not target:
+                raise FormatError(f"Target001: unknown native target {args.Target}")
+        else:
+            target = Targets.hosted_target(triple)
+        root = args.build_dir.resolve()
+        record = root / (Layout.MANIFEST if Layout.installed(root) else "Hashes.json")
+        metadata = json.loads(record.read_text(encoding="utf-8")) if record.is_file() else {}
+        runtime = args.Runtime or target.environment
+        if runtime == "Hosted" and target.environment == "Freestanding":
+            raise FormatError(f"Target002: {target.name} requires a freestanding runtime")
+        catalog = Targets.catalog(triple)
+        selected = next(row for row in catalog["Targets"] if row["name"] == target.name)
+        environment = {**catalog, "Target": selected, "LLVMTargetTriple": Targets.llvm_triple(target.name),
+                       "BuildPlatform": metadata.get("BuildPlatform", metadata.get("buildPlatform")),
+                       "Runtime": runtime, "Profile": args.Profile, "Profiles": list(PRESETS),
+                       "Processor": Targets.processor_model(target)}
+        environment["ProcessorSelection"] = Targets.processor_selection(target, args.Cpu, args.Features)
+        if args.DetectHardware:
+            environment["Hardware"] = Targets.detect_hardware(root)
+        print(json.dumps(environment, indent=2))
+    elif args.command == "processor-dispatch":
+        selected = Performance.dispatch(args.build_dir.resolve(), args.baseline, args.optimized, args.report)
+        raise SystemExit(subprocess.run([selected, *args.arguments]).returncode)
     elif args.command == "publish":
         if args.versioned:
             record = versioned_publish(args.manifest, args.repository, args.build_dir.resolve(),
@@ -1764,7 +1871,9 @@ def main():
         output = args.output
         options = NativeOptions(args.profile or settings.get("NativeProfile", "Development"),
                                 args.cpu or settings.get("Cpu", "Generic"), args.lto or setting_flag(settings, "Lto"),
-                                args.profile_generate, args.profile_use)
+                                args.profile_generate, args.profile_use, args.features or settings.get("ProcessorFeatures", ""))
+        if args.ProcessorReport and assembly:
+            raise FormatError("ProcessorReport requires a Robix input")
         area = None
         if output is None:
             if args.source.suffix.lower() not in Assembly.SOURCES:
@@ -1785,6 +1894,15 @@ def main():
         link_objects = args.link_objects + ([root / path for path in settings.get("LinkObject", [])] if linked else [])
         linker_script = args.linker_script or (root / settings["LinkerScript"]
                                                if executable_image and "LinkerScript" in settings else None)
+        if args.ProcessorReport:
+            native_target = native_target or Targets.hosted_target(tool_info("--host-target"), args.target)
+            processor = Targets.processor_selection(native_target, options.cpu, options.features)
+            if options.cpu == "Native":
+                processor["DetectedHardware"] = Targets.detect_hardware(args.build_dir.resolve())
+            report = args.ProcessorReport.resolve()
+            Layout.allow_output(args.build_dir, report)
+            if report.suffix != ".json" or report == output.resolve() or report.exists():
+                raise FormatError("ProcessorReport requires an unused .json destination")
         compile_program(args.source, output.absolute(), args.build_dir.resolve(), args.edition1_seed, args.emit, args.script, freestanding,
                         args.stack_budget, args.memory_report, args.strict_growth,
                         args.entry_point or (settings.get("EntryPoint") if executable_image else None), linker_script, link_objects,
@@ -1794,6 +1912,9 @@ def main():
                         platform_flags=Targets.linker_options(native_target, root, settings) if native_target else (),
                         debug_info=args.debug_info or setting_flag(settings, "DebugInfo"),
                         link_map=args.link_map or setting_flag(settings, "LinkMap"), generated_area=area)
+        if args.ProcessorReport:
+            Project.atomic_json(report, {"Target": native_target.name, "Artifact": output.name, "Kind": args.emit,
+                                        "Sha256": digest(output), **processor})
 
 
 if __name__ == "__main__":
