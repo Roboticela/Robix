@@ -26,12 +26,16 @@ Struct Box<T = Item> Where T: Struct & Readable {
     Var data: T;
 }
 Function Keep<T: Integer>(value: T) -> T Where T: Copyable => value;
+Function Duplicate<T: Cloneable>(value: T): T => Clone(value);
+Function Transfer<T: Transferable>(value: T): T => value;
+Function ShareValue<T: ThreadSafe>(value: T): T => Transfer(value);
 Function Number<T = Int32>() -> Int32 Where T: Integer => 2;
 Function Use<Const Number: Int32>(value: Int32): Int32 => value + Number;
 Function Read(value: Readable): Int32 => value.Read();
 Function Main(): Int32 {
     Var item = Box<>(Item(37));
-    Var result = Keep(value: Read(item.data));
+    Var copied = Transfer(Duplicate(item.data));
+    Var result = ShareValue(Keep(value: Read(copied)));
     Return Use<2 + 1>(result + Number<>());
 }
 """, encoding="ascii")
@@ -46,6 +50,15 @@ Function Main(): Int32 {
         ("Function Keep<T = Bool>(): Int32 Where T: Integer => 1;", "Generic001"),
         ("Struct Box<T> { Var data: Box<T>; } Type Bad = Box<Int32>;", "recursive generic"),
         ("Function Choose<T>(): Int32 => 1; Function Main(): Int32 => Choose();", "Generic001"),
+        ("Function Duplicate<T: Copyable>(value: T): T => Clone(value);", "Ownership004"),
+        ("Struct Item { Mut Var value: Int32; } Function ShareValue<T: ThreadSafe>(value: T): T => value; "
+         "Function Main(): Int32 { Var item = ShareValue(Item(42)); Return 42; }", "Generic001"),
+        ("Struct Bad { Var address: Ptr; } Function Transfer<T: Transferable>(value: T): T => value; "
+         "Function Main(): Int32 { Var data = Buffer(1); Var item = Transfer(Bad(Unsafe(BufferAddress(data)))); Return 42; }", "Generic001"),
+        ("Class Item {} Function Duplicate<T: Cloneable>(value: T): T => Clone(value); "
+         "Function Main(): Int32 { Var copy = Duplicate(Item()); Return 0; }", "Generic001"),
+        ("Function Main(): Int32 { Var cell = Own(42); Var loan = BorrowCell(cell); "
+         "Var copy = Clone(loan); Return 0; }", "Ownership004"),
     ):
         source.write_text(text, encoding="ascii")
         for tool in (compiler, interpreter):

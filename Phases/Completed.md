@@ -563,6 +563,50 @@
 05.28 Remove reserved keywords that can safely become contextual or package-provided.
 05.29 Define diagnostics for incorrectly capitalized reserved keywords.
 05.30 Publish the authoritative reserved keyword registry.
+06.01 Define Public.
+06.02 Define Private.
+06.03 Define Protected.
+06.04 Define Internal.
+06.05 Define Static.
+06.06 Define Mut.
+06.07 Define Abstract.
+06.08 Define Virtual.
+06.09 Define Override.
+06.10 Define Sealed.
+06.11 Define Partial if supported.
+06.12 Define Property.
+06.13 Define Get.
+06.14 Define Set.
+06.15 Define Where.
+06.16 Define Operator.
+06.17 Define Variadic.
+06.18 Define Extern bootstrap recognition where required.
+06.19 Define valid grammatical positions for each contextual keyword.
+06.20 Define permitted modifier combinations.
+06.21 Define modifier ordering rules.
+06.22 Define duplicate modifier diagnostics.
+06.23 Define conflicting modifier diagnostics.
+06.24 Define contextual keyword use outside its grammatical position.
+07.01 Assign For and In to Robix.Language.ControlFlow.
+07.02 Assign Repeat, Loop and Do to Robix.Language.ControlFlow.
+07.03 Assign Match, Case and Default to Robix.Language.Patterns.
+07.04 Assign Enum, Record and Union to Robix.Language.DataTypes.
+07.05 Assign collection literals and comprehensions to Robix.Language.Collections.
+07.06 Assign Try, Catch, Finally and Throw to Robix.Language.Exceptions.
+07.07 Assign Using and Defer to Robix.Language.Resources.
+07.08 Assign Async and Await to Robix.Language.Async.
+07.09 Assign Iterator and Yield to Robix.Language.Iteration.
+07.10 Assign Requires, Ensures and Invariant to Robix.Language.Contracts.
+07.11 Assign Extension declarations to Robix.Language.Extensions.
+07.12 Assign Explain to Robix.Language.Documentation.
+07.13 Assign Test and Expect to Robix.Language.Testing.
+07.14 Assign CompileTime and quotation syntax to Robix.Language.Metaprogramming.
+07.15 Assign Asm to Robix.Language.Assembly.
+07.16 Assign extended native interoperability syntax to Robix.Language.Interop.
+07.17 Define how language profiles activate syntax namespaces.
+07.18 Define explicit syntax import requirements.
+07.19 Define diagnostics for using unavailable package syntax.
+07.20 Define package syntax version compatibility.
 08.01 Define single-line comments using //.
 08.02 Define multiline comments using /\* and \*/.
 08.03 Decide whether nested multiline comments are supported.
@@ -1035,3 +1079,446 @@
 30.17 Define ownership and destruction of nullable owned values.
 30.18 Define invalid null dereference diagnostics.
 30.19 Define uninitialized values as distinct from Null.
+31.01 Define the formal concept of an owner.
+31.02 Define exclusive ownership as the proposed default.
+31.03 Define Owned\<ElementType> semantics.
+31.04 Define manual ownership semantics.
+31.05 Define Move operations.
+31.06 Define ownership transfer through assignment.
+31.07 Define ownership transfer through function arguments.
+31.08 Define ownership transfer through return values.
+31.09 Define ownership transfer into object fields.
+31.11 Define copied values versus moved values.
+31.13 Define read-only Ref\<ElementType> semantics.
+31.14 Define Mut Ref\<ElementType> semantics.
+31.15 Define multiple simultaneous read-only references.
+31.16 Define exclusive mutable borrowing.
+31.18 Define borrowing individual fields.
+31.19 Define partial ownership moves.
+31.20 Define conditional ownership states.
+31.21 Define ownership state merging across branches.
+31.22 Define ownership state verification across loops.
+31.23 Define references returned from functions.
+31.24 Define borrowed references stored in objects.
+31.25 Define lifetime relationships across package boundaries.
+31.26 Define pinning and non-movable storage.
+31.27 Define invalid ownership and borrowing diagnostics.
+32.01 Define automatic stack storage.
+32.02 Define automatic heap ownership.
+32.03 Define static storage duration.
+32.04 Define deterministic automatic cleanup.
+32.05 Define manual allocation contracts.
+32.06 Define manual release contracts.
+32.07 Define tracked allocation identities.
+32.08 Define allocation provenance.
+32.09 Define allocator compatibility requirements.
+32.10 Define allocation-size and alignment semantics.
+32.11 Define allocation failure behaviour.
+32.12 Define ownership adoption from manual storage.
+32.13 Define detachment into manual ownership.
+32.14 Define arena and region lifetimes.
+32.15 Define memory pool ownership.
+32.16 Define custom allocator contracts.
+32.17 Define optional reference-counted Shared ownership.
+32.18 Define Weak reference behaviour.
+32.19 Define reference-cycle restrictions.
+32.20 Define resource ownership beyond ordinary memory.
+32.21 Define deterministic cleanup on early function returns.
+32.22 Define cleanup on Break and Continue.
+32.23 Define cleanup during supported exception unwinding.
+32.24 Prohibit silently losing tracked allocation obligations.
+33.01 Define allocation obligations in the semantic model.
+33.02 Define initialized, uninitialized, moved and released ownership states.
+33.03 Define active borrowing restrictions separately from ownership state.
+33.04 Define conditions for a valid allocation release.
+33.05 Define conditions for a valid ownership transfer.
+33.06 Define use-after-release rejection.
+33.07 Define use-after-move rejection.
+33.08 Define double-release rejection.
+33.09 Define dangling-reference rejection.
+33.10 Define escaping-reference rejection.
+33.11 Define invalid allocator rejection.
+33.12 Define ownership-loss rejection.
+33.13 Define invalid mutable-access rejection.
+33.14 Define destruction-while-borrowed rejection.
+33.15 Define statically provable out-of-bounds rejection.
+33.17 Define runtime checks for dynamic bounds.
+33.18 Define conservative rejection of unresolved mandatory ownership obligations.
+33.19 Define trusted native boundary assumptions.
+33.20 Define memory verification behaviour for unreachable code.
+33.21 Define memory verification behaviour for partially constructed objects.
+33.22 Define diagnostic evidence required for ownership violations.
+33.23 Define which guarantees cannot be established for arbitrary unsafe code.
+34.01 Define live allocated memory.
+34.02 Define reserved allocator memory.
+34.04 Define retained memory across execution boundaries.
+34.05 Define allocation churn.
+34.06 Define definite memory leaks.
+34.07 Define potentially unbounded memory growth.
+34.08 Define intentional bounded memory growth.
+34.09 Define loop-level allocation and release effects.
+34.12 Define collection capacity and retained element counts.
+34.14 Define arena reset and destruction effects.
+34.15 Define cache eviction and capacity contracts.
+34.16 Define queue capacity and backpressure contracts.
+34.17 Define recursion and stack-growth bounds.
+34.18 Define task, thread and native-resource growth contracts.
+34.19 Define function-level memory-effect summaries.
+34.20 Define interprocedural memory-effect composition.
+34.21 Define project, function, object and scoped memory budgets.
+34.22 Define allocation-free function contracts.
+34.23 Define runtime budget enforcement when static proof is unavailable.
+34.24 Define unresolved growth obligation diagnostics.
+34.27 Document the limits of static termination and memory-complexity analysis.
+35.02 Define raw pointer construction.
+35.03 Define pointer dereferencing semantics.
+35.04 Define pointer arithmetic.
+35.05 Define pointer-to-integer and integer-to-pointer conversions.
+35.06 Define pointer nullability.
+35.07 Define pointer provenance restrictions.
+35.08 Define aligned and unaligned memory operations.
+35.09 Define volatile memory access.
+35.10 Define atomic memory access contracts.
+35.11 Define Unsafe block grammar.
+35.13 Define operations requiring an unsafe boundary.
+35.14 Define which ordinary safety rules remain active inside Unsafe.
+35.15 Define packed and sequential layout contracts.
+35.16 Define explicit field offsets.
+35.19 Define memory-mapped hardware contracts.
+35.20 Define unsupported hardware-operation diagnostics.
+35.21 Define freestanding restrictions and target-dependent semantics.
+36.01 Define Enum syntax through Robix.Language.DataTypes.
+36.02 Define enumeration underlying integer types.
+36.03 Define explicit enumeration member values.
+36.04 Define enumeration member naming.
+36.05 Define duplicate enumeration value behaviour.
+37.05 Define collection literal contextual typing.
+37.06 Define nested collection literals.
+37.07 Define collection construction contracts.
+37.08 Define collection indexing semantics.
+37.09 Define collection element assignment.
+37.10 Define fixed-size array initialization.
+37.11 Define exclusive range notation using ... or the approved canonical notation.
+37.12 Define inclusive range notation.
+37.14 Define range iteration bounds.
+37.15 Define range overflow behaviour.
+37.25 Define collection memory-effect contracts.
+38.02 Define Result success and failure representations.
+38.03 Define Option presence and absence representations.
+38.11 Define Throw syntax.
+38.12 Define Try blocks.
+38.13 Define typed Catch clauses.
+38.14 Define catch ordering and matching.
+38.16 Define exception propagation.
+38.17 Define exception rethrow semantics.
+38.18 Define exception ownership and destruction.
+38.19 Define cleanup during exception unwinding.
+38.20 Define unhandled exception behaviour.
+38.21 Define Panic semantics for fatal failures.
+38.22 Define non-returning execution through Never.
+38.23 Define conditions under which execution cannot safely continue.
+38.24 Define exception-disabled freestanding behaviour.
+38.25 Define package-specific error and exception contracts.
+39.03 Define Using blocks.
+39.04 Define resource ownership during Using.
+39.05 Define cleanup on normal Using completion.
+39.06 Define cleanup on Return, Break and Continue.
+39.07 Define cleanup during supported exceptions.
+40.13 Define atomic operations.
+40.14 Define supported atomic memory-ordering concepts.
+40.15 Define synchronization visibility guarantees.
+41.16 Define compile-time assertion semantics.
+41.18 Define permitted compile-time operations.
+41.19 Define compile-time recursion and execution limits.
+41.20 Define deterministic compile-time evaluation.
+41.22 Define compile-time sandbox permissions.
+41.23 Define compile-time failure diagnostics.
+42.01 Define the minimal Syntax declaration bootstrap grammar.
+42.02 Define extension names and identities.
+42.03 Define declaration syntax extensions.
+42.04 Define statement syntax extensions.
+42.05 Define expression syntax extensions.
+42.19 Define expansion order.
+42.20 Define nested extension expansion.
+42.21 Define recursive expansion limits.
+42.22 Define grammar conflict detection.
+42.23 Define extension precedence and associativity.
+42.24 Define semantic validation hooks.
+42.25 Define access restrictions for compiler APIs.
+42.26 Define mandatory verification of expanded code.
+42.27 Define generated-source mapping.
+42.28 Define extension-defined diagnostic identifiers.
+42.29 Define deterministic extension loading.
+42.30 Define extension-version compatibility.
+43.01 Define Extern declarations.
+43.02 Define external function signatures.
+43.06 Define native function pointers.
+43.07 Define compatible native argument and return representations.
+43.09 Define foreign allocation and release contracts.
+43.11 Define architecture selection.
+43.12 Define assembly instruction representation.
+43.13 Define input operands.
+43.14 Define output operands.
+43.15 Define register constraints.
+43.16 Define clobbered registers.
+43.17 Define processor-flag effects.
+43.18 Define assembly memory effects.
+43.19 Define assembly ownership effects.
+43.20 Define volatile assembly semantics.
+43.22 Define external assembly file associations.
+43.25 Define trusted assembly boundaries and diagnostics.
+44.01 Define procedural Main entry-point signatures.
+44.03 Define top-level executable program entry-point lowering.
+44.05 Define ExitCode-returning application entry points.
+44.06 Define raw Int-returning application entry points.
+44.07 Define the compiler-only warning for raw integer application exit codes.
+44.08 Exclude that warning from interpreter verification.
+44.09 Exclude ordinary integer-returning functions from the warning.
+44.10 Define ExitCode type checking.
+44.11 Define ExitCode.Code, Name and Message contracts.
+44.12 Define built-in ExitCode values in Robix.Core.
+44.13 Define custom exit-code catalogs.
+44.14 Define custom exit-message behaviour.
+44.15 Define portable exit-code range validation.
+44.16 Define application entry-point ambiguity diagnostics.
+44.17 Define deterministic cleanup before normal termination.
+44.18 Define exit-code message rendering contracts.
+44.19 Define the numeric exit status returned to the operating system.
+44.20 Define termination behaviour for unhandled exceptions and panic.
+44.21 Define freestanding entry points without mandatory hosted exit reporting.
+45.01 Define .test.rx compilation units.
+45.02 Define ordinary Robix declarations inside test files.
+45.04 Define test suite identities.
+45.06 Define test association with functions, methods and classes.
+45.07 Define explicit source-file test associations.
+45.11 Define equality and comparison assertions.
+45.16 Define memory-growth test contracts.
+45.20 Define conditional test skipping.
+45.21 Define test isolation requirements.
+45.22 Define test timeout semantics.
+45.23 Define selected versus unselected test execution.
+45.24 Define required dependency verification without independent dependency test execution.
+45.25 Define the distinction between verified source and tested behaviour.
+45.26 Define prohibition of test-source inclusion in production executables.
+46.01 Define the minimal .rxp configuration grammar required by the bootstrap.
+46.02 Define Project declarations.
+46.03 Define Package declarations.
+46.04 Define project and package name syntax.
+46.06 Define Category and Kind properties.
+46.08 Define entry-point configuration.
+46.09 Define dependency declarations.
+46.10 Define requested package versions.
+46.11 Define resolved dependency records.
+46.12 Define package integrity fields.
+46.13 Define basic target selection.
+46.14 Define basic compilation configuration.
+46.15 Define basic output configuration.
+46.16 Define declarative property values.
+46.17 Define nested configuration blocks.
+46.18 Define duplicate and unknown property diagnostics.
+46.19 Define deterministic configuration parsing.
+46.20 Prohibit ordinary project parsing from executing arbitrary source code.
+46.21 Keep all authoritative dependency information inside .rxp.
+47.01 Define the REPL statement entry point.
+47.02 Define the REPL expression entry point.
+47.03 Define automatic expression-result display.
+47.05 Define interactive declaration persistence.
+47.06 Define whether semicolons may be omitted for complete interactive expressions.
+47.07 Define incomplete-input detection.
+47.08 Define incomplete braces, parentheses and brackets.
+47.09 Define incomplete strings and multiline comments.
+47.11 Define the primary > prompt.
+47.12 Define the continuation . prompt.
+47.13 Define colon-prefixed session command grammar.
+47.14 Define session command argument parsing.
+47.15 Define cancellation of incomplete input.
+47.16 Define verification before committing new declarations.
+47.17 Define failed-declaration rollback.
+48.01 Define the order of lexical and syntactic verification.
+48.02 Define bootstrap import resolution before extension parsing.
+48.03 Define syntax extension registration.
+48.04 Define syntax expansion.
+48.05 Define declaration collection.
+48.06 Define symbol binding.
+48.07 Define type resolution.
+48.08 Define generic constraint verification.
+48.09 Define overload resolution.
+48.10 Define definite initialization analysis.
+48.11 Define control-flow graph construction.
+48.12 Define ownership and borrowing analysis.
+48.13 Define lifetime analysis.
+48.14 Define memory-effect analysis.
+48.15 Define memory-growth analysis.
+48.16 Define resource verification.
+48.18 Define package-provided semantic validation.
+48.19 Define compiler-only versus shared warning policies.
+48.20 Define typed intermediate representation acceptance requirements.
+48.21 Prevent unverified syntax expansions from reaching execution.
+49.01 Define lexical error classifications.
+49.02 Define malformed literal diagnostics.
+49.03 Define unexpected-token diagnostics.
+49.04 Define missing-token diagnostics.
+49.05 Define invalid declaration diagnostics.
+49.06 Define naming-convention diagnostics.
+49.07 Define undefined identifier diagnostics.
+49.08 Define duplicate declaration diagnostics.
+49.09 Define invalid import diagnostics.
+49.10 Define type mismatch diagnostics.
+49.11 Define invalid conversion diagnostics.
+49.12 Define invalid overload diagnostics.
+49.13 Define missing return diagnostics.
+49.14 Define invalid inheritance diagnostics.
+49.15 Define generic constraint diagnostics.
+49.16 Define invalid operator diagnostics.
+49.17 Define nullability diagnostics.
+49.18 Define ownership and lifetime diagnostics.
+49.21 Define extension conflict diagnostics.
+49.23 Define suppression of misleading cascading diagnostics.
+50.01 Resolve less-than operators versus generic argument opening brackets.
+50.02 Resolve greater-than operators versus generic closing brackets.
+50.03 Resolve shift operators versus nested generic closing brackets.
+50.05 Resolve safe member access versus nullable-type notation.
+50.07 Resolve constructor calls versus ordinary function calls.
+50.08 Resolve type names versus value names.
+50.09 Resolve contextual keywords versus ordinary identifiers.
+50.10 Resolve colon usage in type annotations and named arguments.
+50.11 Resolve inheritance colons versus constructor delegation colons.
+50.12 Resolve collection literals versus index-access expressions.
+50.13 Resolve package-defined operator tokenization conflicts.
+50.14 Resolve expression termination in the REPL.
+50.15 Resolve dangling Else associations.
+50.16 Resolve range operators versus member-access dots.
+50.17 Resolve string interpolation and nested delimiter ambiguity.
+50.18 Resolve generic inference and overload ambiguity.
+50.19 Resolve syntax-extension import ordering.
+50.21 Document intentionally unsupported or deferred grammar constructs.
+51.01 Create a minimal Hello World example.
+51.02 Create a procedural function example.
+51.03 Create an object-oriented class example.
+51.08 Create an automatic memory-management example.
+51.09 Create a manual memory-management example.
+51.10 Create a mixed automatic and manual ownership example.
+51.11 Create a borrowing and lifetime example.
+51.12 Create an intentional memory-leak rejection example.
+51.13 Create a repeated loop-allocation rejection example.
+51.15 Create a bounded-memory correction example.
+51.16 Create an exception and deterministic cleanup example.
+51.17 Create a custom ExitCode example.
+51.18 Create a compiler-only raw integer exit warning example.
+51.23 Create a standalone file-testing example.
+51.25 Create a .rxp project example without lock files.
+51.28 Prepare positive grammar conformance cases.
+51.29 Prepare negative grammar and semantic conformance cases.
+31.10 Define ownership transfer into collections.
+31.12 Define Copyable and Cloneable contracts.
+31.17 Define non-lexical borrow lifetimes.
+33.16 Define invalid pointer arithmetic diagnostics.
+34.03 Define peak memory consumption.
+34.10 Define net retained memory per iteration.
+34.11 Define symbolic allocation bounds.
+34.13 Define nested object memory accounting.
+34.25 Define warnings for unnecessary allocation and retention.
+34.26 Define growth-analysis exemptions only through explicit verified or trusted contracts.
+35.01 Define Ptr\<ElementType> type expressions.
+35.12 Define Unsafe function declarations.
+35.17 Define alignment attributes.
+35.18 Define native address-space support.
+36.06 Define bit-flag enumeration contracts if supported.
+36.07 Define Record syntax.
+36.08 Define record-generated fields and properties.
+36.09 Define record equality, hashing and construction.
+36.10 Define Union syntax.
+36.11 Define tagged union variants.
+36.12 Define union payload types.
+36.13 Define tagged union representation contracts.
+36.14 Define Match statement and expression forms.
+36.15 Define Case and Default branches.
+36.16 Define literal and range patterns.
+36.17 Define type patterns.
+36.18 Define destructuring patterns.
+36.19 Define guarded patterns using Where.
+36.20 Define pattern-bound variable scope.
+36.21 Define ownership-aware pattern matching.
+36.22 Define move and borrow behaviour during destructuring.
+36.23 Define exhaustive pattern verification.
+36.24 Define unreachable-pattern diagnostics.
+36.25 Define lowering of these constructs into verified kernel representations.
+37.01 Define array and list literal grammar.
+37.02 Define map literal grammar.
+37.03 Define set literal grammar.
+37.04 Define empty collection literal type inference.
+37.13 Define open-ended ranges if supported.
+37.16 Define Iterable and Iterator contracts.
+37.17 Define iterator advancement and current-value semantics.
+37.18 Define owned, borrowed and mutable iteration.
+37.19 Define mutation restrictions during iteration.
+37.20 Define collection comprehensions if supported.
+37.21 Define lazy iteration contracts.
+37.22 Define Iterator and Yield syntax.
+37.23 Define generator state and lifetime semantics.
+37.24 Define generator cleanup when iteration ends early.
+38.01 Define the foundational Error contract in Robix.Core.
+38.04 Define Result without a success payload.
+38.05 Define explicit error propagation.
+38.06 Define the optional ? propagation operator.
+38.07 Resolve ambiguity between propagation and nullable-type notation.
+38.08 Define discarded Result diagnostics.
+38.09 Define the Exception base contract.
+38.10 Define user-defined exception classes.
+38.15 Define Finally blocks.
+39.01 Define the Disposable interface contract.
+39.02 Define Using declarations.
+39.08 Define Defer statements and blocks.
+39.09 Define Defer registration timing.
+39.10 Define reverse-order deferred execution.
+39.11 Define deferred variable capture semantics.
+39.12 Define interaction between Defer and manual release.
+39.13 Prevent duplicate cleanup through explicit and deferred release.
+39.14 Define interaction between destructors and deferred actions.
+39.15 Define restrictions on control flow inside cleanup blocks.
+39.16 Define resource-release failure behaviour.
+40.01 Define Async function syntax.
+40.02 Define Await expressions.
+40.03 Define Task result contracts.
+40.04 Define asynchronous return semantics.
+40.05 Define Async function lowering into state machines.
+40.06 Define ownership across suspension points.
+40.07 Define restrictions on borrowed references surviving suspension.
+40.08 Define asynchronous cancellation semantics.
+40.09 Define task destruction and cleanup.
+40.10 Define structured parent-child task lifetimes.
+40.11 Define transferable and thread-safe type contracts.
+40.12 Define shared mutable-state restrictions.
+40.16 Define data-race semantics.
+40.17 Define concurrent resource ownership.
+40.18 Define Lock syntax where supplied by packages.
+40.19 Define guaranteed lock release.
+40.20 Define bounded channel and backpressure semantics.
+40.21 Define detached task restrictions.
+40.22 Define diagnostics for unsafe concurrent access and unresolved task ownership.
+41.01 Define the generic @Attribute grammar.
+41.02 Define attribute arguments.
+41.03 Define named attribute arguments.
+41.04 Define constant attribute argument requirements.
+41.05 Define valid attribute targets.
+41.06 Define multiple attributes on one declaration.
+41.07 Define duplicate and conflicting attributes.
+41.08 Define user-developed attribute classes.
+41.09 Define metadata-only attributes.
+41.10 Define semantic validation attributes.
+41.11 Define transformation attributes.
+41.12 Define trusted intrinsic attributes.
+41.13 Define Requires preconditions.
+41.14 Define Ensures postconditions.
+41.15 Define class Invariant contracts.
+41.17 Define CompileTime functions.
+41.21 Define compile-time memory and resource budgets.
+42.06 Define type syntax extensions.
+42.07 Define modifier and member extensions.
+42.08 Define pattern syntax extensions.
+42.09 Define operator and literal extensions.
+42.10 Define grammar Pattern declarations.
+42.11 Define typed grammar captures.
+42.12 Define optional and repeated grammar elements.
+42.13 Define Expand transformation contracts.
+42.14 Define Quote syntax construction.

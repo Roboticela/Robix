@@ -11,3 +11,9 @@ Constructor fields are initialized by the complete `Return Fields(...);` initial
 Edition 1's binding grammar has no tuple destructuring. A language package may introduce binding syntax through verified expansion, subject to the kernel's initialization and ownership rules. The current declarative templates expand a single binding. A value-producing expression must be bound, returned, or passed to a consumer. A `Void` call may stand alone. `_` is reserved. Discarding a destructible value through an implicit temporary is rejected, and normal cleanup follows the lifetime of its owner.
 
 `Binding001` identifies missing initialization and multiple declarations. `Binding002` rejects reassignment of immutable locals. `Binding003` rejects assignment to constants. `Binding004` identifies invalid constant function declarations and compile-time evaluation failures.
+
+`StaticAssert(predicate);` verifies a compile-time `Bool` in an application or package declaration. The predicate uses the same scalar evaluator as a constant initializer. An optional string literal after a comma supplies the `Binding004` message when the predicate fails. A passing assertion emits no runtime statement.
+
+`CompileTime Function` uses the same scalar signature and single-return body rules as `Const Function`. It is called during constant evaluation. A direct runtime call is rejected. The kernel profile imports `CompileTime` from `Robix.Language.Metaprogramming`.
+
+`@CompileTimeBudget(Steps: count, Bytes: count)` sets a constant function's evaluation budget. Each lexer advance costs one step for every active evaluation. Working memory is charged as 64 bytes per active call, one byte per byte of return expression, and 32 bytes per bound argument. Active child calls count against their parents' budgets. Returned calls release the memory charge. The evaluator allows at most 50,000 steps and 1 MiB of charged memory per evaluation. Budget exhaustion produces `Binding005`.

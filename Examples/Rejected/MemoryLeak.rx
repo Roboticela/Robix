@@ -1,0 +1,4 @@
+Function Main(): Int32 {
+    Var unreleased = Allocate(42);
+    Return ReadCell(unreleased);
+}

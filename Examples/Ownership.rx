@@ -1,0 +1,12 @@
+Import Robix.Core;
+
+Function Main(): ExitCode {
+    Var manual = Allocate(2);
+    Var automatic: Owned<Int32> = Own(40);
+    Var borrowed = BorrowCell(automatic);
+    Var answer = ReadRef(borrowed) + ReadCell(manual);
+    EndBorrow(borrowed);
+    Release(manual);
+    If (answer == 42) { Return ExitCode.Success; }
+    Panic;
+}

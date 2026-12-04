@@ -18,12 +18,15 @@ class MemoryGrowth {
         size_t heapSites = 0;
         size_t loopSites = 0;
         size_t boundedUpdates = 0;
+        std::vector<uint64_t> capacityBounds;
         bool indirect = false;
+        bool unsynchronizedNativeAccess = false;
         std::set<std::string> loopCalls;
         std::set<std::string> calls;
     };
     std::map<std::string, Function> functions;
     std::map<std::string, std::string> layouts;
+    std::map<std::string, uint64_t> ownedObjectBytes;
     std::set<std::string> recursiveFrames;
     bool indirect = false;
 
@@ -33,7 +36,7 @@ class MemoryGrowth {
     }
 
     uint64_t sizeOf(const std::string& type) const {
-        if (type == "ptr") return sizeof(void*);
+        if (type == "ptr" || type.rfind("ptr addrspace(", 0) == 0) return sizeof(void*);
         if (type == "float") return 4;
         if (type == "double") return 8;
         if (!type.empty() && type[0] == 'i') return add(std::stoull(type.substr(1)), 7) / 8;
@@ -71,7 +74,7 @@ class MemoryGrowth {
     }
 
 public:
-    explicit MemoryGrowth(const std::string& ir) {
+    MemoryGrowth(const std::string& ir, std::map<std::string, uint64_t> objectBytes) : ownedObjectBytes(std::move(objectBytes)) {
         std::istringstream input(ir);
         std::string line;
         std::string current;
@@ -102,15 +105,20 @@ public:
                 }
                 if (line == "  ; robix.loop.begin") ++loopDepth;
                 if (line == "  ; robix.loop.end" && loopDepth) --loopDepth;
+                if (line == "  ; robix.native.unsynchronized") function->unsynchronizedNativeAccess = true;
                 if (line == "  ; robix.heap.allocate") {
                     ++function->heapSites;
                     if (loopDepth) ++function->loopSites;
                 }
-                const std::string letCleanup = "  ; robix.let.cleanup ";
-                if (line.rfind(letCleanup, 0) == 0) {
-                    auto target = line.substr(letCleanup.size());
+                const std::string capacityPrefix = "  ; robix.heap.capacity ";
+                if (line.rfind(capacityPrefix, 0) == 0)
+                    function->capacityBounds.push_back(std::stoull(line.substr(capacityPrefix.size())));
+                for (const std::string cleanup : {"  ; robix.let.cleanup ", "  ; robix.deferred.cleanup "}) {
+                    if (line.rfind(cleanup, 0) != 0) continue;
+                    const auto target = line.substr(cleanup.size());
                     function->calls.insert(target);
                     if (loopDepth) function->loopCalls.insert(target);
+                    break;
                 }
                 const auto storage = line.find(" = alloca ");
                 const auto call = line.find("call ");
@@ -163,6 +171,22 @@ public:
                target.rfind("rx_mem_", 0) == 0 || target == "malloc" || target == "free";
     }
 
+    std::string unsynchronizedCallFrom(const std::string& root, const std::set<std::string>& nativeCalls) const {
+        std::set<std::string> seen;
+        std::vector<std::string> remaining{root};
+        while (!remaining.empty()) {
+            const auto name = remaining.back();
+            remaining.pop_back();
+            if (!seen.insert(name).second) continue;
+            if (nativeCalls.count(name)) return name;
+            const auto found = functions.find(name);
+            if (found == functions.end()) continue;
+            if (found->second.unsynchronizedNativeAccess || found->second.indirect) return name;
+            remaining.insert(remaining.end(), found->second.calls.begin(), found->second.calls.end());
+        }
+        return {};
+    }
+
     void verifyEffect(const std::string& root) const {
         std::set<std::string> seen;
         std::vector<std::string> remaining{root};
@@ -187,7 +211,8 @@ public:
     uint64_t verify(uint64_t budget, bool strict,
                     const std::map<std::string, uint64_t>& localBudgets,
                     const std::set<std::string>& noAllocation,
-                    const std::map<std::string, std::string>& risks) const {
+                    const std::map<std::string, std::string>& risks,
+                    const std::map<std::string, uint64_t>& trustedBounds) const {
         for (const auto& name : noAllocation) verifyEffect(name);
         for (const auto& [name, limit] : localBudgets) {
             bool matched = false;
@@ -198,7 +223,8 @@ public:
             }
             if (layouts.count("%class." + name)) {
                 matched = true;
-                if (sizeOf("%class." + name) > limit)
+                const auto owned = ownedObjectBytes.count(name) ? ownedObjectBytes.at(name) : 0;
+                if (add(sizeOf("%class." + name), owned) > limit)
                     throw std::runtime_error("object storage budget exceeded by " + name);
             }
             if (!matched) throw std::runtime_error("unknown memory budget target " + name);
@@ -213,6 +239,7 @@ public:
             if (function.indirect)
                 throw std::runtime_error("unresolved indirect memory growth in " + name);
             for (const auto& target : function.calls) {
+                if (trustedBounds.count(target)) continue;
                 const auto risk = risks.find(target);
                 if (risk != risks.end())
                     throw std::runtime_error("unresolved " + risk->second + " growth in " + name +
@@ -226,7 +253,8 @@ public:
     }
 
     void report(std::ostream& output, uint64_t budget,
-                const std::map<std::string, std::string>& risks) const {
+                const std::map<std::string, std::string>& risks,
+                const std::map<std::string, uint64_t>& trustedBounds) const {
         output << "Memory growth: tracked stack budget=" << budget
                << ", recursive calls=" << (!recursiveFrames.empty() ? "yes" : "no")
                << ", indirect calls=" << (indirect ? "yes" : "no") << '\n';
@@ -244,11 +272,17 @@ public:
                 unresolved |= item.indirect || recursiveFrames.count(current) != 0;
                 for (const auto& target : item.calls) {
                     if (functions.count(target)) remaining.push_back(target);
-                    else if (target.rfind("rx_", 0) == 0 && target.rfind("rx_mem_", 0) != 0)
+                    else if (!trustedBounds.count(target) && target.rfind("rx_", 0) == 0 && target.rfind("rx_mem_", 0) != 0)
                         unresolved = true;
                 }
             }
             for (const auto& target : function.calls) {
+                const auto trusted = trustedBounds.find(target);
+                if (trusted != trustedBounds.end()) {
+                    output << "  " << name << ": trusted external growth through " << target
+                           << " <= " << trusted->second << " bytes\n";
+                    continue;
+                }
                 const auto risk = risks.find(target);
                 if (risk != risks.end())
                     output << "  " << name << ": potential " << risk->second << " growth through " << target
@@ -260,6 +294,8 @@ public:
                    << ", bounded group updates in loops=" << function.boundedUpdates
                    << ", statically reachable heap sites=" << reachable
                    << ", unresolved call effects=" << (unresolved ? "yes" : "no") << '\n';
+            for (const auto capacity : function.capacityBounds)
+                output << "    collection capacity <= " << capacity << " elements\n";
         }
         output << "  Frame estimates describe explicit storage and a call allowance. "
                   "Heap site counts are potential allocation churn, not leaked bytes. "

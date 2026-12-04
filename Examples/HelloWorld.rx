@@ -1,0 +1,6 @@
+Import Robix.Core;
+ExitMessage ExitCode.Success = "Hello, world!";
+
+Function Main(): ExitCode {
+    Return ExitCode.Success;
+}

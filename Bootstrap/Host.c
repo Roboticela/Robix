@@ -204,8 +204,18 @@ typedef struct MemoryGroup {
     int32_t capacity;
     int32_t next;
     int32_t mode;
+    int32_t count;
+    int32_t peak;
     MemorySlot slots[];
 } MemoryGroup;
+
+void rx_mem_group_reset(void *handle) {
+    MemoryGroup *group = handle;
+    // Volatile preserves a portable interpreter loop without a libc memset.
+    volatile MemorySlot *slots = group->slots;
+    for (int32_t index = 0; index < group->capacity; ++index) slots[index].ticket = 0;
+    group->count = 0;
+}
 
 void *rx_mem_group(int32_t capacity, int32_t mode) {
     if (capacity <= 0 || (size_t)capacity > (SIZE_MAX - sizeof(MemoryGroup)) / sizeof(MemorySlot))
@@ -215,10 +225,8 @@ void *rx_mem_group(int32_t capacity, int32_t mode) {
         group->capacity = capacity;
         group->next = 1;
         group->mode = mode;
-        // Zero only the occupancy markers. Volatile keeps the portable
-        // interpreter path free of vector stores and libc memset calls.
-        volatile MemorySlot *slots = group->slots;
-        for (int32_t index = 0; index < capacity; ++index) slots[index].ticket = 0;
+        group->peak = 0;
+        rx_mem_group_reset(group);
     }
     return group;
 }
@@ -238,6 +246,7 @@ int32_t rx_mem_group_add(void *handle, int32_t value) {
     for (int32_t index = 0; index < group->capacity; ++index) {
         if (group->slots[index].ticket) continue;
         group->slots[index].value = value;
+        if (++group->count > group->peak) group->peak = group->count;
         return group->slots[index].ticket = group->next++;
     }
     if (group->mode == 2) {
@@ -253,9 +262,11 @@ _Bool rx_mem_queue_offer(void *handle, int32_t value) {
 }
 
 uint64_t rx_mem_queue_take(void *handle) {
-    MemorySlot *slot = oldest_slot(handle);
+    MemoryGroup *group = handle;
+    MemorySlot *slot = oldest_slot(group);
     if (!slot) return UINT64_C(4294967296);
     slot->ticket = 0;
+    --group->count;
     return (uint32_t)slot->value;
 }
 
@@ -277,10 +288,63 @@ _Bool rx_mem_group_remove(void *handle, int32_t ticket) {
     MemorySlot *slot = memory_slot(group, ticket);
     if (!slot) return 0;
     slot->ticket = 0;
+    --group->count;
     return 1;
 }
 
 void rx_mem_drop_group(void *group) { free(group); }
+
+typedef struct OwnedStack {
+    int32_t capacity;
+    int32_t count;
+    int32_t peak;
+    void *cells[];
+} OwnedStack;
+
+void *rx_mem_owned_stack(int32_t capacity) {
+    if (capacity <= 0 || (size_t)capacity > (SIZE_MAX - sizeof(OwnedStack)) / sizeof(void *))
+        return NULL;
+    OwnedStack *stack = malloc(sizeof *stack + (size_t)capacity * sizeof(void *));
+    if (stack) {
+        stack->capacity = capacity;
+        stack->count = 0;
+        stack->peak = 0;
+    }
+    return stack;
+}
+
+_Bool rx_mem_owned_push(void *handle, void *cell) {
+    OwnedStack *stack = handle;
+    if (stack->count == stack->capacity) return 0;
+    stack->cells[stack->count++] = cell;
+    if (stack->count > stack->peak) stack->peak = stack->count;
+    return 1;
+}
+
+void *rx_mem_owned_pop(void *handle) {
+    OwnedStack *stack = handle;
+    if (!stack->count) return NULL;
+    return stack->cells[--stack->count];
+}
+
+void rx_mem_drop_owned_stack(void *handle) {
+    OwnedStack *stack = handle;
+    while (stack->count) free(stack->cells[--stack->count]);
+    free(stack);
+}
+
+uint64_t rx_mem_owned_live_bytes(void *handle) {
+    return (uint64_t)((OwnedStack *)handle)->count * sizeof(int32_t);
+}
+
+uint64_t rx_mem_owned_peak_live_bytes(void *handle) {
+    return (uint64_t)((OwnedStack *)handle)->peak * sizeof(int32_t);
+}
+
+uint64_t rx_mem_owned_reserved_bytes(void *handle) {
+    const OwnedStack *stack = handle;
+    return sizeof *stack + (uint64_t)stack->capacity * sizeof(void *) + rx_mem_owned_live_bytes(handle);
+}
 
 /* The weak count includes one implicit weak reference while strong owners
    exist. Both counts are local to the current single-threaded runtime. */
@@ -328,11 +392,11 @@ void rx_mem_drop_shared(void *handle) {
 }
 
 uint64_t rx_mem_group_live_bytes(void *handle) {
-    const MemoryGroup *group = handle;
-    uint64_t bytes = 0;
-    for (int32_t index = 0; index < group->capacity; ++index)
-        if (group->slots[index].ticket) bytes += sizeof(group->slots[index].value);
-    return bytes;
+    return (uint64_t)((MemoryGroup *)handle)->count * sizeof(int32_t);
+}
+
+uint64_t rx_mem_group_peak_live_bytes(void *handle) {
+    return (uint64_t)((MemoryGroup *)handle)->peak * sizeof(int32_t);
 }
 
 uint64_t rx_mem_group_reserved_bytes(void *handle) {

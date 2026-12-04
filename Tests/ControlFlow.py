@@ -50,6 +50,18 @@ Function Main(): Int32 {
     run(compiler, ir, "--Emit", "IR")
     assert ir.read_text().count("call i32 @Robix.Count()") == 1
 
+    source.write_text('''Import Syntax Robix.Language.ControlFlow.{For};
+Function Main(): Int32 {
+    Mut Var total = 0;
+    For (last In Int32.Max - 1 ...) { total += 1; }
+    For (first In 40...) { total += first; Break; }
+    Return total;
+}
+''', encoding="ascii")
+    run(interpreter, status=42)
+    run(compiler, executable)
+    assert subprocess.run([executable], timeout=30).returncode == 42
+
     for text, diagnostic in (
         ("Function Main(): Int32 { Break; }", "Flow002"),
         ("Function Main(): Int32 { Continue; }", "Flow002"),
@@ -58,6 +70,8 @@ Function Main(): Int32 {
         ("Function Main(): Int32 { If True { Return 1; } Return 0; }", "expected '('"),
         ("Function Main(): Int32 { While (True) Break; Return 0; }", "expected '{'"),
         ("Function Main(): Int32 { Loop { Break; } Return 0; }", "Loop"),
+        ("Import Syntax Robix.Language.ControlFlow.{For}; Function Main(): Int32 { "
+         "For (index In 0... 1) {} Return 0; }", "Syntax001"),
     ):
         source.write_text(text, encoding="ascii")
         for tool in compiler, interpreter:

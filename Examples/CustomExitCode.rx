@@ -1,0 +1,7 @@
+ExitCatalog Application {
+    ConfigurationMissing = 16, "The application needs a configuration file.";
+}
+
+Function Main(): ExitCode {
+    Return Application.ConfigurationMissing;
+}

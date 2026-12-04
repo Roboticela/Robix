@@ -109,6 +109,114 @@ Function Main(): Int32 {
     launch(compiler, source, artifact, status=0)
     launch(artifact, status=42)
 
+    source.write_text('''Import Recoverable;
+Enum Failure { Missing, Invalid }
+Function Update(ok: Bool): ResultVoid<Failure> {
+    Return ResultVoid<Failure>(ok, Failure.Missing);
+}
+Function Follow(ok: Bool): ResultVoid<Failure> {
+    PropagateFailure(Update(ok));
+    Return ResultVoid<Failure>(True, Failure.Invalid);
+}
+Function Main(): Int32 {
+    If (!Follow(True).Succeeded) { Return 1; }
+    Var result = Follow(False);
+    If (!result.Succeeded && result.Error() == Failure.Missing) { Return 42; }
+    Return 2;
+}
+''', encoding="ascii")
+    launch(interpreter, source, status=42)
+    launch(compiler, source, artifact, status=0)
+    launch(artifact, status=42)
+
+    checked_diagnostic("Function Main(): Int32 { PropagateFailure(42); Return 0; }", "Result001")
+
+    source.write_text('''Import Recoverable;
+Enum Failure { Broken }
+Function Read(ok: Bool): Result<Int32, Failure> { Return Result<Int32, Failure>(ok, 21, Failure.Broken); }
+Function Forward(ok: Bool): Result<Int32, Failure> {
+    Var value = (Read(ok) As Result<Int32, Failure>)?;
+    Var optional: Int32? = Some(value);
+    Return Result<Int32, Failure>(True, (optional ?? 0) + value, Failure.Broken);
+}
+Function Main(): Int32 {
+    If (Forward(False).Succeeded) { Return 1; }
+    Return Forward(True).Value();
+}
+''', encoding="ascii")
+    launch(interpreter, source, status=42)
+    launch(compiler, source, artifact, status=0)
+    launch(artifact, status=42)
+    checked_diagnostic("Function Main(): Int32 { Return 42?; }", "Result002")
+    checked_diagnostic("Function Main(): Int32 { Var value: Int32?? = Null; Return 0; }", "Type004")
+    source.write_text('''Import Recoverable;
+Enum Failure { Broken }
+Function Update(): ResultVoid<Failure> { Return ResultVoid<Failure>(False, Failure.Broken); }
+Function Main(): Int32 { Update(); Return 42; }
+''', encoding="ascii")
+    for tool in compiler, interpreter:
+        discarded = launch(tool, source, "--Verify", "--Json", status=0)
+        records = [json.loads(line) for line in discarded.stderr.splitlines()]
+        assert [record["Severity"] for record in records if record["Code"] == "Result003"] == ["Warning"]
+
+    source.write_text('''Import Robix.Core.{Exception};
+Class ConfigurationError: Exception {
+    Function Code(): Int32 { Return 42; }
+    Function Message(): String { Return String("missing configuration"); }
+}
+Function Open(): Int32 Throws ConfigurationError { Throw ConfigurationError(); }
+Function Main(): Int32 {
+    Try { Return Open(); } Catch (failure: ConfigurationError) { Return failure.Code(); }
+    Return 1;
+}
+''', encoding="ascii")
+    launch(interpreter, source, status=42)
+    launch(compiler, source, artifact, status=0)
+    launch(artifact, status=42)
+    checked_diagnostic("Class Failure {} Function Main(): Int32 { Throw Failure(); }", "Exception001")
+
+    source.write_text('''Enum Failure { Interrupted }
+Function Read(address: Ptr): Int32 {
+    Try { Return 1; } Finally { Unsafe(Store(address, Unsafe(Load(address)) + 1)); }
+    Return 0;
+}
+Function Main(): Int32 {
+    Var storage = Buffer(1);
+    BufferWrite(storage, 0, 38);
+    Var address = Unsafe(BufferAddress(storage));
+    Try { Throw Failure.Interrupted; }
+    Catch (failure: Failure) { Unsafe(Store(address, Unsafe(Load(address)) + 1)); }
+    Finally { Unsafe(Store(address, Unsafe(Load(address)) + 1)); }
+    While (True) {
+        Try { Break; } Finally { Unsafe(Store(address, Unsafe(Load(address)) + 1)); }
+    }
+    If (Read(address) != 1) { Return 0; }
+    Return BufferRead(storage, 0);
+}
+''', encoding="ascii")
+    launch(interpreter, source, status=42)
+    launch(compiler, source, artifact, status=0)
+    launch(artifact, status=42)
+    checked_diagnostic("Function Main(): Int32 { Try {} Finally { Return; } Return 0; }", "Cleanup001")
+
+    checked_diagnostic("Function Main(): Int32 { Rethrow; }", "Exception002")
+    source.write_text("""LanguageProfile Kernel;
+Import Syntax Robix.Language.Exceptions.{Try, Catch, Throw, Rethrow};
+Import Syntax Robix.Language.DataTypes.{Enum};
+Enum Failure { Retry, Other }
+Function Main(): Int32 {
+    Try {
+        Try { Throw Failure.Retry; } Catch (inner: Failure) { Rethrow; }
+    } Catch (outer: Failure) {
+        If (outer == Failure.Retry) { Return 42; }
+    }
+    Return 1;
+}
+""", encoding="utf-8")
+    launch(interpreter, source, status=42)
+    launch(compiler, source, artifact, status=0)
+    launch(artifact, status=42)
+
     source.write_text("""Function Stop(): Int32 {
     Panic;
 }
@@ -121,6 +229,62 @@ Function Main(): Int32 { Return Stop(); }
     assert fatal["Code"] == "Panic001" and fatal["Severity"] == "Fatal"
     assert fatal["Location"]["Line"] == 2
     assert [related["Message"] for related in fatal["Related"]] == ["In Stop", "In Main"]
+
+    contract = """LanguageProfile Kernel;
+Import Syntax Robix.Language.Contracts.{Requires};
+Function Limit(value: Int32): Int32 Requires (value > 0) { Return value; }
+Function Main(): Int32 => Limit(42);
+"""
+    source.write_text(contract, encoding="utf-8")
+    launch(interpreter, source, status=42)
+    launch(compiler, source, artifact, status=0)
+    launch(artifact, status=42)
+    source.write_text(contract.replace("Limit(42)", "Limit(0)"), encoding="utf-8")
+    failure = launch(interpreter, source, "--Json", status=1)
+    assert "RequiresFailed" in failure.stderr
+    checked_diagnostic(contract.replace("value > 0", "value"), "Type001")
+    checked_diagnostic(contract.replace("Import Syntax Robix.Language.Contracts.{Requires};", ""), "Syntax005")
+    postcondition = """LanguageProfile Kernel;
+Import Syntax Robix.Language.Contracts.{Requires, Ensures};
+Function AddOne(Mut value: Int32): Int32 Requires (value > 0) Ensures (Result == value + 1) {
+    value += 1;
+    If (value == 42) { Return value; }
+    Return value;
+}
+Function Main(): Int32 Ensures (Result == 42) => AddOne(41);
+"""
+    source.write_text(postcondition, encoding="utf-8")
+    launch(interpreter, source, status=42)
+    launch(compiler, source, artifact, status=0)
+    launch(artifact, status=42)
+    source.write_text(postcondition.replace("Result == value + 1", "Result == value + 2"), encoding="utf-8")
+    assert "EnsuresFailed" in launch(interpreter, source, "--Json", status=1).stderr
+    checked_diagnostic(postcondition.replace("Result == 42", "Result"), "Type001")
+    invariant = """LanguageProfile Kernel;
+Import Syntax Robix.Language.Contracts.{Invariant};
+Class Base {
+    Mut Var number: Int32;
+    Invariant (number > 0);
+}
+Class Bounded: Base {
+    Var maximum: Int32;
+    Invariant (number <= maximum);
+}
+Function Main(): Int32 {
+    Mut Var value = Bounded(1, 42);
+    value.number = 42;
+    Return value.number;
+}
+"""
+    source.write_text(invariant, encoding="utf-8")
+    launch(interpreter, source, status=42)
+    launch(compiler, source, artifact, status=0)
+    launch(artifact, status=42)
+    for changed in (invariant.replace("Bounded(1, 42)", "Bounded(0, 42)"),
+                    invariant.replace("value.number = 42", "value.number = 43")):
+        source.write_text(changed, encoding="utf-8")
+        assert "InvariantFailed" in launch(interpreter, source, "--Json", status=1).stderr
+    checked_diagnostic(invariant.replace("value.number = 42;", "Var loan = MutRef(value.number);"), "Contract002")
 
 
 if __name__ == "__main__":

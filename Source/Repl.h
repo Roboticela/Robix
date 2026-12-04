@@ -1,7 +1,9 @@
 #ifndef ROBIX_REPL_H
 #define ROBIX_REPL_H
 
+#include "Lexer.h"
 #include <regex>
+#include <string_view>
 
 static std::string platformName() {
 #if defined(_WIN32)
@@ -51,29 +53,40 @@ class InteractiveSession {
         return false;
     }
 
+    static std::string withoutOuterTrivia(const std::string& text) {
+        size_t begin = text.size(), end = 0;
+        for (size_t offset = 0; offset < text.size();) {
+            const auto item = robix::lex(text, offset);
+            offset = item.end;
+            if (item.trivia()) continue;
+            if (begin == text.size()) begin = item.start;
+            end = item.end;
+        }
+        return end > begin ? text.substr(begin, end - begin) : std::string{};
+    }
+
     static bool incomplete(std::string text) {
-        text = trim(text);
+        text = withoutOuterTrivia(text);
         for (const auto* prefix : {":Define ", ":Eval ", ":Inspect ", ":Type "}) {
             if (starts(text, prefix)) { text = trim(text.substr(std::string(prefix).size())); break; }
         }
         if (text.empty()) return false;
-        std::vector<char> nesting;
-        char quote = 0;
-        for (size_t i = 0; i < text.size(); ++i) {
-            const auto ch = text[i];
-            if (quote) {
-                if (ch == 92 && i + 1 < text.size()) ++i;
-                else if (ch == quote) quote = 0;
-                continue;
-            }
-            if (ch == '"' || ch == 39) { quote = ch; continue; }
-            if (ch == '(' || ch == '{' || ch == '[') nesting.push_back(ch == '(' ? ')' : ch == '{' ? '}' : ']');
-            if (ch == ')' || ch == '}' || ch == ']') {
-                if (nesting.empty() || nesting.back() != ch) return false;
+        using Kind = robix::TokenKind;
+        std::vector<Kind> nesting;
+        for (size_t offset = 0; offset < text.size();) {
+            const auto item = robix::lex(text, offset);
+            offset = item.end;
+            if (item.kind == Kind::Invalid)
+                return item.message && std::string_view(item.message).rfind("unterminated", 0) == 0;
+            if (item.kind == Kind::OpenParenthesis) nesting.push_back(Kind::CloseParenthesis);
+            if (item.kind == Kind::OpenBrace) nesting.push_back(Kind::CloseBrace);
+            if (item.kind == Kind::OpenBracket) nesting.push_back(Kind::CloseBracket);
+            if (item.kind == Kind::CloseParenthesis || item.kind == Kind::CloseBrace || item.kind == Kind::CloseBracket) {
+                if (nesting.empty() || nesting.back() != item.kind) return false;
                 nesting.pop_back();
             }
         }
-        if (quote || !nesting.empty()) return true;
+        if (!nesting.empty()) return true;
         if (text.find_last_not_of("+-*^&|=,:<") != text.size()-1) return true;
         if (starts(text, "Const ") || starts(text, "Import ") || starts(text, "Var ") ||
             starts(text, "Mut Var ") || starts(text, "Let ")) return text.back() != ';';
@@ -141,6 +154,8 @@ class InteractiveSession {
     }
 
     void submit(std::string line) {
+        line = withoutOuterTrivia(line);
+        if (line.empty()) return;
         if (starts(line, ":Define ")) line = trim(line.substr(8));
         if (declaration(line)) {
             const bool importing = starts(line, "Import ");
@@ -200,6 +215,7 @@ class InteractiveSession {
         else if (typeOnly) line = trim(line.substr(6));
         else if (starts(line, ":Eval ")) line = trim(line.substr(6));
         else if (!line.empty() && line.front() == ':') throw std::runtime_error("unknown session command");
+        if (!line.empty() && line.back() == ';') line.pop_back();
         const auto value = evaluate(line, !typeOnly);
         if (value.type.empty()) return;
         if (inspect) {

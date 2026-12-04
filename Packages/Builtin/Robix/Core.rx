@@ -1,4 +1,12 @@
 Package Robix.Core Version "1.0.0" Edition "1";
+Interface Error {
+    Function Code(): Int32;
+    Function Message(): String;
+}
+Interface Exception: Error {}
+Interface Disposable {
+    Function Dispose(): Bool;
+}
 Struct Option<T> Where T: Copyable {
     Var present: Bool;
     Var value: T;

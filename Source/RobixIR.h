@@ -19,6 +19,7 @@ struct RegisterCleanup {
 struct RemoveCleanup { std::string node; };
 struct Unwind {};
 struct FreeResource { std::string address; std::string callback; };
+struct ConditionalBranch { std::string condition, accepted, rejected; };
 struct ValueType { std::string robix; std::string native; };
 enum class Access { Ordinary, Volatile };
 struct Load {
@@ -27,6 +28,7 @@ struct Load {
     std::string address;
     uint64_t alignment;
     Access access;
+    std::string addressType = "ptr";
 };
 struct Store {
     ValueType type;
@@ -34,13 +36,14 @@ struct Store {
     std::string address;
     uint64_t alignment;
     Access access;
+    std::string addressType = "ptr";
 };
 
 class Body {
     // Ownership operations retain their meaning until this body's LLVM lowering.
     // Other Edition 1 instructions still pass through the original LLVM emitter.
     using Operation = std::variant<std::string, RegisterCleanup, RemoveCleanup, Unwind, FreeResource,
-                                   Load, Store>;
+                                   Load, Store, ConditionalBranch>;
     std::vector<Operation> operations;
 
 public:
@@ -71,13 +74,16 @@ public:
             } else if (const auto* load = std::get_if<Load>(&operation)) {
                 code += "  " + load->result + " = load " +
                         (load->access == Access::Volatile ? "volatile " : "") +
-                        load->type.native + ", ptr " + load->address +
+                        load->type.native + ", " + load->addressType + " " + load->address +
                         (load->alignment ? ", align " + std::to_string(load->alignment) : "") + "\n";
             } else if (const auto* store = std::get_if<Store>(&operation)) {
                 code += std::string("  store ") +
                         (store->access == Access::Volatile ? "volatile " : "") + store->type.native +
-                        " " + store->operand + ", ptr " + store->address +
+                        " " + store->operand + ", " + store->addressType + " " + store->address +
                         (store->alignment ? ", align " + std::to_string(store->alignment) : "") + "\n";
+            } else if (const auto* branch = std::get_if<ConditionalBranch>(&operation)) {
+                code += "  br i1 " + branch->condition + ", label %" + branch->accepted +
+                        ", label %" + branch->rejected + "\n";
             } else {
                 code += "  call void @robix.cleanup.unwind()\n";
             }

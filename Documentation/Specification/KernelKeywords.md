@@ -16,11 +16,13 @@ Use `python -B Bootstrap/Build.py keywords` to read the machine-readable registr
 | `Destructor` | Reserved | Introduces deterministic object cleanup. |
 | `Var` | Reserved | Introduces a fixed-type binding. Mutability is selected by the contextual `Mut` modifier. |
 | `Const` | Reserved | Introduces a compile-time constant or constant generic parameter. |
-| `This` | Contextual, staged | Names the current receiver in member contexts and the same-class target in constructor delegation. |
-| `Base` | Contextual, staged | Selects the base receiver or base constructor in member and constructor contexts. Existing names such as `Class Base` are valid. |
+| `This` | Contextual | Names the current receiver in member contexts and the same-class target in constructor delegation. |
+| `Base` | Contextual | Selects the base receiver or base constructor in member and constructor contexts. Existing names such as `Class Base` are valid. |
 | `If` | Reserved | Introduces a conditional branch governed by a Boolean predicate. |
 | `Else` | Reserved | Selects the branch for a false predicate and can introduce a following `If`. |
 | `While` | Reserved | Repeats a block while its Boolean predicate is true. |
+| `Async` | Reserved, active | Prefix of a hosted named function declaration supplied by `Robix.Language.Async`. |
+| `Await` | Reserved, active | Consumes work from an asynchronous function supplied by `Robix.Language.Async`. |
 | `Return` | Reserved | Completes the current callable and supplies its result when required. |
 | `Break` | Reserved | Cleans up exited scopes and leaves the innermost enclosing loop. |
 | `Continue` | Reserved | Cleans up exited scopes and transfers to the innermost loop's condition or step. |
@@ -32,8 +34,9 @@ Use `python -B Bootstrap/Build.py keywords` to read the machine-readable registr
 | `Source` | Contextual | Lists a sibling source file in a managed package entry. |
 | `Unsafe` | Reserved | Marks an explicit boundary for operations requiring native or memory capabilities. |
 | `Syntax` | Contextual | Introduces a syntax alias in a package and selects the syntax form of `Import`. Existing identifiers such as `Robix.Language.Syntax` retain their spelling and meaning. |
+| `LanguageProfile` | Contextual | Selects a syntax profile in the source preamble. |
 
-The review reserves structural introducers, literals, and loop-control spellings where ordinary lookup would compete with grammar recognition. Declaration-position aliases, receivers, and proposed infix markers have contexts that distinguish them from names. Package extensions register their own identifiers and do not add core token kinds or alter the reserved-word registry. Existing `Async` and `Await` reservations stay staged. Contextual modifiers and the remaining accessor policy are covered by section 2.06.
+Structural introducers, literals, and loop-control spellings are reserved where ordinary lookup would compete with grammar recognition. Declaration-position aliases, receivers, and infix markers have contexts that distinguish them from names. Package extensions register identifiers through the syntax registry. The [modifier specification](Modifiers.md) covers contextual declaration and accessor positions.
 
 At a recognized keyword position, `03.01` reports incorrect capitalization with the actual spelling, expected spelling, and a correction. The bootstrap can recover using the canonical keyword there. Ordinary names keep their written case. A declaration that uses an exact reserved spelling receives `Name002`. Encountering reserved staged syntax where the current grammar expects another token receives `Keyword001`.
 

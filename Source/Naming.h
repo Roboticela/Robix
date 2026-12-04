@@ -272,12 +272,19 @@ static void rx_scan_names(char *source,const char *file) {
         }
         const char *kw=rx_keyword(w);
         if(!kw) continue;
+        /* The frontend resolves these contextual positions. Preserve ordinary
+           spellings here, where accessor and expression context is unavailable. */
+        if(strcmp(kw,w) && (!strcmp(kw,"Get") || !strcmp(kw,"Set") || !strcmp(kw,"Where") ||
+            !strcmp(kw,"Operator") || !strcmp(kw,"Variadic") || !strcmp(kw,"Protected") ||
+            !strcmp(kw,"Internal") || !strcmp(kw,"This") || !strcmp(kw,"Base") ||
+            !strcmp(kw,"LanguageProfile"))) continue;
         int statement=!i || !strcmp(prev,"{") || !strcmp(prev,"}") || !strcmp(prev,";") ||
             !strcmp(prev,"]") || rx_equal_fold(prev,"Extern") || rx_equal_fold(prev,"Infix") || rx_equal_fold(prev,"Const") ||
             rx_equal_fold(prev,"Async") || rx_equal_fold(prev,"Mut") ||
             rx_equal_fold(prev,"Abstract") || rx_equal_fold(prev,"Sealed") ||
             rx_equal_fold(prev,"Virtual") || rx_equal_fold(prev,"Override") ||
-            rx_equal_fold(prev,"Static") || rx_equal_fold(prev,"Private") || rx_equal_fold(prev,"Public");
+            rx_equal_fold(prev,"Static") || rx_equal_fold(prev,"Private") || rx_equal_fold(prev,"Public") ||
+            rx_equal_fold(prev,"Protected") || rx_equal_fold(prev,"Internal") || rx_equal_fold(prev,"Operator");
         if (statement && strcmp(kw,w) && !strcmp(t[i+1].word,"=")) continue;
         if(!statement && strcmp(kw,w)) {
             int expression=!strcmp(prev,"(") || !strcmp(prev,"=") || !strcmp(prev,",") || !strcmp(prev,"Return");

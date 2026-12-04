@@ -48,7 +48,7 @@ Function Main(): Int32 {
         ("Class Item { Var count: Int32; } Function Main(): Int32 { "
          "Mut Var value = Item(1); value.count = 2; Return 0; }", "Class001"),
         ("Class Item { Private Const LIMIT = 42; } Function Main(): Int32 => Item.LIMIT;", "private member"),
-        ("Class Item { Static Mut Var count: Int32 = 1; }", "Class001"),
+        ("Class Item { Static Mut Var count: Int32 = 1; }", "Modifier002"),
         ("Sealed Class Base {} Class Child: Base {}", "cannot inherit"),
     ):
         source.write_text(text, encoding="ascii")

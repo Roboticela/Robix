@@ -24,3 +24,14 @@ Struct Result<T, E> {
         Return failure;
     }
 }
+
+Struct ResultVoid<E> Where E: Copyable {
+    Private Var succeeded: Bool;
+    Private Var failure: E;
+
+    Property Succeeded: Bool { Return succeeded; }
+    Function Error(): E {
+        If (succeeded) { Panic; }
+        Return failure;
+    }
+}

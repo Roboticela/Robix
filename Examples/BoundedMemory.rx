@@ -1,0 +1,10 @@
+Function Main(): Int32 {
+    Var arena = Arena(1);
+    Mut Var item = 0;
+    While (item < 42) {
+        GroupReset(arena);
+        Var ticket = GroupAdd(arena, item + 1);
+        item = GroupRead(arena, ticket);
+    }
+    Return item;
+}

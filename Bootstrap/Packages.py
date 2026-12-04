@@ -34,6 +34,10 @@ def source_payload(seed, source):
         return data, tokens, spellings, body, (name.replace(" ", ""), version)
 
     data, tokens, words, index, identity = scan(source)
+    if words[index].lower() == b"languageprofile":
+        if index + 2 >= len(words) or words[index + 2] != b";":
+            raise FormatError(f"{source}: expected LanguageProfile followed by a profile name and ';'")
+        index += 3
     while words[index] == b"Import":
         index += 1
         while words[index] not in (b";", b""):
@@ -59,8 +63,8 @@ def source_payload(seed, source):
         contents, spans, spellings, body, declared = scan(path)
         if declared != identity:
             raise FormatError(f"{path}: package identity and version must match {source}")
-        if spellings[body] in (b"Import", b"Source"):
-            raise FormatError(f"{path}: imports and source directives belong in the entry")
+        if spellings[body].lower() in (b"import", b"source", b"languageprofile"):
+            raise FormatError(f"{path}: language profiles, imports and source directives belong in the entry")
         files[name] = contents
         chunks.append(data[previous:tokens[index]["ByteStart"]])
         fragments.append(contents[spans[body - 1]["ByteEnd"]:])

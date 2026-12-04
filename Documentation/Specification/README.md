@@ -8,6 +8,10 @@ The [identifier and naming rules](NamingRules.md) define valid names, case-sensi
 
 The [kernel keyword registry](KernelKeywords.md) defines reserved and contextual spellings and their implementation status.
 
+The [modifier specification](Modifiers.md) defines contextual positions, visibility, modifier order, and diagnostics.
+
+The [package syntax registry](SyntaxRegistry.md) defines syntax ownership, source profiles, explicit activation, and compatibility.
+
 The [comments specification](Comments.md) defines comment trivia, documentation extraction, and formatting preservation.
 
 The [numeric literal specification](NumericLiterals.md) defines integer bases, contextual types, floating notation, and range diagnostics.
@@ -51,6 +55,22 @@ The [property specification](Properties.md) defines accessors, assignments, inde
 The [generics specification](Generics.md) defines substitution, inference, defaults, and constraints.
 
 The [nullability specification](Nullability.md) defines nullable representations, safe access, narrowing, and coalescing.
+
+The [ownership and memory specification](Ownership.md) defines transfers, borrows, allocation provenance, and cleanup.
+
+The [memory growth specification](MemoryGrowth.md) defines tracked storage, bounded retention, summaries, and budgets.
+
+The [native access specification](NativeAccess.md) defines raw pointer operations, unsafe scopes, and native layout.
+
+The [enumeration specification](Enumerations.md) defines enum declarations, member values, and storage.
+
+The [error specification](Errors.md) defines typed exception delivery, rethrow, and fatal termination.
+
+The [execution-unit specification](ExecutionUnits.md) defines hosted entry points, test-source selection, and bootstrap manifests.
+
+The [interactive specification](Interactive.md) defines submission completeness, session commands, and declaration persistence.
+
+The [verification specification](Verification.md) defines the frontend order, diagnostic evidence, and grammar disambiguation.
 
 This directory is the authoritative grammar registry for both the C++ bootstrap and the self-hosted Robix implementation. It follows the [Phase 1 acceptance record](../Phase1Acceptance.md). Edition 1 grammar version 1.0 establishes the notation and entry points. Subsequent Phase 2 work will expand the delegated source, statement, expression, and extension units into complete productions.
 

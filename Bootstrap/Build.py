@@ -775,6 +775,8 @@ Function Main(): Int32 { Return Fixed(); }
         run([sys.executable, "-B", ROOT / "Tests/LexicalWorkflow.py", first, root / "LexicalWorkflow"])
         run([sys.executable, "-B", ROOT / "Tests/IdentifierWorkflow.py", first, root / "IdentifierWorkflow"])
         run([sys.executable, "-B", ROOT / "Tests/KeywordWorkflow.py", first, root / "KeywordWorkflow"])
+        run([sys.executable, "-B", ROOT / "Tests/Modifiers.py", first, root / "Modifiers"])
+        run([sys.executable, "-B", ROOT / "Tests/SyntaxRegistry.py", first, root / "SyntaxRegistry"])
         run([sys.executable, "-B", ROOT / "Tests/CommentWorkflow.py", first, root / "CommentWorkflow"])
         run([sys.executable, "-B", ROOT / "Tests/NumericWorkflow.py", first, root / "NumericWorkflow"])
         run([sys.executable, "-B", ROOT / "Tests/LiteralWorkflow.py", first, root / "LiteralWorkflow"])
@@ -797,6 +799,10 @@ Function Main(): Int32 { Return Fixed(); }
         run([sys.executable, "-B", ROOT / "Tests/Properties.py", first, root / "Properties"])
         run([sys.executable, "-B", ROOT / "Tests/Generics.py", first, root / "Generics"])
         run([sys.executable, "-B", ROOT / "Tests/Nullability.py", first, root / "Nullability"])
+        run([sys.executable, "-B", ROOT / "Tests/OwnershipTransfers.py", first, root / "OwnershipTransfers"])
+        run([sys.executable, "-B", ROOT / "Tests/MemoryGrowth.py", first, root / "MemoryGrowth"])
+        run([sys.executable, "-B", ROOT / "Tests/NativeAccess.py", first, root / "NativeAccess"])
+        run([sys.executable, "-B", ROOT / "Tests/InteractiveSyntax.py", first, root / "InteractiveSyntax"])
         session_root = root / "Session"
         (session_root / "Packages").mkdir(parents=True)
         (session_root / "Packages/MathTools.rx").write_text(
@@ -1109,6 +1115,7 @@ def main():
     sub.add_parser("phase1-check", help="check the Phase 1 acceptance record and Phase 2 handoff")
     sub.add_parser("specification-check", help="check the editioned EBNF and conformance examples")
     sub.add_parser("keywords", help="show the Edition 1 keyword registry as JSON lines")
+    sub.add_parser("syntax-registry", help="show the Edition 1 package syntax registry as JSON lines")
     tokens_cmd = sub.add_parser("tokens", help="show Edition 1 source tokens and trivia as JSON lines")
     tokens_cmd.add_argument("source", type=Path)
     format_cmd = sub.add_parser("format", help="remove trailing whitespace outside comments and literals")
@@ -1235,6 +1242,8 @@ def main():
         print(json.dumps(Specification.check(ROOT), indent=2))
     elif args.command == "keywords":
         raise SystemExit(subprocess.run([exe(args.build_dir.resolve(), "Seed"), "--Keywords"]).returncode)
+    elif args.command == "syntax-registry":
+        raise SystemExit(subprocess.run([exe(args.build_dir.resolve(), "Seed"), "--SyntaxRegistry"]).returncode)
     elif args.command == "tokens":
         raise SystemExit(subprocess.run([exe(args.build_dir.resolve(), "Seed"), "--Tokens", args.source]).returncode)
     elif args.command in {"format", "documentation-comments"}:

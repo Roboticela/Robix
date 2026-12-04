@@ -1,0 +1,24 @@
+Enum Failure { Interrupted }
+
+Class CounterGuard {
+    Private Var counter: Ptr;
+
+    Constructor(address: Ptr) { Return Fields(address); }
+
+    Destructor() {
+        Unsafe(Store(counter, Unsafe(Load(counter)) + 1));
+        Return;
+    }
+}
+
+Function Main(): Int32 {
+    Var storage = Buffer(1);
+    BufferWrite(storage, 0, 41);
+    Var address = Unsafe(BufferAddress(storage));
+    Try {
+        Using (Var guard = CounterGuard(address)) { Throw Failure.Interrupted; }
+    } Catch (error: Failure) {
+        Return BufferRead(storage, 0);
+    }
+    Return 0;
+}

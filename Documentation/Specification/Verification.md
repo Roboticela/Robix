@@ -1,0 +1,33 @@
+# Edition 1 verification and diagnostic boundaries
+
+## Verification order
+
+1. Validate source encoding and lex the file. Check source roles and process the package entry, profile, and imports before parsing code that uses extension syntax.
+2. Load eligible dependencies and register their versioned syntax, functions, and validators. Resolve each enabled alias before parsing the expanded form. The normal parser checks that form and records the source and provider locations on failures.
+3. Process declarations in source order. Bind symbols and check declared types, visibility, generic constraints, overload signatures, and call arguments. An explicitly forwarded signature is checked again when its body is defined.
+4. Verify expression types and initialized storage. Build control-flow edges while checking guarded operations, scope exits, return paths, ownership transfers, active loans, and mandatory releases. A typed exception also exits the protected scopes that precede its destination.
+5. Apply package validators and check memory contracts, estimated stack growth, and reachable call summaries on the verified representation. Apply compiler-only warning policy at its declared source position. Mandatory errors are shared by both tools.
+6. Publish IR only after source verification succeeds. The compiler and interpreter verify the emitted LLVM module before linking or execution. Intermediate instructions built during frontend checking remain private to the failed compilation.
+
+## Diagnostics
+
+The lexer reports malformed input and literal failures with their source spans. The parser identifies the unexpected token and, when known, the expected token and a suggested correction. A semantic error records the violated contract, primary source span, and available supporting spans. In particular, transfers preserve the allocation origin and prior moves or releases, and syntax expansions retain the provider declaration. The compiler stops processing the invalid unit when continuing would depend on a failed parse or binding.
+
+| Area | Diagnostic families | Contract |
+| --- | --- | --- |
+| Source and literals | `Encoding`, `Lexical`, `Numeric` | Encoding, invalid tokens, range, and literal syntax |
+| Syntax and names | `Syntax`, `Name`, `Binding` | Expected tokens, invalid declarations, identifiers, and binding rules |
+| Imports and extension names | `Package`, `Syntax` | Import ordering, resolution, activation, versions, and conflicts |
+| Types and calls | `Type`, `Call`, `Conversion`, `Generic`, `Expression` | Type and overload matching, returns, conversions, constraints, and operators |
+| Objects | `Class`, `Interface`, `Lifecycle` | Inheritance, conformance, initialization, and cleanup |
+| Memory and native execution | `Null`, `Ownership`, `Borrow`, `Atomic` | Presence, active loans, live owners, and atomic ordering |
+
+Machine-readable diagnostics keep severity, code, message, expected and actual values, suggestion, primary location, and related locations as separate fields. Runtime fatal diagnostics can attach call frames. `Robixc` emits `Exit001` for a raw integer application entry, while `Robix` omits that warning. Neither tool bypasses mandatory source and module verification.
+
+## Grammar compatibility checks
+
+Type positions parse angle brackets as type arguments and split nested closing brackets where necessary. Expressions use the normal comparison and shift precedence. Call sites resolve known type names and function names through their separate declaration rules. The argument parser recognizes a name followed by a colon only at the start of an argument. A colon in a declaration supplies a type or base, and constructor delegation uses the constructor's `This` or `Base` initializer form.
+
+At the start of an expression, brackets introduce a literal array when the syntax profile permits it. After a completed receiver, brackets select an index. Nullable type notation follows a type. The contiguous `?.` token selects conditional member access, and `??` supplies a fallback. The lexer recognizes `..<` and `..=` before treating their dots as member selection. A string interpolation expression is delimited by its own balanced braces. A conditional body requires braces, and `Else` attaches to the `If` whose body has just closed.
+
+Contextual names keep their ordinary spelling outside their active positions. Imports establish their syntax before declarations use it. Separate compiler and interpreter conformance runs check that both use the same shared frontend. The syntax registry records forms awaiting an execution backend, including asynchronous execution and generators.

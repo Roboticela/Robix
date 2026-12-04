@@ -10,19 +10,19 @@
    words such as Mut, Infix, Extern and Syntax are interpreted by the parser. */
 #define RX_ACTIVE_RESERVED_WORDS(X) \
     X(Class) X(Struct) X(Enum) X(Interface) X(Function) X(Var) X(Const) \
-    X(Constructor) X(Destructor) X(Asm) \
+    X(Constructor) X(Destructor) X(Asm) X(Async) X(Await) \
     X(Return) X(Import) X(If) X(Else) X(While) X(Break) X(Continue) X(Try) X(Catch) X(Throw) X(Throws) X(Panic) X(Diagnostic) X(Report) \
     X(ExitCatalog) X(ExitMessage) X(TerminationHandler) X(Terminate) X(Package) X(Namespace) X(Module) X(Let) \
     X(Extension) X(Validator) X(Attribute) X(True) X(False) X(Null) X(Project) X(Unsafe) \
     X(ForeignContract) X(Permit) X(Section) X(AssemblyContract) X(DmaContract) X(Interrupt) X(Allocator) \
     X(MemoryEffect) X(MemoryBudget) X(GrowthRisk) X(ScopeBudget)
 
-#define RX_STAGED_RESERVED_WORDS(X) X(Async) X(Await)
+#define RX_STAGED_RESERVED_WORDS(X)
 #define RX_RESERVED_WORDS(X) RX_ACTIVE_RESERVED_WORDS(X) RX_STAGED_RESERVED_WORDS(X)
 #define RX_ACTIVE_CONTEXTUAL_WORDS(X) \
     X(Property) X(Abstract) X(Sealed) X(Virtual) X(Override) X(Static) X(Private) X(Public) X(Mut) X(Ref) X(Ptr) \
     X(Extern) X(Infix) X(Store) X(Load) X(Syntax) X(As) X(Version) X(Edition) X(Source) X(Type) X(MutRef) X(Is) X(Forward) \
-    X(Protected) X(Internal) X(Get) X(Set) X(Where) X(Operator) X(Variadic) X(This) X(Base)
+    X(Protected) X(Internal) X(Get) X(Set) X(Where) X(Operator) X(Variadic) X(This) X(Base) X(LanguageProfile)
 #define RX_STAGED_CONTEXTUAL_WORDS(X) X(Partial)
 #define RX_CONTEXTUAL_WORDS(X) RX_ACTIVE_CONTEXTUAL_WORDS(X) RX_STAGED_CONTEXTUAL_WORDS(X)
 
@@ -71,6 +71,22 @@ static const char *rx_primitive_reason(const char *name) {
         {"OwnWith", "allocate with a registered allocator"},
         {"AllocateWith", "manually allocate with a registered allocator"},
         {"GroupLiveBytes", "measure occupied payload bytes"},
+        {"GroupPeakLiveBytes", "measure the maximum occupied payload bytes since construction"},
+        {"ObjectStorageBytes", "measure object layout and directly owned payload bytes"},
+        {"PointerTo", "associate a native element layout with an opaque pointer inside Unsafe"},
+        {"Iterate", "capture an iterable value in a local iterator"},
+        {"MapIterate", "map iterator elements as they are requested"},
+        {"Generate", "create a local cursor over an iterator function"},
+        {"BorrowIterate", "iterate with a local shared collection borrow"},
+        {"MutIterate", "iterate with a local exclusive collection borrow"},
+        {"IteratorLength", "read a fixed iterator's length"},
+        {"IteratorNext", "advance a cursor and report whether it has a current element"},
+        {"IteratorCurrent", "read the current element of a cursor"},
+        {"IteratorWrite", "write the current element through an exclusive cursor"},
+        {"EndIteration", "end an iterator and release its collection borrow"},
+        {"PropagateFailure", "return a failed Result from the current callable"},
+        {"GroupRetentionMark", "capture current live bytes for a specific collection"},
+        {"GroupNetRetainedBytes", "measure the signed change from a collection snapshot"},
         {"GroupReservedBytes", "measure allocation group storage"},
         {"Cache", "allocate a bounded cache with eviction"},
         {"Queue", "allocate a queue with bounded capacity"},
@@ -82,6 +98,10 @@ static const char *rx_primitive_reason(const char *name) {
         {"GroupAdd", "obtain an allocation group ticket"},
         {"GroupRead", "read an allocation group slot"},
         {"GroupRemove", "release a pool slot"},
+        {"GroupReset", "empty a fixed-capacity memory group"},
+        {"OwnedStack", "create a bounded collection of automatic cells"},
+        {"PushOwned", "move a cell into an owning stack"},
+        {"PopOwned", "recover the last cell from an owning stack"},
         {"Share", "create a reference-counted cell"},
         {"CloneShared", "retain a shared cell"},
         {"Weak", "create a non-owning shared cell handle"},
@@ -105,6 +125,7 @@ static const char *rx_primitive_reason(const char *name) {
         {"Allocate", "allocate a cell with explicit cleanup"},
         {"Release", "release a manual cell through its allocator"},
         {"Move", "transfer an exclusive cell binding"},
+        {"CloneCell", "create an independent owner for a copy of a cell's value"},
         {"Adopt", "transfer manual cleanup to a scope"},
         {"Detach", "transfer scope cleanup to the programmer"},
         {"ReadCell", "read from a live cell"},
@@ -113,6 +134,7 @@ static const char *rx_primitive_reason(const char *name) {
         {"WriteRef", "write through an exclusive local borrow"},
         {"Ref", "borrow a local value for the scope of its reference"},
         {"ReadRef", "read the value of a local reference"},
+        {"EndBorrow", "end a reference binding before its enclosing scope exits"},
         {"Bind", "capture a value in a callable closure"},
         {"SameObject", "compare class instance identity"},
         {"SameAddress", "compare raw pointer identity"},

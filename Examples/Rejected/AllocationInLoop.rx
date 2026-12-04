@@ -1,0 +1,14 @@
+Function Process(limit: Int32): Int32 {
+    Mut Var remaining = limit;
+    While (remaining > 0) {
+        Var cell = Own(remaining - 1);
+        remaining = ReadCell(cell);
+    }
+    Return remaining;
+}
+
+MemoryEffect Process = NoAllocation;
+
+Function Main(): Int32 {
+    Return Process(42);
+}
