@@ -79,6 +79,7 @@ import Packages
 import PackageStore
 import Project
 import Specification
+import SourceTrivia
 import Testing
 import Targets
 import Trust
@@ -736,6 +737,10 @@ Function Main(): Int32 { Return Fixed(); }
         run([sys.executable, "-B", ROOT / "Tests/EncodingWorkflow.py", first, root / "EncodingWorkflow"])
         run([sys.executable, "-B", ROOT / "Tests/LexicalWorkflow.py", first, root / "LexicalWorkflow"])
         run([sys.executable, "-B", ROOT / "Tests/IdentifierWorkflow.py", first, root / "IdentifierWorkflow"])
+        run([sys.executable, "-B", ROOT / "Tests/KeywordWorkflow.py", first, root / "KeywordWorkflow"])
+        run([sys.executable, "-B", ROOT / "Tests/CommentWorkflow.py", first, root / "CommentWorkflow"])
+        run([sys.executable, "-B", ROOT / "Tests/NumericWorkflow.py", first, root / "NumericWorkflow"])
+        run([sys.executable, "-B", ROOT / "Tests/LiteralWorkflow.py", first, root / "LiteralWorkflow"])
         session_root = root / "Session"
         (session_root / "Packages").mkdir(parents=True)
         (session_root / "Packages/MathTools.rx").write_text(
@@ -1046,8 +1051,14 @@ def main():
     verify_cmd = sub.add_parser("verify")
     sub.add_parser("phase1-check", help="check the Phase 1 acceptance record and Phase 2 handoff")
     sub.add_parser("specification-check", help="check the editioned EBNF and conformance examples")
+    sub.add_parser("keywords", help="show the Edition 1 keyword registry as JSON lines")
     tokens_cmd = sub.add_parser("tokens", help="show Edition 1 source tokens and trivia as JSON lines")
     tokens_cmd.add_argument("source", type=Path)
+    format_cmd = sub.add_parser("format", help="remove trailing whitespace outside comments and literals")
+    format_cmd.add_argument("source", type=Path)
+    format_cmd.add_argument("--Check", dest="check", action="store_true", help="check formatting without printing source")
+    docs_cmd = sub.add_parser("documentation-comments", help="extract standalone documentation comments as JSON")
+    docs_cmd.add_argument("source", type=Path)
     verify_cmd.add_argument("--Report", dest="report", type=Path, help="save build hashes and benchmark results as JSON")
     distribute_cmd = sub.add_parser("distribute", help="stage a relocatable Robix installation from a verified bootstrap build")
     distribute_cmd.add_argument("destination", type=Path)
@@ -1165,8 +1176,19 @@ def main():
         print(json.dumps(Foundation.check(ROOT), indent=2))
     elif args.command == "specification-check":
         print(json.dumps(Specification.check(ROOT), indent=2))
+    elif args.command == "keywords":
+        raise SystemExit(subprocess.run([exe(args.build_dir.resolve(), "Seed"), "--Keywords"]).returncode)
     elif args.command == "tokens":
         raise SystemExit(subprocess.run([exe(args.build_dir.resolve(), "Seed"), "--Tokens", args.source]).returncode)
+    elif args.command in {"format", "documentation-comments"}:
+        source, tokens = SourceTrivia.read(exe(args.build_dir.resolve(), "Seed"), args.source)
+        if args.command == "documentation-comments":
+            print(json.dumps(SourceTrivia.documentation(source, tokens), indent=2))
+        else:
+            formatted = SourceTrivia.format_source(source, tokens)
+            if args.check:
+                raise SystemExit(int(formatted != source))
+            sys.stdout.buffer.write(formatted)
     elif args.command == "distribute":
         target = Targets.hosted_target(tool_info("--host-target"))
         print(json.dumps(Distribution.stage(args.destination, args.build_dir.resolve(), BUILTIN, HERE,

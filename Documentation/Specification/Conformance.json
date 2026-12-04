@@ -13,6 +13,8 @@
     "L009": {"Valid": ["<trivia-token>"], "Invalid": ["<eof-token>"]},
     "L010": {"Valid": ["<invalid-token>"], "Invalid": ["<operator-token>"]},
     "L011": {"Valid": ["<eof-token>"], "Invalid": ["<eof-token>", ";"]},
+    "L012": {"Valid": ["<line-comment-token>"], "Invalid": ["<block-comment-token>"]},
+    "L013": {"Valid": ["<block-comment-token>"], "Invalid": ["<invalid-token>"]},
     "K001": {"Valid": ["<source-unit>"], "Invalid": ["<expression-unit>"]},
     "K002": {"Valid": ["<test-directive>", "<source-unit>"], "Invalid": ["<test-directive>"]},
     "K003": {"Valid": ["Project", "App", "{", "Entry", "=", "\"Main.rx\"", ";", "}"], "Invalid": ["Project", "App", "{"]},

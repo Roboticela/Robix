@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <charconv>
 #include <cstdint>
 #include <cmath>
 #include <cstring>
@@ -19,6 +20,7 @@
 #include <set>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <vector>
 #include <map>
 #include <stdexcept>
@@ -35,6 +37,7 @@ struct Value {
 
 class Compiler {
     std::string source;
+    std::map<std::string, std::string> literalBytes;
     std::filesystem::path packageRoot;
     std::filesystem::path standardPackages;
     std::set<std::string> loaded, loading;
@@ -351,6 +354,88 @@ done:
         definitions += name + " = private unnamed_addr constant [" +
                        std::to_string(text.size() + 1) + " x i8] c\"" + encoded + "\\00\"\n";
         return name;
+    }
+
+    Value stringConstant(const std::string& text, const std::string& type = "Ptr") {
+        const auto name = diagnosticConstant(text);
+        literalBytes.emplace(name, text);
+        return {type, name};
+    }
+
+    static bool stringSpelling(const std::string& text) {
+        return !text.empty() && (text.front() == '"' || text.rfind("r\"", 0) == 0 || text.rfind("$\"", 0) == 0);
+    }
+
+    static std::string decodedLiteral(const std::string& text) {
+        const bool multiline = text.rfind("\"\"\"", 0) == 0;
+        const bool raw = text.rfind("r\"", 0) == 0;
+        const auto closing = text.size() - (multiline ? 3 : 1);
+        std::string bytes;
+        for (size_t index = multiline ? 3 : raw ? 2 : 1; index < closing;) {
+            if (!raw && !multiline && text[index] == '\\') {
+                uint32_t scalar;
+                if (!robix::literalEscape(text, index, scalar)) throw std::runtime_error("invalid literal escape");
+                robix::appendScalar(bytes, scalar);
+            } else {
+                if (!multiline || text[index] != '\r') bytes += text[index];
+                ++index;
+            }
+        }
+        return bytes;
+    }
+
+    std::string interpolationText(const Value& item, const std::string& format) const {
+        const auto literal = literalBytes.find(item.operand);
+        if (format.empty() && literal != literalBytes.end()) return literal->second;
+        if (format.empty() && item.type == "Bool" && (item.operand == "0" || item.operand == "1"))
+            return item.operand == "1" ? "True" : "False";
+        if (format.empty() && item.type == "Char" && item.operand.find_first_not_of("0123456789") == std::string::npos) {
+            if (item.operand == "0") throw std::runtime_error("interpolation cannot insert NUL into a string");
+            std::string text;
+            robix::appendScalar(text, static_cast<uint32_t>(std::stoul(item.operand)));
+            return text;
+        }
+        if (integerWidth(item.type) && !item.operand.empty() && item.operand.find_first_not_of("-0123456789") == std::string::npos) {
+            if (format.empty() || format == "d") return item.operand;
+            if (format == "x" || format == "X") {
+                const bool negative = item.operand.front() == '-';
+                std::ostringstream text;
+                if (negative) text << '-';
+                if (format == "X") text << std::uppercase;
+                text << std::hex << std::stoull(negative ? item.operand.substr(1) : item.operand);
+                return text.str();
+            }
+        }
+        throw std::runtime_error("interpolation requires static text, Bool, Char or an integer with optional d, x or X format");
+    }
+
+    std::string interpolatedText(size_t first, size_t last) {
+        const auto savedToken = token;
+        const auto savedStart = tokenStart, savedEnd = position;
+        std::string bytes;
+        for (size_t cursor = first + 2; cursor < last - 1;) {
+            if (source.compare(cursor, 2, "${") == 0) {
+                position = cursor + 2;
+                advance();
+                const auto count = instructions.size();
+                const auto item = value();
+                if (instructions.size() != count || item.freshOwner)
+                    throw std::runtime_error("Edition 1 interpolation requires a compile-time expression");
+                std::string format;
+                if (token == ":") { advance(); format = identifier(); }
+                if (token != "}") throw std::runtime_error("expected '}' after interpolation expression");
+                bytes += interpolationText(item, format);
+                cursor = position;
+            } else if (source[cursor] == '\\') {
+                uint32_t scalar;
+                if (!robix::literalEscape(source, cursor, scalar)) throw std::runtime_error("invalid interpolation escape");
+                robix::appendScalar(bytes, scalar);
+            } else bytes += source[cursor++];
+        }
+        token = savedToken;
+        tokenStart = savedStart;
+        position = savedEnd;
+        return bytes;
     }
 
     void beginTrace(const std::string& function, const robix::SourceSpan& site) {
@@ -922,8 +1007,11 @@ done:
 
     void expect(const std::string& expected) {
         if (token != expected) {
+            if (rx_staged_word(token.c_str()))
+                throw robix::DiagnosticFailure(error("Keyword001", "Staged keyword",
+                    token + " is reserved until its grammar and semantics are enabled"));
             const auto actual = token.empty() ? "end of input" :
-                (token.front() == '"' || token.front() == 39) ? "literal" : token;
+                (stringSpelling(token) || token.front() == 39) ? "literal" : token;
             auto issue = error("Syntax001", "Unexpected token", "expected '" + expected + "', found '" + actual + "'");
             issue.expected = expected;
             issue.actual = actual;
@@ -1097,27 +1185,123 @@ done:
         return 0;
     }
 
+    static std::string numericText(std::string text) {
+        text.erase(std::remove(text.begin(), text.end(), '_'), text.end());
+        return text;
+    }
+
     static Value integerLiteral(const std::string& type, const std::string& text, bool negative = false) {
         const auto bits = integerWidth(type);
-        const auto value = std::stoull(text);
+        const auto number = numericText(text);
+        const auto base = robix::integerBase(number);
+        uint64_t value = 0;
+        const auto end = number.data() + number.size();
+        const auto parsed = std::from_chars(number.data() + (base == 10 ? 0 : 2), end, value, base);
         const bool sign = type.front() == 'I';
         uint64_t limit = UINT64_MAX;
         if (sign) limit = (uint64_t{1} << (bits - 1)) - !negative;
         else if (bits < 64) limit = (uint64_t{1} << bits) - 1;
-        if (value > limit || (negative && !sign))
+        if (parsed.ec != std::errc{} || parsed.ptr != end || value > limit || (negative && !sign))
             throw std::runtime_error("literal exceeds " + type + " range");
-        return {type, (negative ? "-" : "") + std::to_string(value)};
+        return {type, (negative && value ? "-" : "") + std::to_string(value)};
     }
 
-    static Value floatLiteral(const std::string& type, const std::string& text) {
-        double number = std::stod(text);
-        if (type == "Float32") number = static_cast<float>(number);
-        if (!std::isfinite(number)) throw std::runtime_error("floating-point literal out of range");
+    static int decimalOrder(const std::string& number) {
+        const auto start = !number.empty() && number[0] == '-' ? 1u : 0u;
+        const auto exponent = number.find_first_of("eE");
+        const auto end = exponent == std::string::npos ? number.size() : exponent;
+        int whole = 0, leading = 0;
+        bool point = false, nonzero = false;
+        for (size_t index = start; index < end; ++index) {
+            if (number[index] == '.') { point = true; continue; }
+            if (!point) ++whole;
+            if (!nonzero && number[index] == '0') ++leading;
+            else nonzero = true;
+        }
+        if (!nonzero) return std::numeric_limits<int>::min();
+        int power = 0;
+        if (exponent != std::string::npos) {
+            auto index = exponent + 1;
+            const bool negative = number[index] == '-';
+            if (negative || number[index] == '+') ++index;
+            for (; index < number.size() && power < 10000000; ++index) power = power * 10 + number[index] - '0';
+            if (negative) power = -power;
+        }
+        return whole - leading - 1 + power;
+    }
+
+    template<class Real>
+    static double parseFloat(const std::string& text, const std::string& type) {
+        Real number = 0;
+        const auto end = text.data() + text.size();
+        const auto parsed = std::from_chars(text.data(), end, number, std::chars_format::general);
+        const auto order = decimalOrder(text);
+        if (parsed.ec == std::errc::result_out_of_range || (number == 0 && order != std::numeric_limits<int>::min())) {
+            if (order == std::numeric_limits<int>::min()) return text.front() == '-' ? -0.0 : 0.0;
+            throw std::runtime_error("floating-point literal " + std::string(order < 0 ? "underflow" : "overflow") + " for " + type);
+        }
+        if (parsed.ec != std::errc{} || parsed.ptr != end)
+            throw std::runtime_error("expected a decimal floating-point literal");
+        return static_cast<double>(number);
+    }
+
+    static Value floatLiteral(const std::string& type, std::string text, bool negative = false) {
         uint64_t bits;
-        std::memcpy(&bits, &number, sizeof bits);
+        if (text == "Infinity" || text == "NaN") {
+            bits = text == "Infinity" ? UINT64_C(0x7ff0000000000000) : UINT64_C(0x7ff8000000000000);
+            if (negative) bits |= UINT64_C(0x8000000000000000);
+        } else {
+            text = numericText(std::move(text));
+            if (negative) text.insert(text.begin(), '-');
+            const auto number = type == "Float32" ? parseFloat<float>(text, type) : parseFloat<double>(text, type);
+            std::memcpy(&bits, &number, sizeof bits);
+        }
         char hex[19];
         std::snprintf(hex, sizeof hex, "0x%016llX", static_cast<unsigned long long>(bits));
         return {type, hex};
+    }
+
+    Value parsedLiteral(const std::string& type, const std::string& spelling, bool negative, size_t start, size_t end) const {
+        try {
+            return integerWidth(type) ? integerLiteral(type, spelling, negative) : floatLiteral(type, spelling, negative);
+        } catch (const std::runtime_error& failure) {
+            const std::string message = failure.what();
+            const auto code = integerWidth(type) ? "Numeric001" :
+                message.find("underflow") != std::string::npos ? "Numeric003" : "Numeric002";
+            auto issue = error(code, "Numeric literal out of range", message);
+            issue.span = robix::SourceSpan::at(sourcePath, source, start, end, sourceLineOffset, sourceColumnOffset);
+            throw robix::DiagnosticFailure(std::move(issue));
+        }
+    }
+
+    static Value constantIntegerArithmetic(const std::string& op, const Value& left, const Value& right) {
+        const auto fail = [&] { throw std::runtime_error(left.type + " arithmetic overflow"); };
+        const auto magnitude = [](const std::string& number) {
+            return std::stoull(number.front() == '-' ? number.substr(1) : number);
+        };
+        const uint64_t a = magnitude(left.operand), b = magnitude(right.operand);
+        const bool low = left.operand.front() == '-';
+        const bool high = (right.operand.front() == '-') != (op == "-");
+        uint64_t result;
+        bool negative;
+        if (op == "*") {
+            if (b && a > UINT64_MAX / b) fail();
+            result = a * b;
+            negative = low != high;
+        } else if (low == high) {
+            if (a > UINT64_MAX - b) fail();
+            result = a + b;
+            negative = low;
+        } else {
+            result = a >= b ? a - b : b - a;
+            negative = a >= b ? low : high;
+        }
+        try {
+            return integerLiteral(left.type, std::to_string(result), negative && result);
+        } catch (const std::runtime_error&) {
+            fail();
+            throw;
+        }
     }
 
     Value arithmetic(const std::string& opcode, const Value& left, const Value& right,
@@ -1277,7 +1461,7 @@ done:
     std::string assemblyString() {
         if (token.size() < 2 || token.front() != '"')
             throw std::runtime_error("expected quoted assembly text or constraints");
-        const auto text = token.substr(1, token.size() - 2);
+        const auto text = decodedLiteral(token);
         advance();
         return text;
     }
@@ -1462,10 +1646,10 @@ done:
         return result;
     }
 
-    Value primary(bool statement = false) {
+    Value primary(bool statement = false, const std::string& numericContext = {}) {
         const auto extension = expressionSyntax.find(token);
         if (extension != expressionSyntax.end())
-            return expandSyntax(extension->second, [&] { return primary(statement); });
+            return expandSyntax(extension->second, [&] { return primary(statement, numericContext); });
 
         const auto start = tokenStart, end = position;
         auto spelling = token;
@@ -1514,12 +1698,15 @@ done:
                 throw std::runtime_error("unknown enumeration member '" + spelling + "." + name + "'");
             return {spelling, std::to_string(member->second)};
         }
-        if (!spelling.empty() && spelling.front() == '"') {
-            auto bytes = spelling.substr(1, spelling.size() - 2);
-            auto label = "@.str." + std::to_string(nextRegister++);
-            definitions += label + " = private unnamed_addr constant [" +
-                           std::to_string(bytes.size() + 1) + " x i8] c\"" + bytes + "\\00\"\n";
-            return {"Ptr", label};
+        if (stringSpelling(spelling)) {
+            auto bytes = spelling.rfind("$\"", 0) == 0 ? interpolatedText(start, end) : decodedLiteral(spelling);
+            while (stringSpelling(token)) {
+                const auto next = token;
+                const auto first = tokenStart, last = position;
+                advance();
+                bytes += next.rfind("$\"", 0) == 0 ? interpolatedText(first, last) : decodedLiteral(next);
+            }
+            return stringConstant(bytes);
         }
         for (const std::string policy : {"Checked", "Wrapping", "Saturating"}) {
             for (const auto& operation : {std::pair{"Add", "add"}, std::pair{"Subtract", "sub"},
@@ -1666,44 +1853,55 @@ done:
         }
         if (spelling == "String") {
             expect("(");
-            if (token.empty() || token.front() != '"')
+            if (!stringSpelling(token))
                 throw std::runtime_error("String requires a literal");
             auto text = primary();
             expect(")");
             text.type = "String";
             return text;
         }
-        if (!spelling.empty() && spelling.front() == 39)
-            return {"Char", std::to_string(static_cast<unsigned char>(spelling[1]))};
+        if (!spelling.empty() && spelling.front() == 39) {
+            const auto bytes = decodedLiteral(spelling);
+            uint32_t scalar = 0;
+            rx_scalar(bytes.data(), bytes.size(), &scalar);
+            return {"Char", std::to_string(scalar)};
+        }
         if (integerWidth(spelling) || spelling == "Float32" || spelling == "Float64") {
             expect("(");
-            bool negative = token == "-";
+            const auto literalStart = tokenStart;
+            const bool negative = token == "-";
             if (negative) advance();
-            auto number = token;
-            if (number.empty() || number.find_first_not_of("0123456789.") != std::string::npos)
+            const auto number = token;
+            const auto literalEnd = position;
+            const auto kind = robix::lex(number, 0).kind;
+            const bool integer = integerWidth(spelling) != 0;
+            const bool special = !integer && (number == "Infinity" || number == "NaN");
+            if (!special && kind != robix::TokenKind::IntegerLiteral && kind != robix::TokenKind::FloatingPointLiteral)
                 throw std::runtime_error("expected a numeric literal");
+            if (integer && kind != robix::TokenKind::IntegerLiteral) throw std::runtime_error("expected integer literal");
+            if (!integer && robix::integerBase(number) != 10)
+                throw std::runtime_error("expected a decimal floating-point literal");
             advance();
             expect(")");
-            if (!integerWidth(spelling)) return floatLiteral(spelling, (negative ? "-" : "") + number);
-            if (number.find('.') != std::string::npos) throw std::runtime_error("expected integer literal");
-            return integerLiteral(spelling, number, negative);
-        }
-        if (spelling == "-") {
-            auto number = token;
-            if (number.empty() || number.find_first_not_of("0123456789") != std::string::npos)
-                throw std::runtime_error("expected integer literal after unary minus");
-            advance();
-            return integerLiteral("Int32", number, true);
+            return parsedLiteral(spelling, number, negative, literalStart, literalEnd);
         }
         if (spelling == "True" || spelling == "False")
             return {"Bool", spelling == "True" ? "1" : "0"};
-        if (!spelling.empty() && spelling.find_first_not_of("0123456789") == std::string::npos) {
-            return integerLiteral("Int32", spelling);
+        if (spelling == "-" || (!spelling.empty() && rx_digit(spelling.front()))) {
+            const bool negative = spelling == "-";
+            const auto number = negative ? token : spelling;
+            const auto finish = negative ? position : end;
+            const auto kind = robix::lex(number, 0).kind;
+            if (kind != robix::TokenKind::IntegerLiteral && kind != robix::TokenKind::FloatingPointLiteral)
+                throw std::runtime_error("expected numeric literal after unary minus");
+            if (negative) advance();
+            const bool floating = kind == robix::TokenKind::FloatingPointLiteral;
+            const auto target = floating ? (numericContext == "Float32" ? "Float32" : "Float64") :
+                (integerWidth(numericContext) ? numericContext : "Int32");
+            return parsedLiteral(target, number, negative, start, finish);
         }
-        if (!spelling.empty() && rx_digit(spelling.front()) && spelling.find('.') != std::string::npos)
-            return floatLiteral("Float64", spelling);
         if (spelling == "(") {
-            auto result = value();
+            auto result = value(numericContext);
             expect(")");
             return result;
         }
@@ -2062,8 +2260,8 @@ done:
         return value;
     }
 
-    Value member() {
-        auto receiver = primary();
+    Value member(const std::string& numericContext = {}) {
+        auto receiver = primary(false, numericContext);
         while (token == "." || (token == "(" &&
                (classes.count(receiver.type) || (isLet(receiver) && classes.count(receiver.currentType))))) {
             receiver = concreteValue(receiver, {}, false, true);
@@ -2126,8 +2324,8 @@ done:
         return receiver;
     }
 
-    Value value() {
-        auto lhs = member();
+    Value value(const std::string& numericContext = {}) {
+        auto lhs = member(numericContext);
         // Infix operations evaluate left to right, with parentheses for grouping.
         static const std::map<std::string, std::string> operations = {
             {"^", "xor"}, {"+", "add"}, {"-", "sub"}, {"*", "mul"}, {"&", "and"}, {"|", "or"}, {"==", "eq"}, {"!=", "ne"}
@@ -2136,10 +2334,17 @@ done:
             const auto op = token;
             const auto operatorSite = infixFunctions.count(op) ? sourceSpan() : robix::SourceSpan{};
             auto rhs = infixFunctions.count(op) ?
-                expandSyntax(op, [&] { advance(); return member(); }) :
-                [&] { advance(); return member(); }();
+                expandSyntax(op, [&] { advance(); return member(numericContext); }) :
+                [&] { advance(); return member(numericContext); }();
             lhs.narrowedBinding.clear();
             lhs.narrowedType.clear();
+            if (op == "+" && lhs.type == rhs.type && (lhs.type == "Ptr" || lhs.type == "String")) {
+                const auto left = literalBytes.find(lhs.operand), right = literalBytes.find(rhs.operand);
+                if (left == literalBytes.end() || right == literalBytes.end())
+                    throw std::runtime_error("string concatenation requires compile-time string literals");
+                lhs = stringConstant(left->second + right->second, lhs.type);
+                continue;
+            }
             if (!operations.count(op)) {
                 const auto& sig = functions.at(op);
                 lhs = concreteValue(lhs, sig.parameters[0]);
@@ -2175,14 +2380,9 @@ done:
             if (lhs.type != rhs.type || (!integerWidth(lhs.type) && !(logical && lhs.type == "Bool")))
                 throw std::runtime_error("invalid operands for " + op);
             if (!logical) {
-                if (lhs.type == "Int32" && lhs.operand.find_first_not_of("-0123456789") == std::string::npos &&
+                if (lhs.operand.find_first_not_of("-0123456789") == std::string::npos &&
                     rhs.operand.find_first_not_of("-0123456789") == std::string::npos) {
-                    const auto left = std::stoll(lhs.operand);
-                    const auto right = std::stoll(rhs.operand);
-                    const auto result = op == "+" ? left + right : op == "-" ? left - right : left * right;
-                    if (result < INT32_MIN || result > INT32_MAX)
-                        throw std::runtime_error("Int32 arithmetic overflow");
-                    lhs.operand = std::to_string(result);
+                    lhs = constantIntegerArithmetic(op, lhs, rhs);
                 } else lhs = arithmetic(operations.at(op), lhs, rhs, "Checked");
                 continue;
             }
@@ -2212,7 +2412,7 @@ done:
     Value typedValue(const std::string& required) {
         const auto start = tokenStart, end = position;
         const auto spelling = token;
-        auto result = concreteValue(value(), required);
+        auto result = concreteValue(value(required), required);
         if (result.freshOwner) throw std::runtime_error("destructible objects require an inferred local owner");
         if (result.type != required) {
             auto issue = error("Type001", "Type mismatch", "expected " + required + ", found " + result.type);
@@ -3424,7 +3624,7 @@ done:
         if (token.size() < 2 || token.front() != '"' || token.size() > 514)
             throw robix::DiagnosticFailure(error("Exit003", "Invalid exit message",
                                                 "expected an ASCII string of at most 512 characters"));
-        auto message = token.substr(1, token.size() - 2);
+        auto message = decodedLiteral(token);
         advance();
         return message;
     }
@@ -3759,6 +3959,8 @@ done:
         const auto extension = declarationSyntax.find(token);
         if (extension != declarationSyntax.end())
             return expandSyntax(extension->second, [&] { declaration(package); });
+        if (token == "Type")
+            throw robix::DiagnosticFailure(error("Keyword001", "Staged keyword", "Type alias declarations require the type-system specification"));
         if (token == "[") {
             const auto site = sourceSpan();
             advance();
@@ -3923,7 +4125,7 @@ done:
             expect(",");
             if (token.size() <= 2 || token.front() != '"')
                 throw std::runtime_error("expected a diagnostic explanation string");
-            const auto explanation = token.substr(1, token.size() - 2);
+            const auto explanation = decodedLiteral(token);
             advance();
             expect(";");
             if (!packageDiagnostics.emplace(code, robix::Diagnostic{
@@ -3967,7 +4169,8 @@ done:
             if (unavailable(name)) throw std::runtime_error("duplicate or reserved constant '" + name + "'");
             expect("=");
             auto initial = value();
-            if (!instructions.empty() || (initial.type != "Int32" && initial.type != "Bool"))
+            if (!instructions.empty() || (!integerWidth(initial.type) && initial.type != "Bool" &&
+                                          initial.type != "Float32" && initial.type != "Float64"))
                 throw std::runtime_error("expected a compile-time scalar expression");
             expect(";");
             constants.emplace(name, initial);
@@ -4042,7 +4245,22 @@ done:
             throw robix::DiagnosticFailure(std::move(issue));
         }
         rx_filename(sourcePath.c_str());
-        rx_scan_names(source.data(), sourcePath.c_str());
+        // The naming pass is shared with the narrow self-hosted lexer. Shield
+        // rich literal contents from its keyword casing recovery.
+        std::string naming = source;
+        for (auto next = robix::lex(source, rx_bom(source.data(), source.size()));
+             next.kind != robix::TokenKind::EndOfFile; next = robix::lex(source, next.end)) {
+            if (next.kind != robix::TokenKind::CharacterLiteral && next.kind != robix::TokenKind::StringLiteral &&
+                next.kind != robix::TokenKind::InterpolatedStringLiteral) continue;
+            for (auto offset = next.start; offset < next.end; ++offset)
+                if (naming[offset] != '\n' && naming[offset] != '\r' && static_cast<unsigned char>(naming[offset]) < 0x80)
+                    naming[offset] = ' ';
+            naming[next.start] = '~';
+        }
+        const auto masked = naming;
+        rx_scan_names(naming.data(), sourcePath.c_str());
+        for (size_t index = 0; index < source.size(); ++index)
+            if (naming[index] != masked[index]) source[index] = naming[index];
         position = rx_bom(source.data(), source.size());
         advance();
     }
@@ -4157,7 +4375,27 @@ static int inspectTokens(const std::filesystem::path& path) {
     return 1;
 }
 
+static void printKeywords() {
+    const auto write = [](const char* word, const char* category, const char* status) {
+        std::cout << "{\"Word\":" << robix::jsonString(word) << ",\"Category\":" << robix::jsonString(category)
+                  << ",\"Status\":" << robix::jsonString(status) << "}\n";
+    };
+#define RX_PRINT_ACTIVE(word) write(#word, "Reserved", "Active");
+#define RX_PRINT_STAGED(word) write(#word, "Reserved", "Staged");
+#define RX_PRINT_CONTEXTUAL(word) write(#word, "Contextual", "GrammarPosition");
+#define RX_PRINT_STAGED_CONTEXTUAL(word) write(#word, "Contextual", "Staged");
+    RX_ACTIVE_RESERVED_WORDS(RX_PRINT_ACTIVE)
+    RX_STAGED_RESERVED_WORDS(RX_PRINT_STAGED)
+    RX_ACTIVE_CONTEXTUAL_WORDS(RX_PRINT_CONTEXTUAL)
+    RX_STAGED_CONTEXTUAL_WORDS(RX_PRINT_STAGED_CONTEXTUAL)
+#undef RX_PRINT_ACTIVE
+#undef RX_PRINT_STAGED
+#undef RX_PRINT_CONTEXTUAL
+#undef RX_PRINT_STAGED_CONTEXTUAL
+}
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string(argv[1]) == "--Keywords") { printKeywords(); return 0; }
     if (argc == 3 && std::string(argv[1]) == "--Tokens") {
         try { return inspectTokens(argv[2]); }
         catch (const std::exception& error) {
@@ -4256,10 +4494,16 @@ int main(int argc, char** argv) {
         else issue.print(std::cerr);
     };
     if (diagnosticRecords) {
-        rx_name_diagnostic = [](const char* file, size_t line, size_t column, size_t width, int rule, const char* message) {
+        rx_name_diagnostic = [](const char* file, size_t line, size_t column, size_t width, int rule, const char* message,
+                                const char* expected, const char* actual) {
             robix::Diagnostic issue{robix::Severity::Warning, {},
                 std::string(rule < 10 ? "03.0" : "03.") + std::to_string(rule), message, "Naming convention"};
             issue.span = {file, line, column, line, column + width};
+            if (expected) {
+                issue.expected = expected;
+                issue.actual = actual;
+                issue.suggestion = "Use '" + issue.expected + "' in this keyword position.";
+            }
             issue.record(std::cerr);
         };
     }

@@ -10,3 +10,5 @@ L008 delimiter = "(" | ")" | "[" | "]" | "{" | "}" | "," | ":" | ";" | "." | "@"
 L009 trivia = <trivia-token> ;
 L010 invalid-token = <invalid-token> ;
 L011 end-of-file = <eof-token> ;
+L012 line-comment = <line-comment-token> ;
+L013 block-comment = <block-comment-token> ;

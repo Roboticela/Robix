@@ -8,18 +8,33 @@
    ordinary source declarations. There is no fallback to the host library. */
 /* Structural words delimit declarations and executable blocks. Contextual
    words such as Mut, Infix, Extern and Syntax are interpreted by the parser. */
-#define RX_RESERVED_WORDS(X) \
+#define RX_ACTIVE_RESERVED_WORDS(X) \
     X(Class) X(Struct) X(Enum) X(Interface) X(Function) X(Var) X(Const) \
-    X(Constructor) X(Destructor) X(Async) X(Await) X(Asm) \
+    X(Constructor) X(Destructor) X(Asm) \
     X(Return) X(Import) X(If) X(While) X(Try) X(Catch) X(Throw) X(Throws) X(Panic) X(Diagnostic) X(Report) \
     X(ExitCatalog) X(ExitMessage) X(TerminationHandler) X(Terminate) X(Package) X(Namespace) X(Module) X(Let) \
     X(Extension) X(Validator) X(Attribute) X(True) X(False) X(Null) X(Project) X(Unsafe) \
     X(ForeignContract) X(Permit) X(Section) X(AssemblyContract) X(DmaContract) X(Interrupt) X(Allocator) \
     X(MemoryEffect) X(MemoryBudget) X(GrowthRisk) X(ScopeBudget)
 
+#define RX_STAGED_RESERVED_WORDS(X) X(Else) X(Break) X(Continue) X(Async) X(Await)
+#define RX_RESERVED_WORDS(X) RX_ACTIVE_RESERVED_WORDS(X) RX_STAGED_RESERVED_WORDS(X)
+#define RX_ACTIVE_CONTEXTUAL_WORDS(X) \
+    X(Property) X(Abstract) X(Sealed) X(Virtual) X(Override) X(Static) X(Private) X(Public) X(Mut) X(Ref) X(Ptr) \
+    X(Extern) X(Infix) X(Store) X(Load) X(Syntax)
+#define RX_STAGED_CONTEXTUAL_WORDS(X) X(Type) X(This) X(Base) X(Is) X(As)
+#define RX_CONTEXTUAL_WORDS(X) RX_ACTIVE_CONTEXTUAL_WORDS(X) RX_STAGED_CONTEXTUAL_WORDS(X)
+
 #define RX_WORD_STRING(word) #word,
 static int rx_reserved_word(const char *name) {
     static const char *const words[] = { RX_RESERVED_WORDS(RX_WORD_STRING) NULL };
+    for (int index = 0; words[index]; ++index)
+        if (!strcmp(name, words[index])) return 1;
+    return 0;
+}
+
+static int rx_staged_word(const char *name) {
+    static const char *const words[] = { RX_STAGED_RESERVED_WORDS(RX_WORD_STRING) NULL };
     for (int index = 0; words[index]; ++index)
         if (!strcmp(name, words[index])) return 1;
     return 0;

@@ -3,6 +3,7 @@
 
 #include "Secret.h"
 #include "SourceEncoding.h"
+#include "Lexer.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -117,17 +118,20 @@ struct SourceSpan {
         const auto endExcerpt = finish == std::string::npos ? source.size() : finish;
         const auto minimum = displayColumn > 45 ? displayColumn - 45 : 1;
         std::string excerpt;
-        char quote = 0;
+        auto current = lex(source, rx_bom(source.data(), source.size()));
         auto display = prefix;
         size_t excerptStart = prefix + 1;
         for (auto i = start; i < endExcerpt && display < displayColumn + 75;) {
             uint32_t ch = static_cast<unsigned char>(source[i]);
             const auto width = rx_scalar(source.data() + i, source.size() - i, &ch);
             auto shown = render(ch, width != 0, display);
-            if (quote) {
-                if (ch == static_cast<unsigned char>(quote)) quote = 0;
-                else shown.assign(shown.size(), '*');
-            } else if (ch == '"' || ch == 39) quote = static_cast<char>(ch);
+            while (current.end <= i && current.kind != TokenKind::EndOfFile) current = lex(source, current.end);
+            const bool literal = current.kind == TokenKind::StringLiteral || current.kind == TokenKind::CharacterLiteral ||
+                current.kind == TokenKind::InterpolatedStringLiteral || (current.kind == TokenKind::Invalid &&
+                    (source[current.start] == '"' || source[current.start] == '\'' ||
+                     source.compare(current.start, 2, "$\"") == 0 || source.compare(current.start, 2, "r\"") == 0));
+            if (literal && !((ch == '"' || ch == '\'') && (i == current.start || i + 1 == current.end)))
+                shown.assign(shown.size(), '*');
             if (display + 1 >= minimum) excerpt += shown;
             else excerptStart = display + shown.size() + 1;
             display += shown.size();

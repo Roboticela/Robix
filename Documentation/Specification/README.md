@@ -6,6 +6,14 @@ The [lexical token model](LexicalTokens.md) defines token kinds, trivia, maximal
 
 The [identifier and naming rules](NamingRules.md) define valid names, case-sensitive lookup, and role-specific diagnostics.
 
+The [kernel keyword registry](KernelKeywords.md) defines reserved and contextual spellings and their implementation status.
+
+The [comments specification](Comments.md) defines comment trivia, documentation extraction, and formatting preservation.
+
+The [numeric literal specification](NumericLiterals.md) defines integer bases, contextual types, floating notation, and range diagnostics.
+
+The [string and character specification](StringLiterals.md) defines escaping, static storage, concatenation, and interpolation.
+
 This directory is the authoritative grammar registry for both the C++ bootstrap and the self-hosted Robix implementation. It follows the [Phase 1 acceptance record](../Phase1Acceptance.md). Edition 1 grammar version 1.0 establishes the notation and entry points. Subsequent Phase 2 work will expand the delegated source, statement, expression, and extension units into complete productions.
 
 ## EBNF notation

@@ -1,0 +1,11 @@
+# Comments and documentation trivia
+
+`//` begins a line comment and consumes everything before LF, CRLF, or physical EOF. `/*` begins a block comment and consumes everything through the first `*/`. Block comments are non-nesting. An additional `/*` inside a block is text. EOF before its closing delimiter produces `Syntax003` at the opening delimiter, with a span through EOF.
+
+Comments separate adjacent tokens in the same way whitespace does. For example, `Var/* note */value` has separate `Var` and `value` tokens. Braces, brackets, quotes, and operator spellings inside a comment are trivia. Conversely, `"https://host/*path*/"` is one string literal. The literal retains those delimiters as characters.
+
+The [source lexer](../../Source/Lexer.h) keeps comments as `LineComment` and `BlockComment` trivia with original byte spans. The parser skips them. `Build.py tokens` includes them in its inspection stream. The formatting command uses the original bytes at those spans. `Build.py format Source.rx` prints a conservatively formatted copy with trailing horizontal whitespace removed outside comments and literals. `Build.py format Source.rx --Check` returns status 1 when the source would change. Formatting preserves comments byte for byte, including trailing spaces inside comments, and preserves the BOM, line endings, and final-newline convention.
+
+The documentation tool interprets a standalone `///` line after optional indentation as documentation trivia. A fourth slash makes it an ordinary comment. An inline `///` after code is also ordinary. Consecutive documentation lines form a group. One optional space after each marker is removed from the extracted text. Blank lines and ordinary comments separate groups. `Build.py documentation-comments Source.rx` emits the groups with original byte spans. Classification is in the tooling layer and uses the ordinary line-comment token.
+
+`Explain` is assigned to the planned `Robix.Language.Documentation` extension in [section 2.07](../../Phases/2.md). It describes an explicit package-provided operation. Documentation trivia is passive source metadata and neither imports that package nor produces an `Explain` statement. The manifest grammar remains separate and recognizes `//` as its comment form.

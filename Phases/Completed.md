@@ -533,3 +533,85 @@
 04.18 Define whether escaped identifiers are supported.
 04.19 Prevent ordinary declarations from conflicting with reserved keywords.
 04.20 Define naming diagnostics and suggested corrections.
+05.01 Define Package.
+05.02 Define Import.
+05.03 Define Class.
+05.04 Define Struct.
+05.05 Define Interface.
+05.06 Define Type.
+05.07 Define Function.
+05.08 Define Constructor.
+05.09 Define Destructor.
+05.10 Define Var.
+05.11 Define Const.
+05.12 Define This.
+05.13 Define Base.
+05.14 Define If.
+05.15 Define Else.
+05.16 Define While.
+05.17 Define Return.
+05.18 Define Break.
+05.19 Define Continue.
+05.20 Define True.
+05.21 Define False.
+05.22 Define Null.
+05.23 Define Is.
+05.24 Define As.
+05.25 Define Unsafe.
+05.26 Define Syntax.
+05.27 Review every proposed reserved keyword for necessity.
+05.28 Remove reserved keywords that can safely become contextual or package-provided.
+05.29 Define diagnostics for incorrectly capitalized reserved keywords.
+05.30 Publish the authoritative reserved keyword registry.
+08.01 Define single-line comments using //.
+08.02 Define multiline comments using /\* and \*/.
+08.03 Decide whether nested multiline comments are supported.
+08.04 Define documentation-comment syntax if supported.
+08.05 Define how comments interact with token separation.
+08.06 Ensure comments inside strings are treated as string content.
+08.07 Ensure delimiters inside comments do not affect block parsing.
+08.08 Define unterminated comment diagnostics.
+08.09 Define preservation of comments in syntax trees or trivia.
+08.10 Define preservation of comments during formatting.
+08.11 Define the relationship between documentation comments and Explain syntax.
+08.12 Keep documentation-specific grammar outside the minimal kernel where possible.
+09.01 Define decimal integer literals.
+09.02 Define hexadecimal integer literals.
+09.03 Define binary integer literals.
+09.04 Define octal integer literals if supported.
+09.05 Define numeric digit separators.
+09.06 Define invalid separator placement.
+09.07 Define leading-zero behaviour.
+09.08 Define integer literal type inference.
+09.09 Define contextual integer literal typing.
+09.10 Define explicitly typed integer literal notation if supported.
+09.11 Define signed literal handling through unary operators.
+09.12 Define overflow diagnostics for out-of-range literals.
+09.13 Define integer literal behaviour inside constant expressions.
+09.14 Define floating-point decimal notation.
+09.15 Define scientific exponent notation.
+09.16 Define Float32 and Float64 contextual typing.
+09.17 Define default floating-point literal types.
+09.18 Define hexadecimal floating-point notation if supported.
+09.19 Define floating-point overflow and underflow diagnostics.
+09.20 Define representations of infinity and NaN through appropriate APIs.
+10.01 Define ordinary quoted string literals.
+10.02 Define character literal syntax.
+10.03 Define valid escape sequences.
+10.04 Define Unicode escape sequences.
+10.05 Define hexadecimal escape sequences if supported.
+10.06 Define escaped quotation marks and backslashes.
+10.07 Define newline, carriage return and tab escapes.
+10.08 Define raw string literals if supported.
+10.09 Define multiline string literals.
+10.10 Define interpolated string syntax.
+10.11 Define escaped interpolation delimiters.
+10.12 Define nested expressions within interpolated strings.
+10.13 Define optional interpolation formatting syntax.
+10.14 Define string literal type construction contracts.
+10.15 Define whether string literals use immutable static storage.
+10.16 Define string concatenation and adjacent literal behaviour.
+10.17 Define the distinction between a Unicode scalar and a grapheme.
+10.18 Define empty string and Null as different values.
+10.19 Define unterminated string and character diagnostics.
+10.20 Define invalid character-length diagnostics.

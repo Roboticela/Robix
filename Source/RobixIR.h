@@ -53,6 +53,7 @@ public:
     void append(Type operation) { operations.emplace_back(std::move(operation)); }
 
     bool empty() const { return operations.empty(); }
+    size_t size() const { return operations.size(); }
     void clear() { operations.clear(); }
 
     std::string lower() const {

@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void (*rx_name_diagnostic)(const char *, size_t, size_t, size_t, int, const char *);
+static void (*rx_name_diagnostic)(const char *, size_t, size_t, size_t, int, const char *, const char *, const char *);
 
 static void rx_name_warning(const char *file, size_t line, size_t column, size_t width,
                             int rule, const char *format, ...) {
@@ -18,7 +18,7 @@ static void rx_name_warning(const char *file, size_t line, size_t column, size_t
     va_start(arguments, format);
     vsnprintf(message, sizeof message, format, arguments);
     va_end(arguments);
-    if (rx_name_diagnostic) rx_name_diagnostic(file, line, column, width, rule, message);
+    if (rx_name_diagnostic) rx_name_diagnostic(file, line, column, width, rule, message, NULL, NULL);
     else fprintf(stderr, "%s:%zu:%zu: warning [03.%02d] %s\n", file, line, column, rule, message);
 }
 
@@ -149,15 +149,17 @@ static void rx_filename(const char *path) {
     free(stem);
 }
 static const char *rx_keyword(const char *word) {
-    static const char *const words[]={RX_RESERVED_WORDS(RX_WORD_STRING)
-        "Property","Abstract","Sealed","Virtual","Override","Static","Private","Public","Mut","Ref","Ptr",
-        "Extern","Infix","Store","Load","Syntax",NULL};
+    static const char *const words[]={RX_RESERVED_WORDS(RX_WORD_STRING) RX_ACTIVE_CONTEXTUAL_WORDS(RX_WORD_STRING) NULL};
     for(int i=0;words[i];++i) if(rx_equal_fold(word,words[i])) return words[i];
     return NULL;
 }
 static void rx_keyword_case(const char *file, char *source, RxToken *t, const char *kw) {
     if (strcmp(t->word,kw)) {
-        rx_name_warning(file,t->line,t->column,strlen(t->word),1,"keyword '%s' should be '%s'",t->word,kw);
+        if (rx_name_diagnostic) {
+            char message[160];
+            snprintf(message,sizeof message,"keyword '%s' should be '%s'",t->word,kw);
+            rx_name_diagnostic(file,t->line,t->column,strlen(t->word),1,message,kw,t->word);
+        } else rx_name_warning(file,t->line,t->column,strlen(t->word),1,"keyword '%s' should be '%s'",t->word,kw);
         memcpy(source+t->offset,kw,strlen(kw));
         memcpy(t->word,kw,strlen(kw)+1);
     }
@@ -276,6 +278,7 @@ static void rx_scan_names(char *source,const char *file) {
             rx_equal_fold(prev,"Abstract") || rx_equal_fold(prev,"Sealed") ||
             rx_equal_fold(prev,"Virtual") || rx_equal_fold(prev,"Override") ||
             rx_equal_fold(prev,"Static") || rx_equal_fold(prev,"Private") || rx_equal_fold(prev,"Public");
+        if (statement && strcmp(kw,w) && !strcmp(t[i+1].word,"=")) continue;
         if(!statement && strcmp(kw,w)) {
             int expression=!strcmp(prev,"(") || !strcmp(prev,"=") || !strcmp(prev,",") || !strcmp(prev,"Return");
             int literal=expression && (!strcmp(kw,"True") || !strcmp(kw,"False") || !strcmp(kw,"Unsafe"));

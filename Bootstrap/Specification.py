@@ -15,7 +15,8 @@ EXTERNAL = {
     "string-token": lambda value: value.startswith('"') and isinstance(json.loads(value), str),
     **{name: lambda value, unit=name: value == f"<{unit}>" for name in
        ("source-unit", "test-directive", "statement-unit", "expression-unit", "package-unit", "integer-token",
-        "float-token", "character-token", "operator-token", "trivia-token", "invalid-token", "eof-token")},
+        "float-token", "character-token", "operator-token", "trivia-token", "invalid-token", "eof-token",
+        "line-comment-token", "block-comment-token")},
 }
 
 
