@@ -1,0 +1,86 @@
+{
+  "Robix.Compiler.Frontend.Types": {
+    "Source": "Source/Shared/Robix/Compiler.rx",
+    "Anchor": "BootstrapCType"
+  },
+  "Robix.Compiler.Frontend.Translation": {
+    "Source": "Source/Shared/Robix/Compiler/Frontend.rx",
+    "Anchor": "Declaration"
+  },
+  "Robix.Compiler.Lexing.Tokens": {
+    "Source": "Bootstrap/Include/Internal/Lexer.h",
+    "Anchor": "lex"
+  },
+  "Robix.Compiler.Parsing.Statements": {
+    "Source": "Bootstrap/Source/Robixc.cpp",
+    "Anchor": "statement"
+  },
+  "Robix.Compiler.Extensions.Syntax": {
+    "Source": "Bootstrap/Source/Robixc.cpp",
+    "Anchor": "enableSyntax"
+  },
+  "Robix.Compiler.Extensions.Semantics": {
+    "Source": "Bootstrap/Source/Robixc.cpp",
+    "Anchor": "verifyExtensionFunction"
+  },
+  "Robix.Compiler.Analysis.Contracts": {
+    "Source": "Bootstrap/Source/Robixc.cpp",
+    "Anchor": "verifyContractPredicate"
+  },
+  "Robix.Compiler.Analysis.Ownership": {
+    "Source": "Bootstrap/Source/Robixc.cpp",
+    "Anchor": "moveCellInput"
+  },
+  "Robix.Compiler.Analysis.MemoryGrowth": {
+    "Source": "Bootstrap/Include/Internal/MemoryGrowth.h",
+    "Anchor": "MemoryGrowth"
+  },
+  "Robix.Compiler.IR.Types": {
+    "Source": "Bootstrap/Include/Internal/RobixIR.h",
+    "Anchor": "ValueType"
+  },
+  "Robix.Compiler.IR.Instructions": {
+    "Source": "Bootstrap/Include/Internal/RobixIR.h",
+    "Anchor": "Body"
+  },
+  "Robix.Projects.Manifests": {
+    "Source": "Bootstrap/Formats.py",
+    "Anchor": "load"
+  },
+  "Robix.Projects.Packages.Resolution": {
+    "Source": "Bootstrap/PackageStore.py",
+    "Anchor": "resolve"
+  },
+  "Robix.Projects.BuildGraph": {
+    "Source": "Bootstrap/Project.py",
+    "Anchor": "schedule"
+  },
+  "Robix.Projects.IncrementalBuild": {
+    "Source": "Bootstrap/Project.py",
+    "Anchor": "fingerprint"
+  },
+  "Robix.Development.Debugging.Native": {
+    "Source": "Bootstrap/Assembly.py",
+    "Anchor": "debug"
+  },
+  "Robix.Development.Debugging.SourceLocations": {
+    "Source": "Bootstrap/Include/Internal/CompilerDebugInfo.h",
+    "Anchor": "CompilerDebugInfo"
+  },
+  "Robix.Development.Formatting": {
+    "Source": "Bootstrap/SourceTrivia.py",
+    "Anchor": "format_source"
+  },
+  "Robix.Systems.Processes": {
+    "Source": "Native/Platform/Process.cpp",
+    "Anchor": "execute"
+  },
+  "Robix.Hardware.Memory.Pinned": {
+    "Source": "Bootstrap/Runtime/Host.c",
+    "Anchor": "rx_mem_pin"
+  },
+  "Robix.Assembly.Tooling": {
+    "Source": "Bootstrap/Assembly.py",
+    "Anchor": "assemble"
+  }
+}

@@ -1,0 +1,13 @@
+// TestFor "../Shared/Native/Platform.rx"
+
+Class HostedPlatform: ToolchainPlatform {
+    Function TargetTriple(): StringView { Return StringView("test-target"); }
+    Function SupportsNativeExecution(): Bool { Return True; }
+}
+
+Function CheckPlatform(platform: ToolchainPlatform): Int32 {
+    If (platform.SupportsNativeExecution()) { Return 0; }
+    Return 1;
+}
+
+Function Main(): Int32 { Return CheckPlatform(HostedPlatform()); }

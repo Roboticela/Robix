@@ -1,0 +1,7 @@
+{
+  "LLVM.txt": {
+    "License": "Apache-2.0 WITH LLVM-exception",
+    "Source": "https://github.com/llvm/llvm-project/blob/llvmorg-18.1.8/llvm/LICENSE.TXT",
+    "Sha256": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee"
+  }
+}

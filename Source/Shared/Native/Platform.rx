@@ -1,0 +1,14 @@
+Interface ToolchainPlatform {
+    Function TargetTriple(): StringView;
+    Function SupportsNativeExecution(): Bool;
+}
+
+Interface NativeThreads {
+    Function Start(entry: Ptr, context: Ptr): Ptr;
+    Function Join(handle: Ptr): Bool;
+}
+
+Interface NativeSynchronization {
+    Function Acquire(handle: Ptr): Bool;
+    Function Release(handle: Ptr): Bool;
+}

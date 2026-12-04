@@ -1,0 +1,81 @@
+{
+  "SourceManagement": {
+    "Source": "Bootstrap/Include/Internal/SourceEncoding.h",
+    "Anchor": "rx_source_encoding"
+  },
+  "Diagnostics": {
+    "Source": "Bootstrap/Include/Internal/Diagnostic.h",
+    "Anchor": "Diagnostic"
+  },
+  "LexicalAnalysis": {
+    "Source": "Bootstrap/Include/Internal/Lexer.h",
+    "Anchor": "lex"
+  },
+  "Parsing": {
+    "Source": "Bootstrap/Source/Robixc.cpp",
+    "Anchor": "statement"
+  },
+  "SyntaxTree": {
+    "Reserved": "The seed parses directly into semantic state and intermediate instructions. A standalone syntax tree is reserved for the parser and AST phase."
+  },
+  "SymbolResolution": {
+    "Source": "Bootstrap/Source/Robixc.cpp",
+    "Anchor": "symbol"
+  },
+  "TypeSystem": {
+    "Source": "Bootstrap/Source/Robixc.cpp",
+    "Anchor": "type"
+  },
+  "SemanticVerification": {
+    "Source": "Bootstrap/Source/Robixc.cpp",
+    "Anchor": "verifyContractPredicate"
+  },
+  "OwnershipAnalysis": {
+    "Source": "Bootstrap/Source/Robixc.cpp",
+    "Anchor": "moveCellInput"
+  },
+  "LifetimeAnalysis": {
+    "Source": "Bootstrap/Source/Robixc.cpp",
+    "Anchor": "lastLocalUse"
+  },
+  "MemoryGrowthAnalysis": {
+    "Source": "Bootstrap/Include/Internal/MemoryGrowth.h",
+    "Anchor": "MemoryGrowth"
+  },
+  "ControlFlow": {
+    "Source": "Bootstrap/Source/Robixc.cpp",
+    "Anchor": "loopStatement"
+  },
+  "IntermediateRepresentation": {
+    "Source": "Bootstrap/Include/Internal/RobixIR.h",
+    "Anchor": "Body"
+  },
+  "LLVMLowering": {
+    "Source": "Bootstrap/Source/Lowering/LLVM.cpp",
+    "Anchor": "lower"
+  },
+  "NativeTarget": {
+    "Source": "Bootstrap/Targets.py",
+    "Anchor": "hosted_target"
+  },
+  "ObjectEmission": {
+    "Source": "Native/LLVM/Backend.c",
+    "Anchor": "rx_llvm_object"
+  },
+  "Linking": {
+    "Source": "Bootstrap/Source/Compiler/Driver.cpp",
+    "Anchor": "compileNative"
+  },
+  "ProjectLoading": {
+    "Source": "Bootstrap/Formats.py",
+    "Anchor": "load"
+  },
+  "ModuleLoading": {
+    "Source": "Bootstrap/Source/Robixc.cpp",
+    "Anchor": "loadPackage"
+  },
+  "ConformanceTesting": {
+    "Source": "Bootstrap/Tests/SeedSmoke.py",
+    "Anchor": "verify"
+  }
+}

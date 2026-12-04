@@ -1,0 +1,110 @@
+"""Check artifact formats and native loader staging through public commands."""
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "Bootstrap"))
+import Layout
+import Targets
+
+
+def verify(build, work, managed_only=False):
+    work.mkdir()
+    target = Layout.host_folder()
+    windows = target.startswith("Windows")
+    assert Targets.package_artifact_name("Acme.Library", "WindowsARM64", "Static") == "Acme.Library.WindowsARM64.Static.lib"
+    assert Targets.package_artifact_name("Acme.Library", "WindowsX64", "Import") == "Acme.Library.WindowsX64.Import.lib"
+    assert Targets.package_artifact_name("Acme.Library", "LinuxARM64", "Object", "Reader") == "Acme.Library.Reader.LinuxARM64.o"
+    assert Targets.package_artifact_name("Acme.Library", "LinuxX64", "Object", "Writer") == "Acme.Library.Writer.LinuxX64.o"
+    source = work / "Program.rx"
+    source.write_text("Function Main(): Int32 { Return 42; }", encoding="ascii")
+    managed = [sys.executable, "-B", ROOT / "Bootstrap/Build.py", "--BuildDir", build, "compile"]
+
+    def run(*command, status=0):
+        result = subprocess.run(command, capture_output=True, text=True, timeout=60)
+        assert result.returncode == status, (command, result.stdout, result.stderr)
+        return result.stdout
+
+    for command, label in ((managed, "Managed"), ([Layout.tool(build, "Robixc")], "Native")):
+        if managed_only and label == "Native":
+            continue
+        for ext, kind in ((".ll", "IR"), (".bc", "Bitcode"), (".s", "Assembly")):
+            output = work / (label + ext)
+            run(*command, source, output, "--Emit", kind.lower() if label == "Managed" else kind)
+            assert output.stat().st_size
+        run("llvm-dis", work / (label + ".bc"), "-o", work / (label + "Decoded.ll"))
+        executable = work / Layout.binary_name(label)
+        run(*command, source, executable, "--DebugInfo", "--LinkMap")
+        assert executable.with_name(executable.name + ".map").stat().st_size
+        assert "DW_TAG_subprogram" in run("llvm-dwarfdump", "--debug-info", executable)
+        run(executable, status=42)
+
+    assembler = work / "Answer.s"
+    for name, architecture in (("WindowsX64", "X86_64"), ("WindowsARM64", "AARCH64"),
+                               ("LinuxX64", "X86_64"), ("LinuxARM64", "AARCH64")):
+        instruction = "mov w0, #42" if architecture == "AARCH64" else "mov $42, %eax"
+        assembler.write_text(f".text\n.globl Answer\nAnswer:\n  {instruction}\n  ret\n", encoding="ascii")
+        obj = work / ("Answer-" + name + (".obj" if name.startswith("Windows") else ".o"))
+        run(*managed, assembler, obj, "--Emit", "object", "--Target", name, "--TrustedAssembly")
+        assert architecture.lower() in run("llvm-readobj", "--file-headers", obj).lower()
+
+    start = work / "Start.rx"
+    start.write_text("Function Start(): Int32 { Return 42; }", encoding="ascii")
+    image = work / "Start.img"
+    run(*managed, start, image, "--Emit", "image", "--Runtime", "Freestanding", "--EntryPoint", "Robix.Start")
+    assert image.stat().st_size
+
+    c_source = work / "Native.c"
+    c_source.write_text("int Answer(void) { return 42; }", encoding="ascii")
+    loader = "Native.dll" if windows else "libNative.so"
+    library = work / loader
+    package_name = "Acme.Tools"
+    payload = work / Targets.package_artifact_name(package_name, target, "Shared")
+    command = ["clang", "-shared", c_source, "-o", library]
+    import_record = ""
+    if windows:
+        stub = work / Targets.package_artifact_name(package_name, target, "Import")
+        command += ["-fuse-ld=lld", "-Wl,/export:Answer", f"-Wl,/implib:{stub}"]
+        import_record = (f'NativeArtifact Stub {{ File = "{stub.name}"; '
+                         f'TargetName = "{target}"; Role = "Import"; }}')
+    else:
+        command += ["-fPIC", "-Wl,-soname," + loader]
+    run(*command)
+    library.rename(payload)
+    source.write_text('@ExternalName("Answer") Extern Function Answer(): Int32; '
+                      'Function Main(): Int32 { Unsafe { Return Answer(); } }',
+                      encoding="ascii")
+    manifest = work / "Tools.rxp"
+    manifest.write_text(f'Package Tools {{ Entry = "Program.rx"; '
+                        f'NativeArtifact Binary {{ File = "{payload.name}"; TargetName = "{target}"; '
+                        f'Role = "Shared"; LoaderName = "{loader}"; }} {import_record} }}', encoding="ascii")
+    linked = work / Layout.binary_name("Linked")
+    run(*managed, manifest, linked)
+    assert library.read_bytes() == payload.read_bytes()
+    run(linked, status=42)
+
+    package = work / "Tools.rx"
+    package.write_text('Package Acme.Tools Version "1.0.0" Edition "1";\n'
+                       'Function Value(): Int32 { Return 7; }', encoding="ascii")
+    manifest.write_text(manifest.read_text(encoding="ascii").replace('Entry = "Program.rx";',
+                       'Entry = "Tools.rx"; Version = "1.0.0";'), encoding="ascii")
+    cli = managed[:-1]
+    repository = work / "Repository"
+    run(*cli, "publish", manifest, "--Repository", repository, "--Versioned")
+    project = work / "Consumer.rxp"
+    project.write_text('Project Consumer { Entry = "Program.rx"; Repository Local { Location = "Repository"; } '
+                       'Dependency "Acme.Tools" { Source = "Local"; Requested = "1.0.0"; } }', encoding="ascii")
+    installed = work / "Installed"
+    run(*cli, "restore", project, "--InstalledRoot", installed)
+    output = work / "Run"
+    output.mkdir()
+    linked = output / Layout.binary_name("Consumer")
+    run(*managed, project, linked, "--InstalledRoot", installed)
+    assert (output / loader).read_bytes() == payload.read_bytes()
+    run(linked, status=42)
+
+
+if __name__ == "__main__":
+    verify(Path(sys.argv[1]), Path(sys.argv[2]), managed_only="--ManagedOnly" in sys.argv[3:])
+    print("Native formats, target naming, debug maps, and loader staging passed")

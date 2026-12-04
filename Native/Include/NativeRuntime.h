@@ -1,0 +1,29 @@
+#ifndef ROBIX_NATIVE_RUNTIME_H
+#define ROBIX_NATIVE_RUNTIME_H
+
+#include <stddef.h>
+#include "NativeAbi.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Allocations belong to the interpreter and must be freed by its allocator. */
+void *ROBIX_NATIVE_CALL rx_interpreter_malloc(size_t bytes);
+void ROBIX_NATIVE_CALL rx_interpreter_free(void *address);
+ROBIX_NATIVE_NORETURN void ROBIX_NATIVE_CALL rx_interpreter_trap(void);
+
+/* Pin returns an owned handle or NULL. Data borrows the handle until unpin. */
+void *ROBIX_NATIVE_CALL rx_mem_pin(size_t bytes);
+void *ROBIX_NATIVE_CALL rx_mem_pinned_data(void *handle);
+void ROBIX_NATIVE_CALL rx_mem_unpin(void *handle);
+
+/* The hosted startup wrapper borrows its exit strings and returns to the CRT. */
+void ROBIX_NATIVE_CALL rx_RobixExitStart(unsigned settings);
+void ROBIX_NATIVE_CALL rx_RobixExit(unsigned code, const char *name, const char *message, unsigned settings);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

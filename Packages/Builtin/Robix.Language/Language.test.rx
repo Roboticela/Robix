@@ -1,0 +1,13 @@
+Import Robix.Language;
+Define EXPECTED = 42;
+[AllocationFree] Function Calculate(): Int32 {
+    Writable Var total = 0;
+    RepeatWhile (total != 2) { total = total + 1; }
+    When (14 IncludesFlags 2) { Return Choose(True, EXPECTED, total); }
+    Return total;
+}
+[Predicate] Function Match(): Bool { Return Calculate() == EXPECTED; }
+Function Main(): Int32 {
+    If (Match()) { Return 0; }
+    Return 1;
+}

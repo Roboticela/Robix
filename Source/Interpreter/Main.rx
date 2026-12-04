@@ -1,0 +1,1 @@
+Function Main(): Int32 { Return Translate(); }

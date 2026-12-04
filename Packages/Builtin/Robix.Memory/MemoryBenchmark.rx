@@ -1,0 +1,8 @@
+Import Robix.Memory;
+Function Main(): Int32 {
+    Mut Var value = 0;
+    While (value != 100000) {
+        value = Robix.Memory.Managed.Cells.Add(value, 1);
+    }
+    Return value - 100000;
+}

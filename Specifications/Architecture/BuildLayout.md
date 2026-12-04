@@ -1,0 +1,15 @@
+# Native output and build layout
+
+Default development outputs go under `Build/<project-or-source-name>/<target>`. A managed project uses the name declared in its manifest. A standalone source uses its filename stem. Other profiles use `Profiles/<profile>` within the target directory. Managed build cache records are separated by project, target, and profile. Explicit output paths still work.
+
+The target directory holds executables at its root, with objects under `Objects`, libraries under `Libraries/Static` or `Libraries/Shared`, and optional outputs under `Assembly`, `LLVM`, and `Images`. The managed compiler uses `Temp` for intermediate compilation and `Symbols` for requested linker maps. Debug builds can embed DWARF in native outputs. Project reports and test cache records live under `Build/Reports` and `Build/Cache/Tests`. The C++ recovery and self-hosting stages use their own `Build/Bootstrap` tree.
+
+Package artifacts use qualified names such as `Acme.Codec.Reader.LinuxARM64.o`. Windows static and import libraries use distinct `.Static.lib` and `.Import.lib` forms. Shared dependencies are staged using the manifest's loader filename when one is declared. LLVM text, LLVM bitcode, assembly, and Bedrock raw bytes use `.ll`, `.bc`, `.s` or `.asm`, and `.bin` or `.img` respectively. The freestanding program and linker settings determine whether an image is suitable for a particular loader.
+
+`python -B Bootstrap/Build.py clean <source-or-manifest>` operates on the generated target and profile tree. It verifies the build marker and path, preserves other profiles, rejects linked or non-generated entries, and leaves source and manifest files outside the generated area. Pass `--Target` or `--Profile` to select a different generated tree. Rebuilding recreates the selected outputs.
+
+`Build/Cache` groups generated receipts by phase. Reserved frontend areas cover lexical analysis, the syntax tree, symbol resolution, verification, ownership, lifetime and memory-growth analysis, and syntax expansion. Managed jobs use separate test, object, link, and task caches. Keys incorporate the toolchain binaries and version, target ABI, build and safety settings, source and extension contents, and resolved package integrity. Receipts include a schema version and checksum.
+
+A warm build rechecks the current frontend and LLVM verification before accepting native output. Tests derive their selection before cache lookup and verify the current input and dependency closure before reusing a result. Pre-build tests run before they authorize native compilation. `clean <source-or-manifest> --Cache` clears generated cache files, while dependency pins remain in the project manifest.
+
+Manifest paths accept either slash separator. Relative paths resolve from the owning manifest, and installed built-ins resolve from the installation root. Native tools preserve Windows and Linux path identity and pass Unicode paths as UTF-8 across process boundaries. Robix identifiers retain their language-defined casing. Managed discovery checks for case and Unicode normalization collisions, skips directory links, and reports path-boundary and access failures.

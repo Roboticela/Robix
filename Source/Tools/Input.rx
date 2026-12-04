@@ -1,0 +1,4 @@
+Function CheckEnd(): Int32 {
+    If (Between(PeekByte(), 0, 255)) { Return Fail("unexpected input byte"); }
+    Return 0;
+}

@@ -1,0 +1,17 @@
+{
+  "Seed": ["Bootstrap/Source/SeedMain.cpp", "Bootstrap/Source/Robixc.cpp", "Bootstrap/Source/Lowering/LLVM.cpp"],
+  "DriverShared": [
+    "Bootstrap/Source/Shared/ToolDriver.cpp",
+    "Bootstrap/Source/Shared/VerifiedFrontend.cpp",
+    "Bootstrap/Source/Shared/ToolSupport.cpp",
+    "Native/Platform/Process.cpp"
+  ],
+  "Compiler": ["Bootstrap/Source/Compiler/Main.cpp", "Bootstrap/Source/Compiler/Driver.cpp",
+               "Bootstrap/Source/Compiler/NativePipeline.cpp", "Bootstrap/Source/Compiler/Options.cpp"],
+  "Interpreter": ["Bootstrap/Source/Interpreter/Main.cpp", "Bootstrap/Source/Interpreter/Driver.cpp",
+                  "Bootstrap/Source/Interpreter/Execution.cpp", "Bootstrap/Source/Interpreter/Repl.cpp",
+                  "Bootstrap/Source/Interpreter/ManagedCommands.cpp"],
+  "Host": ["Bootstrap/Runtime/Host.c"],
+  "ObjectEmitter": ["Native/LLVM/EmitObject.c", "Native/LLVM/Backend.c"],
+  "InterpreterMemory": ["Native/Runtime/InterpreterMemory.c"]
+}

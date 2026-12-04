@@ -1,0 +1,3 @@
+Project Runtime {
+    Entry = "Runtime/Text.rx";
+}

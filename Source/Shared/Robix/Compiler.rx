@@ -1,0 +1,8 @@
+Package Robix.Compiler Version "1.0.0" Edition "1";
+
+Function BootstrapCType(isInt32: Bool, isPointer: Bool, isBoolean: Bool): Ptr {
+    If (isInt32) { Return "int32_t"; }
+    If (isPointer) { Return "void *"; }
+    If (isBoolean) { Return "_Bool"; }
+    Return "";
+}

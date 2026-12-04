@@ -1,0 +1,10 @@
+Toolchain Robix {
+    Version = "1.0.0";
+    ReleaseChannel = "Development";
+    LanguageEdition = "1";
+    ManifestSchema = "1";
+    RuntimeAbi = "1";
+    BootstrapAbi = "1";
+    DistributionLayout = "2";
+    PackageVersionScheme = "SemVerRelease";
+}

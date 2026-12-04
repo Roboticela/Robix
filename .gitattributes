@@ -1,0 +1,15 @@
+* text=auto eol=lf
+*.rx text eol=lf
+*.rxp text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.ebnf text eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.exe binary
+*.dll binary
+*.lib binary
+*.a binary
+*.so binary
+*.obj binary
+*.o binary

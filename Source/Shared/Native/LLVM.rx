@@ -1,0 +1,4 @@
+Interface LLVMBackend {
+    Function VerifyModule(ir: StringView): Bool;
+    Function EmitObject(ir: StringView, destination: StringView): Bool;
+}

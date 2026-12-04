@@ -1,0 +1,7 @@
+Project Compiler {
+    Entry = "Compiler/Main.rx";
+    Source = "Runtime/Text.rx";
+    Source = "Tools/Input.rx";
+    Source = "Shared/Robix/Compiler.rx";
+    Source = "Shared/Robix/Compiler/Frontend.rx";
+}

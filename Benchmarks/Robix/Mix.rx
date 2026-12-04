@@ -1,0 +1,1 @@
+Function Mix(left: Int32, right: Int32): Int32 { Return left ^ right; }
