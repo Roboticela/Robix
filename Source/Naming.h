@@ -273,7 +273,7 @@ static void rx_scan_names(char *source,const char *file) {
         const char *kw=rx_keyword(w);
         if(!kw) continue;
         int statement=!i || !strcmp(prev,"{") || !strcmp(prev,"}") || !strcmp(prev,";") ||
-            !strcmp(prev,"]") || rx_equal_fold(prev,"Extern") || rx_equal_fold(prev,"Infix") ||
+            !strcmp(prev,"]") || rx_equal_fold(prev,"Extern") || rx_equal_fold(prev,"Infix") || rx_equal_fold(prev,"Const") ||
             rx_equal_fold(prev,"Async") || rx_equal_fold(prev,"Mut") ||
             rx_equal_fold(prev,"Abstract") || rx_equal_fold(prev,"Sealed") ||
             rx_equal_fold(prev,"Virtual") || rx_equal_fold(prev,"Override") ||
@@ -296,7 +296,9 @@ static void rx_scan_names(char *source,const char *file) {
         rx_keyword_case(file,source,&t[i],kw);
         RxToken *name=&t[i+1];
         size_t after=i+2;
-        if(!strcmp(kw,"Class") || !strcmp(kw,"Struct") || !strcmp(kw,"Interface") || !strcmp(kw,"Enum")) {
+        if(!strcmp(kw,"Type") && statement && !strcmp(t[i+2].word,"=")) {
+            rx_name(file,name,"type alias",2,0);
+        } else if(!strcmp(kw,"Class") || !strcmp(kw,"Struct") || !strcmp(kw,"Interface") || !strcmp(kw,"Enum")) {
             rx_name(file,name,"type",2,0); pending=!strcmp(kw,"Enum")?2:1;
         } else if(!strcmp(kw,"Function") || !strcmp(kw,"Constructor") || !strcmp(kw,"Destructor")) {
             if(!statement && !strcmp(name->word,"(")) continue;
@@ -320,18 +322,45 @@ static void rx_scan_names(char *source,const char *file) {
             const int field=scope[depth]==1 && !strcmp(kw,"Var");
             rx_name(file,name,field?"field":"variable",field?9:7,1);
         }
-        else if(!strcmp(kw,"Const")) rx_name(file,name,"constant",10,2);
+        else if(!strcmp(kw,"Const") && !rx_equal_fold(name->word,"Function")) rx_name(file,name,"constant",10,2);
         else if(!strcmp(kw,"Property")) rx_name(file,name,"property",3,0);
         else if(!strcmp(kw,"Attribute")) rx_name(file,name,"attribute",6,0);
         else if(!strcmp(kw,"Asm")) pending=3;
         else if(!strcmp(kw,"Namespace") || !strcmp(kw,"Module") || !strcmp(kw,"Import") || !strcmp(kw,"Package") || !strcmp(kw,"Project")) {
             size_t j=i+1;
-            if(!strcmp(kw,"Import")) imported=1;
+            if(!strcmp(kw,"Import")) {
+                imported=1;
+                if(j<n && rx_equal_fold(t[j].word,"Syntax") && rx_ident_start(t[j+1].word[0])) {
+                    rx_keyword_case(file,source,&t[j],"Syntax");
+                    ++j;
+                }
+            }
             do {
                 rx_name(file,&t[j],!strcmp(kw,"Project")?"project":"package or namespace",!strcmp(kw,"Project")?11:5,0);
-                if(strcmp(t[j+1].word,".")) break;
+                if(strcmp(t[j+1].word,".") || (j+2<n && !rx_ident_start(t[j+2].word[0]))) break;
                 j+=2;
             } while(j<n);
+            if(j<n && (!strcmp(kw,"Import") || !strcmp(kw,"Package"))) {
+                ++j;
+                if(j+1<n && !strcmp(t[j].word,".")) {
+                    ++j;
+                    if(!strcmp(t[j].word,"*")) ++j;
+                    else if(!strcmp(t[j].word,"{")) {
+                        while(j<n && strcmp(t[j].word,"}") && strcmp(t[j].word,";")) ++j;
+                        if(j<n && !strcmp(t[j].word,"}")) ++j;
+                    }
+                }
+                if(j+1<n && rx_equal_fold(t[j].word,"Version")) {
+                    rx_keyword_case(file,source,&t[j],"Version");
+                    j+=2;
+                }
+                if(j+1<n && !strcmp(kw,"Import") && rx_equal_fold(t[j].word,"As")) {
+                    rx_keyword_case(file,source,&t[j],"As");
+                    rx_name(file,&t[j+1],"package alias",5,0);
+                } else if(j+1<n && !strcmp(kw,"Package") && rx_equal_fold(t[j].word,"Edition")) {
+                    rx_keyword_case(file,source,&t[j],"Edition");
+                }
+            }
         }
         if((!strcmp(kw,"Class") || !strcmp(kw,"Struct") || !strcmp(kw,"Interface")) && !strcmp(t[after].word,"<"))
             rx_generic_names(file,t,after,n);

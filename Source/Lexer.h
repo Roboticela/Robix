@@ -215,13 +215,32 @@ inline Lexeme lex(const std::string& source, size_t start, unsigned nesting = 0)
         case ',': return token(Kind::Comma);
         case ':': return token(Kind::Colon);
         case ';': return token(Kind::Semicolon);
-        case '.': return token(Kind::Dot);
+        case '.':
+            if (at(end) == '.' && at(end + 1) == '.') {
+                end += 2;
+                return token(Kind::Operator);
+            }
+            if (at(end) == '.' && (at(end + 1) == '<' || at(end + 1) == '=')) {
+                end += 2;
+                return token(Kind::Operator);
+            }
+            return token(Kind::Dot);
         case '@': return token(Kind::AttributeMarker);
         case '=': case '!':
-            if (at(end) == '=') ++end;
+            if (at(end) == '=' || (first == '=' && at(end) == '>')) ++end;
             return token(Kind::Operator);
         case '+': case '-': case '*': case '/': case '%': case '^': case '&': case '|':
-        case '<': case '>': case '?': case '~':
+            if (at(end) == '=' || (first == '-' && at(end) == '>') ||
+                ((first == '&' || first == '|') && at(end) == first)) ++end;
+            return token(Kind::Operator);
+        case '<': case '>':
+            if (at(end) == '=') ++end;
+            return token(Kind::Operator);
+        case '?':
+            if (at(end) == '?' || at(end) == '.') ++end;
+            if (end == start + 2 && at(start + 1) == '?' && at(end) == '=') ++end;
+            return token(Kind::Operator);
+        case '~':
             return token(Kind::Operator);
         default: return invalid("Invalid token", "unknown source character");
     }

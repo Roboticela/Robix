@@ -22,7 +22,7 @@ def verify(build, work):
         return list(map(json.loads, result.stdout.splitlines()))
 
     data = BOM_UTF8 + b'''Function function When Version _flag2 123 12.5 "abc" 'x' ''' + b"'''" + (
-        b" ( ) [ ] { } , : ; . @ +- != === <> >>= 4. .5 // ignore\r\n/*block*/")
+        b" ( ) [ ] { } , : ; . @ +- != === <> >>= => && ||= ?? 4. .5 // ignore\r\n/*block*/")
     records = tokens(data)
     for index, record in enumerate(records):
         start, end = record["ByteStart"], record["ByteEnd"]
@@ -36,7 +36,7 @@ def verify(build, work):
         ("CharacterLiteral", "'''"), ("OpenParenthesis", "("), ("CloseParenthesis", ")"),
         ("OpenBracket", "["), ("CloseBracket", "]"), ("OpenBrace", "{"), ("CloseBrace", "}"),
         ("Comma", ","), ("Colon", ":"), ("Semicolon", ";"), ("Dot", "."), ("AttributeMarker", "@"),
-        *(("Operator", spelling) for spelling in ("+", "-", "!=", "==", "=", "<", ">", ">", ">", "=")),
+        *(("Operator", spelling) for spelling in ("+", "-", "!=", "==", "=", "<", ">", ">", ">=", "=>", "&&", "||", "=", "??")),
         ("IntegerLiteral", "4"), ("Dot", "."), ("Dot", "."), ("IntegerLiteral", "5"),
         ("LineComment", "// ignore"), ("BlockComment", "/*block*/"), ("EndOfFile", "")]
 

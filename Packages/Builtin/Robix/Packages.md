@@ -4,11 +4,11 @@
 
 ## Robix.Core
 
-Import `Robix.Core` for the standard `ExitCode` values and foundational value helpers. `Robix.Core.Values.Integers` provides `NonNegative` and `Sign` for `Int32`. `Robix.Core.Values.Logic` provides `All` and `Any` for `Bool`.
+Import `Robix.Core` for the standard `ExitCode` values, `Option<T>`, and foundational value helpers. `Robix.Core.Values.Integers` provides `NonNegative` and `Sign` for `Int32`. `Robix.Core.Values.Logic` provides `All` and `Any` for `Bool`.
 
 ## Robix.Language
 
-Import `Robix.Language` to enable `When`, `RepeatWhile`, `Writable`, `Define`, `Choose`, and the `IncludesFlags` operator. These forms use the kernel's checked declarations, expressions, and control flow. `[AllocationFree]` checks transitive allocation effects, and `[Predicate]` requires a `Bool` result.
+Import `Robix.Language` syntax for `When`, `RepeatWhile`, `Writable`, `Define`, `Choose`, the `IncludesFlags` operator, and the `For`, `Repeat`, `Loop`, and `Do` forms. These forms use the kernel's checked declarations, expressions, and control flow. `[AllocationFree]` checks transitive allocation effects, and `[Predicate]` requires a `Bool` result. The package also exports `Tuple2<First, Second>`.
 
 ## Robix.Memory
 
@@ -30,6 +30,8 @@ Namespace Temperature {
 Declare the entry and matching version in a `.rxp` manifest. Run `python Bootstrap/Build.py publish Measurements.rxp --Repository Packages` to verify the source and install `Packages/Acme/Measurements.rx`. Pass its repository directory with `--PackageRoot` when compiling or interpreting. Publishing rejects an existing identity in the same repository.
 
 An import can request an exact version or a compatible version such as `Import Acme.Measurements Version "^1.2.0";`. Compatibility stays within the current major version for versions at or above 1.0.0. For 0.x it stays within the minor version, and 0.0.x requires the same patch. Each repository supplies one installed version per identity. Legacy flat packages keep their unqualified imports.
+
+Use the [package and import specification](../../../Documentation/Specification/PackageImports.md) for selective imports, aliases, syntax activation, and multi-file package layout.
 
 Managed modules expose qualified names such as `Acme.Measurements.Temperature.Celsius.InDegrees(42)`. Within the package, declarations can use their enclosing namespace or module. Managed packages explicitly import dependencies by qualified name.
 

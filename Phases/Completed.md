@@ -615,3 +615,423 @@
 10.18 Define empty string and Null as different values.
 10.19 Define unterminated string and character diagnostics.
 10.20 Define invalid character-length diagnostics.
+11.01 Define the canonical package declaration syntax.
+11.02 Define whether package declarations are optional for standalone programs.
+11.03 Define the relationship between source files and package identities.
+11.04 Define dotted qualified package names.
+11.05 Define package-level scope.
+11.06 Define multiple source files belonging to one package.
+11.07 Define ordinary package imports.
+11.08 Define selective imports.
+11.09 Define import aliases.
+11.10 Define wildcard imports and their restrictions.
+11.11 Define explicit Import Syntax declarations.
+11.12 Define selective syntax imports.
+11.13 Define import ordering requirements.
+11.14 Define the fixed bootstrap grammar used to discover syntax imports.
+11.15 Define duplicate import behaviour.
+11.16 Define ambiguous imported symbol resolution.
+11.17 Define local declarations versus imported symbol precedence.
+11.18 Define cyclic package import handling.
+11.19 Define unavailable package diagnostics.
+11.20 Define package visibility boundaries.
+12.01 Define the complete .rx compilation-unit grammar.
+12.02 Define permitted top-level declarations.
+12.03 Define top-level executable statements.
+12.04 Define top-level statement support through the standard language profile.
+12.05 Define package-level variables and constants.
+12.06 Define package-level functions.
+12.07 Define package-level types.
+12.08 Define source-file initialization ordering.
+12.09 Define initialization across multiple source files.
+12.10 Define package initialization and shutdown requirements.
+12.11 Define forward declaration behaviour.
+12.12 Define declaration visibility across source files.
+12.13 Define duplicate symbol handling across compilation units.
+12.14 Define whether multiple public types may appear in one source file.
+12.15 Define treatment of empty source files.
+12.16 Define explicit exclusion of .test.rx files from production artifacts.
+12.17 Define source classification and unsupported file-format diagnostics.
+13.01 Define Var declarations with explicit types.
+13.02 Define Var declarations with inferred types.
+13.03 Finalize default Var mutability.
+13.04 Define Mut Var declarations if immutable bindings remain the default.
+13.05 Define assignment and reassignment semantics.
+13.06 Define definite initialization requirements.
+13.07 Define declarations without immediate initialization.
+13.08 Define initialization of immutable fields through constructors.
+13.09 Define default initialization policy.
+13.10 Define multiple variable declarations if supported.
+13.11 Define variable scope and shadowing.
+13.12 Define Const declarations.
+13.13 Define constant type inference.
+13.14 Define compile-time constant evaluation requirements.
+13.15 Define constant initialization using compile-time functions.
+13.16 Define invalid constant modification diagnostics.
+13.17 Define binding mutability separately from object mutability.
+13.18 Define destructuring declarations through language packages.
+13.19 Define discarded values and their ownership implications.
+13.20 Define variable declaration diagnostics and corrections.
+14.01 Define named type expressions.
+14.02 Define qualified type expressions.
+14.03 Define generic type expressions.
+14.04 Define function type expressions.
+14.05 Define nullable type expressions.
+14.06 Define reference type expressions.
+14.07 Define mutable reference type expressions.
+14.08 Define pointer type expressions.
+14.09 Define fixed-size array types.
+14.10 Define tuple types through the applicable language package.
+14.11 Define type aliases.
+14.12 Define distinct nominal types through structs or other approved constructs.
+14.13 Define type annotations in declarations.
+14.14 Define type expressions inside generic constraints.
+14.15 Define parenthesized type expressions where necessary.
+14.16 Define parsing of nested generic closing brackets.
+14.17 Resolve ambiguity between generic arguments and comparison operators.
+14.18 Define invalid and unresolved type diagnostics.
+15.01 Finalize the width of Int and UInt.
+15.02 Define Int8, Int16, Int32, Int64 and supported larger integer types.
+15.03 Define UInt8, UInt16, UInt32, UInt64 and supported larger integer types.
+15.04 Define ISize and USize target-dependent representations.
+15.05 Define Bool representation and valid values.
+15.06 Define Char as the agreed character representation.
+15.07 Define Float16, Float32 and Float64 support requirements.
+15.08 Define supported extended floating-point representations.
+15.09 Define Void semantics.
+15.10 Define Never semantics.
+15.11 Define the foundational Object abstraction.
+15.12 Define String and StringView contracts.
+15.13 Define signed integer representation.
+15.14 Define integer minimum and maximum values.
+15.15 Define platform-independent versus target-dependent type properties.
+15.16 Define primitive size and alignment requirements.
+15.17 Define unboxed primitive method invocation.
+15.18 Define the boundary between intrinsic representations and Robix.Core declarations.
+16.01 Define literal expressions.
+16.02 Define identifier expressions.
+16.03 Define parenthesized expressions.
+16.04 Define unary expressions.
+16.05 Define binary expressions.
+16.06 Define assignment expressions or assignment statements.
+16.07 Define compound assignment.
+16.08 Define member-access expressions.
+16.09 Define function-call expressions.
+16.10 Define method-call expressions.
+16.11 Define index-access expressions.
+16.12 Define constructor-call expressions.
+16.13 Define type-cast expressions.
+16.14 Define type-test expressions.
+16.15 Define anonymous function expressions.
+16.16 Define lambda expressions.
+16.17 Define conditional expressions if supported.
+16.18 Define expression result typing.
+16.19 Define operand evaluation order.
+16.20 Define function argument evaluation order.
+16.21 Define assignment target and value evaluation order.
+16.22 Define temporary object lifetimes.
+16.23 Define short-circuit evaluation.
+16.24 Define expression side-effect ordering.
+16.25 Define when unused expression results are permitted.
+17.01 Define precedence for member access, indexing and function calls.
+17.02 Define precedence for postfix operations.
+17.03 Define precedence for unary operations.
+17.04 Define precedence for multiplication, division and remainder.
+17.05 Define precedence for addition and subtraction.
+17.06 Define precedence for shift operations.
+17.07 Define precedence for relational comparisons.
+17.08 Define precedence for equality comparisons.
+17.09 Define precedence for bitwise AND, XOR and OR.
+17.10 Define precedence for logical AND and OR.
+17.11 Define precedence for null-coalescing operations.
+17.12 Define precedence for conditional expressions if supported.
+17.13 Define precedence for assignment and compound assignment.
+17.14 Define precedence for type testing and casting.
+17.15 Define left-associative operators.
+17.16 Define right-associative operators.
+17.17 Define non-associative operators.
+17.18 Define whether chained comparisons are supported.
+17.19 Define restrictions on ambiguous operator combinations.
+17.20 Define precedence registration for package-provided operators.
+17.21 Define conflicts between custom operators and existing operators.
+17.22 Publish one authoritative operator-precedence table.
+18.01 Define integer addition, subtraction and multiplication.
+18.02 Define signed and unsigned division.
+18.03 Define remainder behaviour for negative operands.
+18.04 Define division-by-zero handling.
+18.05 Finalize checked arithmetic as the default or approve an alternative.
+18.06 Define explicitly wrapping arithmetic.
+18.07 Define saturating arithmetic.
+18.08 Define integer overflow and underflow handling.
+18.09 Define invalid shift-count behaviour.
+18.10 Define signed and unsigned bit shifts.
+18.11 Define integer bitwise operations.
+18.12 Define floating-point arithmetic semantics.
+18.13 Define floating-point rounding expectations.
+18.14 Define NaN comparison behaviour.
+18.15 Define positive and negative infinity behaviour.
+18.16 Define signed floating-point zero behaviour.
+18.17 Define numeric promotion rules.
+18.18 Define mixed signed and unsigned arithmetic restrictions.
+18.19 Define implicit widening conversion rules.
+18.20 Define explicit narrowing conversion rules.
+18.21 Define constant arithmetic evaluation consistency.
+18.22 Define restrictions on optimization that changes numerical semantics.
+19.01 Define value equality.
+19.02 Define object identity.
+19.03 Define reference equality.
+19.04 Define structural equality for supported value types.
+19.05 Define custom equality contracts.
+19.06 Define hashing consistency with equality.
+19.07 Define comparison contracts.
+19.08 Define ordering of numeric and textual values.
+19.09 Define the Is type-test operator.
+19.10 Define the As conversion operator.
+19.11 Define checked type conversions.
+19.12 Define failed conversion behaviour.
+19.13 Define user-defined conversion contracts.
+19.14 Define nullable value conversions.
+19.15 Define interface and class reference conversions.
+19.16 Define pointer conversion restrictions.
+19.17 Prohibit accidental unsafe implicit conversions.
+19.18 Define conversion-related warnings and errors.
+20.01 Define statement grammar.
+20.02 Define block grammar using braces.
+20.03 Finalize mandatory statement terminators in source files.
+20.04 Define expression statements.
+20.05 Define declaration statements.
+20.06 Define assignment statements.
+20.07 Define nested lexical scopes.
+20.08 Define scope entry and exit.
+20.09 Define name visibility within nested blocks.
+20.10 Define object lifetime boundaries within blocks.
+20.11 Define temporary value destruction.
+20.12 Define empty blocks.
+20.13 Define empty statements if permitted.
+20.14 Define unreachable statements.
+20.15 Define cleanup on every supported scope-exit path.
+20.16 Define parser recovery boundaries between statements.
+20.17 Define diagnostics for missing braces and terminators.
+21.01 Define If condition grammar.
+21.02 Define Else branches.
+21.03 Define Else If chains.
+21.04 Define Boolean condition requirements.
+21.05 Define whether condition parentheses are optional.
+21.06 Require braces for conditional bodies.
+21.07 Define While loop grammar.
+21.08 Define loop-condition evaluation order.
+21.09 Define Break semantics.
+21.10 Define Continue semantics.
+21.11 Define nested loop control flow.
+21.12 Define whether labeled loop exits are supported.
+21.13 Define Return statements.
+21.14 Define Return without a value.
+21.15 Define mandatory return-path verification.
+21.16 Define unreachable-code diagnostics.
+21.17 Define For iteration as package syntax.
+21.18 Define numeric range iteration.
+21.19 Define inclusive and exclusive range notation.
+21.20 Define Repeat syntax and single evaluation of its count.
+21.21 Define infinite Loop syntax.
+21.22 Define post-condition Do While syntax.
+21.23 Define conventional counted-loop syntax if retained.
+21.24 Specify correct cleanup during loop iteration exits.
+21.25 Specify package loop lowering without changing Break or Continue behaviour.
+22.01 Define named Function declarations.
+22.02 Define parameter-list grammar.
+22.03 Define parameter type annotations.
+22.04 Define explicit return-type notation using ->.
+22.05 Define expression-bodied functions using =>.
+22.06 Define Void-returning functions.
+22.07 Define parameter mutability.
+22.08 Define ownership-transfer parameters.
+22.09 Define borrowed-reference parameters.
+22.10 Define mutable-reference parameters.
+22.11 Define default parameter values.
+22.12 Define named arguments.
+22.13 Define positional arguments.
+22.14 Define positional and named argument mixing.
+22.15 Define variadic parameters.
+22.16 Define variadic argument expansion.
+22.17 Define function visibility modifiers.
+22.18 Define function overloading.
+22.19 Prohibit overloads distinguishable only by return type.
+22.20 Define overload-resolution priority.
+22.21 Define recursive and mutually recursive functions.
+22.22 Define missing return diagnostics.
+22.23 Define invalid arguments and ambiguous invocation diagnostics.
+22.24 Define function attributes and semantic contracts.
+23.01 Define anonymous Function expressions.
+23.02 Define lambda expression grammar.
+23.03 Define lambda parameter type inference.
+23.04 Define lambda return-type inference.
+23.05 Define expression-bodied lambdas.
+23.06 Define block-bodied lambdas.
+23.07 Define function type signatures.
+23.08 Define higher-order function invocation.
+23.09 Define closure capture semantics.
+23.10 Define capture by value.
+23.11 Define capture by ownership transfer.
+23.12 Define capture by borrowed reference.
+23.13 Define mutable captured state.
+23.14 Define escaping closure restrictions.
+23.15 Define closure lifetime and destruction.
+23.16 Define closure allocation requirements.
+23.17 Define conversion to compatible function pointers.
+23.18 Define restrictions on capturing non-transferable resources.
+23.19 Define thread-safe closure transfer contracts.
+24.01 Define Class declarations.
+24.02 Define class names and qualified type identities.
+24.03 Define class bodies.
+24.04 Define class visibility.
+24.05 Define class instance fields.
+24.06 Define mutable and immutable fields.
+24.07 Define class constants.
+24.08 Define class properties.
+24.09 Define instance methods.
+24.10 Define static methods.
+24.11 Define static fields and properties.
+24.12 Define nested types if supported.
+24.13 Define constructor declarations.
+24.14 Define destructor declarations.
+24.15 Define class attributes.
+24.16 Define generic class declarations.
+24.17 Define class inheritance syntax.
+24.18 Define interface implementation syntax.
+24.19 Define abstract class declarations.
+24.20 Define sealed class declarations.
+24.21 Define partial classes if supported.
+24.22 Define default class-member visibility.
+24.23 Define class object construction grammar.
+25.01 Define object allocation and construction as distinct operations.
+25.02 Define constructor invocation without a mandatory New keyword.
+25.03 Define constructor overload resolution.
+25.04 Define default constructors.
+25.05 Define constructor delegation through This.
+25.06 Define base constructor initialization through Base.
+25.07 Define base and derived field initialization order.
+25.08 Define immutable field initialization during construction.
+25.09 Define automatic property initialization.
+25.10 Define partially initialized object tracking.
+25.11 Define constructor failure behaviour.
+25.12 Define recursive constructor delegation restrictions.
+25.13 Define Destructor grammar.
+25.14 Define destructor invocation timing.
+25.15 Define derived-to-base destruction order.
+25.16 Define owned field destruction order.
+25.17 Define object backing-memory release.
+25.18 Prevent double destruction.
+25.19 Define destructor exception restrictions.
+25.20 Define deterministic destruction during ownership transfer.
+25.21 Define destruction during supported exception unwinding.
+25.22 Define cleanup behaviour for automatic and manual objects.
+26.01 Define Struct declarations.
+26.02 Define struct fields, methods and properties.
+26.03 Define struct constructors.
+26.04 Define struct destructors where required.
+26.05 Define struct value semantics.
+26.06 Define implicit and explicit struct copying.
+26.07 Define move-only struct behaviour.
+26.08 Define struct ownership of heap resources.
+26.09 Define mutable struct access.
+26.10 Define nested struct layouts.
+26.11 Define struct alignment and padding.
+26.12 Define packed struct representation.
+26.13 Define explicit field offsets.
+26.14 Define struct interface implementation.
+26.15 Define restrictions on class inheritance for structs.
+26.16 Define default struct visibility.
+26.17 Define struct equality contracts.
+26.18 Define zero-sized structs if supported.
+26.19 Define ABI-compatible struct representation.
+26.20 Define recursive struct-layout restrictions.
+27.01 Define Interface declarations.
+27.02 Define interface methods.
+27.03 Define interface properties.
+27.04 Define generic interfaces.
+27.05 Define interface inheritance.
+27.06 Define interface member visibility.
+27.07 Define default interface implementations if supported.
+27.08 Define explicit interface implementation.
+27.09 Define single class inheritance.
+27.10 Define multiple interface implementation.
+27.11 Define Abstract members.
+27.12 Define Virtual methods.
+27.13 Define Override methods.
+27.14 Define Sealed classes and overrides.
+27.15 Define static versus dynamic method dispatch.
+27.16 Define Base member access.
+27.17 Define This member access.
+27.18 Define method hiding and overriding distinctions.
+27.19 Define compatible override signatures.
+27.20 Define covariant return types where supported.
+27.21 Define inherited visibility restrictions.
+27.22 Define abstract class instantiation errors.
+27.23 Define missing interface implementation errors.
+27.24 Define inheritance-cycle diagnostics.
+27.25 Define conflicting interface implementation resolution.
+27.26 Define object slicing restrictions and value/reference distinctions.
+28.01 Define Property declarations.
+28.02 Define Get accessors.
+28.03 Define Set accessors.
+28.04 Define automatic properties.
+28.05 Define computed properties.
+28.06 Define read-only properties.
+28.07 Define write-only properties if supported.
+28.08 Define accessor visibility.
+28.09 Define constructor initialization of read-only properties.
+28.10 Define property overriding.
+28.11 Define static properties.
+28.12 Define interface properties.
+28.13 Define property getter evaluation order.
+28.14 Define property setter argument semantics.
+28.15 Define assignment through properties.
+28.16 Define compound assignment through properties.
+28.17 Define indexer contracts.
+28.18 Define borrowed references returned from properties.
+28.19 Define property-owned resource lifetime restrictions.
+28.20 Define invalid accessor diagnostics.
+29.01 Define generic type parameter syntax.
+29.02 Define generic function declarations.
+29.03 Define generic class declarations.
+29.04 Define generic struct declarations.
+29.05 Define generic interface declarations.
+29.06 Define explicit generic arguments.
+29.07 Define inferred generic arguments.
+29.08 Define Where constraint clauses.
+29.09 Define multiple constraints.
+29.10 Define interface constraints.
+29.11 Define class and value-type constraints where supported.
+29.12 Define constructor constraints if supported.
+29.13 Define ownership and copyability constraints.
+29.14 Define constant generic parameters.
+29.15 Define valid compile-time generic arguments.
+29.16 Define generic parameter substitution.
+29.17 Define generic type identity.
+29.18 Define generic variance rules.
+29.19 Define generic specialization semantics.
+29.20 Define recursive generic restrictions.
+29.21 Define generic overload resolution.
+29.22 Define default generic arguments if supported.
+29.23 Define lifetime relationships involving generic references.
+29.24 Define generic constraints across package boundaries.
+29.25 Define invalid generic argument diagnostics.
+30.01 Finalize non-nullable types as the default or approve an alternative.
+30.02 Define nullable type notation using ?.
+30.03 Define the Null literal.
+30.04 Define valid Null assignments.
+30.05 Define nullable reference representation.
+30.06 Define nullable value-type representation.
+30.07 Define safe member access using ?.
+30.08 Define null coalescing using ??.
+30.09 Define null-coalescing assignment if supported.
+30.10 Define explicit nullable-to-non-nullable conversions.
+30.11 Define Null checking through conditions.
+30.12 Define flow-sensitive nullability analysis.
+30.13 Define Is-based type narrowing.
+30.14 Define nullability across function boundaries.
+30.15 Define nullable property and field initialization.
+30.16 Define the relationship between nullable types and Option.
+30.17 Define ownership and destruction of nullable owned values.
+30.18 Define invalid null dereference diagnostics.
+30.19 Define uninitialized values as distinct from Null.

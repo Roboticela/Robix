@@ -258,8 +258,45 @@ def interpret_ir(ir, work, runtime, host=None):
     run(["llvm-link", "--only-needed", textual, runtime, "-o", linked])
     executable_ir = work / "interpreted.bc"
     # lli's single-threaded interpreter cannot execute atomicrmw.
-    run(["opt", "-passes=function(loweratomic),default<O2>", linked, "-o", executable_ir])
-    return subprocess.run(["lli", "--force-interpreter", executable_ir]).returncode
+    run(["opt", "-vectorize-loops=false", "-vectorize-slp=false",
+         "-passes=function(loweratomic),default<O2>", linked, "-o", executable_ir])
+    run(["llvm-dis", executable_ir, "-o", textual])
+
+    def lower_extremum(match):
+        width, sign, op = match.groups()
+        predicate = sign + (b"lt" if op == b"min" else b"gt")
+        name = b"@robix.interpreter." + sign + op + b"." + width
+        return (b"\ndefine %s %s(%s %%left, %s %%right) {\n"
+                b"  %%comparison = icmp %s %s %%left, %%right\n"
+                b"  %%result = select i1 %%comparison, %s %%left, %s %%right\n"
+                b"  ret %s %%result\n}" % (width, name, width, width, predicate, width, width, width, width))
+
+    data = re.sub(rb"(?:^|\n)declare (i[0-9]+) @llvm\.([su])(min|max)\.i[0-9]+\([^\r\n]*\)[^\r\n]*",
+                  lower_extremum, textual.read_bytes())
+    data = re.sub(rb'"(?:[^"\\]|\\.)*"|@llvm\.([su](?:min|max))\.',
+                  lambda match: b"@robix.interpreter." + match[1] + b"." if match[1] else match[0], data)
+
+    def lower_literal(match):
+        prefix, indent, name, layout, fields, tail = match.groups()
+        instructions = []
+        operand = b"poison"
+        for index, field in enumerate(fields.split(b",")):
+            field = field.strip()
+            if not re.fullmatch(rb"(?:i[0-9]+|float|double|ptr) (?:poison|undef|null|true|false|[0-9.eExXa-fA-F+-]+|@[-A-Za-z0-9_.$]+)", field):
+                return match[0]
+            if field.rsplit(b" ", 1)[-1] in (b"poison", b"undef"):
+                continue
+            temporary = name + b".$literal." + str(index).encode()
+            instructions.append(b"%s%s = insertvalue %s %s, %s, %d" %
+                                (indent, temporary, layout, operand, field, index))
+            operand = temporary
+        instructions.append(b"%s%s = insertvalue %s %s, %s" % (indent, name, layout, operand, tail))
+        return prefix + b"\n".join(instructions)
+
+    textual.write_bytes(re.sub(
+        rb"(^|\n)([ \t]+)(%[-A-Za-z0-9_.$]+) = insertvalue (%[-A-Za-z0-9_.$]+) \{ ([^{}\r\n]+) \}, ([^\r\n]+)",
+        lower_literal, data))
+    return subprocess.run(["lli", "--force-interpreter", textual]).returncode
 
 
 def interpret_program(source, build_dir, seed=False, script=False, stack_budget=None, memory_report=False,
@@ -741,6 +778,25 @@ Function Main(): Int32 { Return Fixed(); }
         run([sys.executable, "-B", ROOT / "Tests/CommentWorkflow.py", first, root / "CommentWorkflow"])
         run([sys.executable, "-B", ROOT / "Tests/NumericWorkflow.py", first, root / "NumericWorkflow"])
         run([sys.executable, "-B", ROOT / "Tests/LiteralWorkflow.py", first, root / "LiteralWorkflow"])
+        run([sys.executable, "-B", ROOT / "Tests/PackageImports.py", first, root / "PackageImports"])
+        run([sys.executable, "-B", ROOT / "Tests/CompilationUnits.py", first, root / "CompilationUnits"])
+        run([sys.executable, "-B", ROOT / "Tests/Bindings.py", first, root / "Bindings"])
+        run([sys.executable, "-B", ROOT / "Tests/TypeGrammar.py", first, root / "TypeGrammar"])
+        run([sys.executable, "-B", ROOT / "Tests/Primitives.py", first, root / "Primitives"])
+        run([sys.executable, "-B", ROOT / "Tests/Expressions.py", first, root / "Expressions"])
+        run([sys.executable, "-B", ROOT / "Tests/Operators.py", first, root / "Operators"])
+        run([sys.executable, "-B", ROOT / "Tests/EqualityConversions.py", first, root / "EqualityConversions"])
+        run([sys.executable, "-B", ROOT / "Tests/Blocks.py", first, root / "Blocks"])
+        run([sys.executable, "-B", ROOT / "Tests/ControlFlow.py", first, root / "ControlFlow"])
+        run([sys.executable, "-B", ROOT / "Tests/FunctionCalls.py", first, root / "FunctionCalls"])
+        run([sys.executable, "-B", ROOT / "Tests/Callables.py", first, root / "Callables"])
+        run([sys.executable, "-B", ROOT / "Tests/Classes.py", first, root / "Classes"])
+        run([sys.executable, "-B", ROOT / "Tests/Lifecycle.py", first, root / "Lifecycle"])
+        run([sys.executable, "-B", ROOT / "Tests/Structs.py", first, root / "Structs"])
+        run([sys.executable, "-B", ROOT / "Tests/Interfaces.py", first, root / "Interfaces"])
+        run([sys.executable, "-B", ROOT / "Tests/Properties.py", first, root / "Properties"])
+        run([sys.executable, "-B", ROOT / "Tests/Generics.py", first, root / "Generics"])
+        run([sys.executable, "-B", ROOT / "Tests/Nullability.py", first, root / "Nullability"])
         session_root = root / "Session"
         (session_root / "Packages").mkdir(parents=True)
         (session_root / "Packages/MathTools.rx").write_text(
@@ -869,7 +925,7 @@ def publish_package(manifest, repository, build_dir, trusted):
             ir = program_ir(source, build_dir, Path(temporary), True, library=True,
                             package_root=root, trusted_packages=trusted)
             run(["opt", "-passes=verify", "-disable-output", ir])
-    return Packages.publish(manifest, repository, verify_source)
+    return Packages.publish(manifest, repository, verify_source, exe(build_dir, "Seed"))
 
 
 def stack_budget_value(value):
@@ -923,11 +979,7 @@ def versioned_publish(manifest, repository, build_dir, installed, trusted, signi
     if config["Kind"] != "Package" or not config.get("Entry") or not config.get("Version"):
         raise FormatError("publish requires a Package manifest with Entry and Version")
     source = Project.inside(manifest.resolve().parent, config["Entry"], "Package entry")
-    data = PackageStore.bounded_file(source, Packages.SOURCE_LIMIT)
-    header = Packages.HEADER.match(Encoding.decode(data, source))
-    if not header:
-        raise FormatError("versioned publish requires a qualified Edition 1 source header")
-    name, version = header.groups()
+    data, (name, version), originals = Packages.source_payload(exe(build_dir, "Seed"), source)
     if name.split(".")[0].casefold() == "robix" or name.rsplit(".", 1)[-1] != config["Name"] or version != config["Version"]:
         raise FormatError("source and manifest identities must match in a nonreserved namespace")
     # Publish portable dependency metadata, excluding local tasks and repository configuration.
@@ -948,6 +1000,11 @@ def versioned_publish(manifest, repository, build_dir, installed, trusted, signi
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
         package_root = Project.stage_packages(selected, work, build_dir)
+        if originals:
+            original = Packages.stage_sources(work / "Sources", originals)
+            ir = program_ir(original, build_dir, work, True, library=True,
+                            package_root=package_root, trusted_packages=trusted, respect_project=False)
+            run(["opt", "-passes=verify", "-disable-output", ir])
         staged = work / source.name
         staged.write_bytes(data)
         ir = program_ir(staged, build_dir, work, True, library=True,

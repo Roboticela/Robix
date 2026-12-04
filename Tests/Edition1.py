@@ -167,10 +167,10 @@ Function Main(): Int32 {
     run("clang", "-I", ROOT / "Source", "-O0", "-S", "-emit-llvm", ROOT / "Bootstrap/InterpreterMemory.c", "-o", runtime)
     assert interpret_ir(ir, build, runtime) == 42
     for body, diagnostic in [
-        ("Var value: Int8 = 1; Return 0;", "expected Int8, found Int32"),
+        ("Var value: Int8 = Int32(1); Return 0;", "expected Int8, found Int32"),
         ("Var value: Int8 = Int8(128); Return 0;", "literal exceeds Int8 range"),
         ("Var value: Ptr = Null; Return 0;", "expected Ptr, found Ptr?"),
-        ("Var value: Int32; Return value;", "expected '='"),
+        ("Var value: Int32; Return value;", "Binding001"),
         ("Return 2147483647 + 1;", "Int32 arithmetic overflow"),
     ]:
         src.write_text("Function Main(): Int32 { " + body + " }")
@@ -217,7 +217,7 @@ Function Main(): Int32 {
         (model.replace("Struct Wrapper", "Class Wrapper: Counter"), "cannot inherit"),
         (model.replace("Override Function Read", "Function Read"), "missing Override"),
         (model.replace("Function MeasureThrough(value: Measurable): Int32",
-                       "Function MeasureThrough(value: Measurable): Measurable"), "unknown type"),
+                       "Function MeasureThrough(value: Measurable): Measurable"), "Type004"),
         (model.replace("Return ReadThrough(counter);", "Return ReadThrough(42);"), "expected implementation"),
     ]:
         src.write_text(source)
@@ -693,7 +693,7 @@ Function Main(): Int32 {
     BufferWrite(other, 1, 1);
     Unsafe(SimdAdd4(result, data, other));
     Var callback = Unsafe(FunctionAddress(Callback));
-    Return Foreign(Unsafe(CallNative(callback, BufferRead(result, 1))));
+    Return Unsafe(Foreign(Unsafe(CallNative(callback, BufferRead(result, 1)))));
 }
 Section Main = ".rxcode";
 """

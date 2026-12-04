@@ -1,4 +1,8 @@
 Package Robix.Core Version "1.0.0" Edition "1";
+Struct Option<T> Where T: Copyable {
+    Var present: Bool;
+    Var value: T;
+}
 Namespace Values {
     Module Integers {
         Function NonNegative(value: Int32): Int32 {

@@ -32,7 +32,7 @@ class InteractiveSession {
     const fs::path base, workspace, source, module;
     Options options;
     robix::Terminal& terminal;
-    std::string declarations, pending;
+    std::string imports, declarations, pending;
     std::map<std::string, Scalar> variables;
 
     static std::string trim(const std::string& text) {
@@ -86,7 +86,8 @@ class InteractiveSession {
             ":Reset", ":Quit", ":Help", "Var", "Mut", "Let", "IsType", "AsType", "Const", "Function", "Return", "Import", "Class", "Struct",
             "Interface", "Enum", "True", "False", "If", "While", "Int32", "Bool", "Ptr"};
         static const std::regex declared(R"(\b(?:Const|Import|Function|Class|Struct|Interface|Enum)\s+([A-Za-z_][A-Za-z_0-9]*))");
-        for (std::sregex_iterator it(declarations.begin(), declarations.end(), declared), end; it != end; ++it)
+        const auto definitions = imports + declarations;
+        for (std::sregex_iterator it(definitions.begin(), definitions.end(), declared), end; it != end; ++it)
             names.push_back((*it)[1].str());
         for (const auto& [name, variable] : variables) names.push_back(name);
         std::sort(names.begin(), names.end());
@@ -112,7 +113,7 @@ class InteractiveSession {
         std::string inspectedBinding = "sessionInspection";
         while (variables.count(inspectedBinding) || expression.find(inspectedBinding) != std::string::npos)
             inspectedBinding += "Value";
-        const auto common = declarations +
+        const auto common = imports + declarations +
             "\nExtern Function SessionPrint(value: Int32): Void;\n"
             "ForeignContract SessionPrint = CallerSynchronized;\nFunction Main(): Int32 {\n" +
             prelude() + "Var " + inspectedBinding + " = (" + expression + ");\n";
@@ -142,10 +143,11 @@ class InteractiveSession {
     void submit(std::string line) {
         if (starts(line, ":Define ")) line = trim(line.substr(8));
         if (declaration(line)) {
-            const auto proposed = declarations + line + '\n';
-            write(source, proposed);
+            const bool importing = starts(line, "Import ");
+            const auto proposed = (importing ? imports : declarations) + line + '\n';
+            write(source, importing ? proposed + declarations : imports + proposed);
             if (!generate(base, source, module, options, true, &terminal)) {
-                declarations = proposed;
+                (importing ? imports : declarations) = proposed;
                 if (terminal.json()) terminal.event("Defined", line);
             }
             return;
@@ -153,7 +155,7 @@ class InteractiveSession {
         if (line == ":Memory") {
             auto reports = options;
             reports.report = true;
-            write(source, declarations + "Function Main(): Int32 {\n" + prelude() + "Return 0;\n}\n");
+            write(source, imports + declarations + "Function Main(): Int32 {\n" + prelude() + "Return 0;\n}\n");
             if (!generate(base, source, module, reports, false, &terminal))
                 terminal.event("Memory", std::to_string(variables.size()) + " scalar bindings retained by the session");
             return;
@@ -229,7 +231,7 @@ public:
             }
             if (text == ":Quit") return 0;
             if (text == ":Reset") {
-                pending.clear(); declarations.clear(); variables.clear();
+                pending.clear(); imports.clear(); declarations.clear(); variables.clear();
                 terminal.event("Reset", "Session reset");
                 continue;
             }

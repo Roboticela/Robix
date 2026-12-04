@@ -1,2 +1,18 @@
 # Edition 1, grammar 1.0. Entry for imported syntax registry extensions.
 P001 package-extension = <package-unit> ;
+P002 source-package-header = "Package" , managed-package-name , @"Version" , quoted-string , @"Edition" , quoted-string , ";" ;
+P003 managed-package-name = <package-segment-token> , "." , <package-segment-token> , { "." , <package-segment-token> } ;
+P004 package-import = "Import" , ( value-import | syntax-import ) , ";" ;
+P005 value-import = ( managed-package-name , ( [ import-version ] , [ @"As" , identifier ] | "." , ( "*" | value-selection ) , [ import-version ] ) | <package-segment-token> ) ;
+P006 syntax-import = @"Syntax" , ( managed-package-name , [ "." , syntax-selection ] , [ import-version ] | <package-segment-token> ) ;
+P007 value-selection = "{" , import-member , { "," , import-member } , "}" ;
+P008 syntax-selection = "{" , identifier , { "," , identifier } , "}" ;
+P009 import-member = identifier , { "." , identifier } ;
+P010 import-version = @"Version" , quoted-string ;
+P011 package-source = @"Source" , quoted-string , ";" ;
+P012 managed-package-entry = source-package-header , { package-import } , { package-source } , { package-declaration } ;
+P013 managed-package-part = source-package-header , { package-declaration } ;
+P014 package-block = ( "Namespace" | "Module" ) , identifier , "{" , { package-declaration } , "}" ;
+P015 package-private = @"Private" , ( value-declaration | type-declaration ) ;
+P016 package-declaration = { declaration-attribute } , ( value-declaration | type-declaration | package-block | package-private | package-directive | <declaration-extension> ) ;
+P017 package-directive = ( "Diagnostic" | "Extension" | "Validator" | "Attribute" | @"Syntax" | @"Infix" | "ExitCatalog" | "MemoryEffect" | "MemoryBudget" | "GrowthRisk" ) , <declaration-body> ;

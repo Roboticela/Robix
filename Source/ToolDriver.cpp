@@ -12,6 +12,7 @@
 #include <map>
 #include <sstream>
 #include <random>
+#include <regex>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -175,7 +176,7 @@ static void replace(std::string& text, const std::string& from, const std::strin
 
 // LLVM symbols may also appear as bytes inside string literals. Match the
 // tokens outside quoted text and preserve the original program data.
-static std::string interpreterSymbols(const std::string& code) {
+static std::string interpreterSymbols(const std::string& code, bool lowerExtrema = false) {
     std::string result;
     bool quoted = false;
     for (size_t i = 0; i < code.size();) {
@@ -190,7 +191,13 @@ static std::string interpreterSymbols(const std::string& code) {
             while (end < code.size() && (std::isalnum(static_cast<unsigned char>(code[end])) ||
                    code[end] == '_' || code[end] == '.' || code[end] == '$' || code[end] == '-')) ++end;
             const auto symbol = code.substr(i, end - i);
-            if (symbol == "@llvm.trap") result += "@rx_interpreter_trap";
+            if (lowerExtrema) {
+                const auto operation = symbol.size() >= 11 ? symbol.substr(6, 5) : "";
+                if (symbol.rfind("@llvm.", 0) == 0 &&
+                    (operation == "smin." || operation == "smax." || operation == "umin." || operation == "umax."))
+                    result += "@robix.interpreter." + symbol.substr(6);
+                else result += symbol;
+            } else if (symbol == "@llvm.trap") result += "@rx_interpreter_trap";
 #ifdef _WIN32
             else if (symbol == "@malloc") result += "@rx_interpreter_malloc";
             else if (symbol == "@free") result += "@rx_interpreter_free";
@@ -303,16 +310,66 @@ static int interpret(const fs::path& base, const fs::path& work, const fs::path&
     status = runTool({"llvm-link", "--only-needed", textual.string(),
                       robix::supportFile(base, "InterpreterMemory.ll").string(), "-o", linked});
     if (status) return status;
-    const auto optimized = (work / "Optimized.bc").string();
-    status = runTool({"opt", "-passes=function(loweratomic),default<O2>", linked, "-o", optimized});
+    const auto lowered = (work / "Lowered.bc").string();
+    status = runTool({"opt", "-vectorize-loops=false", "-vectorize-slp=false",
+                      "-passes=function(loweratomic),default<O2>", linked, "-o", lowered});
     if (status) return status;
+    status = runTool({"llvm-dis", lowered, "-o", textual.string()});
+    if (status) return status;
+    source = read(textual);
+    // LLVM's forced interpreter lacks scalar min/max intrinsics introduced by its optimizer.
+    for (const auto* sign : {"s", "u"}) {
+        for (const auto* operation : {"min", "max"}) {
+            const std::string intrinsic = std::string(sign) + operation;
+            const std::string predicate = std::string(sign) + (std::string(operation) == "min" ? "lt" : "gt");
+            const std::regex declaration("(?:^|\\n)declare (i[0-9]+) @llvm\\." + intrinsic +
+                                         "\\.i[0-9]+\\([^\\r\\n]*\\)[^\\r\\n]*");
+            source = std::regex_replace(source, declaration,
+                "\ndefine $1 @robix.interpreter." + intrinsic + ".$1($1 %left, $1 %right) {\n"
+                "  %comparison = icmp " + predicate + " $1 %left, %right\n"
+                "  %result = select i1 %comparison, $1 %left, $1 %right\n"
+                "  ret $1 %result\n}");
+        }
+    }
+    source = interpreterSymbols(source, true);
+    const std::regex aggregate(R"((^|\n)([ \t]+)(%[-A-Za-z0-9_.$]+) = insertvalue (%[-A-Za-z0-9_.$]+) \{ ([^{}\r\n]+) \}, ([^\r\n]+))");
+    const std::regex scalar(R"((?:i[0-9]+|float|double|ptr) (?:poison|undef|null|true|false|[0-9.eExXa-fA-F+-]+|@[-A-Za-z0-9_.$]+))");
+    std::string expanded;
+    size_t offset = 0;
+    for (std::sregex_iterator iter(source.begin(), source.end(), aggregate), end; iter != end; ++iter) {
+        const auto& match = *iter;
+        expanded += source.substr(offset, match.position() - offset);
+        offset = match.position() + match.length();
+        const auto indent = match[2].str(), name = match[3].str(), type = match[4].str();
+        std::istringstream fields(match[5].str());
+        std::string field, operand = "poison";
+        size_t index = 0;
+        std::string replacement = match[1].str();
+        bool simple = true;
+        while (std::getline(fields, field, ',')) {
+            field.erase(0, field.find_first_not_of(' '));
+            if (!std::regex_match(field, scalar)) { simple = false; break; }
+            const auto last = field.rfind(' ');
+            if (last != std::string::npos && field.substr(last + 1) != "poison" && field.substr(last + 1) != "undef") {
+                const auto temporary = name + ".$literal." + std::to_string(index);
+                replacement += indent + temporary + " = insertvalue " + type + " " + operand + ", " + field +
+                               ", " + std::to_string(index) + "\n";
+                operand = temporary;
+            }
+            ++index;
+        }
+        expanded += simple ? replacement + indent + name + " = insertvalue " + type + " " + operand + ", " + match[6].str() :
+                             match.str();
+    }
+    source = expanded + source.substr(offset);
+    write(textual, source);
     Arguments run{"lli", "--force-interpreter"};
     if (debug) {
         terminal.diagnostic({robix::Severity::Warning, "Robix", "Interpreter001",
                              "volatile memory tracing can change timing", "Interpreter tracing"});
         run.push_back("--interpreter-print-volatile");
     }
-    run.push_back(optimized);
+    run.push_back(textual.string());
     const auto start = std::chrono::steady_clock::now();
     const auto elapsed = [&]() {
         return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
@@ -524,6 +581,14 @@ int main(int argc, char** argv) {
              options.entryPoint.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.$") != std::string::npos ||
              std::isdigit(static_cast<unsigned char>(options.entryPoint.front()))))
             throw std::runtime_error("EntryPoint requires a valid symbol and freestanding executable output");
+        const auto filename = source.filename().string();
+        if (compiler && !options.verify && filename.size() > 8 &&
+            filename.compare(filename.size() - 8, 8, ".test.rx") == 0) {
+            terminal.diagnostic({robix::Severity::Error, label, "Unit003",
+                                 "use the test runner for .test.rx sources; tests are excluded from production artifacts",
+                                 "Test source cannot be compiled as an artifact"});
+            return 1;
+        }
         if (options.freestanding && options.emit == "Executable" && !options.verify && options.entryPoint.empty())
             throw std::runtime_error("freestanding executable output requires --EntryPoint");
         auto status = generate(base, source, ir, options,

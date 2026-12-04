@@ -12,11 +12,13 @@ TOKEN = re.compile(r'\s+|@?"(?:[^"\\]|\\.)*"|<[a-z-]+>|[a-z][a-z0-9-]*|[|,()\[\]
 EXTERNAL = {
     "identifier-token": lambda value: bool(IDENT.fullmatch(value)),
     "qualified-token": lambda value: bool(QUALIFIED.fullmatch(value)),
+    "package-segment-token": lambda value: bool(re.fullmatch(r"[A-Za-z][A-Za-z_0-9]*", value)),
     "string-token": lambda value: value.startswith('"') and isinstance(json.loads(value), str),
     **{name: lambda value, unit=name: value == f"<{unit}>" for name in
        ("source-unit", "test-directive", "statement-unit", "expression-unit", "package-unit", "integer-token",
         "float-token", "character-token", "operator-token", "trivia-token", "invalid-token", "eof-token",
-        "line-comment-token", "block-comment-token")},
+        "line-comment-token", "block-comment-token", "declaration-body", "declaration-extension",
+        "constant-signature")},
 }
 
 

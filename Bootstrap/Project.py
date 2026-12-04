@@ -359,6 +359,10 @@ class Project:
             return self.cached("Task-" + job.name, inputs, job.config, no_cache, execute_task, job.output)
         source = inputs[0]
         inputs.extend(self.local_inputs(source))
+        if self.config["Kind"] == "Package":
+            # Source directives can add sibling files to the package entry.
+            inputs.extend(sorted(path for path in source.parent.glob("*.rx")
+                                 if path != source and path.is_file() and not path.is_symlink()))
         settings = {**self.settings, **job.config}
         if settings.get("LinkerScript"):
             inputs.append((self.root / settings["LinkerScript"]).resolve())

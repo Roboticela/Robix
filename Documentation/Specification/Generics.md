@@ -1,0 +1,7 @@
+# Edition 1 generics and constraints
+
+Classes, structs, and interfaces can declare comma-separated type parameters. A generic function declares one type parameter or one `Const` parameter of type `Int32`. Generic uses can supply explicit arguments between angle brackets. A generic function can also infer its type argument from the first argument bound to a parameter of that type. Subsequent arguments must match. Constant arguments are evaluated by the compiler.
+
+Declare constraints inline or with `Where T: Integer & Copyable`. The supported constraints include integers, classes, structs, copyability, and named interface conformance. Multiple conditions on one parameter must all hold. A generic type can give trailing parameters concrete defaults. A generic function can use a default when inference supplies no type. Explicit empty brackets request the applicable defaults. Missing or invalid arguments and constraints emit `Generic001`.
+
+A specialized type's identity includes its resolved ordered type arguments. Its fields and interfaces use the substituted types. Type arguments are invariant, and cyclic by-value specialization is rejected. Generic functions share checked parameter-projection code where possible, so a generic value result must come from its typed parameter contract. Borrow relationships cannot be exposed as generic result lifetimes. Generic and concrete overload sets are kept separate. A named interface constraint must be visible where the generic is declared, with the package's normal import and visibility rules applied.

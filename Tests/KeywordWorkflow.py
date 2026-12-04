@@ -22,11 +22,12 @@ def verify(build, work):
     rows = list(map(json.loads, run(*cli, "keywords").stdout.splitlines()))
     registry = {row["Word"]: (row["Category"], row["Status"]) for row in rows}
     assert len(registry) == len(rows)
-    active = "Package Import Class Struct Interface Function Constructor Destructor Var Const If While Return True False Null Unsafe".split()
-    staged = "Else Break Continue".split()
-    contextual = "Type This Base Is As".split()
+    active = "Package Import Class Struct Interface Function Constructor Destructor Var Const If Else While Break Continue Return True False Null Unsafe".split()
+    staged = "Async Await".split()
+    contextual = "This Base".split()
     for words, expected in ((active, ("Reserved", "Active")), (staged, ("Reserved", "Staged")),
-                            (contextual, ("Contextual", "Staged")), (["Syntax"], ("Contextual", "GrammarPosition"))):
+                            (contextual, ("Contextual", "Staged")),
+                            ("Syntax As Version Edition Source Type MutRef Is".split(), ("Contextual", "GrammarPosition"))):
         assert all(registry[word] == expected for word in words)
     source.write_text(" ".join(registry), encoding="ascii")
     tokens = list(map(json.loads, run(*cli, "tokens", source).stdout.splitlines()))
@@ -43,7 +44,7 @@ def verify(build, work):
         assert all(entry["Expected"] in entry["Suggestion"] for entry in warned)
     run(interpreter, source, status=42)
     source.write_text("Type Alias = Int32;", encoding="ascii")
-    assert b"Keyword001" in run(compiler, source, "--Verify", status=1).stderr
+    run(compiler, source, "--Verify")
     source.write_text("Function Base(): Int32 { Return 1; } "
                       "Function Main(): Int32 { Mut Var base = 0; Mut Var else = 0; "
                       "base = 40; else = 1; Return base + else + Base(); }", encoding="ascii")
@@ -56,7 +57,7 @@ def verify(build, work):
     for body in ("If (True) {} Else {} Return 0;", "While (True) { Break; } Return 0;",
                  "While (True) { Continue; } Return 0;"):
         source.write_text(f"Function Main(): Int32 {{ {body} }}", encoding="ascii")
-        assert b"Keyword001" in run(compiler, source, "--Verify", status=1).stderr
+        run(compiler, source, "--Verify")
 
 
 if __name__ == "__main__":

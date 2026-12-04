@@ -1,0 +1,7 @@
+# Edition 1 anonymous functions and closures
+
+The callable type `Function(Int32): Int32` accepts a single `Int32` and produces an `Int32`. A named function with that signature can be passed to a higher-order function. `Function (value) => value + 1` creates an anonymous expression-bodied callable, and `Function (value: Int32) -> Int32 { Return value + 1; }` supplies the block form. The block contains one return expression. Omitted parameter and result types use the callable contract's `Int32`.
+
+`Function [offset](value) => offset + value` captures a local `Int32` by value when the callable is created. Reading a mutable local captures its current value. Later assignments to that local do not affect the captured value. Captures are immutable within the callable. There is no implicit capture. `Callable001` reports invalid explicit captures. Resource ownership transfer, borrowed captures, and mutable closure state are outside this callable model.
+
+A callable contains a code pointer and an inline scalar. It can be copied, passed, and returned without allocating or extending a local borrow. There is no per-closure destructor. Named default-ABI functions can be converted to raw function pointers under the existing `Unsafe(FunctionAddress(...))` contract. A callable carrying an environment has no raw pointer conversion. Passing a callable through native or thread boundaries requires a separately verified interface. An immutable scalar capture alone makes no guarantee about the effects of the invoked function.

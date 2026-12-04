@@ -9,7 +9,8 @@ Use `python -B Bootstrap/Build.py keywords` to read the machine-readable registr
 | `Class` | Reserved | Introduces an object type declaration. |
 | `Struct` | Reserved | Introduces a value aggregate declaration. |
 | `Interface` | Reserved | Introduces a conformance contract. |
-| `Type` | Contextual, staged | Introduces a named type alias in a declaration position. The type-system section specifies its grammar and semantics. |
+| `Type` | Contextual | Introduces a transparent named type alias in a declaration position. |
+| `Ref`, `MutRef` | Contextual | Introduce shared and exclusive borrowed reference annotations on local bindings. |
 | `Function` | Reserved | Introduces a callable declaration or function type. |
 | `Constructor` | Reserved | Introduces object initialization. |
 | `Destructor` | Reserved | Introduces deterministic object cleanup. |
@@ -18,17 +19,19 @@ Use `python -B Bootstrap/Build.py keywords` to read the machine-readable registr
 | `This` | Contextual, staged | Names the current receiver in member contexts and the same-class target in constructor delegation. |
 | `Base` | Contextual, staged | Selects the base receiver or base constructor in member and constructor contexts. Existing names such as `Class Base` are valid. |
 | `If` | Reserved | Introduces a conditional branch governed by a Boolean predicate. |
-| `Else` | Reserved, staged | Selects the branch for a false predicate. Branch grammar and association are defined in 2.21. |
+| `Else` | Reserved | Selects the branch for a false predicate and can introduce a following `If`. |
 | `While` | Reserved | Repeats a block while its Boolean predicate is true. |
 | `Return` | Reserved | Completes the current callable and supplies its result when required. |
-| `Break` | Reserved, staged | Leaves the innermost enclosing loop. The control-flow and resource sections define its cleanup. |
-| `Continue` | Reserved, staged | Begins the next iteration of the innermost loop. The control-flow and resource sections define its cleanup. |
+| `Break` | Reserved | Cleans up exited scopes and leaves the innermost enclosing loop. |
+| `Continue` | Reserved | Cleans up exited scopes and transfers to the innermost loop's condition or step. |
 | `True`, `False` | Reserved | The two `Bool` literals. |
 | `Null` | Reserved | The absent-pointer literal. |
-| `Is` | Contextual, staged | Tests a value against a type in an infix expression. Section 2.19 defines binding and Section 2.30 defines narrowing. |
-| `As` | Contextual, staged | Requests a conversion in an infix expression. Section 2.19 defines binding and conversion is specified with the relevant types. |
+| `Is` | Contextual | Tests a value against a type in an infix expression. |
+| `As` | Contextual | Introduces a package import alias or requests an explicit conversion. |
+| `Version`, `Edition` | Contextual | Introduce package header metadata. An import can also use `Version` to constrain the dependency. |
+| `Source` | Contextual | Lists a sibling source file in a managed package entry. |
 | `Unsafe` | Reserved | Marks an explicit boundary for operations requiring native or memory capabilities. |
-| `Syntax` | Contextual | Introduces a syntax alias in a selected package. Existing identifiers such as `Robix.Language.Syntax` retain their spelling and meaning. |
+| `Syntax` | Contextual | Introduces a syntax alias in a package and selects the syntax form of `Import`. Existing identifiers such as `Robix.Language.Syntax` retain their spelling and meaning. |
 
 The review reserves structural introducers, literals, and loop-control spellings where ordinary lookup would compete with grammar recognition. Declaration-position aliases, receivers, and proposed infix markers have contexts that distinguish them from names. Package extensions register their own identifiers and do not add core token kinds or alter the reserved-word registry. Existing `Async` and `Await` reservations stay staged. Contextual modifiers and the remaining accessor policy are covered by section 2.06.
 

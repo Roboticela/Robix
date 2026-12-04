@@ -11,18 +11,19 @@
 #define RX_ACTIVE_RESERVED_WORDS(X) \
     X(Class) X(Struct) X(Enum) X(Interface) X(Function) X(Var) X(Const) \
     X(Constructor) X(Destructor) X(Asm) \
-    X(Return) X(Import) X(If) X(While) X(Try) X(Catch) X(Throw) X(Throws) X(Panic) X(Diagnostic) X(Report) \
+    X(Return) X(Import) X(If) X(Else) X(While) X(Break) X(Continue) X(Try) X(Catch) X(Throw) X(Throws) X(Panic) X(Diagnostic) X(Report) \
     X(ExitCatalog) X(ExitMessage) X(TerminationHandler) X(Terminate) X(Package) X(Namespace) X(Module) X(Let) \
     X(Extension) X(Validator) X(Attribute) X(True) X(False) X(Null) X(Project) X(Unsafe) \
     X(ForeignContract) X(Permit) X(Section) X(AssemblyContract) X(DmaContract) X(Interrupt) X(Allocator) \
     X(MemoryEffect) X(MemoryBudget) X(GrowthRisk) X(ScopeBudget)
 
-#define RX_STAGED_RESERVED_WORDS(X) X(Else) X(Break) X(Continue) X(Async) X(Await)
+#define RX_STAGED_RESERVED_WORDS(X) X(Async) X(Await)
 #define RX_RESERVED_WORDS(X) RX_ACTIVE_RESERVED_WORDS(X) RX_STAGED_RESERVED_WORDS(X)
 #define RX_ACTIVE_CONTEXTUAL_WORDS(X) \
     X(Property) X(Abstract) X(Sealed) X(Virtual) X(Override) X(Static) X(Private) X(Public) X(Mut) X(Ref) X(Ptr) \
-    X(Extern) X(Infix) X(Store) X(Load) X(Syntax)
-#define RX_STAGED_CONTEXTUAL_WORDS(X) X(Type) X(This) X(Base) X(Is) X(As)
+    X(Extern) X(Infix) X(Store) X(Load) X(Syntax) X(As) X(Version) X(Edition) X(Source) X(Type) X(MutRef) X(Is) X(Forward) \
+    X(Protected) X(Internal) X(Get) X(Set) X(Where) X(Operator) X(Variadic) X(This) X(Base)
+#define RX_STAGED_CONTEXTUAL_WORDS(X) X(Partial)
 #define RX_CONTEXTUAL_WORDS(X) RX_ACTIVE_CONTEXTUAL_WORDS(X) RX_STAGED_CONTEXTUAL_WORDS(X)
 
 #define RX_WORD_STRING(word) #word,
@@ -45,7 +46,7 @@ static const char *rx_kernel_type(const char *name) {
         {"Int8", "i8"}, {"UInt8", "i8"}, {"Int16", "i16"}, {"UInt16", "i16"},
         {"Int32", "i32"}, {"UInt32", "i32"}, {"Int64", "i64"}, {"UInt64", "i64"},
         {"Float32", "float"}, {"Float64", "double"}, {"Bool", "i1"},
-        {"Char", "i32"}, {"String", "ptr"}, {"Ptr", "ptr"}, {"Void", "void"}
+        {"Char", "i32"}, {"String", "ptr"}, {"StringView", "ptr"}, {"Ptr", "ptr"}, {"Void", "void"}, {"Never", "void"}
     };
     if (!strcmp(name, "ISize") || !strcmp(name, "USize"))
         return sizeof(void *) == 8 ? "i64" : "i32";
@@ -58,10 +59,15 @@ static const char *rx_kernel_type(const char *name) {
    the verifier and backend. Literal and operation reasons are listed here. */
 static const char *rx_primitive_reason(const char *name) {
     static const struct { const char *name; const char *reason; } operations[] = {
+        {"Array", "construct a fixed-size scalar array type and value"},
+        {"ArgumentCount", "read the number of elements in the current variadic argument pack"},
+        {"ArgumentAt", "read one bounds-checked element of a variadic argument pack"},
+        {"Int", "alias for Int32"},
+        {"UInt", "alias for UInt32"},
         {"IsType", "test the current type tag of a dynamic local"},
         {"AsType", "read a dynamic local after verifying its current type"},
         {"Null", "construct an absent pointer"},
-        {"Require", "check a nullable pointer before converting it to Ptr"},
+        {"Require", "check a nullable value before extracting its payload"},
         {"OwnWith", "allocate with a registered allocator"},
         {"AllocateWith", "manually allocate with a registered allocator"},
         {"GroupLiveBytes", "measure occupied payload bytes"},
@@ -110,7 +116,10 @@ static const char *rx_primitive_reason(const char *name) {
         {"Bind", "capture a value in a callable closure"},
         {"SameObject", "compare class instance identity"},
         {"SameAddress", "compare raw pointer identity"},
-        {"Some", "lift a pointer into its nullable representation"},
+        {"SameReference", "compare the addresses of two verified borrows"},
+        {"Hash", "compute a hash consistent with built-in value equality"},
+        {"Copy", "explicitly copy a copyable struct or array"},
+        {"Some", "lift a value into its nullable representation"},
         {"CheckedAdd", "checked integer addition"},
         {"CheckedSubtract", "checked integer subtraction"},
         {"CheckedMultiply", "checked integer multiplication"},

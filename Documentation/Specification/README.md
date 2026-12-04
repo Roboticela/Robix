@@ -14,6 +14,44 @@ The [numeric literal specification](NumericLiterals.md) defines integer bases, c
 
 The [string and character specification](StringLiterals.md) defines escaping, static storage, concatenation, and interpolation.
 
+The [package and import specification](PackageImports.md) defines package identity, source assembly, import discovery, symbol lookup, and visibility.
+
+The [compilation-unit specification](CompilationUnits.md) defines source roles, declaration ordering, and standalone and script entry points.
+
+The [binding and initialization specification](Bindings.md) defines variable declarations, assignments, constant expressions, and constant functions.
+
+The [type grammar specification](Types.md) defines aliases, type arguments, reference annotations, arrays, and callable signatures.
+
+The [primitive type specification](Primitives.md) defines scalar representations, bounds, layout queries, text views, and nonreturning functions.
+
+The [expression specification](Expressions.md) defines expression forms, indexing, calls, assignment, and evaluation order.
+
+The [operator table](Operators.md) defines precedence and association. The [numeric semantics](Arithmetic.md) define arithmetic policies, rounding, shifts, and numeric conversions.
+
+The [equality and conversion specification](Equality.md) defines structural equality, identity, hashing, ordering, and checked conversions.
+
+The [block and statement specification](Blocks.md) defines lexical scopes, terminators, reachable statements, and cleanup.
+
+The [control-flow specification](ControlFlow.md) defines conditional branches, loop forms, and verified loop exits.
+
+The [named function specification](Functions.md) defines signatures, argument binding, overloads, and forward declarations.
+
+The [callable specification](Callables.md) defines anonymous functions, scalar capture, and callable representation.
+
+The [class declaration specification](Classes.md) defines class members, access, initialization syntax, and inheritance declarations.
+
+The [object lifecycle specification](Lifecycle.md) defines constructor selection, initialization, and supported cleanup paths.
+
+The [struct specification](Structs.md) defines value copying, layout, and interface views.
+
+The [interface and inheritance specification](Interfaces.md) defines member conformance, projections, override rules, and dispatch.
+
+The [property specification](Properties.md) defines accessors, assignments, indexers, and visibility.
+
+The [generics specification](Generics.md) defines substitution, inference, defaults, and constraints.
+
+The [nullability specification](Nullability.md) defines nullable representations, safe access, narrowing, and coalescing.
+
 This directory is the authoritative grammar registry for both the C++ bootstrap and the self-hosted Robix implementation. It follows the [Phase 1 acceptance record](../Phase1Acceptance.md). Edition 1 grammar version 1.0 establishes the notation and entry points. Subsequent Phase 2 work will expand the delegated source, statement, expression, and extension units into complete productions.
 
 ## EBNF notation
