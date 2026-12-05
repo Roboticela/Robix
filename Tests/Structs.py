@@ -27,6 +27,13 @@ Packed Struct Item: Readable {
 }
 Struct Wrapper { Var item: Item; }
 Struct Empty {}
+Struct Natural { Var tag: UInt8; Var number: Int32; }
+Packed Struct Manual {
+    Var prefix: UInt8;
+    Var nested: Natural;
+    Offset 12;
+    Mut Var value: UInt16;
+}
 Function Read(value: Readable): Int32 => value.Read();
 Function Main(): Int32 {
     Mut Var first = Item(40);
@@ -35,6 +42,10 @@ Function Main(): Int32 {
     If (Read(second) != 40 || OffsetOf(Item, count) != USize(5)) { Return 1; }
     If (SizeOf(Item) != USize(9) || AlignOf(Item) != USize(1) || SizeOf(Empty) != USize(0)) { Return 2; }
     If (Wrapper(first) == Wrapper(second)) { Return 3; }
+    Mut Var manual = Manual(UInt8(1), Natural(UInt8(2), 17), UInt16(23));
+    manual.value += UInt16(1);
+    If (OffsetOf(Manual, nested) != USize(1) || OffsetOf(Manual, value) != USize(12) ||
+        SizeOf(Manual) != USize(14) || manual.nested.number != 17 || manual.value != UInt16(24)) { Return 4; }
     Return Read(first);
 }
 """, encoding="ascii")
@@ -45,6 +56,8 @@ Function Main(): Int32 {
     for text, code in (
         ("Packed Struct Bad { Var first: Int32; Offset 3; Var second: Int32; }", "Struct001"),
         ("Struct Bad { Offset 0; Var first: Int32; }", "Struct001"),
+        ("Packed Struct Bad { Offset 4; Public Function Read(): Int32 => 1; }", "Struct001"),
+        ("Packed Struct Bad { Offset 4; Static Var value = 42; }", "Struct001"),
         ("Struct Bad { Var nested: Bad; }", "Type001"),
         ("Struct Bad { Destructor() { Return; } }", "destructors require a concrete class"),
     ):

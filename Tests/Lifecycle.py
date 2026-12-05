@@ -66,6 +66,13 @@ Function Main(): Int32 {
     output = work / ("Program" + extension)
     run(compiler, output)
     assert subprocess.run([output], timeout=30).returncode == 42
+    lowered = work / "Lifecycle.ll"
+    run(compiler, lowered, "--Emit", "IR")
+    ir = lowered.read_text(encoding="ascii").replace('"', '')
+    assert "define internal void @DerivedGuard.$unwind(ptr nonnull %saved)" in ir
+    assert "call void @DerivedGuard.$destructor(%class.DerivedGuard %object)" in ir
+    destructor = ir.split("define internal void @DerivedGuard.$destructor(", 1)[1].split("\n}", 1)[0]
+    assert destructor.index("@DerivedGuard.$destructor.body") < destructor.index("call void @BaseGuard.$destructor")
 
     source.write_text('''LanguageProfile Kernel;
 Import Syntax Robix.Language.Resources.{Defer};

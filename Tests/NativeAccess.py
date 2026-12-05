@@ -166,6 +166,9 @@ Function Main(): Int32 {
         assert "hardware" in rejected.stderr.lower(), rejected.stderr
         source.write_text(address_space.replace("Permit Hardware;", ""), encoding="ascii")
         assert "requires Permit Hardware" in run(compiler, source, "--Verify", status=1).stderr
+        source.write_text(address_space.replace("Return Load(Require(optional));", "Return DeviceLoad(Require(optional));"),
+                          encoding="ascii")
+        assert "Pointer003" in run(compiler, source, "--Verify", status=1).stderr
 
     source.write_text('''Function Main(): Int32 {
     [Align(64)] Var storage = Buffer(1);
@@ -179,6 +182,46 @@ Function Main(): Int32 {
 }
 ''', encoding="ascii")
     run(interpreter, source, status=42)
+    run(compiler, source, output)
+    run(output, status=42)
+
+    source.write_text('''Function MoveBy(distance: ISize): Int32 {
+    Var storage = Buffer(2);
+    Unsafe {
+        Var base = BufferAddress(storage);
+        Var limit = Offset(base, ISize(8));
+        If (SameAddress(limit, base)) { Return 1; }
+        Var last = PointerTo(Offset(limit, distance), Int32);
+        Store(last, 42);
+        Return Load(last);
+    }
+}
+Function Main(): Int32 { Return MoveBy(ISize(-4)); }
+''', encoding="ascii")
+    run(interpreter, source, status=42)
+    run(compiler, source, output)
+    run(output, status=42)
+
+    dma = work / "Dma.c"
+    dma.write_text("""#include <stddef.h>
+_Bool transfer(void *storage, size_t bytes, int direction) {
+    return storage != NULL && bytes == 4 && direction == 3;
+}
+""", encoding="ascii")
+    dma_object = work / ("Dma.obj" if os.name == "nt" else "Dma.o")
+    dma_library = work / ("Dma.lib" if os.name == "nt" else "libDma.a")
+    run("clang", "-c", dma, "-o", dma_object)
+    run("llvm-ar", "rcs", dma_library, dma_object)
+    source.write_text(f'''Permit Hardware;
+@NativeLibrary("{dma_library.name}") @ExternalName("transfer")
+Unsafe Extern Function Transfer(storage: Ptr, bytes: USize, direction: Int32): Bool;
+DmaContract TransferBoth = Transfer, Bidirectional;
+Function Main(): Int32 {{
+    Var buffer = PinnedBuffer(1);
+    Unsafe {{ If (DmaTransfer(TransferBoth, buffer)) {{ Return 42; }} }}
+    Return 1;
+}}
+''', encoding="ascii")
     run(compiler, source, output)
     run(output, status=42)
 
@@ -216,6 +259,47 @@ Function Main(): Int32 {
     run(compiler, source, output)
     run(output, status=42)
 
+    source.write_text('''Permit Hardware;
+Function Restore(bits: USize): Ptr { Return Unsafe(AddressFrom(bits)); }
+Function Main(): Int32 {
+    Var storage = Buffer(2);
+    Unsafe {
+        Var address = Offset(BufferAddress(storage), ISize(4));
+        DeviceStore(address, 42);
+        Var bits = AddressOf(address);
+        Var empty: Ptr? = Null;
+        If (empty == Null && bits != USize(0)) { Return DeviceLoad(Restore(bits)); }
+    }
+    Return 1;
+}
+''', encoding="ascii")
+    ir_file = work / "Address.ll"
+    run(compiler, source, ir_file, "--Emit", "IR")
+    ir = ir_file.read_text(encoding="ascii")
+    assert "getelementptr i8, ptr" in ir and "ptrtoint ptr" in ir and "to i64" in ir
+    assert "inttoptr i64" in ir and "icmp eq i64" in ir
+    run(compiler, source, output)
+    run(output, status=42)
+
+    source.write_text('''Function Main(): Int32 {
+    [Align(8)] Var storage = Buffer(2);
+    Unsafe {
+        Var aligned = PointerTo(BufferAddress(storage), UInt32);
+        Var unaligned = PointerTo(Offset(BufferAddress(storage), ISize(5)), UInt16);
+        StoreAligned(aligned, UInt32(19));
+        StoreUnaligned(unaligned, UInt16(23));
+        Return (LoadAligned(aligned) As Int32) + (LoadUnaligned(unaligned) As Int32);
+    }
+}
+''', encoding="ascii")
+    run(compiler, source, ir_file, "--Emit", "IR")
+    ir = ir_file.read_text(encoding="ascii")
+    assert any("load volatile i32" in line and "align 4" in line for line in ir.splitlines())
+    assert any("load volatile i16" in line and "align 1" in line for line in ir.splitlines())
+    run(interpreter, source, status=42)
+    run(compiler, source, output)
+    run(output, status=42)
+
     atomic = """Permit Hardware;
 Function Main(): Int32 {
     Unsafe {
@@ -246,11 +330,15 @@ Function Main(): Int32 {
          "Store(p, 1); } Return Unsafe(Load(p)); }", "unknown value"),
         ("Function Main(): Int32 { Var buffer = Buffer(1); Var p = Unsafe(BufferAddress(buffer)); "
          "Unsafe { Store(p, 1); } Return Load(p); }", "Unsafe001"),
+        ("Function Main(): Int32 { Var buffer = Buffer(1); Var p = Unsafe(BufferAddress(buffer)); "
+         "Return LoadAligned(p); }", "Unsafe001"),
         ("Function Main(): Int32 { Unsafe { Var owner = Own(1); Var borrow = BorrowCell(owner); "
          "WriteCell(owner, 2); Return ReadRef(borrow); } }", "Borrow001"),
         ("Unsafe Extern Function Native(value: Int32): Int32; Function Main(): Int32 { Unsafe { "
          "Var fn = Function(value: Int32): Int32 => Native(value); Return fn(42); } }", "requires Unsafe"),
         ("Function Main(): Int32 { Unsafe { Var address = AddressFrom(USize(1)); Return 0; } }", "requires Permit Hardware"),
+        ("Permit Hardware; Function Main(): Int32 { Unsafe { Var address = AddressFrom(USize(0)); "
+         "Return 0; } }", "Pointer002"),
         ("Function Main(): Int32 { Var b = Buffer(1); Var p = Unsafe(BufferAddress(b)); "
          "Var invalid = p + 1; Return 0; }", "Pointer001"),
         ("Function Main(): Int32 { Var b = Buffer(1); Var p = Unsafe(BufferAddress(b)); "
@@ -263,6 +351,14 @@ Function Main(): Int32 {
         ("Function Main(): Int32 { Var b = Buffer(1); Unsafe { Var p = PointerTo(BufferAddress(b), UInt16); "
          "Store(p, True); } Return 0; }", "Type001"),
         ("Function Main(): Int32 { Var p: Ptr<Int32>? = Null; Return Unsafe(Load(p)); }", "Pointer002"),
+        ("Function Main(): Int32 { Var storage = Buffer(1); Unsafe { "
+         "Return Load(Offset(BufferAddress(storage), ISize(4))); } }", "Pointer004"),
+        ("Function Main(): Int32 { Var storage = Buffer(1); Unsafe { "
+         "Var pointer = Offset(BufferAddress(storage), ISize(-1)); Return 0; } }", "Pointer004"),
+        ("Function Main(): Int32 { Var owner = Allocate(42); Var pointer = Unsafe(Address(owner)); "
+         "Release(owner); Return Unsafe(Load(pointer)); }", "Pointer004"),
+        ("Function Main(): Int32 { Var storage = Buffer(2); Unsafe { Var a = PointerTo(BufferAddress(storage), Int32); "
+         "Var b = Offset(a, ISize(4)); If (a < b) { Return 0; } Return 1; } }", "Pointer001"),
         ("Unsafe Function Reveal(value: Int32): Int32 => value; "
          "Function Main(): Int32 { Return Reveal(42); }", "Unsafe001"),
         ("Unsafe Function Reveal(value: Int32): Int32 => value; "

@@ -60,7 +60,7 @@ def verify(build, work):
     assert catalog["Robix.Systems"]["Execution"]["Freestanding"] == "Unavailable"
     assert catalog["Robix.Assembly"]["PlatformLibraries"]["Freestanding"] == "None"
     assert catalog["Robix.Hardware"]["Capabilities"]["Abstractions.Devices"] == "Reserved"
-    assert catalog["Robix.Interop"]["Capabilities"]["ABI.C"] == "Reserved"
+    assert catalog["Robix.Interop"]["Capabilities"]["ABI.C"] == "Available"
 
     definitions = Components.check_package_ownership(ROOT, rows)
     assert definitions["Robix.Compiler.IR.Types"]["Anchor"] == "ValueType"

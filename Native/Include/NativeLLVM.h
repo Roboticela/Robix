@@ -10,7 +10,8 @@ extern "C" {
 enum { RobixLLVMUnoptimized, RobixLLVMDefault, RobixLLVMAggressive };
 enum { RobixLLVMPIC, RobixLLVMStatic };
 enum { RobixLLVMDefaultCode, RobixLLVMSmallCode };
-enum { RobixLLVMVerify, RobixLLVMPrepare, RobixLLVMEmit, RobixLLVMAssembly, RobixLLVMLayout };
+enum { RobixLLVMVerify, RobixLLVMPrepare, RobixLLVMEmit, RobixLLVMAssembly, RobixLLVMLayout,
+       RobixLLVMInterpreter, RobixLLVMAbiInfo };
 
 typedef struct {
     const char *triple;
@@ -20,10 +21,12 @@ typedef struct {
     int code_model;
     const char *cpu;
     const char *processor_features;
+    int function_sections;
 } RobixLLVMOptions;
 
 /* Options and paths are borrowed. Each call owns its machine, context and layout. */
 int ROBIX_NATIVE_CALL rx_llvm_target_info(const RobixLLVMOptions *options);
+int ROBIX_NATIVE_CALL rx_llvm_artifact(const char *path, const char *target, const char *kind);
 int ROBIX_NATIVE_CALL rx_llvm_module(const char *input_path, const char *destination,
                                    const RobixLLVMOptions *options, int operation);
 

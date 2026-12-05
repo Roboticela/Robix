@@ -66,7 +66,7 @@ ROLES = {
     "ArtifactTarget": ARTIFACT,
     "Task": TASK | {"Target"},
     "TaskTarget": TASK,
-    "NativeArtifact": {"File", "Role", "TargetName", "LoaderName", "RequireFeature"},
+    "NativeArtifact": {"File", "Role", "TargetName", "LoaderName", "RuntimeAbi", "RequireFeature"},
 }
 BLOCKS = {"Dependency", "Target", "Repository", "Resolution", "Pin", "Artifact", "Task", "NativeArtifact"}
 PATH_FIELDS = {
@@ -257,6 +257,9 @@ def native_artifacts(config):
                      (target.system == "Windows" or not re.search(r"\.so(?:\.\d+)+$", loader)))))):
             raise FormatError(f"NativeArtifact {name} requires a unique file, supported role, and named target")
         files.add(file.casefold())
+        if "RuntimeAbi" in artifact and (role != "Shared" or
+                not re.fullmatch(r"[1-9][0-9]{0,8}", artifact["RuntimeAbi"])):
+            raise FormatError(f"NativeArtifact {name} RuntimeAbi requires a shared image and a positive ABI version")
         feature_settings(target, ",".join("+" + feature for feature in artifact.get("RequireFeature", ())))
     return config.get("NativeArtifact", {}).values()
 

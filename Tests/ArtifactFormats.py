@@ -41,13 +41,63 @@ def verify(build, work, managed_only=False):
         run(executable, status=42)
 
     assembler = work / "Answer.s"
+    verify_command = managed[:-1] + ["verify-artifact"]
+    archived = {}
     for name, architecture in (("WindowsX64", "X86_64"), ("WindowsARM64", "AARCH64"),
                                ("LinuxX64", "X86_64"), ("LinuxARM64", "AARCH64")):
+        descriptor = Targets.identify(name)
+        windows_target = descriptor.system == "Windows"
         instruction = "mov w0, #42" if architecture == "AARCH64" else "mov $42, %eax"
-        assembler.write_text(f".text\n.globl Answer\nAnswer:\n  {instruction}\n  ret\n", encoding="ascii")
-        obj = work / ("Answer-" + name + (".obj" if name.startswith("Windows") else ".o"))
+        code = f".text\n.globl Answer\nAnswer:\n  {instruction}\n  ret\n"
+        if windows_target:
+            code += '.section .drectve,"yn"\n.ascii " /export:Answer"\n'
+        assembler.write_text(code, encoding="ascii")
+        obj = work / ("Answer-" + name + Targets.artifact_suffix("object", descriptor))
         run(*managed, assembler, obj, "--Emit", "object", "--Target", name, "--TrustedAssembly")
         assert architecture.lower() in run("llvm-readobj", "--file-headers", obj).lower()
+        executable = work / ("Entry-" + name + Targets.artifact_suffix("executable", descriptor, freestanding=True))
+        run(*managed, assembler, executable, "--Emit", "executable", "--Target", name, "--TrustedAssembly",
+            "--EntryPoint", "Answer")
+        assert executable.read_bytes().startswith(b"MZ" if windows_target else b"\x7fELF")
+        library = work / ("Shared-" + name + Targets.artifact_suffix("shared", descriptor))
+        run(*managed, assembler, library, "--Emit", "shared", "--Target", name, "--TrustedAssembly")
+        assert "IMAGE_FILE_DLL" in run("llvm-readobj", "--file-headers", library) if windows_target else (
+            "SharedObject" in run("llvm-readobj", "--file-headers", library))
+        archive = work / ("Static-" + name + Targets.artifact_suffix("static", descriptor))
+        run(*managed, assembler, archive, "--Emit", "static", "--Target", name, "--TrustedAssembly")
+        assert archive.read_bytes().startswith(b"!<arch>\n") and run("llvm-ar", "t", archive).strip() == "module.o"
+        archived[name] = obj
+        for path, kind in ((obj, "Object"), (executable, "Executable"), (library, "Shared"), (archive, "Static")):
+            run(*verify_command, path, "--Target", name, "--Kind", kind)
+        other_arch = ("Windows" if windows_target else "Linux") + ("ARM64" if name.endswith("X64") else "X64")
+        for path, target_name, kind in ((obj, other_arch, "Object"), (executable, other_arch, "Executable"),
+                                        (archive, other_arch, "Static"), (library, name, "Executable"),
+                                        (executable, name, "Shared")):
+            result = subprocess.run([*verify_command, path, "--Target", target_name, "--Kind", kind],
+                                    capture_output=True, text=True, timeout=30)
+            assert result.returncode == 1 and "Artifact001" in result.stderr, result.stderr
+
+    assert Targets.artifact_suffix("executable", Targets.identify("LinuxX64")) == ""
+    for target in ("LinuxX64", "WindowsX64"):
+        descriptor = Targets.identify(target)
+        assembler.write_text(".text\n.globl Answer\nAnswer:\n  mov $42, %eax\n  ret\n", encoding="ascii")
+        raw = work / (target + Targets.artifact_suffix("raw", descriptor))
+        run(*managed, assembler, raw, "--Emit", "raw", "--Target", target, "--TrustedAssembly",
+            "--Runtime", "Freestanding", "--EntryPoint", "Answer")
+        assert raw.read_bytes().startswith(bytes.fromhex("b8 2a 00 00 00 c3"))
+
+    malformed = work / ("Malformed.obj" if windows else "Malformed.o")
+    malformed.write_bytes(archived[target].read_bytes()[:22])
+    rejected = subprocess.run([*verify_command, malformed, "--Target", target, "--Kind", "Object"],
+                              capture_output=True, text=True, timeout=30)
+    assert rejected.returncode == 1 and "Artifact001" in rejected.stderr
+    preserved = work / Layout.binary_name("Preserved")
+    preserved.write_bytes(b"previous output")
+    wrong_target = ("Windows" if windows else "Linux") + ("ARM64" if target.endswith("X64") else "X64")
+    rejected = subprocess.run([*managed, source, preserved, "--LinkObject", archived[wrong_target]],
+                              capture_output=True, text=True, timeout=45)
+    assert rejected.returncode == 1 and "Artifact001" in rejected.stderr
+    assert preserved.read_bytes() == b"previous output"
 
     start = work / "Start.rx"
     start.write_text("Function Start(): Int32 { Return 42; }", encoding="ascii")
@@ -71,6 +121,8 @@ def verify(build, work, managed_only=False):
     else:
         command += ["-fPIC", "-Wl,-soname," + loader]
     run(*command)
+    if windows:
+        run(*verify_command, stub, "--Target", target, "--Kind", "Import")
     library.rename(payload)
     source.write_text('@ExternalName("Answer") Extern Function Answer(): Int32; '
                       'Function Main(): Int32 { Unsafe { Return Answer(); } }',

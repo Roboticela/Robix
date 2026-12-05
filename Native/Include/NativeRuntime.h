@@ -3,17 +3,21 @@
 
 #include <stddef.h>
 #include "NativeAbi.h"
+#include "NativeAllocator.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+unsigned ROBIX_NATIVE_CALL ROBIX_NATIVE_RUNTIME_SYMBOL(void);
 
 /* Allocations belong to the interpreter and must be freed by its allocator. */
 void *ROBIX_NATIVE_CALL rx_interpreter_malloc(size_t bytes);
 void ROBIX_NATIVE_CALL rx_interpreter_free(void *address);
 ROBIX_NATIVE_NORETURN void ROBIX_NATIVE_CALL rx_interpreter_trap(void);
 
-/* Pin returns an owned handle or NULL. Data borrows the handle until unpin. */
+/* Pin returns an owned handle or NULL. Data borrows the locked process address
+   until unpin. Device bus addresses are supplied by the platform DMA mapping. */
 void *ROBIX_NATIVE_CALL rx_mem_pin(size_t bytes);
 void *ROBIX_NATIVE_CALL rx_mem_pinned_data(void *handle);
 void ROBIX_NATIVE_CALL rx_mem_unpin(void *handle);

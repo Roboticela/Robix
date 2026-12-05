@@ -1,0 +1,19 @@
+Package Robix.Interop Version "1.0.0" Edition "1";
+Namespace CAbi {
+    Type CChar = NativeCChar;
+    Type CSignedChar = Int8;
+    Type CUnsignedChar = UInt8;
+    Type CShort = Int16;
+    Type CUnsignedShort = UInt16;
+    Type CInt = Int32;
+    Type CUnsignedInt = UInt32;
+    Type CLong = NativeCLong;
+    Type CUnsignedLong = NativeCULong;
+    Type CLongLong = Int64;
+    Type CUnsignedLongLong = UInt64;
+    Type CSize = USize;
+    Type CPtrDiff = ISize;
+    Type CWideChar = NativeCWChar;
+    Type CBoolean = Bool;
+    Type CPointer = Ptr;
+}

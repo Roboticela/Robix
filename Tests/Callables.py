@@ -33,6 +33,12 @@ Function Main() -> Int32 {
     output = work / ("Program" + extension)
     run(compiler, output)
     assert subprocess.run([output], timeout=30).returncode == 42
+    lowered = work / "Callable.ll"
+    run(compiler, lowered, "--Emit", "IR")
+    ir = lowered.read_text(encoding="ascii")
+    assert "%callable = type { ptr, i32 }" in ir
+    assert "extractvalue %callable %arg.transform, 0" in ir
+    assert "extractvalue %callable %arg.transform, 1" in ir
 
     source.write_text('''Function Main(): Int32 {
     Var transformed = Map { 1: (Function (value: Int32): Int32 => value + 2)(40),

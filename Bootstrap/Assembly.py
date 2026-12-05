@@ -18,7 +18,7 @@ def host_target():
 
 
 def assemble(source, output, *, emit="object", target=None, dialect="Gnu",
-             trusted=False, entry_point=None, linker_script=None):
+             trusted=False, entry_point=None, linker_script=None, freestanding=False, verify_artifact=None):
     if not trusted:
         raise FormatError("assembly requires --TrustedAssembly")
     if source.suffix.lower() not in SOURCES:
@@ -29,14 +29,29 @@ def assemble(source, output, *, emit="object", target=None, dialect="Gnu",
         raise FormatError("Target must be a target triple")
     if entry_point and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.$]*", entry_point):
         raise FormatError("EntryPoint must be an assembler symbol")
-    if emit == "object" and (entry_point or output.suffix.lower() not in {".o", ".obj"}):
-        raise FormatError("assembly object output requires .o or .obj")
-    if emit == "executable" and output.suffix.lower() not in {"", ".exe", ".elf", ".out"}:
-        raise FormatError("assembly executable requires a native executable destination")
     named = Targets.identify(target) if target else None
     selected = named.triple if named else target or host_target()
+    descriptor = named or Targets.identify(selected)
     pe_coff = named.object_format == "COFF" if named else ("windows" in selected or "mingw" in selected)
-    if linker_script and (emit != "executable" or pe_coff or "darwin" in selected or
+    raw = emit in {"raw", "image"}
+    executable = emit == "executable" or raw
+    if raw and (not freestanding or not entry_point):
+        raise FormatError("assembly raw and image output requires Freestanding and an EntryPoint")
+    if not executable and entry_point:
+        raise FormatError("assembly EntryPoint requires an executable output")
+    if executable and not raw:
+        suffixes = {"", ".exe", ".elf", ".out"}
+    elif descriptor and emit in {"static", "shared", "raw", "image"}:
+        suffixes = {Targets.artifact_suffix(emit, descriptor)}
+        if emit == "shared" and not pe_coff and Targets.elf_shared_filename(output.name):
+            suffixes.add(output.suffix.lower())
+    elif emit == "object":
+        suffixes = {".o", ".obj"}
+    else:
+        raise FormatError("assembly output requires a supported target and native artifact kind")
+    if output.suffix.lower() not in suffixes:
+        raise FormatError(f"assembly {emit} output requires a matching native destination")
+    if linker_script and (not executable or pe_coff or "darwin" in selected or
                           not linker_script.is_file()):
         raise FormatError("assembly LinkerScript requires an existing script and ELF executable output")
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
@@ -51,20 +66,51 @@ def assemble(source, output, *, emit="object", target=None, dialect="Gnu",
         else:
             subprocess.run(["clang", "-target", selected, "-x", "assembler",
                             "-c", source.resolve(), "-o", obj], check=True)
-        if emit == "executable":
+        if emit == "static":
+            artifact = temp / output.name
+            subprocess.run(["llvm-ar", "rcsD", artifact, obj], check=True)
+        elif emit == "shared":
+            artifact = temp / output.name
+            import_library = temp / (output.stem + ".Import.lib")
+            flags = (["-Wl,/noentry", "-Xlinker", f"/implib:{import_library}"] if pe_coff else
+                     ["-Xlinker", "-soname", "-Xlinker", output.name])
+            subprocess.run(["clang", "-target", selected, obj, "-shared", "-nostdlib", "-fuse-ld=lld",
+                            *flags, "-o", artifact], check=True)
+            if verify_artifact and descriptor:
+                verify_artifact(artifact, descriptor, "Shared")
+            if pe_coff and import_library.is_file():
+                if verify_artifact and descriptor:
+                    verify_artifact(import_library, descriptor, "Import")
+                destination = output.with_name(import_library.name)
+                if destination.is_symlink():
+                    raise FormatError(f"assembly import library would overwrite a link: {destination}")
+                os.replace(import_library, destination)
+        elif executable:
             artifact = temp / ("program" + (".exe" if pe_coff else ""))
             flags = ["-fuse-ld=lld"]
             if entry_point:
                 flags += ["-nostdlib"]
                 if pe_coff:
                     flags += [f"-Wl,/entry:{entry_point}", "-Wl,/subsystem:console", "-Wl,/nodefaultlib"]
+                    if raw:
+                        flags += ["-Wl,/fixed"]
                 else:
                     flags += ["-static", "-Xlinker", "-e", "-Xlinker", entry_point]
+                    if raw:
+                        flags += ["-no-pie", "-Wl,--build-id=none"]
             elif not Targets.same(selected, host_target()):
                 raise FormatError("foreign assembly executable requires --EntryPoint")
             if linker_script:
                 flags += ["-Xlinker", "-T", "-Xlinker", linker_script.resolve()]
             subprocess.run(["clang", "-target", selected, obj, *flags, "-o", artifact], check=True)
+            if raw:
+                if verify_artifact and descriptor:
+                    verify_artifact(artifact, descriptor, "Executable")
+                image = temp / output.name
+                Targets.raw_image(artifact, image, pe_coff)
+                artifact = image
+        if verify_artifact and descriptor and not raw and emit != "shared":
+            verify_artifact(artifact, descriptor, emit.capitalize())
         os.replace(artifact, output)
 
 

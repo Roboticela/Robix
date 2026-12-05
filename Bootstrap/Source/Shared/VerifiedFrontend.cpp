@@ -84,6 +84,8 @@ int generate(const fs::path& base, const fs::path& source, const fs::path& ir,
         command.push_back("--TrustPackage");
         command.push_back(name);
     }
+    for (const auto& directory : options.libraryDirectories)
+        command.insert(command.end(), {"--LibraryDirectory", directory.u8string()});
     command.push_back(source.u8string());
     const auto raw = fs::u8path(ir.u8string() + ".raw.ll");
     command.push_back(raw.u8string());

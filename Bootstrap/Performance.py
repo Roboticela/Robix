@@ -62,6 +62,10 @@ class NativeOptions:
     def clang_backend(self):
         return self.lto or self.profile_generate or self.profile_use is not None
 
+    @property
+    def eliminate_unused(self):
+        return self.profile in {"Release", "MinSize"}
+
     def optimize(self, ir, work):
         passes = PRESETS[self.profile][1]
         if not passes or self.clang_backend:
@@ -70,11 +74,15 @@ class NativeOptions:
         subprocess.run(["opt", f"-passes=verify,{passes},verify", "-S", ir, "-o", result], check=True)
         return result
 
-    def object_command(self, emitter, ir, output):
+    def object_command(self, emitter, ir, output, *, pic=False):
         opt = PRESETS[self.profile]
         if not self.clang_backend:
-            return [emitter, ir, output, opt[2], "Generic", *self.processor_flags()]
+            return [emitter, ir, output, opt[2], "Generic", *self.processor_flags(),
+                    *(("--Relocation", "PIC") if pic else ()),
+                    *(("--FunctionSections", "On") if self.eliminate_unused else ())]
         command = ["clang", "-" + opt[0]]
+        if self.eliminate_unused:
+            command += ["-ffunction-sections", "-fdata-sections"]
         if self.cpu == "Native":
             command += ["-march=native"]
         if self.lto:

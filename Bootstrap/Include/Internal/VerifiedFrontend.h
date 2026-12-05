@@ -18,6 +18,7 @@ struct Options {
     int exitReport = -1;
     std::string color = "Auto";
     fs::path packages;
+    std::vector<fs::path> libraryDirectories;
     std::string emit = "Executable", cpu = "Generic", target, profile = "Development", budget, entryPoint, runtime, allocator;
     Arguments trustedPackages;
     Arguments positional;

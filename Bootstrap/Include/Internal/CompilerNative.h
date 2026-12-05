@@ -15,7 +15,8 @@ struct CompilationContext {
 
 void writeLLVM(const CompilationContext& context);
 int optimizeLLVM(CompilationContext& context);
-int emitObject(const CompilationContext& context, const fs::path& object);
+int emitObject(const CompilationContext& context, const fs::path& object, bool assembly = false);
+int checkNativeArtifact(const CompilationContext& context, const fs::path& path, const std::string& kind);
 int linkExecutable(const CompilationContext& context, const fs::path& object, const fs::path& executable);
 int emitExecutable(const CompilationContext& context, const fs::path& object);
 int emitStaticLibrary(const CompilationContext& context, const fs::path& object);

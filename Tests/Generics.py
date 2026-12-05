@@ -44,6 +44,37 @@ Function Main(): Int32 {
     run(compiler, output)
     assert subprocess.run([output], timeout=30).returncode == 42
 
+    package = work / "Packages/Demo"
+    package.mkdir(parents=True)
+    (package / "Shapes.rx").write_text("""Package Demo.Shapes Version "1.0.0" Edition "1";
+Namespace First { Struct Box<T> { Var item: T; } }
+Namespace Second { Struct Box<T> { Var item: T; } }
+""", encoding="ascii")
+    source.write_text("""Import Demo.Shapes;
+Type Number = Int;
+Struct Pair<L, R> { Var left: L; Var right: R; }
+Function Echo<T>(value: T): T => value;
+Function Main(): Int32 {
+    Var first = Demo.Shapes.First.Box<Number>(40);
+    Var same = Demo.Shapes.First.Box<Int32>(first.item);
+    Var second = Demo.Shapes.Second.Box<Int32>(2);
+    Var paired = Pair<Int32, Bool>(Echo(same.item), True);
+    Var reversed = Pair<Bool, Int32>(Echo(paired.right), second.item);
+    If (reversed.left) { Return paired.left + reversed.right; }
+    Return 1;
+}
+""", encoding="ascii")
+    ir_file = work / "GenericIdentity.ll"
+    run(compiler, ir_file, "--Emit", "IR")
+    ir = ir_file.read_text(encoding="ascii")
+    for name in ("Demo.Shapes.First.Box$1$5$Int32", "Demo.Shapes.Second.Box$1$5$Int32",
+                 "Pair$2$5$Int32$4$Bool", "Pair$2$4$Bool$5$Int32"):
+        assert ir.replace('"', "").count(f"%class.{name} = type") == 1, name
+    assert ir.count("define ptr @Robix.Echo(ptr") == 1
+    run(interpreter, status=42)
+    run(compiler, output)
+    assert subprocess.run([output], timeout=30).returncode == 42
+
     for text, code in (
         ("Struct Box<T: Integer> { Var data: T; } Function Main(): Int32 { Var result = Box<Bool>(True); Return 0; }", "Generic001"),
         ("Function Keep<T>(value: T): T Where U: Integer => value;", "Generic001"),

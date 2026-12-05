@@ -47,6 +47,19 @@ def verify(compiler, interpreter, work):
         launch(compiler, source, executable, status=0)
         launch(executable, "--flag", "with spaces", status=42)
         launch(interpreter, source, status=3)
+    source.write_text("""Function Main(args: Arguments): Int32 {
+    If (CommandArgumentCount(args) == 0) { Return 42; }
+    Return 1;
+}
+""", encoding="ascii")
+    module = work / "NoArguments.ll"
+    launch(compiler, source, module, "--Emit", "IR", status=0)
+    module.write_text(module.read_text(encoding="ascii").replace("@main(", "@RobixEntry("), encoding="ascii")
+    launcher = work / "Launcher.c"
+    launcher.write_text("extern int RobixEntry(int, char **);\nint main(void) { return RobixEntry(0, 0); }\n",
+                        encoding="ascii")
+    launch("clang", module, launcher, "-o", executable, status=0)
+    launch(executable, status=42)
     source.write_text("Function Main(args: Arguments): Int32 { Var text = CommandArgumentAt(args, -1); Return 42; }",
                       encoding="ascii")
     assert "ArgumentBounds" in launch(interpreter, source, "--Json", status=1).stderr

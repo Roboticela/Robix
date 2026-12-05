@@ -1,1 +1,1 @@
-Package Interop { FormatVersion = "1"; }
+Package Interop { Entry = "Interop.rx"; Version = "1.0.0"; Documentation = "Packages.md"; Test = "C.test.rx"; MemoryCheck = "C.test.rx"; Benchmark = "ScalarBenchmark.rx"; }

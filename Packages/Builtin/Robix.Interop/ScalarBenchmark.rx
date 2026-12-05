@@ -1,0 +1,11 @@
+Import Robix.Interop;
+Function Main(): Int32 {
+    Mut Var index = 0;
+    Mut Var last: Robix.Interop.CAbi.CLong = Robix.Interop.CAbi.CLong(0);
+    While (index < 1000000) {
+        last = index As Robix.Interop.CAbi.CLong;
+        index = index + 1;
+    }
+    If (last == Robix.Interop.CAbi.CLong(999999)) { Return 0; }
+    Return 1;
+}

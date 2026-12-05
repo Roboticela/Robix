@@ -1,0 +1,6 @@
+Import Robix.Interop;
+StaticAssert(SizeOf(Robix.Interop.CAbi.CInt) == USize(4), "C int must be 32-bit");
+StaticAssert(SizeOf(Robix.Interop.CAbi.CLongLong) == USize(8), "C long long must be 64-bit");
+StaticAssert(SizeOf(Robix.Interop.CAbi.CSize) == SizeOf(Robix.Interop.CAbi.CPointer), "C size_t must match pointer width");
+StaticAssert(AlignOf(Robix.Interop.CAbi.CBoolean) == USize(1), "C Boolean must be byte-aligned");
+Function Main(): Int32 { Return 0; }

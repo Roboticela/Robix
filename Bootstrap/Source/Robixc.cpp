@@ -7,6 +7,8 @@
 #include "Naming.h"
 #include "Seed.h"
 #include "CompilerDebugInfo.h"
+#include "NativeSymbols.h"
+#include "NativeLibraryPaths.h"
 #include "RawExitWarning.h"
 #include "Kernel.h"
 #include "Diagnostic.h"
@@ -33,6 +35,13 @@
 #include <stdexcept>
 #include <string>
 
+struct PointerOrigin {
+    std::string owner;
+    std::string base;
+    uint64_t extent;
+    std::string offset = "0";
+};
+
 struct Value {
     std::string type;
     std::string operand;
@@ -43,6 +52,8 @@ struct Value {
     std::string referencePlace;
     size_t borrowOrigin = 0;
     size_t lastBorrowUse = SIZE_MAX;
+    bool baseDispatch = false;
+    std::optional<PointerOrigin> pointerOrigin;
 };
 
 class Compiler {
@@ -58,8 +69,14 @@ class Compiler {
     std::set<std::string> foreignContracts;
     std::set<std::string> nativeLibraries;
     std::vector<std::string> nativeLibraryOrder;
+    std::vector<std::filesystem::path> nativeLibraryDirectories;
+    bool compilingLibrary = false;
+    std::string libraryInit, libraryShutdown;
     std::map<std::string, std::string> externalSymbols;
-    std::set<std::string> nativeOwnershipSinks;
+    std::map<std::string, std::string> managedSymbols;
+    std::set<std::string> nativeClaims;
+    std::map<std::string, std::string> nativeOwnershipSinks;
+    std::set<std::string> nativeCallbackAdapters;
     static bool nativeConvention(const std::string& word) {
         return word == "Cdecl" || word == "Win64" || word == "SysV64";
     }
@@ -83,6 +100,7 @@ class Compiler {
     std::vector<std::string> importStack;
     std::map<std::string, std::string> extensionOwners;
     std::string packageScope, activePackage, standalonePackage, legacyPackage;
+    std::string abiTarget;
     bool namespacedImports = false;
     bool inPackageModule = false;
     struct ExtensionPolicy {
@@ -117,6 +135,7 @@ class Compiler {
         std::vector<std::string> names;
         std::vector<Value> defaults;
         bool variadic = false;
+        bool nativeVariadic = false;
     };
     std::map<std::string, Signature> functions;
     std::string classEntry, classEntryResult;
@@ -297,6 +316,7 @@ class Compiler {
         std::string generator, generatorArguments;
         bool deferredRelease = false;
         std::string taskFunction;
+        std::string nativeAllocator;
     };
     std::vector<Allocation> allocations;
     std::set<std::pair<std::string, size_t>> warnedTaskBindings;
@@ -351,7 +371,7 @@ class Compiler {
         return "$OwnedCell";
     }
 
-    Value moveCellInput(bool manual = false) {
+    Value moveCellInput(bool manual = false, const std::string& allocator = "") {
         if (token != "Move")
             throw robix::DiagnosticFailure(error("Ownership003", "Ownership transfer requires Move", "use Move(owner)"));
         advance(); expect("(");
@@ -359,8 +379,10 @@ class Compiler {
         expect(")");
         const auto& source = liveAllocation(name);
         requireCurrentScope(source);
-        if (source.kind != "cell" || source.manual != manual || source.release != "@free")
+        if (source.kind != "cell" || source.manual != manual || source.nativeAllocator != allocator ||
+            (allocator.empty() && source.release != "@free"))
             throw robix::DiagnosticFailure(error("Ownership003", "Incompatible ownership transfer",
+                !allocator.empty() ? "expected an automatically managed cell created by " + allocator :
                 manual ? "expected a manually managed standard cell" : "expected an automatically managed standard cell"));
         return {"$OwnedCell", source.address, "$cell:" + name};
     }
@@ -464,9 +486,8 @@ done:
             auto context = item.address;
             auto action = item.release;
             if (!objectType.empty()) {
-                const auto layout = irType(objectType);
-                context = reserveEntry(layout);
-                instructions += "  store " + layout + " " + item.address + ", ptr " + context + "\n";
+                context = reserveEntry(irType(objectType));
+                storeValue({objectType, item.address}, context);
                 action = "@" + objectType + ".$unwind";
             }
             if (item.cleanupNode.empty()) item.cleanupNode = reserveEntry("%robix.cleanup");
@@ -647,7 +668,7 @@ done:
         declareTrace();
         traceFrame = reserveEntry("%robix.trace");
         const auto previous = emit("load ptr, ptr @robix.trace.head");
-        const std::vector<std::string> fields{"ptr " + previous, "ptr " + diagnosticConstant(function),
+        const std::vector<std::string> fields{"ptr " + previous, "ptr " + diagnosticConstant(robix::nativeSymbol::displayType(function)),
             "ptr " + diagnosticConstant(robix::diagnosticText(robix::displayPath(site.file))), "i32 " + std::to_string(site.line),
             "i32 " + std::to_string(site.column)};
         for (size_t index = 0; index < fields.size(); ++index) {
@@ -774,9 +795,12 @@ done:
     }
 
     uint64_t storageAlignment() {
-        const auto bytes = positiveBudget();
-        if (bytes > 4096 || (bytes & (bytes - 1)))
+        uint64_t bytes = 0;
+        const auto end = token.data() + token.size();
+        const auto parsed = std::from_chars(token.data(), end, bytes);
+        if (parsed.ec != std::errc{} || parsed.ptr != end || !bytes || bytes > 4096 || (bytes & (bytes - 1)))
             throw robix::DiagnosticFailure(error("Layout001", "Invalid storage alignment", "alignment must be a power of two up to 4096"));
+        advance();
         return bytes;
     }
 
@@ -911,9 +935,10 @@ done:
             const bool manual = operation == "Allocate" || operation == "AllocateWith";
             const auto size = irType("USize");
             std::string allocate = "@malloc", release = "@free";
+            std::string allocator;
             if (custom) {
                 if (!packageScope.empty()) throw std::runtime_error("managed packages cannot invoke native allocators");
-                const auto allocator = identifier();
+                allocator = identifier();
                 if (!allocators.count(allocator)) throw std::runtime_error("unknown allocator '" + allocator + "'");
                 allocate = "@" + symbol(allocators.at(allocator).first);
                 release = "@" + symbol(allocators.at(allocator).second);
@@ -931,6 +956,7 @@ done:
             trapUnless(emit("icmp eq ptr " + address + ", null"), "allocation");
             storeValue(initial, address, 1);
             trackAllocation({name, address, manual, {}, release});
+            allocations.back().nativeAllocator = allocator;
             return;
         }
         const auto transferSite = sourceSpan();
@@ -1002,6 +1028,7 @@ done:
         std::map<std::string, MemberConstant> constants;
         std::set<std::string> contracts;
         std::string base;
+        std::string virtualRoot;
         bool abstract = false;
         bool sealed = false;
         bool structure = false;
@@ -1013,6 +1040,9 @@ done:
         uint64_t ownedBytes = 0;
         std::vector<Signature> constructors;
     };
+    std::map<std::string, std::vector<std::string>> virtualSnapshots;
+    std::set<std::pair<std::string, std::string>> virtualCalls;
+    std::set<std::pair<std::string, std::string>> virtualTypeTests;
     struct TypeTemplate {
         std::vector<std::string> parameters;
         std::string declaration;
@@ -1038,6 +1068,12 @@ done:
     bool callableDeclared = false;
     std::set<std::string> callableAdapters;
     std::map<std::string, Class> classes;
+    struct NativeStorage { uint64_t size, alignment; };
+    struct NativeUnion {
+        NativeStorage storage;
+        std::set<std::string> members;
+    };
+    std::map<std::string, NativeUnion> nativeUnions;
     struct Enumeration {
         std::string underlying = "Int32";
         std::map<std::string, std::string> members;
@@ -1086,12 +1122,7 @@ done:
     }
 
     static std::string irTypeKey(const std::string& type) {
-        std::string key;
-        for (const char part : type) {
-            if (part == '?') key += "$0";
-            else key += part;
-        }
-        return key;
+        return robix::nativeSymbol::typeKey(type);
     }
 
     std::string irType(const std::string& name) {
@@ -1552,6 +1583,10 @@ done:
         advance();
     }
 
+    static std::string specializationName(const std::string& name, const std::vector<std::string>& arguments) {
+        return robix::nativeSymbol::specialization(name, arguments);
+    }
+
     std::string specialize(const std::string& name) {
         const auto& generic = typeTemplates.at(name);
         expect("<");
@@ -1569,11 +1604,7 @@ done:
             validateGeneric(generic.requirements[index], arguments.back());
         }
         expect(">");
-        std::string instance = name;
-        for (const auto& argument : arguments) {
-            const auto spelling = irTypeKey(argument);
-            instance += "$" + (arguments.size() > 1 ? std::to_string(spelling.size()) + "$" : "") + spelling;
-        }
+        const auto instance = specializationName(name, arguments);
         if (classes.count(instance) || interfaces.count(instance)) return instance;
         if (!instantiating.insert(instance).second)
             throw std::runtime_error("recursive generic layout '" + instance + "'");
@@ -1748,6 +1779,30 @@ done:
         if (name == "Int") return "Int32";
         if (name == "UInt") return "UInt32";
         if (name == "Byte") return "UInt8";
+        if (activePackage == "Robix.Interop") {
+            if (abiTarget == "LinuxARM64") {
+                if (name == "NativeCLong") return "Int64";
+                if (name == "NativeCULong") return "UInt64";
+                if (name == "NativeCWChar") return "UInt32";
+                if (name == "NativeCChar") return "UInt8";
+            }
+#if defined(_WIN32)
+            if (name == "NativeCLong") return "Int32";
+            if (name == "NativeCULong") return "UInt32";
+            if (name == "NativeCWChar") return "UInt16";
+#else
+            if (name == "NativeCLong") return "Int64";
+            if (name == "NativeCULong") return "UInt64";
+            if (name == "NativeCWChar") return ROBIX_C_BOOL_ZERO_EXTEND ? "Int32" : "UInt32";
+#endif
+            if (name == "NativeCChar") {
+#if !defined(_WIN32) && (defined(_M_ARM64) || defined(__aarch64__))
+                return "UInt8";
+#else
+                return "Int8";
+#endif
+            }
+        }
         const auto alias = typeAliases.find(name);
         return alias == typeAliases.end() ? name : alias->second;
     }
@@ -1755,15 +1810,20 @@ done:
     std::string registerArray(const std::string& element, uint64_t count, const std::string& kind = "$Array$") {
         auto leaf = element;
         auto total = count;
+        bool fixed = kind == "$Array$";
         while (arrayTypes.count(leaf)) {
             const auto& layer = arrayTypes.at(leaf);
+            fixed = fixed && leaf.rfind("$Array$", 0) == 0;
             total *= layer.second;
             if (total > 1024)
-                throw robix::DiagnosticFailure(error("Type004", "Invalid array length", "nested arrays support up to 1024 scalar elements"));
+                throw robix::DiagnosticFailure(error("Type004", "Invalid array length", "nested arrays support up to 1024 elements"));
             leaf = layer.first;
         }
-        if (!constantScalar(leaf) && !rawPointerType(leaf) && !enums.count(leaf))
-            throw robix::DiagnosticFailure(error("Type004", "Invalid array element type", "Array requires scalar or fixed array elements"));
+        const auto aggregate = classes.find(leaf);
+        const bool inlineRecord = fixed && aggregate != classes.end() && aggregate->second.structure;
+        if (!constantScalar(leaf) && !rawPointerType(leaf) && !enums.count(leaf) && !inlineRecord)
+            throw robix::DiagnosticFailure(error("Type004", "Invalid array element type",
+                "fixed arrays support scalars, structs, and nested fixed arrays"));
         const auto name = kind + std::to_string(count) + "$" + irTypeKey(element);
         arrayTypes.emplace(name, std::make_pair(element, count));
         return name;
@@ -2052,7 +2112,8 @@ done:
             name = resolveTypeAlias(referenceName(std::move(name)));
             if (typeTemplates.count(name)) name = specialize(name);
             if (!rx_kernel_type(name.c_str()) && !exitCodeType(name) && !classes.count(name) &&
-                !enums.count(name) && !unionVariants.count(name) && !interfaces.count(name) && !arrayTypes.count(name) && !mapTypes.count(name) && !nullableType(name) &&
+                !enums.count(name) && !unionVariants.count(name) && !nativeUnions.count(name) && !interfaces.count(name) &&
+                !arrayTypes.count(name) && !mapTypes.count(name) && !nullableType(name) &&
                 !rawPointerType(name) && name != "$Unary") {
                 auto issue = error("Type001", "Unknown type", "unknown type '" + name + "'");
                 issue.span = robix::SourceSpan::at(sourcePath, source, first, last, sourceLineOffset, sourceColumnOffset);
@@ -2102,7 +2163,11 @@ done:
         if (value.freshOwner || !nullableElement(value.type))
             throw robix::DiagnosticFailure(error("Null001", "Invalid nullable payload", value.type));
         const auto type = value.type + "?";
-        if (nullableAddress(value.type)) return {type, value.operand};
+        if (nullableAddress(value.type)) {
+            auto result = value;
+            result.type = type;
+            return result;
+        }
         const auto layout = irType(type);
         const auto present = emit("insertvalue " + layout + " poison, i1 true, 0");
         return {type, emit("insertvalue " + layout + " " + present + ", " +
@@ -2117,8 +2182,12 @@ done:
 
     Value optionalPayload(const Value& value) {
         const auto inner = value.type.substr(0, value.type.size() - 1);
-        return {inner, nullableAddress(inner) ? value.operand : emit("extractvalue " +
-            irType(value.type) + " " + value.operand + ", 1")};
+        if (nullableAddress(inner)) {
+            auto result = value;
+            result.type = inner;
+            return result;
+        }
+        return {inner, emit("extractvalue " + irType(value.type) + " " + value.operand + ", 1")};
     }
 
     Value requirePresent(const Value& value) {
@@ -2516,7 +2585,7 @@ done:
         }
         for (const auto& arg : arguments)
             if (arg.type == "$OwnedCell") commitCellMove(arg, name + ".Constructor");
-        return emit("call " + irType(name) + " @" + name + ".$constructor." + std::to_string(selected) +
+        return emit("call " + irType(name) + " @" + robix::nativeSymbol::constructor(name, selected) +
                     "(" + methodOperands(arguments) + ")");
     }
 
@@ -2573,11 +2642,24 @@ done:
         nativeHardwareUsed = true;
     }
 
-    void checkAtomicAlignment(const std::string& address) {
+    static bool atomicType(const std::string& element) {
+        const auto width = integerWidth(element);
+        return width == 8 || width == 16 || width == 32 || width == 64;
+    }
+
+    std::string atomicAccess(const Value& pointer, const std::string& element) {
+        if (!atomicType(element))
+            throw robix::DiagnosticFailure(error("Atomic002", "Unsupported atomic pointee",
+                "expected an 8-, 16-, 32-, or 64-bit integer"));
+        const auto alignment = integerWidth(element) / 8;
         const auto native = irType("USize");
-        const auto bits = emit("ptrtoint ptr " + address + " to " + native);
-        const auto low = emit("and " + native + " " + bits + ", 3");
-        trapUnless(emit("icmp ne " + native + " " + low + ", 0"), "atomicAlignment");
+        if (alignment > 1) {
+            const auto bits = emit("ptrtoint ptr " + pointer.operand + " to " + native);
+            const auto low = emit("and " + native + " " + bits + ", " + std::to_string(alignment - 1));
+            trapUnless(emit("icmp ne " + native + " " + low + ", 0"), "atomicAlignment");
+        }
+        instructions += "  ; robix.native.atomic\n";
+        return ", align " + std::to_string(alignment);
     }
 
     std::string atomicOrdering(const std::string& operation) {
@@ -2587,9 +2669,25 @@ done:
         if (order == "SequentiallyConsistent") return "seq_cst";
         if (order == "Relaxed" && operation != "MemoryBarrier") return "monotonic";
         if (order == "Acquire" && operation != "AtomicStore") return "acquire";
-        if (order == "Release" && operation != "AtomicLoad") return "release";
-        if (order == "AcquireRelease" && operation != "AtomicLoad" && operation != "AtomicStore") return "acq_rel";
+        if (order == "Release" && operation != "AtomicLoad" && operation != "CompareExchangeFailure") return "release";
+        if (order == "AcquireRelease" && operation != "AtomicLoad" && operation != "AtomicStore" &&
+            operation != "CompareExchangeFailure") return "acq_rel";
         throw robix::DiagnosticFailure(error("Atomic001", "Invalid atomic memory ordering", order + " is unavailable for " + operation));
+    }
+
+    std::pair<std::string, std::string> compareExchangeOrders() {
+        if (token == ")") return {"seq_cst", "seq_cst"};
+        auto success = atomicOrdering("AtomicCompareExchange");
+        if (token != ",")
+            throw robix::DiagnosticFailure(error("Atomic001", "Missing compare-exchange failure order",
+                "provide both success and failure orders"));
+        auto failure = atomicOrdering("CompareExchangeFailure");
+        const bool valid = failure == "monotonic" || success == "seq_cst" ||
+                           (failure == "acquire" && (success == "acquire" || success == "acq_rel"));
+        if (!valid)
+            throw robix::DiagnosticFailure(error("Atomic001", "Invalid compare-exchange failure order",
+                "failure ordering cannot be stronger than success ordering"));
+        return {std::move(success), std::move(failure)};
     }
 
     std::string pinnedData(const Allocation& storage) {
@@ -2668,14 +2766,15 @@ done:
     }
 
     static bool rawExpressionName(const std::string& name) {
-        static const std::set<std::string> names = {"Address", "Load", "Offset", "AddressFrom", "AddressOf",
+        static const std::set<std::string> names = {"Address", "Load", "LoadAligned", "LoadUnaligned", "Offset", "AddressFrom", "AddressOf",
             "FunctionAddress", "BufferAddress", "InterruptAddress", "DmaTransfer", "CallNative", "DeviceLoad",
-            "AtomicLoad", "AtomicAdd", "PointerTo"};
+            "AtomicLoad", "AtomicExchange", "AtomicCompareExchange",
+            "AtomicAdd", "AtomicSubtract", "AtomicAnd", "AtomicOr", "AtomicXor", "PointerTo"};
         return names.count(name) != 0;
     }
 
     static bool rawStatementName(const std::string& name) {
-        return name == "Store" || name == "DeviceStore" || name == "AtomicStore" ||
+        return name == "Store" || name == "StoreAligned" || name == "StoreUnaligned" || name == "DeviceStore" || name == "AtomicStore" ||
                name == "MemoryBarrier" || name == "SimdAdd4";
     }
 
@@ -2724,6 +2823,52 @@ done:
         return type == "Ptr" ? "Int32" : type.substr(7, type.size() - 8);
     }
 
+    void checkPointerLifetime(const Value& pointer) {
+        if (!pointer.pointerOrigin) return;
+        const auto& origin = *pointer.pointerOrigin;
+        const auto* storage = allocation(origin.owner);
+        if (!storage || storage->address != origin.base)
+            throw robix::DiagnosticFailure(error("Pointer004", "Pointer storage lifetime has ended", origin.owner));
+    }
+
+    Value allocationPointer(const Allocation& allocation, uint64_t extent) {
+        Value pointer{"Ptr", allocation.address};
+        pointer.pointerOrigin = PointerOrigin{allocation.name, allocation.address, extent};
+        return pointer;
+    }
+
+    void checkPointerExtent(const PointerOrigin& origin, uint64_t size) {
+        if (size > origin.extent)
+            throw robix::DiagnosticFailure(error("Pointer004", "Pointer access exceeds storage", origin.owner));
+        const auto limit = origin.extent - size;
+        if (!origin.offset.empty() && origin.offset.front() != '%') {
+            if (std::stoull(origin.offset) <= limit) return;
+            throw robix::DiagnosticFailure(error("Pointer004", "Pointer access exceeds storage", origin.owner));
+        }
+        trapUnless(emit("icmp ugt " + irType("USize") + " " + origin.offset + ", " + std::to_string(limit)), "address");
+    }
+
+    void checkPointerAccess(const Value& pointer, const std::string& element) {
+        if (!pointer.pointerOrigin) return;
+        const auto layout = fixedNativeStorage(element, false);
+        if (!layout)
+            throw robix::DiagnosticFailure(error("Pointer004", "Raw access needs a fixed-size pointee", element));
+        checkPointerExtent(*pointer.pointerOrigin, layout->size);
+    }
+
+    uint64_t alignedPointerAccess(const Value& pointer, const std::string& element) {
+        const auto layout = fixedNativeStorage(element, false);
+        if (!layout)
+            throw robix::DiagnosticFailure(error("Pointer004", "Aligned access needs a fixed-size pointee", element));
+        if (layout->alignment > 1) {
+            const auto native = irType("USize");
+            const auto address = emit("ptrtoint " + irType(pointer.type) + " " + pointer.operand + " to " + native);
+            const auto lowBits = emit("and " + native + " " + address + ", " + std::to_string(layout->alignment - 1));
+            trapUnless(emit("icmp ne " + native + " " + lowBits + ", 0"), "alignment");
+        }
+        return layout->alignment;
+    }
+
     Value rawPointer(bool offset = false) {
         auto address = concreteValue(value("Ptr"));
         if (!rawPointerType(address.type) || nullableType(address.type)) {
@@ -2733,6 +2878,7 @@ done:
             throw robix::DiagnosticFailure(std::move(issue));
         }
         if (pointerAddressSpace(address.type)) requireHardware("address-space access");
+        checkPointerLifetime(address);
         return address;
     }
 
@@ -2759,16 +2905,18 @@ done:
     Value rawExpression(std::string operation) {
         expect(operation);
         expect("(");
-        if (operation == "Load" || operation == "DeviceLoad" || operation == "CallNative")
+        const bool load = operation == "Load" || operation == "LoadAligned" || operation == "LoadUnaligned";
+        if (load || operation == "DeviceLoad" || operation == "CallNative")
             instructions += "  ; robix.native.unsynchronized\n";
         const auto native = irType("USize");
         if (operation == "Address") {
-            const auto address = liveAllocation(identifier()).address;
+            const auto& storage = liveAllocation(identifier());
             expect(")");
-            return {"Ptr", address};
+            return allocationPointer(storage, 4);
         }
         if (operation == "PointerTo") {
-            const auto address = typedValue("Ptr").operand;
+            auto address = typedValue("Ptr");
+            checkPointerLifetime(address);
             expect(",");
             const auto element = type();
             const auto space = optionalAddressSpace();
@@ -2776,9 +2924,10 @@ done:
             expect(")");
             if (space) {
                 requireHardware("address-space conversion");
-                return {target, emit("addrspacecast ptr " + address + " to " + irType(target))};
+                address.operand = emit("addrspacecast ptr " + address.operand + " to " + irType(target));
             }
-            return {target, address};
+            address.type = target;
+            return address;
         }
         if (operation == "InterruptAddress") {
             requireHardware(operation);
@@ -2807,39 +2956,92 @@ done:
             requireHardware(operation);
             const auto bits = typedValue("USize");
             expect(")");
+            if (bits.operand == "0")
+                throw robix::DiagnosticFailure(error("Pointer002", "Null address cannot form a Ptr",
+                    "use Null in a nullable pointer type"));
+            if (!literalOperand(bits))
+                trapUnless(emit("icmp eq " + native + " " + bits.operand + ", 0"), "address");
             return {"Ptr", emit("inttoptr " + native + " " + bits.operand + " to ptr")};
         }
         if (operation == "BufferAddress") {
-            const auto address = handle(identifier(), "buffer").address;
+            const auto& storage = handle(identifier(), "buffer");
             expect(")");
-            return {"Ptr", address};
+            return allocationPointer(storage, static_cast<uint64_t>(storage.capacity) * 4);
         }
         if (operation == "FunctionAddress") {
-            const auto name = identifier();
+            const auto name = referenceName(dottedName());
+            std::string abi, convention;
+            if (token == ",") {
+                advance();
+                abi = identifier();
+                if (!nativeConvention(abi))
+                    throw robix::DiagnosticFailure(error("Native003", "Unknown callback calling convention", abi));
+                if (abi != "Cdecl") {
+                    if (!abiTarget.empty())
+                        throw robix::DiagnosticFailure(error("Native003", "Callback convention requires x86-64", abi));
+#if defined(_M_X64) || defined(__x86_64__)
+                    convention = abi == "Win64" ? "win64cc " : "x86_64_sysvcc ";
+#else
+                    throw robix::DiagnosticFailure(error("Native003", "Callback convention requires x86-64", abi));
+#endif
+                }
+            }
             expect(")");
             const auto found = functions.find(name);
             if (found == functions.end() || overloads.count(name) || genericFunctions.count(name) || asyncFunctions.count(name) ||
                 compileTimeOnlyFunctions.count(name) ||
-                constantGenerics.count(name) || infixFunctions.count(name) || callingConventions.count(name) ||
-                !found->second.thrown.empty() ||
+                constantGenerics.count(name) || infixFunctions.count(name) ||
+                !found->second.thrown.empty() || found->second.nativeVariadic ||
                 found->second.parameters != std::vector<std::string>{"Int32"} ||
                 found->second.result != "Int32")
-                throw std::runtime_error("FunctionAddress requires a default-ABI Function(Int32): Int32");
-            return {"Ptr", "@" + symbol(name)};
+                throw std::runtime_error("FunctionAddress requires a fixed Function(Int32): Int32");
+            const auto target = symbol(name);
+            if (external.count(name)) {
+                const std::string native = usesWin64Convention("") ? "win64cc " :
+                                           usesSysVConvention("") ? "x86_64_sysvcc " : "";
+                const auto requested = convention.empty() ? native : convention;
+                const auto actual = callingConventions.count(name) ? callingConventions.at(name) : native;
+                if (actual != requested)
+                    throw robix::DiagnosticFailure(error("Native003", "Incompatible native function address",
+                        "FunctionAddress requires a matching default or explicit ABI"));
+                return {"Ptr", "@" + target};
+            }
+            const auto adapter = "robix.callback." + target + (convention.empty() ? "" : "." + abi);
+            if (nativeCallbackAdapters.insert(adapter).second)
+                definitions += "define internal " + convention + "i32 @" + adapter + "(i32 %argument) nounwind {\n"
+                               "  %result = call i32 @" + target + "(i32 %argument)\n"
+                               "  ret i32 %result\n}\n";
+            return {"Ptr", "@" + adapter};
         }
-        const auto pointer = rawPointer(operation == "Offset");
+        auto pointer = rawPointer(operation == "Offset");
         const auto& address = pointer.operand;
         const auto element = pointerElement(pointer.type);
         const auto addressType = irType(pointer.type);
-        if (operation == "Load") {
+        if (load) {
             expect(")");
-            return loadValue(element, address, 1, robix::ir::Access::Volatile, addressType);
+            checkPointerAccess(pointer, element);
+            const auto alignment = operation == "LoadAligned" ? alignedPointerAccess(pointer, element) : 1;
+            return loadValue(element, address, alignment, robix::ir::Access::Volatile, addressType);
         }
         if (operation == "Offset") {
             expect(",");
             const auto offset = offsetDistance();
             expect(")");
-            return {pointer.type, emit("getelementptr i8, " + addressType + " " + address + ", " + native + " " + offset.operand)};
+            if (pointer.pointerOrigin) {
+                auto& origin = *pointer.pointerOrigin;
+                if (origin.offset.front() != '%' && literalOperand(offset)) {
+                    const auto previous = std::stoll(origin.offset);
+                    const auto delta = std::stoll(offset.operand);
+                    if (delta < -previous || delta > static_cast<int64_t>(origin.extent) - previous)
+                        throw robix::DiagnosticFailure(error("Pointer004", "Pointer offset exceeds storage", origin.owner));
+                    origin.offset = std::to_string(previous + delta);
+                } else {
+                    origin.offset = emit("add " + native + " " + origin.offset + ", " + offset.operand);
+                    checkPointerExtent(origin, 0);
+                }
+            }
+            pointer.operand = emit("getelementptr i8, " + addressType + " " + address + ", " + native + " " + offset.operand);
+            return pointer;
         }
         if (operation == "AddressOf") {
             expect(")");
@@ -2855,29 +3057,44 @@ done:
         requireHardware(operation);
         if (pointerAddressSpace(pointer.type))
             throw robix::DiagnosticFailure(error("Pointer003", "Invalid device or atomic address space", "this operation requires address space 0"));
-        if (element != "Int32")
-            throw robix::DiagnosticFailure(error("Pointer002", "Invalid device or atomic address", "the operation requires an Int32 pointee"));
-        if (operation == "AtomicAdd") {
-            expect(",");
-            const auto value = typedValue("Int32");
-            const auto ordering = atomicOrdering(operation);
+        checkPointerAccess(pointer, element);
+        if (operation == "DeviceLoad") {
+            if (element != "Int32")
+                throw robix::DiagnosticFailure(error("Pointer002", "Invalid device address", "the operation requires an Int32 pointee"));
             expect(")");
-            checkAtomicAlignment(address);
-            return {"Int32", emit("atomicrmw add ptr " + address + ", i32 " + value.operand + " " + ordering)};
+            return loadValue(element, address, 1, robix::ir::Access::Volatile);
         }
+        const auto alignment = atomicAccess(pointer, element);
+        const auto type = irType(element);
         if (operation == "AtomicLoad") {
             const auto ordering = atomicOrdering(operation);
             expect(")");
-            checkAtomicAlignment(address);
-            return {"Int32", emit("load atomic i32, ptr " + address + " " + ordering + ", align 4")};
+            return {element, emit("load atomic " + type + ", ptr " + address + " " + ordering + alignment)};
         }
+        expect(",");
+        const auto first = typedValue(element);
+        if (operation == "AtomicCompareExchange") {
+            expect(",");
+            const auto desired = typedValue(element);
+            const auto [success, failure] = compareExchangeOrders();
+            expect(")");
+            const auto exchanged = emit("cmpxchg ptr " + address + ", " + type + " " + first.operand +
+                                         ", " + type + " " + desired.operand + " " + success + " " + failure + alignment);
+            return {"Bool", emit("extractvalue { " + type + ", i1 } " + exchanged + ", 1")};
+        }
+        static const std::map<std::string, std::string> updates = {{"AtomicExchange", "xchg"},
+            {"AtomicAdd", "add"}, {"AtomicSubtract", "sub"}, {"AtomicAnd", "and"},
+            {"AtomicOr", "or"}, {"AtomicXor", "xor"}};
+        const auto ordering = atomicOrdering(operation);
         expect(")");
-        return loadValue("Int32", address, 1, robix::ir::Access::Volatile);
+        return {element, emit("atomicrmw " + updates.at(operation) + " ptr " + address + ", " + type + " " +
+                              first.operand + " " + ordering + alignment)};
     }
 
     void rawStatement(std::string operation) {
         expect(operation); expect("(");
-        if (operation == "Store" || operation == "DeviceStore")
+        const bool store = operation == "Store" || operation == "StoreAligned" || operation == "StoreUnaligned";
+        if (store || operation == "DeviceStore")
             instructions += "  ; robix.native.unsynchronized\n";
         if (operation == "SimdAdd4") {
             const auto destination = handle(identifier(), "buffer");
@@ -2899,27 +3116,30 @@ done:
             const auto ordering = atomicOrdering(operation);
             expect(")");
             requireHardware(operation);
-            instructions += "  fence " + ordering + "\n";
+            instructions += "  ; robix.native.atomic\n  fence " + ordering + "\n";
             return;
         }
         const auto pointer = rawPointer();
         const auto& address = pointer.operand;
         const auto element = pointerElement(pointer.type);
-        if (operation != "Store" && pointerAddressSpace(pointer.type))
+        checkPointerAccess(pointer, element);
+        if (!store && pointerAddressSpace(pointer.type))
             throw robix::DiagnosticFailure(error("Pointer003", "Invalid device or atomic address space", "this operation requires address space 0"));
-        if (operation != "Store" && element != "Int32")
-            throw robix::DiagnosticFailure(error("Pointer002", "Invalid device or atomic address", "the operation requires an Int32 pointee"));
+        if (operation == "DeviceStore" && element != "Int32")
+            throw robix::DiagnosticFailure(error("Pointer002", "Invalid device address", "the operation requires an Int32 pointee"));
         expect(",");
         const auto data = typedValue(element).operand;
-        if (operation != "Store") requireHardware(operation);
+        if (!store) requireHardware(operation);
         if (operation == "AtomicStore") {
             const auto ordering = atomicOrdering(operation);
             expect(")");
-            checkAtomicAlignment(address);
-            instructions += "  store atomic i32 " + data + ", ptr " + address + " " + ordering + ", align 4\n";
+            const auto alignment = atomicAccess(pointer, element);
+            instructions += "  store atomic " + irType(element) + " " + data + ", ptr " + address + " " +
+                            ordering + alignment + "\n";
         } else {
             expect(")");
-            storeValue({element, data}, address, 1, robix::ir::Access::Volatile, irType(pointer.type));
+            const auto alignment = operation == "StoreAligned" ? alignedPointerAccess(pointer, element) : 1;
+            storeValue({element, data}, address, alignment, robix::ir::Access::Volatile, irType(pointer.type));
         }
     }
 
@@ -3028,6 +3248,344 @@ done:
             for (const std::string operation : {"Add", "Subtract", "Multiply"})
                 if (spelling == policy + operation) return true;
         return false;
+    }
+
+    const char* foreignExtension(const std::string& type, const std::string& convention) const {
+        if (!abiTarget.empty()) return "";
+        if (type == "Bool" && ROBIX_C_BOOL_ZERO_EXTEND) return "zeroext";
+#if !defined(_WIN32)
+        const bool sysv = ROBIX_C_BOOL_ZERO_EXTEND && convention != "win64cc ";
+#else
+        const bool sysv = convention == "x86_64_sysvcc ";
+#endif
+        if (sysv && (type == "Int8" || type == "Int16")) return "signext";
+        if (sysv && (type == "UInt8" || type == "UInt16")) return "zeroext";
+        return "";
+    }
+
+    static bool foreignScalar(const std::string& type) {
+        return integerWidth(type) || floatType(type) || type == "Bool" ||
+               (rawPointerType(type) && pointerAddressSpace(type) == 0);
+    }
+
+    static uint64_t alignCStorage(uint64_t offset, uint64_t alignment) {
+        if (offset > UINT64_MAX - (alignment - 1))
+            throw std::runtime_error("C aggregate size overflows");
+        return (offset + alignment - 1) & ~(alignment - 1);
+    }
+
+    std::optional<NativeStorage> x64CStorage(const std::string& type) {
+        return fixedNativeStorage(type, true);
+    }
+
+    std::optional<NativeStorage> fixedNativeStorage(const std::string& type, bool foreign,
+                                                   std::vector<uint64_t>* offsets = nullptr) {
+        if (foreignScalar(type) || (!foreign && (type == "Char" || rawPointerType(type) ||
+            textType(type) || exitCodeType(type) || type == "$OwnedCell"))) {
+            const auto bytes = type == "$OwnedCell" ? uint64_t{ROBIX_TARGET_POINTER_BITS / 8} : packedFieldSize(type);
+            return NativeStorage{bytes, bytes};
+        }
+        NativeStorage layout{0, 1};
+        const auto append = [&](NativeStorage field, bool packed = false, bool recordOffset = false) {
+            const auto alignment = packed ? uint64_t{1} : field.alignment;
+            layout.size = alignCStorage(layout.size, alignment);
+            if (field.size > UINT64_MAX - layout.size)
+                throw robix::DiagnosticFailure(error("Layout004", "Storage layout size overflows", type));
+            if (recordOffset && offsets) offsets->push_back(layout.size);
+            layout.size += field.size;
+            layout.alignment = std::max(layout.alignment, alignment);
+        };
+        const auto arrayStorage = [&](const std::string& elementType, uint64_t count) -> std::optional<NativeStorage> {
+            const auto element = fixedNativeStorage(elementType, foreign);
+            if (!element || (foreign && !element->size)) return std::nullopt;
+            if (element->size && count > UINT64_MAX / element->size)
+                throw robix::DiagnosticFailure(error("Layout004", "Array layout size overflows", type));
+            return NativeStorage{element->size * count, element->alignment};
+        };
+        if (const auto array = arrayTypes.find(type); array != arrayTypes.end()) {
+            if (foreign && type.rfind("$Array$", 0) != 0) return std::nullopt;
+            return arrayStorage(array->second.first, array->second.second);
+        }
+        if (const auto record = classes.find(type); record != classes.end()) {
+            const auto& cls = record->second;
+            if ((foreign && (!cls.structure || cls.fields.empty())) || !cls.virtualRoot.empty()) return std::nullopt;
+            for (const auto& field : cls.fields) {
+                if (foreign && !field.ownership.empty()) return std::nullopt;
+                const auto storage = field.padding ? std::optional<NativeStorage>{{packedFieldSize(field.type), 1}} :
+                                                    fixedNativeStorage(field.type, foreign);
+                if (!storage) return std::nullopt;
+                append(*storage, cls.packed, true);
+            }
+            if (!cls.structure) append({8, 8});
+        } else if (foreign) {
+            return std::nullopt;
+        } else if (const auto overlay = nativeUnions.find(type); overlay != nativeUnions.end()) {
+            return overlay->second.storage;
+        } else if (const auto enumeration = enums.find(type); enumeration != enums.end()) {
+            return fixedNativeStorage(enumeration->second.underlying, false);
+        } else if (nullableType(type)) {
+            const auto element = type.substr(0, type.size() - 1);
+            const auto storage = fixedNativeStorage(element, false);
+            if (!storage || nullableAddress(element)) return storage;
+            append({1, 1});
+            append(*storage);
+        } else if (const auto map = mapTypes.find(type); map != mapTypes.end()) {
+            const auto keys = arrayStorage(map->second.key, map->second.count);
+            const auto values = arrayStorage(map->second.element, map->second.count);
+            if (!keys || !values) return std::nullopt;
+            append(*keys);
+            append(*values);
+        } else if (const auto sum = unionVariants.find(type); sum != unionVariants.end()) {
+            append({4, 4});
+            for (const auto& payload : sum->second.payloads) {
+                const auto storage = fixedNativeStorage(payload, false);
+                if (!storage) return std::nullopt;
+                append(*storage);
+            }
+        } else if (type == "$Unary") {
+            append({ROBIX_TARGET_POINTER_BITS / 8, ROBIX_TARGET_POINTER_BITS / 8});
+            append({4, 4});
+        } else {
+            return std::nullopt;
+        }
+        layout.size = alignCStorage(layout.size, layout.alignment);
+        return layout;
+    }
+
+    bool usesWin64Convention(const std::string& convention) const {
+        if (!abiTarget.empty()) return false;
+#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
+        return convention.empty() || convention == "win64cc ";
+#else
+        return convention == "win64cc ";
+#endif
+    }
+
+    std::string win64Aggregate(const std::string& type, const std::string& convention) {
+        if (!usesWin64Convention(convention)) return {};
+        if (!classes.count(type)) return {};
+        const auto storage = x64CStorage(type);
+        if (!storage || !storage->size) return {};
+        const auto size = storage->size;
+        return size <= 8 && (size & (size - 1)) == 0 ? "i" + std::to_string(size * 8) : "ptr";
+    }
+
+    std::string foreignResultPointer(const std::string& type, const std::string& address, const std::string& arguments) {
+        return "ptr sret(" + irType(type) + ") align 16 " + address + (arguments.empty() ? "" : ", " + arguments);
+    }
+
+    bool usesSysVConvention(const std::string& convention) const {
+        if (!abiTarget.empty()) return false;
+#if !defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
+        return convention.empty() || convention == "x86_64_sysvcc ";
+#else
+        return convention == "x86_64_sysvcc ";
+#endif
+    }
+
+    bool usesWindowsArm64Convention(const std::string& convention) const {
+        if (!convention.empty()) return false;
+        if (!abiTarget.empty()) return abiTarget == "WindowsARM64";
+#if defined(_WIN32) && (defined(_M_ARM64) || defined(__aarch64__))
+        return true;
+#else
+        return false;
+#endif
+    }
+
+    bool usesLinuxArm64Convention(const std::string& convention) const {
+        if (!convention.empty()) return false;
+        if (!abiTarget.empty()) return abiTarget == "LinuxARM64";
+#if defined(__linux__) && defined(__aarch64__)
+        return true;
+#else
+        return false;
+#endif
+    }
+
+    struct FloatingMembers { std::string type; unsigned count = 0; };
+
+    std::optional<FloatingMembers> arm64FloatingMembers(const std::string& type) {
+        if (floatType(type)) return FloatingMembers{type, 1};
+        if (const auto array = arrayTypes.find(type); array != arrayTypes.end()) {
+            if (type.rfind("$Array$", 0) != 0 || !array->second.second) return std::nullopt;
+            auto element = arm64FloatingMembers(array->second.first);
+            if (!element || array->second.second > 4 / element->count) return std::nullopt;
+            element->count *= static_cast<unsigned>(array->second.second);
+            return element;
+        }
+        const auto record = classes.find(type);
+        if (record == classes.end() || !record->second.structure || record->second.fields.empty()) return std::nullopt;
+        FloatingMembers result;
+        for (const auto& field : record->second.fields) {
+            const auto members = arm64FloatingMembers(field.type);
+            if (!members || result.count + members->count > 4 || (result.count && result.type != members->type))
+                return std::nullopt;
+            result.type = members->type;
+            result.count += members->count;
+        }
+        return result;
+    }
+
+    std::string arm64AggregateParameter(const std::string& type, const std::string& convention) {
+        const bool windows = usesWindowsArm64Convention(convention);
+        if ((!windows && !usesLinuxArm64Convention(convention)) || !classes.count(type)) return {};
+        if (const auto hfa = arm64FloatingMembers(type))
+            return "[" + std::to_string(hfa->count) + " x " + irType(hfa->type) + "]";
+        const auto storage = x64CStorage(type);
+        if (!storage || !storage->size) return {};
+        if (storage->size <= 8) return "i64";
+        if (storage->size <= 16) return "[2 x i64]";
+        return "ptr";
+    }
+
+    std::string arm64ParameterAttributes(const std::string& type, const std::string& convention) {
+        return usesLinuxArm64Convention(convention) && classes.count(type) && arm64FloatingMembers(type)
+            ? " alignstack(8)" : "";
+    }
+
+    std::string arm64AggregateResult(const std::string& type, const std::string& convention) {
+        if ((!usesWindowsArm64Convention(convention) && !usesLinuxArm64Convention(convention)) ||
+            !classes.count(type) || arm64FloatingMembers(type)) return {};
+        const auto storage = x64CStorage(type);
+        if (!storage || !storage->size) return {};
+        if (storage->size <= 8) return "i" + std::to_string(storage->size * 8);
+        if (storage->size <= 16) return "[2 x i64]";
+        return "ptr";
+    }
+
+    enum class Eightbyte { Empty, Integer, Sse };
+    struct SysVPart { std::string ir; uint64_t offset; Eightbyte kind; };
+    struct SysVBanks { unsigned integer = 6, sse = 8; };
+    struct SysVAggregate { bool memory = false; std::vector<SysVPart> parts; };
+
+    bool classifySysVFields(const std::string& type, uint64_t offset, Eightbyte (&classes_)[2]) {
+        const auto storage = x64CStorage(type);
+        if (!storage || !storage->size || offset % storage->alignment) return false;
+        if (foreignScalar(type)) {
+            auto& part = classes_[offset / 8];
+            if (!floatType(type)) part = Eightbyte::Integer;
+            else if (part == Eightbyte::Empty) part = Eightbyte::Sse;
+            return true;
+        }
+        if (const auto array = arrayTypes.find(type); array != arrayTypes.end()) {
+            const auto& [element, count] = array->second;
+            const auto stride = x64CStorage(element)->size;
+            for (uint64_t i = 0; i < count; ++i)
+                if (!classifySysVFields(element, offset + i * stride, classes_)) return false;
+            return true;
+        }
+        const auto& record = classes.at(type);
+        uint64_t fieldOffset = 0;
+        for (const auto& field : record.fields) {
+            if (field.padding) {
+                fieldOffset += packedFieldSize(field.type);
+                continue;
+            }
+            const auto fieldLayout = *x64CStorage(field.type);
+            if (!record.packed) fieldOffset = alignCStorage(fieldOffset, fieldLayout.alignment);
+            if (!classifySysVFields(field.type, offset + fieldOffset, classes_)) return false;
+            fieldOffset += fieldLayout.size;
+        }
+        return true;
+    }
+
+    std::optional<SysVAggregate> sysvAggregate(const std::string& type, const std::string& convention) {
+        if (!usesSysVConvention(convention) || !classes.count(type)) return std::nullopt;
+        const auto storage = x64CStorage(type);
+        if (!storage || !storage->size) return std::nullopt;
+        Eightbyte kinds[2] = {};
+        if (storage->size > 16 || !classifySysVFields(type, 0, kinds)) return SysVAggregate{true, {}};
+        SysVAggregate result;
+        for (uint64_t offset = 0; offset < storage->size; offset += 8) {
+            const auto kind = kinds[offset / 8];
+            const auto size = std::min<uint64_t>(8, storage->size - offset);
+            if (kind == Eightbyte::Empty) continue;
+            const auto ir = kind == Eightbyte::Integer ? "i" + std::to_string(size * 8) :
+                            size <= 4 ? "float" : "double";
+            result.parts.push_back({ir, offset, kind});
+        }
+        return result.parts.empty() ? std::nullopt : std::optional<SysVAggregate>{std::move(result)};
+    }
+
+    std::optional<SysVAggregate> sysvParameter(const std::string& type, const std::string& convention, SysVBanks& banks) {
+        if (!usesSysVConvention(convention)) return std::nullopt;
+        if (foreignScalar(type)) {
+            auto& available = floatType(type) ? banks.sse : banks.integer;
+            if (available) --available;
+            return std::nullopt;
+        }
+        auto aggregate = sysvAggregate(type, convention);
+        if (!aggregate || aggregate->memory) return aggregate;
+        const auto integer = static_cast<unsigned>(std::count_if(aggregate->parts.begin(), aggregate->parts.end(),
+            [](const SysVPart& part) { return part.kind == Eightbyte::Integer; }));
+        const auto sse = static_cast<unsigned>(aggregate->parts.size()) - integer;
+        if (integer > banks.integer || sse > banks.sse) return SysVAggregate{true, {}};
+        banks.integer -= integer;
+        banks.sse -= sse;
+        return aggregate;
+    }
+
+    std::string sysvByValue(const std::string& type) {
+        return "ptr byval(" + irType(type) + ") align 8 ";
+    }
+
+    static std::string sysvResultType(const SysVAggregate& aggregate) {
+        if (aggregate.parts.size() == 1) return aggregate.parts.front().ir;
+        return "{ " + aggregate.parts.front().ir + ", " + aggregate.parts.back().ir + " }";
+    }
+
+    std::string foreignParameters(const Signature& signature, const std::string& convention, bool sysvIndirect) {
+        std::string arguments;
+        SysVBanks banks;
+        if (sysvIndirect) --banks.integer;
+        for (size_t index = 0; index < signature.parameters.size(); ++index) {
+            const auto& type = signature.parameters[index];
+            const auto operand = "%arg." + signature.names[index];
+            if (!arguments.empty()) arguments += ", ";
+            const auto sysv = sysvParameter(type, convention, banks);
+            if (sysv) {
+                if (sysv->memory) arguments += sysvByValue(type) + operand;
+                else for (size_t part = 0; part < sysv->parts.size(); ++part) {
+                    if (part) arguments += ", ";
+                    arguments += sysv->parts[part].ir + " " + operand + "." + std::to_string(part);
+                }
+            } else {
+                auto carrier = win64Aggregate(type, convention);
+                if (carrier.empty()) carrier = arm64AggregateParameter(type, convention);
+                const std::string extension = foreignExtension(type, convention);
+                arguments += (carrier.empty() ? irType(type) : carrier) +
+                             arm64ParameterAttributes(type, convention) +
+                             (extension.empty() ? " " : " " + extension + " ") + operand;
+            }
+        }
+        if (signature.nativeVariadic) arguments += ", ...";
+        return arguments;
+    }
+
+    std::vector<Value> readForeignVariadicArguments(const Signature& signature) {
+        expect("(");
+        std::vector<Value> arguments;
+        for (const auto& type : signature.parameters) {
+            if (!arguments.empty()) expect(",");
+            arguments.push_back(typedValue(type));
+        }
+        while (token == ",") {
+            advance();
+            auto argument = concreteValue(value());
+            if (argument.freshOwner || !foreignScalar(argument.type))
+                throw robix::DiagnosticFailure(error("Native003", "Invalid C variadic argument",
+                    "pass a C scalar or address-space-zero pointer"));
+            if (argument.type == "Float32")
+                argument = {"Float64", emit("fpext float " + argument.operand + " to double")};
+            else if (argument.type == "Bool" || (integerWidth(argument.type) && integerWidth(argument.type) < 32)) {
+                const std::string extend = argument.type.front() == 'I' ? "sext " : "zext ";
+                argument = {"Int32", emit(extend + irType(argument.type) + " " + argument.operand + " to i32")};
+            }
+            arguments.push_back(std::move(argument));
+        }
+        expect(")");
+        return arguments;
     }
 
     static bool literalOperand(const Value& value) {
@@ -3276,7 +3834,8 @@ done:
         if ((constantContext || constantBody) && spelling != "(" && spelling != "-" && spelling != "True" &&
             spelling != "False" && !constantScalar(spelling) && !constants.count(spelling) &&
             !constantFunctions.count(spelling) && !locals.count(spelling) &&
-            !constantArithmeticName(spelling) &&
+            !constantArithmeticName(spelling) && spelling != "SizeOf" && spelling != "AlignOf" && spelling != "OffsetOf" &&
+            spelling != "AtomicIsLockFree" &&
             !(buildingClass && buildingClass->constants.count(spelling)) &&
             (spelling.empty() || (!rx_digit(spelling.front()) && spelling.front() != 39))) {
             auto issue = error("Binding004", "Invalid compile-time expression",
@@ -3286,7 +3845,9 @@ done:
         }
         if (spelling == "Base" && token == "." && locals.count("This") && buildingClass && !buildingClass->base.empty()) {
             const auto& base = buildingClass->base;
-            return {base, asBase(locals.at("This"), base)};
+            Value result{base, asBase(locals.at("This"), base)};
+            result.baseDispatch = true;
+            return result;
         }
         if (spelling == "This" && locals.count("This") && token != ".")
             throw robix::DiagnosticFailure(error("Interface001", "Invalid receiver use", "This must select an instance member"));
@@ -3536,20 +4097,26 @@ done:
             const auto type = referenceType(reference);
             return loadValue(type, reference.operand, 1);
         }
+        if (spelling == "AtomicIsLockFree") {
+            expect("(");
+            const auto element = type();
+            expect(")");
+            return {"Bool", atomicType(element) ? "1" : "0"};
+        }
         if (spelling == "SizeOf" || spelling == "AlignOf" || spelling == "OffsetOf" || spelling == "ObjectStorageBytes") {
             expect("(");
             const bool accounting = spelling == "ObjectStorageBytes";
             const auto name = type(false, false, accounting);
-            if (accounting && !classes.count(name))
-                throw robix::DiagnosticFailure(error("Growth003", "Invalid object accounting type", "expected a class or struct"));
-            const auto layout = irType(name);
-            std::string offset;
-            if (spelling == "SizeOf" || accounting) offset = "getelementptr " + layout + ", ptr null, i32 1";
-            else if (spelling == "AlignOf")
-                offset = "getelementptr { i8, " + layout + " }, ptr null, i32 0, i32 1";
-            else {
+            std::optional<size_t> fieldIndex;
+            if (spelling == "OffsetOf") {
                 expect(",");
                 const auto field = identifier();
+                if (const auto native = nativeUnions.find(name); native != nativeUnions.end()) {
+                    if (!native->second.members.count(field))
+                        throw robix::DiagnosticFailure(error("Union002", "Unknown native union field", field));
+                    expect(")");
+                    return {"USize", "0"};
+                }
                 if (!classes.count(name)) throw std::runtime_error("OffsetOf requires an aggregate type");
                 const auto& fields = classes.at(name).fields;
                 const auto found = std::find_if(fields.begin(), fields.end(), [&](const Field& item) {
@@ -3557,10 +4124,29 @@ done:
                 });
                 if (found == fields.end()) throw std::runtime_error("unknown field in OffsetOf");
                 checkFieldAccess(name, *found);
-                offset = "getelementptr " + layout + ", ptr null, i32 0, i32 " +
-                         std::to_string(std::distance(fields.begin(), found));
+                fieldIndex = std::distance(fields.begin(), found);
             }
             expect(")");
+            if (constantContext || constantBody) {
+                std::vector<uint64_t> offsets;
+                const auto storage = fixedNativeStorage(name, false, fieldIndex ? &offsets : nullptr);
+                if (!storage)
+                    throw robix::DiagnosticFailure(error("Binding004", "Nonconstant layout query",
+                        name + " requires a runtime layout query"));
+                const auto amount = fieldIndex ? offsets.at(*fieldIndex) :
+                                    spelling == "AlignOf" ? storage->alignment : storage->size;
+                return {"USize", std::to_string(amount)};
+            }
+            if (accounting && !classes.count(name))
+                throw robix::DiagnosticFailure(error("Growth003", "Invalid object accounting type", "expected a class or struct"));
+            const auto layout = irType(name);
+            std::string offset;
+            if (fieldIndex)
+                offset = "getelementptr " + layout + ", ptr null, i32 0, i32 " + std::to_string(*fieldIndex);
+            else if (spelling == "AlignOf")
+                offset = "getelementptr { i8, " + layout + " }, ptr null, i32 0, i32 1";
+            else
+                offset = "getelementptr " + layout + ", ptr null, i32 1";
             const auto representation = irType("USize");
             auto bytes = emit("ptrtoint ptr " + emit(offset) + " to " + representation);
             if (accounting && classes.at(name).ownedBytes)
@@ -3574,14 +4160,18 @@ done:
             const auto offset = typedValue("Int32");
             expect(",");
             const auto width = typedValue("Int32");
-            auto position = [](const Value& item) {
-                if (item.operand.empty() || item.operand.find_first_not_of("0123456789") != std::string::npos)
-                    throw std::runtime_error("bit field offset and width must be nonnegative constants");
-                return std::stoul(item.operand);
+            auto position = [&](const Value& item) {
+                uint32_t amount = 0;
+                const auto end = item.operand.data() + item.operand.size();
+                const auto parsed = std::from_chars(item.operand.data(), end, amount);
+                if (parsed.ec != std::errc{} || parsed.ptr != end)
+                    throw robix::DiagnosticFailure(error("Layout002", "Invalid bit field position",
+                        "offset and width must be nonnegative constants"));
+                return amount;
             };
             const auto start = position(offset), count = position(width);
             if (start >= 32 || !count || count > 32 - start)
-                throw std::runtime_error("bit field lies outside UInt32");
+                throw robix::DiagnosticFailure(error("Layout002", "Invalid bit field range", "bit field lies outside UInt32"));
             const auto mask = count == 32 ? UINT32_MAX : (uint32_t{1} << count) - 1;
             if (spelling == "ReadBits") {
                 expect(")");
@@ -3630,6 +4220,8 @@ done:
             expect(",");
             auto right = typedValue("Ptr");
             expect(")");
+            checkPointerLifetime(left);
+            checkPointerLifetime(right);
             return {"Bool", emit("icmp eq ptr " + left.operand + ", " + right.operand)};
         }
         if (spelling == "SameReference") {
@@ -3654,7 +4246,10 @@ done:
             expect("(");
             const auto subject = concreteValue(value());
             expect(")");
-            if (!structuralType(subject.type) || subject.freshOwner)
+            if (subject.freshOwner || !copyableType(subject.type))
+                throw robix::DiagnosticFailure(error("Ownership003", "Cannot copy an owner or loan",
+                    "use an explicit ownership operation"));
+            if (!structuralType(subject.type))
                 throw robix::DiagnosticFailure(error("Struct001", "Invalid value copy", "Copy requires a copyable struct or array"));
             return subject;
         }
@@ -3979,7 +4574,8 @@ done:
                 else concrete = type();
                 expect(">");
             }
-            auto arguments = signature.variadic ? readVariadicArguments(signature) : readArguments(signature, generic ? &concrete : nullptr);
+            auto arguments = signature.nativeVariadic ? readForeignVariadicArguments(signature) :
+                signature.variadic ? readVariadicArguments(signature) : readArguments(signature, generic ? &concrete : nullptr);
             if (generic) {
                 if (concrete.empty() && functionTypeDefaults.count(spelling)) concrete = functionTypeDefaults.at(spelling);
                 if (concrete.empty())
@@ -3987,6 +4583,11 @@ done:
                 if (functionConstraints.count(spelling)) validateGeneric(functionConstraints.at(spelling), concrete);
             }
             std::string args = constantArgument;
+            const auto convention = callingConventions.count(spelling) ? callingConventions.at(spelling) : "";
+            const bool foreign = external.count(spelling);
+            const auto sysvResult = foreign ? sysvAggregate(signature.result, convention) : std::nullopt;
+            SysVBanks banks;
+            if (sysvResult && sysvResult->memory) --banks.integer;
             for (size_t i = 0; i < signature.parameters.size(); ++i) {
                 if (!args.empty()) args += ", ";
                 const auto& formal = signature.parameters[i];
@@ -3996,8 +4597,40 @@ done:
                     instructions += "  store " + irType(concrete) + " " + arg.operand + ", ptr " + slot + "\n";
                     arg.operand = slot;
                 }
-                args += irType(formal) + (ROBIX_C_BOOL_ZERO_EXTEND && external.count(spelling) && formal == "Bool"
-                    ? " zeroext " : " ") + arg.operand;
+                const std::string extension = foreign ? foreignExtension(formal, convention) : "";
+                auto aggregate = foreign ? win64Aggregate(formal, convention) : "";
+                if (foreign && aggregate.empty()) aggregate = arm64AggregateParameter(formal, convention);
+                const auto sysv = foreign ? sysvParameter(formal, convention, banks) : std::nullopt;
+                if (sysv) {
+                    const auto slot = reserveEntry(sysv->memory ? irType(formal) : "[2 x i64]", 16);
+                    if (!sysv->memory)
+                        instructions += "  store [2 x i64] zeroinitializer, ptr " + slot + ", align 16\n";
+                    storeValue(arg, slot, 16);
+                    if (sysv->memory) args += sysvByValue(formal) + slot;
+                    else for (size_t part = 0; part < sysv->parts.size(); ++part) {
+                        if (part) args += ", ";
+                        const auto& piece = sysv->parts[part];
+                        const auto address = piece.offset ? emit("getelementptr i8, ptr " + slot + ", i32 8") : slot;
+                        args += piece.ir + " " + emit("load " + piece.ir + ", ptr " + address + ", align 8");
+                    }
+                } else if (aggregate.empty()) {
+                    args += irType(formal) + (extension.empty() ? " " : " " + extension + " ") + arg.operand;
+                } else {
+                    const auto slot = reserveEntry(aggregate == "ptr" ? irType(formal) : aggregate, 16);
+                    if (aggregate != "ptr")
+                        instructions += "  store " + aggregate + " zeroinitializer, ptr " + slot + ", align 16\n";
+                    storeValue(arg, slot, 16);
+                    const auto operand = aggregate == "ptr" ? slot : emit("load " + aggregate + ", ptr " + slot + ", align 16");
+                    args += aggregate + arm64ParameterAttributes(formal, convention) + " " + operand;
+                }
+            }
+            std::string variadicType;
+            if (signature.nativeVariadic) {
+                variadicType = " (";
+                for (const auto& parameter : signature.parameters) variadicType += irType(parameter) + ", ";
+                variadicType += "...)";
+                for (size_t i = signature.parameters.size(); i < arguments.size(); ++i)
+                    args += ", " + irType(arguments[i].type) + " " + arguments[i].operand;
             }
             for (const auto& arg : arguments)
                 if (arg.type == "$OwnedCell") commitCellMove(arg, spelling);
@@ -4008,10 +4641,42 @@ done:
                 return checkedCall(spelling, signature, args,
                     robix::SourceSpan::at(sourcePath, source, start, end, sourceLineOffset, sourceColumnOffset));
             }
-            const char* extension = ROBIX_C_BOOL_ZERO_EXTEND && external.count(spelling) && signature.result == "Bool"
-                ? "zeroext " : "";
-            const auto call = "call " + (callingConventions.count(spelling) ? callingConventions.at(spelling) : "") +
-                extension + irType(signature.result) + " @" + symbol(spelling) + "(" + args + ")";
+            auto aggregate = foreign ? win64Aggregate(signature.result, convention) : "";
+            if (foreign && aggregate.empty()) aggregate = arm64AggregateResult(signature.result, convention);
+            if (sysvResult) {
+                const auto slot = reserveEntry(sysvResult->memory ? irType(signature.result) : "[2 x i64]", 16);
+                const auto target = " @" + symbol(spelling) + "(";
+                if (sysvResult->memory) {
+                    instructions += "  call " + convention + "void" + target +
+                                    foreignResultPointer(signature.result, slot, args) + ")\n";
+                } else {
+                    const auto type = sysvResultType(*sysvResult);
+                    const auto result = emit("call " + convention + type + target + args + ")");
+                    for (size_t index = 0; index < sysvResult->parts.size(); ++index) {
+                        const auto& part = sysvResult->parts[index];
+                        const auto operand = sysvResult->parts.size() == 1 ? result :
+                            emit("extractvalue " + type + " " + result + ", " + std::to_string(index));
+                        const auto address = part.offset ? emit("getelementptr i8, ptr " + slot + ", i32 8") : slot;
+                        instructions += "  store " + part.ir + " " + operand + ", ptr " + address + ", align 8\n";
+                    }
+                }
+                return loadValue(signature.result, slot, 16);
+            }
+            if (!aggregate.empty()) {
+                const auto slot = reserveEntry(aggregate == "ptr" ? irType(signature.result) : aggregate, 16);
+                const auto target = " @" + symbol(spelling) + "(";
+                if (aggregate == "ptr") {
+                    instructions += "  call " + convention + "void" + target +
+                                    foreignResultPointer(signature.result, slot, args) + ")\n";
+                } else {
+                    const auto bits = emit("call " + convention + aggregate + target + args + ")");
+                    instructions += "  store " + aggregate + " " + bits + ", ptr " + slot + ", align 16\n";
+                }
+                return loadValue(signature.result, slot, 16);
+            }
+            const std::string extension = foreign ? foreignExtension(signature.result, convention) : "";
+            const auto call = "call " + convention + (extension.empty() ? "" : extension + " ") +
+                irType(signature.result) + variadicType + " @" + symbol(spelling) + "(" + args + ")";
             if (signature.result == "Void" || signature.result == "Never") {
                 if (!statement) throw std::runtime_error(signature.result + " call requires statement position");
                 instructions += "  " + call + "\n";
@@ -4039,8 +4704,8 @@ done:
                 checkAccess(method->second.owner, method->second.access);
                 const auto arguments = method->second.property ? std::vector<Value>{} : readArguments(method->second.signature);
                 const auto& result = method->second.result;
-                return {result, emit("call " + irType(result) + " @" + method->second.owner +
-                                     "." + name + "(" + methodOperands(arguments) + ")")};
+                return {result, emit("call " + irType(result) + " @" + robix::nativeSymbol::member(method->second.owner, name) +
+                                     "(" + methodOperands(arguments) + ")")};
             }
             if (cls->second.abstract)
                 throw std::runtime_error("cannot construct abstract class '" + spelling + "'");
@@ -4057,6 +4722,10 @@ done:
                 const auto id = emit("atomicrmw add ptr @.object_counter, i64 1 monotonic, align 8");
                 object = emit("insertvalue " + layout + " " + object + ", i64 " + id + ", " +
                               std::to_string(cls->second.fields.size()));
+                if (!cls->second.virtualRoot.empty())
+                    object = emit("insertvalue " + layout + " " + object + ", " +
+                                  virtualLayout(cls->second.virtualRoot) + " zeroinitializer, " +
+                                  std::to_string(cls->second.fields.size() + 1));
             }
             Value constructed{spelling, object, {}, cls->second.destructor};
             if (hasClassInvariant(spelling)) {
@@ -4320,21 +4989,195 @@ done:
         return operands;
     }
 
-    std::string asBase(const Value& receiver, const std::string& base) {
-        if (receiver.type == base) return receiver.operand;
-        std::string value = "poison";
-        const auto layout = irType(base);
-        for (size_t index = 0; index < classes.at(base).fields.size(); ++index) {
-            const auto field = emit("extractvalue " + irType(receiver.type) + " " +
-                                    receiver.operand + ", " + std::to_string(index));
-            value = emit("insertvalue " + layout + " " + value + ", " +
-                         irType(classes.at(base).fields[index].type) + " " + field +
-                         ", " + std::to_string(index));
+    static std::string virtualLayout(const std::string& root) {
+        return "%robix.virtual." + root;
+    }
+
+    static std::string virtualSnapshot(const std::string& type) {
+        return "%robix.snapshot." + type;
+    }
+
+    std::string virtualFields(const Class& cls, const std::string& layout,
+                              const std::string& operand, const std::string& output,
+                              std::string value, size_t count) {
+        for (size_t index = 0; index < count; ++index) {
+            const auto offset = std::to_string(index);
+            const auto field = emit("extractvalue " + layout + " " + operand + ", " + offset);
+            value = emit("insertvalue " + output + " " + value + ", " +
+                         irType(cls.fields[index].type) + " " + field + ", " + offset);
         }
+        return value;
+    }
+
+    std::string asBase(const Value& receiver, const std::string& base, bool preserveVirtual = true) {
+        if (receiver.type == base) return receiver.operand;
+        const auto& target = classes.at(base);
+        const auto layout = irType(base);
+        const auto source = irType(receiver.type);
+        auto value = virtualFields(target, source, receiver.operand, layout, "poison", target.fields.size());
         const auto identity = objectIdentity(receiver);
         value = emit("insertvalue " + layout + " " + value + ", i64 " + identity + ", " +
-                     std::to_string(classes.at(base).fields.size()));
+                     std::to_string(target.fields.size()));
+        if (target.virtualRoot.empty()) return value;
+        const auto stateType = virtualLayout(target.virtualRoot);
+        std::string state = "zeroinitializer";
+        if (preserveVirtual) {
+            const auto& derived = *receiverClass(receiver.type);
+            auto& snapshots = virtualSnapshots[target.virtualRoot];
+            auto found = std::find(snapshots.begin(), snapshots.end(), receiver.type);
+            const size_t slot = std::distance(snapshots.begin(), found) + 1;
+            if (found == snapshots.end()) snapshots.push_back(receiver.type);
+            const auto snapshot = virtualSnapshot(receiver.type);
+            const auto payload = virtualFields(derived, source, receiver.operand, snapshot,
+                                               "zeroinitializer", derived.fields.size());
+            state = emit("extractvalue " + source + " " + receiver.operand + ", " +
+                         std::to_string(derived.fields.size() + 1));
+            const auto oldTag = emit("extractvalue " + stateType + " " + state + ", 0");
+            const auto direct = emit("icmp eq i32 " + oldTag + ", 0");
+            const auto tag = emit("select i1 " + direct + ", i32 " + std::to_string(slot) + ", i32 " + oldTag);
+            state = emit("insertvalue " + stateType + " " + state + ", " + snapshot + " " + payload + ", " +
+                         std::to_string(slot));
+            state = emit("insertvalue " + stateType + " " + state + ", i32 " + tag + ", 0");
+        }
+        value = emit("insertvalue " + layout + " " + value + ", " + stateType + " " + state + ", " +
+                     std::to_string(target.fields.size() + 1));
         return value;
+    }
+
+    Value callMember(const Value& receiver, const std::string& name, const Method& method,
+                     const std::vector<Value>& arguments) {
+        std::string owner = method.owner;
+        std::string symbol = robix::nativeSymbol::member(owner, name);
+        if (method.virtualMethod && !receiver.baseDispatch) {
+            owner = receiver.type;
+            virtualCalls.emplace(owner, name);
+            if (owner != method.owner) {
+                auto& snapshots = virtualSnapshots.at(receiverClass(owner)->virtualRoot);
+                if (std::find(snapshots.begin(), snapshots.end(), owner) == snapshots.end())
+                    snapshots.push_back(owner);
+            }
+            symbol = "robix.dispatch." + owner + "." + name;
+        } else if (method.abstract) {
+            throw std::runtime_error("cannot call abstract base member '" + name + "'");
+        }
+        const auto operand = asBase(receiver, owner);
+        return {method.result, emit("call " + irType(method.result) + " @" + symbol + "(" +
+            methodOperands(arguments, irType(owner) + " " + operand) + ")")};
+    }
+
+    void verifyVirtualStorage(const std::string& name, std::set<std::string>& active,
+                              std::set<std::string>& checked) {
+        if (checked.count(name)) return;
+        if (!active.insert(name).second)
+            throw robix::DiagnosticFailure(error("Class001", "Recursive polymorphic value layout",
+                name + " embeds a value that needs the same virtual receiver storage"));
+        const auto visit = [&](const std::string& type) { verifyVirtualStorage(type, active, checked); };
+        if (const auto cls = classes.find(name); cls != classes.end()) {
+            for (const auto& field : cls->second.fields) visit(field.type);
+            if (!cls->second.virtualRoot.empty())
+                for (const auto& candidate : virtualSnapshots.at(cls->second.virtualRoot))
+                    for (const auto& field : classes.at(candidate).fields) visit(field.type);
+        } else if (nullableType(name)) {
+            visit(name.substr(0, name.size() - 1));
+        } else if (const auto array = arrayTypes.find(name); array != arrayTypes.end()) {
+            visit(array->second.first);
+        } else if (const auto map = mapTypes.find(name); map != mapTypes.end()) {
+            visit(map->second.key);
+            visit(map->second.element);
+        } else if (const auto variant = unionVariants.find(name); variant != unionVariants.end()) {
+            for (const auto& item : variant->second.variants)
+                if (!item.payload.empty()) visit(item.payload);
+        }
+        active.erase(name);
+        checked.insert(name);
+    }
+
+    void emitVirtualDispatch() {
+        std::set<std::string> active, checked, emittedSnapshots;
+        std::string layouts;
+        for (const auto& [root, snapshots] : virtualSnapshots) {
+            verifyVirtualStorage(root, active, checked);
+            std::string fields = "i32";
+            for (const auto& name : snapshots) {
+                const auto& cls = classes.at(name);
+                if (cls.destructor)
+                    throw robix::DiagnosticFailure(error("Conversion001", "Invalid owning virtual receiver",
+                        "projecting " + name + " would copy storage owned by its destructor"));
+                const auto layout = virtualSnapshot(name);
+                fields += ", " + layout;
+                if (!emittedSnapshots.insert(name).second) continue;
+                std::string members;
+                for (const auto& field : cls.fields) {
+                    if (!members.empty()) members += ", ";
+                    members += irType(field.type);
+                }
+                layouts += layout + " = type { " + members + " }\n";
+            }
+            layouts += virtualLayout(root) + " = type { " + fields + " }\n";
+        }
+        definitions.insert(0, layouts);
+        for (const auto& call : virtualCalls) {
+            const auto& type = call.first;
+            const auto& member = call.second;
+            const auto& cls = classes.at(type);
+            const auto& method = cls.methods.at(member);
+            const auto layout = irType(type);
+            const auto stateType = virtualLayout(cls.virtualRoot);
+            const auto result = irType(method.result);
+            const auto& candidates = virtualSnapshots.at(cls.virtualRoot);
+            std::vector<Value> args;
+            for (const auto& parameter : method.signature.parameters)
+                args.push_back({parameter, "%arg" + std::to_string(args.size())});
+            const auto state = emit("extractvalue " + layout + " %self, " + std::to_string(cls.fields.size() + 1));
+            const auto tag = emit("extractvalue " + stateType + " " + state + ", 0");
+            instructions += "  switch i32 " + tag + ", label %direct [\n";
+            std::vector<size_t> slots;
+            for (size_t index = 0; index < candidates.size(); ++index) {
+                if (!baseOf(type, candidates[index])) continue;
+                slots.push_back(index);
+                instructions += "    i32 " + std::to_string(index + 1) + ", label %case" + std::to_string(index) + "\n";
+            }
+            instructions += "  ]\ndirect:\n";
+            const auto invoke = [&](const Method& impl, const std::string& object) {
+                const auto value = emit("call " + result + " @" + impl.owner + "." + member + "(" +
+                                        methodOperands(args, irType(impl.owner) + " " + object) + ")");
+                instructions += "  ret " + result + " " + value + "\n";
+            };
+            if (method.abstract) instructions += "  unreachable\n";
+            else invoke(method, asBase({type, "%self"}, method.owner));
+            for (const auto index : slots) {
+                const auto& candidate = candidates[index];
+                const auto& impl = classes.at(candidate).methods.at(member);
+                const auto& owner = classes.at(impl.owner);
+                const auto ownerLayout = irType(impl.owner);
+                instructions += "case" + std::to_string(index) + ":\n";
+                const auto snapshot = emit("extractvalue " + stateType + " " + state + ", " + std::to_string(index + 1));
+                auto object = virtualFields(owner, virtualSnapshot(candidate), snapshot, ownerLayout,
+                                            "poison", owner.fields.size());
+                object = virtualFields(owner, layout, "%self", ownerLayout, object,
+                                       std::min(cls.fields.size(), owner.fields.size()));
+                const auto identity = objectIdentity({type, "%self"});
+                object = emit("insertvalue " + ownerLayout + " " + object + ", i64 " + identity + ", " +
+                              std::to_string(owner.fields.size()));
+                object = emit("insertvalue " + ownerLayout + " " + object + ", " + stateType + " " + state + ", " +
+                              std::to_string(owner.fields.size() + 1));
+                invoke(impl, object);
+            }
+            definitions += "define internal " + result + " @robix.dispatch." + type + "." + member + "(" +
+                           methodOperands(args, layout + " %self") + ") {\n" + instructions.lower() + "}\n";
+            instructions.clear();
+        }
+        for (const auto& [root, type] : virtualTypeTests) {
+            definitions += "define internal i1 @robix.is." + root + "." + type +
+                           "(i32 %tag) {\n  switch i32 %tag, label %no [\n";
+            const auto& candidates = virtualSnapshots.at(root);
+            for (size_t index = 0; index < candidates.size(); ++index) {
+                const auto& candidate = candidates[index];
+                if (candidate == type || baseOf(type, candidate) || classes.at(candidate).contracts.count(type))
+                    definitions += "    i32 " + std::to_string(index + 1) + ", label %yes\n";
+            }
+            definitions += "  ]\nno:\n  ret i1 false\nyes:\n  ret i1 true\n}\n";
+        }
     }
 
     Value member(const std::string& numericContext = {}) {
@@ -4413,15 +5256,13 @@ done:
                     if (!cls || !cls->methods.count("At"))
                         throw robix::DiagnosticFailure(error("Expression002", "Invalid index receiver", "indexing requires an Array or a suitable At method"));
                     const auto& method = cls->methods.at("At");
-                    if (method.shared || method.abstract || method.property || method.signature.parameters != std::vector<std::string>{"Int32"})
+                    if (method.shared || method.property || method.signature.parameters != std::vector<std::string>{"Int32"})
                         throw robix::DiagnosticFailure(error("Expression002", "Invalid indexer signature", "At must accept one Int32 index"));
                     checkAccess(method.owner, method.access);
                     advance();
                     const auto index = typedValue("Int32");
                     expect("]");
-                    auto data = asBase(receiver, method.owner);
-                    receiver = {method.result, emit("call " + irType(method.result) + " @" + method.owner +
-                        ".At(" + irType(method.owner) + " " + data + ", i32 " + index.operand + ")")};
+                    receiver = callMember(receiver, "At", method, {index});
                     continue;
                 }
                 advance();
@@ -4500,15 +5341,12 @@ done:
                 }
                 if (found) continue;
             }
-            if (method == cls->methods.end() || method->second.shared || method->second.abstract)
+            if (method == cls->methods.end() || method->second.shared)
                 throw std::runtime_error("unknown method '" + receiver.type + "." + name + "'");
             const auto& declaration = method->second;
             checkAccess(declaration.owner, declaration.access);
             const auto arguments = declaration.property ? std::vector<Value>{} : readArguments(declaration.signature);
-            const auto operand = asBase(receiver, declaration.owner);
-            receiver = {declaration.result, emit("call " + irType(declaration.result) + " @" +
-                        declaration.owner + "." + name + "(" +
-                        methodOperands(arguments, irType(declaration.owner) + " " + operand) + ")")};
+            receiver = callMember(receiver, name, declaration, arguments);
         }
         return receiver;
     }
@@ -4890,6 +5728,8 @@ done:
                 continue;
             }
             if (op == "==" || op == "!=") {
+                checkPointerLifetime(lhs);
+                checkPointerLifetime(rhs);
                 if (nullableType(lhs.type) && nullableType(rhs.type) &&
                     (lhs.operand == "null" || rhs.operand == "null")) {
                     const auto& optional = lhs.operand == "null" ? rhs : lhs;
@@ -5002,7 +5842,7 @@ done:
         if (packageScope.empty()) return leaf;
         if (rx_kernel_primitive(leaf.c_str()) || leaf == "ExitCode")
             throw std::runtime_error("package declarations cannot redefine kernel name " + leaf);
-        return packageScope + "." + leaf;
+        return robix::nativeSymbol::qualified(packageScope, leaf);
     }
 
     bool declaredPackageName(const std::string& name) const {
@@ -5135,13 +5975,66 @@ done:
         return callAtCursor("Void");
     }
 
-    std::string packageLinkage() const {
-        return !packageScope.empty() && owningPackage(packageScope) != standalonePackage ? "internal " : "";
+    enum class NativeLinkage { Default, Internal, Weak, Hidden };
+    enum class LibraryHook { None, Init, Shutdown };
+
+    std::string packageLinkage(bool privateDefinition = false) const {
+        return privateDefinition || (!packageScope.empty() && owningPackage(packageScope) != standalonePackage)
+            ? "internal " : "";
+    }
+
+    bool windowsAbiTarget() const {
+        if (!abiTarget.empty()) return abiTarget == "WindowsARM64";
+#ifdef _WIN32
+        return true;
+#else
+        return false;
+#endif
+    }
+
+    std::string functionLinkage(NativeLinkage linkage, const std::string& name) const {
+        if (linkage == NativeLinkage::Internal || !packageLinkage(privateNames.count(name)).empty()) return "internal ";
+        if (linkage == NativeLinkage::Weak) return "weak ";
+        if (linkage == NativeLinkage::Hidden) return "hidden ";
+        return "";
+    }
+
+    void emitCExport(const std::string& name, const std::string& exported, const Signature& signature) {
+        const auto type = irType(signature.result);
+        const std::string extension = foreignExtension(signature.result, "");
+        std::string operands;
+        for (size_t index = 0; index < signature.parameters.size(); ++index) {
+            if (index) operands += ", ";
+            operands += irType(signature.parameters[index]) + " %arg." + signature.names[index];
+        }
+        const std::string storage = windowsAbiTarget() ? "dllexport " : "";
+        const std::string call = "call " + type + " @" + symbol(name) + "(" + operands + ")\n";
+        definitions += "define " + storage + (extension.empty() ? "" : extension + " ") + type + " @" + exported +
+                       "(" + foreignParameters(signature, "", false) + ") nounwind {\n";
+        definitions += signature.result == "Void" ? "  " + call + "  ret void\n}\n" :
+                       "  %result = " + call + "  ret " + type + " %result\n}\n";
+    }
+
+    void claimNativeSymbol(const std::string& name) {
+        if (!nativeClaims.insert(name).second)
+            throw robix::DiagnosticFailure(error("Native002", "Native symbol is already declared", name));
     }
 
     bool flagEnum(const std::string& type) const {
         const auto enumeration = enums.find(type);
         return enumeration != enums.end() && enumeration->second.flags;
+    }
+
+    std::string aggregateDefinition(const std::string& name, const Class& aggregate) {
+        std::string layout;
+        for (const auto& field : aggregate.fields) {
+            if (!layout.empty()) layout += ", ";
+            layout += irType(field.type);
+        }
+        if (!aggregate.structure) layout += layout.empty() ? "i64" : ", i64";
+        if (!aggregate.virtualRoot.empty()) layout += ", " + virtualLayout(aggregate.virtualRoot);
+        return irType(name) + (aggregate.packed ? " = type <{ " : " = type { ") +
+               layout + (aggregate.packed ? " }>\n" : " }\n");
     }
 
     void recordDeclaration() {
@@ -5153,7 +6046,6 @@ done:
         record.structure = true;
         record.record = true;
         std::set<std::string> members;
-        std::string layout;
         expect("(");
         while (token != ")") {
             const auto field = identifier();
@@ -5161,8 +6053,6 @@ done:
                 throw robix::DiagnosticFailure(error("Record001", "Duplicate record field", field));
             expect(":");
             const auto fieldType = type();
-            if (!layout.empty()) layout += ", ";
-            layout += irType(fieldType);
             record.fields.push_back({field, fieldType, {}, false, false, Access::Public, name});
             if (token == ")") break;
             expect(",");
@@ -5171,7 +6061,7 @@ done:
         }
         expect(")");
         expect(";");
-        definitions += irType(name) + " = type { " + layout + " }\n";
+        definitions += aggregateDefinition(name, record);
         classes.emplace(name, std::move(record));
     }
 
@@ -5212,6 +6102,44 @@ done:
             throw robix::DiagnosticFailure(error("Union001", "A union requires at least one variant", name));
         unionVariants.emplace(name, std::move(sum));
         definitions += irType(name) + " = type { " + layout + " }\n";
+    }
+
+    void nativeUnionDeclaration() {
+        expect("NativeUnion");
+        const auto name = declarationName(identifier());
+        if (unavailable(name))
+            throw robix::DiagnosticFailure(error("Union001", "Unavailable native union name", name));
+        expect("{");
+        NativeUnion overlay{{0, 1}, {}};
+        std::string anchor;
+        uint64_t anchorSize = 0;
+        while (token != "}") {
+            expect("Var");
+            const auto member = identifier();
+            if (!overlay.members.insert(member).second)
+                throw robix::DiagnosticFailure(error("Union001", "Duplicate native union field", member));
+            expect(":");
+            const auto field = type();
+            const auto nested = nativeUnions.find(field);
+            const auto layout = nested == nativeUnions.end() ? x64CStorage(field) : nested->second.storage;
+            if (!layout || !layout->size)
+                throw robix::DiagnosticFailure(error("Union002", "Invalid native union field", field));
+            overlay.storage.size = std::max(overlay.storage.size, layout->size);
+            if (anchor.empty() || layout->alignment > overlay.storage.alignment) {
+                anchor = irType(field);
+                anchorSize = layout->size;
+                overlay.storage.alignment = layout->alignment;
+            }
+            expect(";");
+        }
+        expect("}");
+        if (anchor.empty())
+            throw robix::DiagnosticFailure(error("Union001", "Native union requires at least one field", name));
+        overlay.storage.size = alignCStorage(overlay.storage.size, overlay.storage.alignment);
+        const auto tail = overlay.storage.size - anchorSize;
+        if (tail) anchor += ", [" + std::to_string(tail) + " x i8]";
+        definitions += irType(name) + " = type { " + anchor + " }\n";
+        nativeUnions.emplace(name, std::move(overlay));
     }
 
     void enumDeclaration(bool flags = false) {
@@ -5438,9 +6366,11 @@ done:
         expect("}");
         traceFrame.clear();
         allocations.clear();
-        const auto destructorName = !cls.base.empty() && classes.at(cls.base).destructor ? ".$destructor.body(" : ".$destructor(";
+        const auto native = constructor ? robix::nativeSymbol::constructor(name, overloadIndex) :
+            robix::nativeSymbol::destructor(name, !cls.base.empty() && classes.at(cls.base).destructor);
+        claimNativeSymbol(native);
         const auto body = "define internal " + (constructor ? irType(name) : "void") + " @" +
-                          name + (constructor ? ".$constructor." + std::to_string(overloadIndex) + "(" : destructorName) + arguments +
+                          native + "(" + arguments +
                           ") {\n" + entryStorage + instructions.lower() + "}\n";
         memberOwner.clear();
         instructions.clear();
@@ -5507,6 +6437,7 @@ done:
                     std::any_of(base.fields.begin(), base.fields.end(), [](const Field& field) { return !field.ownership.empty(); }))
                     throw std::runtime_error("cannot inherit from '" + parent + "'");
                 cls.base = parent;
+                cls.virtualRoot = base.virtualRoot;
                 cls.fields = base.fields;
                 cls.methods = base.methods;
                 cls.contracts = base.contracts;
@@ -5566,6 +6497,7 @@ done:
                 cls.fields.push_back({"", "[" + std::to_string(bytes) + " x i8]", {}, true});
                 continue;
             }
+            std::optional<uint64_t> requestedOffset;
             if (token == "Offset") {
                 if (!packed || fieldsFinished)
                     throw robix::DiagnosticFailure(error("Struct001", "Invalid explicit field offset", "Offset requires a Packed Struct field"));
@@ -5573,17 +6505,25 @@ done:
                 const auto count = parsedLiteral("UInt32", token, false, tokenStart, position);
                 advance();
                 expect(";");
-                const auto offset = std::stoull(count.operand);
-                uint64_t current = 0;
-                for (const auto& item : cls.fields) current += packedFieldSize(item.type);
-                if (offset < current || offset > INT32_MAX || (token != "Var" && token != "Mut" &&
-                    token != "Private" && token != "Public"))
-                    throw robix::DiagnosticFailure(error("Struct001", "Invalid explicit field offset", "Offset must precede a field and cannot overlap earlier storage"));
-                if (offset != current)
-                    cls.fields.push_back({"", "[" + std::to_string(offset - current) + " x i8]", {}, true});
-                continue;
+                requestedOffset = std::stoull(count.operand);
             }
             const auto modifiers = readModifiers();
+            if (requestedOffset) {
+                const auto offset = *requestedOffset;
+                if (offset > INT32_MAX || token != "Var" || modifiers.words.count("Static"))
+                    throw robix::DiagnosticFailure(error("Struct001", "Invalid explicit field offset",
+                        "Offset must precede an instance field and fit in the supported range"));
+                uint64_t current = 0;
+                for (const auto& item : cls.fields) {
+                    const auto bytes = packedFieldSize(item.type);
+                    if (bytes > offset - current)
+                        throw robix::DiagnosticFailure(error("Struct001", "Invalid explicit field offset",
+                            "Offset cannot overlap earlier storage"));
+                    current += bytes;
+                }
+                if (offset != current)
+                    cls.fields.push_back({"", "[" + std::to_string(offset - current) + " x i8]", {}, true});
+            }
             const auto memberForm = memberSyntax.find(syntaxKey(token));
             if (memberForm != memberSyntax.end())
                 expandSyntax(memberForm->first, memberForm->second, [&] { return true; });
@@ -5716,6 +6656,10 @@ done:
             if (writable)
                 throw robix::DiagnosticFailure(error("Property001", "Invalid mutable property", "declare an automatic property or write an explicit Set accessor"));
             cls.methods[method] = {result, name, property, shared, abstractMethod, virtualMethod, signature, sealedMethod};
+            if (virtualMethod && cls.virtualRoot.empty()) {
+                cls.virtualRoot = name;
+                virtualSnapshots.try_emplace(name);
+            }
             cls.methods.at(method).access = access;
             if (abstractMethod) { expect(";"); continue; }
             expect("{");
@@ -5768,9 +6712,14 @@ done:
             }
             traceFrame.clear();
             allocations.clear();
-            bodies += "define " + packageLinkage() + irType(result) + " @" + name + "." + method + "(" +
+            const auto native = robix::nativeSymbol::member(name, method);
+            claimNativeSymbol(native);
+            auto body = entryStorage + instructions.lower();
+            const auto debug = debugInfo.function(robix::nativeSymbol::displayType(native), native, methodSite, body);
+            bodies += "define " + packageLinkage(hidden || !activePackage.empty()) + irType(result) + " @" +
+                      native + "(" +
                       (shared ? "" : irType(name) + " %self" + (formalOperands.empty() ? "" : ", ")) +
-                      formalOperands + ") {\n" + entryStorage + instructions.lower() + "}\n";
+                      formalOperands + ")" + debug + " {\n" + body + "}\n";
             memberOwner.clear();
             instructions.clear();
             entryStorage.clear();
@@ -5802,24 +6751,20 @@ done:
                     implementation->second.access != Access::Public || implementation->second.signature.parameters != required.signature.parameters)
                     throw std::runtime_error(name + " does not implement " + contract + "." + method);
             }
-        std::string layout;
         for (const auto& field : cls.fields) {
-            if (!layout.empty()) layout += ", ";
-            layout += irType(field.type);
             const auto nested = classes.find(field.type);
             const auto bytes = !field.ownership.empty() ? uint64_t{4} : nested == classes.end() ? 0 : nested->second.ownedBytes;
             if (bytes > SIZE_MAX - cls.ownedBytes)
                 throw robix::DiagnosticFailure(error("Growth003", "Object storage size overflows", name));
             cls.ownedBytes += bytes;
         }
-        if (!structure) layout += layout.empty() ? "i64" : ", i64";
-        definitions += irType(name) + (packed ? " = type <{ " : " = type { ") +
-                       layout + (packed ? " }>\n" : " }\n") + bodies;
+        definitions += aggregateDefinition(name, cls) + bodies;
         if (cls.destructor) {
+            claimNativeSymbol(robix::nativeSymbol::unwind(name));
             const auto layout = irType(name);
-            definitions += "define internal void @" + name + ".$unwind(ptr %saved) {\n"
+            definitions += "define internal void @" + robix::nativeSymbol::unwind(name) + "(ptr nonnull %saved) {\n"
                            "  %object = load " + layout + ", ptr %saved\n"
-                           "  call void @" + name + ".$destructor(" + layout + " %object)\n"
+                           "  call void @" + robix::nativeSymbol::destructor(name) + "(" + layout + " %object)\n"
                            "  ret void\n}\n";
         }
         const auto& stored = classes.emplace(name, std::move(cls)).first->second;
@@ -5843,10 +6788,11 @@ done:
             restorePosition(next);
         }
         if (baseDestructor) {
+            claimNativeSymbol(robix::nativeSymbol::destructor(name));
             const auto parent = stored.base;
             const auto layout = irType(parent);
             declareCleanupRuntime();
-            const auto subobject = asBase({name, "%self"}, parent);
+            const auto subobject = asBase({name, "%self"}, parent, false);
             definitions += "define internal void @" + name + ".$destructor(" + irType(name) + " %self) {\n" +
                            instructions.lower() + "  %context = alloca " + layout + "\n" +
                            "  %cleanup = alloca %robix.cleanup\n" +
@@ -5858,7 +6804,6 @@ done:
                            ".$destructor(" + layout + " " + subobject + ")\n  ret void\n}\n";
             instructions.clear();
         }
-        if (stored.abstract) return;
         std::set<std::string> emitted;
         for (const auto& contract : stored.contracts)
             for (const auto& [method, required] : interfaces.at(contract)) {
@@ -5866,17 +6811,14 @@ done:
                 const auto& result = required.signature.result;
                 const auto& implementation = stored.methods.at(method);
                 Value receiver{name, emit("load " + irType(name) + ", ptr %context")};
-                const auto operand = asBase(receiver, implementation.owner);
                 std::vector<Value> forwarded;
                 for (size_t index = 0; index < required.signature.parameters.size(); ++index)
                     forwarded.push_back({required.signature.parameters[index], "%arg" + std::to_string(index)});
                 const auto formals = methodOperands(forwarded, "ptr %context");
-                const auto actuals = methodOperands(forwarded, irType(implementation.owner) + " " + operand);
-                const auto value = emit("call " + irType(result) + " @" + implementation.owner +
-                                        "." + method + "(" + actuals + ")");
+                const auto value = callMember(receiver, method, implementation, forwarded);
                 definitions += "define internal " + irType(result) + " " + thunkName(name, method) +
                                "(" + formals + ") {\n" + entryStorage + instructions.lower() + "  ret " + irType(result) +
-                               " " + value + "\n}\n";
+                               " " + value.operand + "\n}\n";
                 instructions.clear();
             }
     }
@@ -5912,7 +6854,7 @@ done:
         for (auto cls = classes.find(object.type); cls != classes.end(); cls = classes.find(cls->second.base))
             if (cls->second.invariant) ownerTypes.push_back(cls->first);
         for (auto owner = ownerTypes.rbegin(); owner != ownerTypes.rend(); ++owner) {
-            const auto projected = asBase(object, *owner);
+            const auto projected = asBase(object, *owner, false);
             instructions += "  call void @" + *owner + ".$invariant(" + irType(*owner) + " " + projected + ")\n";
         }
     }
@@ -6133,11 +7075,11 @@ ready:
     std::set<std::string> external;
     std::string symbol(const std::string& name) const {
         if (const auto bound = externalSymbols.find(name); bound != externalSymbols.end()) return bound->second;
-        if (external.count(name)) return "rx_" + name;
+        if (external.count(name)) return robix::nativeSymbol::external(name);
+        if (const auto managed = managedSymbols.find(name); managed != managedSymbols.end()) return managed->second;
         if (name == "Main" && (!functions.count(name) || (!exitCodeType(functions.at(name).result) &&
             !takesEntryArguments(functions.at(name))))) return "main";
-        if (name.find('.') != std::string::npos) return name;
-        return "Robix." + name;
+        return robix::nativeSymbol::function(name);
     }
 
     bool unavailable(const std::string& name) const {
@@ -6146,7 +7088,7 @@ ready:
                patternSyntax.count(name) || operatorSyntax.count(name) || literalSyntax.count(name) ||
                grammarPatterns.count(name) || grammarExpansions.count(name) ||
                exitCodeType(name) || exitCatalogs.count(name) || rx_kernel_primitive(name.c_str()) || rx_reserved_word(name.c_str()) || typeTemplates.count(name) || enums.count(name) || interfaces.count(name) || classes.count(name) || functions.count(name) ||
-               constants.count(name) || typeAliases.count(name) || unionVariants.count(name) || generators.count(name) ||
+               constants.count(name) || typeAliases.count(name) || unionVariants.count(name) || nativeUnions.count(name) || generators.count(name) ||
                packagePrefixes.count(name) || packageAttributes.count(name) || attributeClasses.count(name);
     }
 
@@ -6238,8 +7180,13 @@ ready:
     void functionDeclaration(bool package, bool infix = false, bool foreign = false, bool overload = false,
                              bool unsafeDeclaration = false, bool compileTime = false, bool forward = false,
                              bool asynchronous = false, bool compileTimeOnly = false, const std::string& externalSymbol = {},
-                             std::string abi = {}, bool assemblyOnly = false) {
+                             std::string abi = {}, bool assemblyOnly = false, NativeLinkage linkage = NativeLinkage::Default,
+                             std::optional<std::string> cExport = std::nullopt, LibraryHook hook = LibraryHook::None) {
         auto attributes = std::exchange(appliedAttributes, {});
+        const bool binary = abi == "Robix";
+        if (binary && (activePackage.empty() || !trustedPackages.count(activePackage)))
+            throw robix::DiagnosticFailure(error("Package007", "Untrusted binary package declaration",
+                "authorize the package before resolving its precompiled functions"));
         if (foreign) requireLegacySyntax("Extern");
         if (foreign && (package || !packageScope.empty())) throw std::runtime_error("managed packages cannot declare native Extern callbacks");
         const auto declarationSite = runtimeDiagnostics || infix || warnRawExit || asynchronous || debugInfo.enabled
@@ -6251,7 +7198,9 @@ ready:
             abi = token;
             advance();
         }
-        if (!abi.empty() && abi != "Cdecl") {
+        if (!abi.empty() && abi != "Cdecl" && !binary) {
+            if (!abiTarget.empty())
+                throw robix::DiagnosticFailure(error("Native003", "Calling convention requires x86-64", abi));
 #if defined(_M_X64) || defined(__x86_64__)
             convention = abi == "Win64" ? "win64cc " : "x86_64_sysvcc ";
 #else
@@ -6260,6 +7209,11 @@ ready:
         }
         expect("Function");
         const auto leaf = identifier();
+        if ((cExport || linkage != NativeLinkage::Default) && (leaf == "Main" || token == "<"))
+            throw robix::DiagnosticFailure(error("Native004", "Invalid native function attribute target", leaf));
+        if ((linkage == NativeLinkage::Weak || linkage == NativeLinkage::Hidden) &&
+            (windowsAbiTarget() || !packageScope.empty()))
+            throw robix::DiagnosticFailure(error("Native004", "Native linkage requires an application function on ELF", leaf));
         if (asynchronous && (freestanding || leaf == "Main" || token == "<"))
             throw robix::DiagnosticFailure(error("Async001", "Invalid asynchronous function declaration",
                 "Async requires a hosted concrete function other than Main"));
@@ -6336,6 +7290,16 @@ ready:
         std::string args;
         bool optional = false;
         while (token != ")") {
+            if (foreign && token == "...") {
+                advance();
+                if ((!usesWin64Convention(convention) && !usesSysVConvention(convention) &&
+                     !usesWindowsArm64Convention(convention) && !usesLinuxArm64Convention(convention)) ||
+                    sig.parameters.empty() || token != ")")
+                    throw robix::DiagnosticFailure(error("Native003", "Invalid C variadic signature",
+                        "declare ... last after at least one fixed parameter using a supported C convention"));
+                sig.nativeVariadic = true;
+                break;
+            }
             const bool pack = token == "..." || contextual("Variadic");
             if (token == "...") advance();
             else if (pack) contextualKeyword("Variadic");
@@ -6412,12 +7376,11 @@ ready:
             sig.names.push_back(param);
             sig.defaults.push_back(std::move(fallback));
             if (compileTime) constantParameters.push_back(param);
-            args += irType(declared) + (ROBIX_C_BOOL_ZERO_EXTEND && foreign && declared == "Bool"
-                ? " zeroext " : " ") + operand;
+            if (!foreign) args += irType(declared) + " " + operand;
             if (token != ",") break;
             advance();
             if (token == ")") throw std::runtime_error("expected parameter");
-            args += ", ";
+            if (!foreign) args += ", ";
         }
         expect(")");
         if (token == "->") advance();
@@ -6460,15 +7423,14 @@ ready:
             throw robix::DiagnosticFailure(error("Binding004", "Invalid constant function",
                                                 "parameters and results must be scalar, and the function cannot throw"));
         if (token == "Throws") {
-            if (freestanding || foreign || infix || overload || leaf == "Main" ||
+            if (freestanding || foreign || binary || infix || overload || leaf == "Main" ||
                 !parameterType.empty() || !constantParameter.empty())
                 throw std::runtime_error("Throws requires a hosted concrete Robix function");
             advance();
             sig.thrown = type();
             if (!exceptionType(sig.thrown)) throw std::runtime_error("Throws requires a user-defined enum or struct");
-            if (!args.empty()) args += ", ";
-            if (sig.result != "Void") args += "ptr %exception.result, ";
-            args += "ptr %exception.error";
+            args = checkedOperands(std::move(args), sig.result == "Void" ? "" : "%exception.result",
+                                   "%exception.error");
         }
         if (!constantParameter.empty()) args = "i32 %const" + (args.empty() ? "" : ", " + args);
         if (leaf == "Main") {
@@ -6486,6 +7448,28 @@ ready:
         if (sig.result == "$T" &&
             std::find(sig.parameters.begin(), sig.parameters.end(), "$T") == sig.parameters.end())
             throw std::runtime_error("generic return requires a borrowed parameter of its type");
+        if (cExport) {
+            if (cExport->empty()) *cExport = leaf;
+            if (!robix::nativeSymbol::foreignName(*cExport) || !sig.thrown.empty() || sig.variadic ||
+                (sig.result != "Void" && !foreignScalar(sig.result)) ||
+                !std::all_of(sig.parameters.begin(), sig.parameters.end(), foreignScalar))
+                throw robix::DiagnosticFailure(error("Native004", "Invalid C export",
+                    "use a valid native name and fixed C scalar parameters and result"));
+            claimNativeSymbol(*cExport);
+        }
+        const bool fixedBinary = parameterType.empty() && constantParameter.empty() && !sig.variadic &&
+            sig.thrown.empty() && !asynchronous && !compileTime && !compileTimeOnly &&
+            (sig.result == "Void" || foreignScalar(sig.result)) &&
+            std::all_of(sig.parameters.begin(), sig.parameters.end(), foreignScalar);
+        if (!activePackage.empty() && (binary || activePackage == standalonePackage)) {
+            robix::PackageVersion version;
+            if (!robix::PackageVersion::parse(packageVersions.at(activePackage), version))
+                throw std::runtime_error("invalid package version for native symbol");
+            const auto base = overload ? robix::nativeSymbol::overload(declaredName, sig.parameters) : declaredName;
+            auto native = robix::nativeSymbol::packaged(base, activePackage, version.abiFamily());
+            if (fixedBinary) native += robix::nativeSymbol::binarySignature(sig.parameters, sig.result);
+            managedSymbols.emplace(name, std::move(native));
+        }
         if (forward) {
             expect(";");
             functions.emplace(name, std::move(sig));
@@ -6518,8 +7502,37 @@ ready:
                 else if (functions.at(candidate).parameters == sig.parameters)
                     throw std::runtime_error("duplicate overload signature for '" + declaredName + "'");
             group.push_back(name);
+            managedSymbols.emplace(name, robix::nativeSymbol::overload(declaredName, sig.parameters));
         }
         functions.emplace(name, sig);
+        if (binary) {
+            if (!fixedBinary || !attributes.empty())
+                throw robix::DiagnosticFailure(error("Native003", "Invalid binary package signature",
+                    "binary package declarations require fixed Robix scalar or pointer parameters and results"));
+            expect(";");
+            claimNativeSymbol(symbol(name));
+            definitions += "declare " + irType(sig.result) + " @" + symbol(name) + "(" + args + ")\n";
+            std::string parameterTypes;
+            for (const auto& parameter : sig.parameters) {
+                if (!parameterTypes.empty()) parameterTypes += ", ";
+                parameterTypes += irType(parameter);
+            }
+            definitions += "; robix.binary.import " + symbol(name) + " " + irType(sig.result) +
+                           " (" + parameterTypes + ")\n";
+            locals.clear();
+            activeFunction.clear();
+            return;
+        }
+        if (hook != LibraryHook::None) {
+            if (!compilingLibrary || freestanding || (!activePackage.empty() && activePackage != standalonePackage) ||
+                !sig.parameters.empty() || sig.result != "Void" || !sig.thrown.empty())
+                throw robix::DiagnosticFailure(error("Native006", "Invalid native library hook",
+                    "declare a hosted library's nonthrowing Function(): Void"));
+            auto& entry = hook == LibraryHook::Init ? libraryInit : libraryShutdown;
+            if (!entry.empty())
+                throw robix::DiagnosticFailure(error("Native006", "Duplicate native library hook", leaf));
+            entry = symbol(name);
+        }
         if (compileTimeOnly) compileTimeOnlyFunctions.insert(name);
         if (asynchronous) {
             asyncFunctions.insert(name);
@@ -6570,20 +7583,44 @@ ready:
         }
         if (foreign) {
             if (leaf == "Main" || !parameterType.empty()) throw std::runtime_error("invalid extern declaration");
+            auto aggregate = win64Aggregate(sig.result, convention);
+            if (aggregate.empty()) aggregate = arm64AggregateResult(sig.result, convention);
+            const auto sysvResult = sysvAggregate(sig.result, convention);
+            const bool arm64Hfa = (usesWindowsArm64Convention(convention) || usesLinuxArm64Convention(convention)) &&
+                                  classes.count(sig.result) &&
+                                  arm64FloatingMembers(sig.result).has_value();
+            if (sig.nativeVariadic && (!aggregate.empty() || sysvResult || arm64Hfa ||
+                !std::all_of(sig.parameters.begin(), sig.parameters.end(), foreignScalar)))
+                throw robix::DiagnosticFailure(error("Native003", "Invalid C variadic signature",
+                    "variadic imports require fixed scalar parameters and a scalar or Void result"));
+            if ((sig.result != "Void" && !foreignScalar(sig.result) && aggregate.empty() && !sysvResult && !arm64Hfa) ||
+                !std::all_of(sig.parameters.begin(), sig.parameters.end(), [&](const std::string& type) {
+                    return foreignScalar(type) || !win64Aggregate(type, convention).empty() ||
+                           sysvAggregate(type, convention) || !arm64AggregateParameter(type, convention).empty();
+                }))
+                throw robix::DiagnosticFailure(error("Native003", "Unsupported C ABI type",
+                    "use the target's supported C scalars, address-space-zero pointers or C aggregate parameters"));
             expect(";");
             activeFunction.clear();
-            const auto native = externalSymbol.empty() ? "rx_" + name : externalSymbol;
-            if (std::any_of(external.begin(), external.end(), [&](const auto& other) { return symbol(other) == native; }))
-                throw robix::DiagnosticFailure(error("Native002", "Native symbol is already declared", native));
+            const auto native = externalSymbol.empty() ? robix::nativeSymbol::external(name) : externalSymbol;
+            claimNativeSymbol(native);
             if (!externalSymbol.empty()) externalSymbols.emplace(name, native);
             external.insert(name);
             if (unsafeDeclaration) unsafeExternals.insert(name);
             if (!convention.empty()) callingConventions.emplace(name, convention);
-            const char* extension = ROBIX_C_BOOL_ZERO_EXTEND && sig.result == "Bool" ? "zeroext " : "";
-            definitions += "declare " + convention + extension + irType(sig.result) + " @" + symbol(name) + "(" + args + ")\n";
+            const std::string extension = foreignExtension(sig.result, convention);
+            const bool sysvIndirect = sysvResult && sysvResult->memory;
+            const bool indirect = aggregate == "ptr" || sysvIndirect;
+            const auto result = indirect ? "void" : sysvResult ? sysvResultType(*sysvResult) :
+                                aggregate.empty() ? irType(sig.result) : aggregate;
+            args = foreignParameters(sig, convention, sysvIndirect);
+            if (indirect) args = foreignResultPointer(sig.result, "%foreign.result", args);
+            definitions += "declare " + convention + (extension.empty() ? "" : extension + " ") +
+                result + " @" + symbol(name) + "(" + args + ") nounwind\n";
             locals.clear();
             return;
         }
+        claimNativeSymbol(symbol(name));
         const auto enclosingUnsafe = std::exchange(insideUnsafeBlock, unsafeBody);
         functionThrows = sig.thrown;
         beginTrace(declaredName, declarationSite);
@@ -6648,10 +7685,11 @@ ready:
         insideUnsafeBlock = enclosingUnsafe;
         allocations.clear();
         auto body = entryStorage + instructions.lower();
-        const auto debug = debugInfo.function(name, symbol(name), declarationSite, body);
-        definitions += "define " + packageLinkage() +
+        const auto debug = debugInfo.function(robix::nativeSymbol::displayType(declaredName), symbol(name), declarationSite, body);
+        definitions += "define " + functionLinkage(linkage, declaredName) +
                        (sig.thrown.empty() ? irType(sig.result) : "i1") + " @" + symbol(name) + "(" + args + ")" + transformation +
                        debug + " {\n" + body + "}\n";
+        if (cExport) emitCExport(name, *cExport, sig);
         locals.clear();
         mutableSlots.clear();
         instructions.clear();
@@ -6869,6 +7907,9 @@ ready:
 
     void emitReturn(const Value& returned) {
         const auto& resultType = returned.type;
+        if (returned.pointerOrigin)
+            throw robix::DiagnosticFailure(error("Pointer004", "Cannot return a pointer to local storage",
+                returned.pointerOrigin->owner));
         if (!functionPostcondition.helper.empty() && activeFunction == functionPostcondition.owner) {
             auto arguments = functionPostcondition.arguments;
             if (resultType != "Void") arguments = methodOperands({returned}, std::move(arguments));
@@ -6900,6 +7941,7 @@ ready:
     }
 
     uint64_t packedFieldSize(const std::string& type) {
+        if (const auto overlay = nativeUnions.find(type); overlay != nativeUnions.end()) return overlay->second.storage.size;
         if (const auto width = integerWidth(type)) return width / 8;
         if (type == "Bool") return 1;
         if (type == "Char" || type == "Float32") return 4;
@@ -6908,13 +7950,25 @@ ready:
         if (type == "Float64") return 8;
         if (rawPointerType(type) || textType(type) || exitCodeType(type)) return ROBIX_TARGET_POINTER_BITS / 8;
         if (!type.empty() && type.front() == '[') return std::stoull(type.substr(1));
-        if (const auto array = arrayTypes.find(type); array != arrayTypes.end())
-            return packedFieldSize(array->second.first) * array->second.second;
+        if (const auto array = arrayTypes.find(type); array != arrayTypes.end()) {
+            const auto size = packedFieldSize(array->second.first);
+            if (size && array->second.second > UINT64_MAX / size)
+                throw robix::DiagnosticFailure(error("Struct001", "Packed field size overflows", type));
+            return size * array->second.second;
+        }
         if (const auto aggregate = classes.find(type); aggregate != classes.end() && aggregate->second.packed) {
             uint64_t total = 0;
-            for (const auto& field : aggregate->second.fields) total += packedFieldSize(field.type);
+            for (const auto& field : aggregate->second.fields) {
+                const auto size = packedFieldSize(field.type);
+                if (size > UINT64_MAX - total)
+                    throw robix::DiagnosticFailure(error("Struct001", "Packed field size overflows", type));
+                total += size;
+            }
             return total;
         }
+        if (const auto native = x64CStorage(type)) return native->size;
+        if (const auto aggregate = classes.find(type); aggregate != classes.end() &&
+            aggregate->second.structure && aggregate->second.fields.empty()) return 0;
         throw robix::DiagnosticFailure(error("Struct001", "Cannot establish explicit field offset", "unsupported packed predecessor " + type));
     }
 
@@ -6942,19 +7996,21 @@ ready:
         return true;
     }
 
+    static std::string checkedOperands(std::string arguments, const std::string& result, const std::string& error) {
+        if (!arguments.empty()) arguments += ", ";
+        if (!result.empty()) arguments += "ptr nonnull " + result + ", ";
+        return arguments + "ptr nonnull " + error;
+    }
+
     Value checkedCall(const std::string& name, const Signature& signature, std::string args,
                       const robix::SourceSpan& site) {
         const auto suffix = std::to_string(nextRegister++);
         const auto failed = "callCatch" + suffix;
         const auto success = "callPass" + suffix;
         const auto errorSlot = reserveEntry(irType(signature.thrown));
-        std::string resultSlot;
-        if (!args.empty()) args += ", ";
-        if (signature.result != "Void") {
-            resultSlot = reserveEntry(irType(signature.result));
-            args += "ptr " + resultSlot + ", ";
-        }
-        const auto status = emit("call i1 @" + symbol(name) + "(" + args + "ptr " + errorSlot + ")");
+        const auto resultSlot = signature.result == "Void" ? "" : reserveEntry(irType(signature.result));
+        const auto status = emit("call i1 @" + symbol(name) + "(" +
+                                 checkedOperands(std::move(args), resultSlot, errorSlot) + ")");
         instructions += "  br i1 " + status + ", label %" + failed + ", label %" + success + "\n" + failed + ":\n";
         if (!dispatchException(loadValue(signature.thrown, errorSlot))) {
             auto issue = error("Exception003", "Unhandled throwing call", name + " can throw " + signature.thrown);
@@ -7292,7 +8348,15 @@ ready:
         const bool matches = operand.type == target || baseOf(target, operand.type) ||
                              (cls != classes.end() && cls->second.contracts.count(target)) ||
                              (inherited != interfaceParents.end() && inherited->second.count(target));
-        return {"Bool", matches ? "1" : "0"};
+        if (matches) return {"Bool", "1"};
+        if (cls == classes.end() || cls->second.virtualRoot.empty() ||
+            (!baseOf(operand.type, target) && !interfaces.count(target))) return {"Bool", "0"};
+        const auto& root = cls->second.virtualRoot;
+        virtualTypeTests.emplace(root, target);
+        const auto state = emit("extractvalue " + irType(operand.type) + " " + operand.operand + ", " +
+                                std::to_string(cls->second.fields.size() + 1));
+        const auto tag = emit("extractvalue " + virtualLayout(root) + " " + state + ", 0");
+        return {"Bool", emit("call i1 @robix.is." + root + "." + target + "(i32 " + tag + ")")};
     }
 
     Value matchSubject() {
@@ -7629,7 +8693,7 @@ ready:
                 throw robix::DiagnosticFailure(std::move(issue));
             }
             expect(",");
-            const auto owner = moveCellInput();
+            const auto owner = moveCellInput(false, nativeOwnershipSinks.at(name));
             expect(")"); expect(";");
             commitCellMove(owner, name);
             instructions += "  call void @" + symbol(name) + "(ptr " + owner.operand + ")\n";
@@ -8231,7 +9295,7 @@ ready:
             if (property) {
                 checkAccess(property->owner, property->access);
                 const auto receiver = loadValue(object.type, mutableSlots.at(binding));
-                const auto projected = asBase(receiver, property->owner);
+                const auto projected = asBase(receiver, property->owner, false);
                 prior = {member->type, emit("call " + irType(member->type) + " @" + property->owner +
                     "." + selected + "(" + irType(property->owner) + " " + projected + ")")};
             } else prior = loadValue(member->type, address, alignment);
@@ -8296,6 +9360,8 @@ ready:
 #if !defined(_M_X64) && !defined(__x86_64__)
         throw std::runtime_error("Interrupt requires an x86-64 target");
 #endif
+        if (!abiTarget.empty())
+            throw std::runtime_error("Interrupt requires an x86-64 target");
         if (package || !freestanding)
             throw std::runtime_error("Interrupt requires a freestanding application");
         requireHardware("Interrupt");
@@ -8483,8 +9549,11 @@ ready:
         const auto target = classEntry.empty() ? "Robix.Main" : classEntry;
         const std::string header = hasArguments ? "define i32 @main(i32 %argc, ptr %argv) {\n" : "define i32 @main() {\n";
         const std::string setup = hasArguments ?
-            "  %count = sub i32 %argc, 1\n"
-            "  %list = getelementptr ptr, ptr %argv, i32 1\n"
+            "  %hasExecutable = icmp sgt i32 %argc, 0\n"
+            "  %remaining = sub i32 %argc, 1\n"
+            "  %count = select i1 %hasExecutable, i32 %remaining, i32 0\n"
+            "  %skip = zext i1 %hasExecutable to i32\n"
+            "  %list = getelementptr ptr, ptr %argv, i32 %skip\n"
             "  %counted = insertvalue %robix.arguments poison, i32 %count, 0\n"
             "  %arguments = insertvalue %robix.arguments %counted, ptr %list, 1\n" : "";
         const std::string args = hasArguments ? "%robix.arguments %arguments" : "";
@@ -9560,6 +10629,21 @@ ready:
             if (first == "Naked" || first == "CustomPrologue")
                 throw robix::DiagnosticFailure(error("Assembly004", "Custom function frame is unavailable",
                     "use a separately assembled native unit with an explicit assembly contract"));
+            if (first == "Export" || first == "Internal" || first == "Weak" || first == "Hidden" ||
+                first == "LibraryInit" || first == "LibraryShutdown") {
+                advance();
+                const auto kind = identifier();
+                if (token != "Function" || (kind == "Export" && package))
+                    throw robix::DiagnosticFailure(error("Native004", "Native attribute requires an ordinary function", kind));
+                const auto hook = kind == "LibraryInit" ? LibraryHook::Init :
+                                  kind == "LibraryShutdown" ? LibraryHook::Shutdown : LibraryHook::None;
+                const auto linkage = kind == "Internal" || hook != LibraryHook::None ? NativeLinkage::Internal : kind == "Weak" ? NativeLinkage::Weak :
+                                     kind == "Hidden" ? NativeLinkage::Hidden : NativeLinkage::Default;
+                const auto exported = kind == "Export" ? std::optional<std::string>{std::string{}} : std::nullopt;
+                functionDeclaration(package, false, false, false, false, false, false, false, false,
+                                    {}, {}, false, linkage, exported, hook);
+                return;
+            }
             if (first == "NativeLibrary" || first == "ExternalName" || first == "CallingConvention") {
                 std::map<std::string, std::string> attributes;
                 while (token == "@") {
@@ -9581,6 +10665,14 @@ ready:
                 }
                 const bool unsafe = token == "Unsafe";
                 if (unsafe) advance();
+                const auto name = attributes.find("ExternalName");
+                if (name != attributes.end() && !robix::nativeSymbol::foreignName(name->second))
+                    throw robix::DiagnosticFailure(error("Native002", "Invalid external symbol spelling", name->second));
+                if (!package && !unsafe && token == "Function" && name != attributes.end() && attributes.size() == 1) {
+                    functionDeclaration(false, false, false, false, false, false, false, false, false,
+                                        {}, {}, false, NativeLinkage::Default, name->second);
+                    return;
+                }
                 if (package || (readingSourceFile && attributes.count("NativeLibrary")) || token != "Extern")
                     throw robix::DiagnosticFailure(error("Attribute002", "Native attributes require an application Extern declaration", first));
                 if (const auto library = attributes.find("NativeLibrary"); library != attributes.end()) {
@@ -9590,18 +10682,12 @@ ready:
                         name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-") != std::string::npos ||
                         (file.extension() != ".lib" && file.extension() != ".a"))
                         throw robix::DiagnosticFailure(error("Native001", "Invalid native archive name", "use the basename of a hosted .a or .lib file"));
-                    const auto path = std::filesystem::u8path(sourcePath).parent_path() / file;
-                    if (!std::filesystem::is_regular_file(path) || std::filesystem::is_symlink(path))
+                    if (robix::findNativeArchive(std::filesystem::u8path(sourcePath), file,
+                        abiTarget.empty() ? robix::hostFolder() : abiTarget, nativeLibraryDirectories).empty())
                         throw robix::DiagnosticFailure(error("Native001", "Native archive is unavailable", name));
                     if (nativeLibraries.insert(name).second) nativeLibraryOrder.push_back(name);
                 }
-                const auto name = attributes.find("ExternalName");
                 const auto convention = attributes.find("CallingConvention");
-                if (name != attributes.end() && (name->second.empty() ||
-                    (!rx_letter(name->second.front()) && name->second.front() != '_') ||
-                    name->second.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.$") != std::string::npos ||
-                    name->second.rfind("llvm.", 0) == 0 || name->second.rfind("robix.", 0) == 0 || name->second == "main"))
-                    throw robix::DiagnosticFailure(error("Native002", "Invalid external symbol spelling", name->second));
                 advance();
                 functionDeclaration(false, false, true, false, unsafe, false, false, false, false,
                                     name == attributes.end() ? std::string{} : name->second,
@@ -9815,6 +10901,7 @@ ready:
         else if (token == "Flags") { advance(); enumDeclaration(true); }
         else if (token == "Record") recordDeclaration();
         else if (token == "Union") unionDeclaration();
+        else if (token == "NativeUnion") nativeUnionDeclaration();
         else if (token == "Iterator") generatorDeclaration();
         else if (token == "ForeignContract") {
             if (package) throw std::runtime_error("ForeignContract belongs to an application");
@@ -9825,6 +10912,13 @@ ready:
             expect("=");
             const auto policy = token;
             advance();
+            std::string allocator;
+            if (policy == "TakesOwnership" && token == ",") {
+                advance();
+                allocator = identifier();
+                if (!allocators.count(allocator))
+                    throw robix::DiagnosticFailure(error("Native004", "Unknown ownership-transfer allocator", allocator));
+            }
             expect(";");
             if (policy == "ThreadSafe") {
                 const auto scalar = [](const std::string& type) {
@@ -9841,7 +10935,7 @@ ready:
                 if (!unsafeExternals.count(function) || callingConventions.count(function) || signature.result != "Void" ||
                     signature.parameters != std::vector<std::string>{"Ptr"})
                     throw robix::DiagnosticFailure(error("Native004", "Invalid ownership sink signature", "use Unsafe Extern Function(Ptr): Void with the default ABI"));
-                nativeOwnershipSinks.insert(function);
+                nativeOwnershipSinks.emplace(function, allocator);
             } else if (policy != "CallerSynchronized")
                 throw std::runtime_error("ForeignContract requires ThreadSafe, CallerSynchronized, or TakesOwnership");
         }
@@ -9888,6 +10982,10 @@ ready:
         }
         else if (token == "Await")
             diagnoseLanguageSyntax();
+        else if (token == "Binary") {
+            advance();
+            functionDeclaration(package, false, false, false, false, false, false, false, false, {}, "Robix");
+        }
         else if (token == "Extern") {
             advance();
             functionDeclaration(package, false, true);
@@ -10162,11 +11260,12 @@ ready:
 public:
     Compiler(std::istream& input, std::filesystem::path packages, std::filesystem::path standard,
              std::set<std::string> trusted, const char *path, bool records, bool traces, bool warnExit, unsigned settings,
-             bool emitDebug)
+             bool emitDebug, std::string targetAbi)
         : source(std::istreambuf_iterator<char>(input), {}), packageRoot(std::move(packages)),
           standardPackages(std::move(standard)), trustedPackages(std::move(trusted)),
           diagnosticRecords(records), runtimeDiagnostics(traces), warnRawExit(warnExit), exitSettings(settings) {
         sourcePath = path;
+        abiTarget = std::move(targetAbi);
         debugInfo.enabled = emitDebug;
         prepareSource();
     }
@@ -10177,10 +11276,13 @@ public:
                         bool strictGrowth, const std::string& inspect, const std::filesystem::path& subject,
                         const std::vector<std::pair<std::string, std::string>>& associations,
                         const std::string& allocationPolicy, bool bootstrapForeign,
-                        const std::vector<std::filesystem::path>& sourceFiles) try {
+                        const std::vector<std::filesystem::path>& sourceFiles,
+                        std::vector<std::filesystem::path> libraryDirectories) try {
         freestanding = freestandingProfile;
+        compilingLibrary = library;
         allocatorMode = allocationPolicy;
         trustedBootstrap = bootstrapForeign;
+        nativeLibraryDirectories = std::move(libraryDirectories);
         inspectSession = inspect;
         script = scriptProfile;
         for (const auto& file : sourceFiles) loadAssociatedSource(file, true);
@@ -10243,6 +11345,13 @@ public:
                     paired = true;
             if (!paired) throw std::runtime_error("assembly ownership effect requires a matching Allocator: " + function);
         }
+        emitVirtualDispatch();
+        if (!libraryInit.empty())
+            definitions += "@llvm.global_ctors = appending global [1 x { i32, ptr, ptr }] "
+                           "[{ i32, ptr, ptr } { i32 65535, ptr @" + libraryInit + ", ptr null }]\n";
+        if (!libraryShutdown.empty())
+            definitions += "@llvm.global_dtors = appending global [1 x { i32, ptr, ptr }] "
+                           "[{ i32, ptr, ptr } { i32 65535, ptr @" + libraryShutdown + ", ptr null }]\n";
         std::map<std::string, uint64_t> ownedObjectBytes;
         for (const auto& [name, object] : classes)
             if (object.ownedBytes) ownedObjectBytes.emplace(name, object.ownedBytes);
@@ -10273,7 +11382,9 @@ public:
             if (llvmIntrinsics.insert("@llvm.trap").second)
                 definitions += "declare void @llvm.trap()\n";
         }
-        return growth.enforce(definitions, budget, freestanding) + debugInfo.metadata(sourcePath);
+        const std::string target = abiTarget == "WindowsARM64" ? "target triple = \"aarch64-pc-windows-msvc\"\n" :
+                                   abiTarget == "LinuxARM64" ? "target triple = \"aarch64-unknown-linux-gnu\"\n" : "";
+        return target + growth.enforce(definitions, budget, freestanding) + debugInfo.metadata(sourcePath, freestanding);
     } catch (const robix::DiagnosticFailure&) {
         for (const auto& issue : recoveredSyntax) report(issue);
         throw;
@@ -10389,6 +11500,15 @@ int robix::seedMain(int argc, char** argv) {
     if (script) ++first;
     const bool freestanding = first < argc && std::string(argv[first]) == "--Freestanding";
     if (freestanding) ++first;
+    std::string abiTarget;
+    if (first + 1 < argc && std::string(argv[first]) == "--AbiTarget") {
+        abiTarget = argv[first + 1];
+        if (!freestanding || (abiTarget != "WindowsARM64" && abiTarget != "LinuxARM64")) {
+            std::cerr << "AbiTarget requires a supported ARM64 target and Freestanding IR output\n";
+            return 1;
+        }
+        first += 2;
+    }
     std::string allocatorMode;
     if (first + 1 < argc && std::string(argv[first]) == "--AllocatorMode") {
         allocatorMode = argv[first + 1];
@@ -10444,7 +11564,16 @@ int robix::seedMain(int argc, char** argv) {
         first += 2;
     }
     std::filesystem::path subject, dependencyReport;
-    std::vector<std::filesystem::path> sourceFiles;
+    std::vector<std::filesystem::path> sourceFiles, libraryDirectories;
+    while (first + 1 < argc && std::string(argv[first]) == "--LibraryDirectory") {
+        const auto directory = std::filesystem::absolute(std::filesystem::u8path(argv[first + 1]));
+        if (!std::filesystem::is_directory(directory)) {
+            std::cerr << "Native006: missing LibraryDirectory " << directory.u8string() << '\n';
+            return 1;
+        }
+        libraryDirectories.push_back(directory);
+        first += 2;
+    }
     while (first + 1 < argc && std::string(argv[first]) == "--SourceFile") {
         const auto file = std::filesystem::weakly_canonical(std::filesystem::u8path(argv[first + 1]));
         if (file.extension() != ".rx" || file.filename().u8string().find(".test.rx") != std::string::npos ||
@@ -10536,9 +11665,10 @@ int robix::seedMain(int argc, char** argv) {
         const auto installation = robix::installationRoot(toolDirectory);
         const auto standard = installation.empty() ? toolDirectory / "Packages" : installation / "Packages/Builtin";
         Compiler compiler(input, packages, standard, std::move(trusted), interactiveSource ? "<interactive>" : argv[first],
-                          diagnosticRecords, runtimeDiagnostics, warnRawExit, exitSettings, emitDebug);
+                          diagnosticRecords, runtimeDiagnostics, warnRawExit, exitSettings, emitDebug, std::move(abiTarget));
         const auto ir = compiler.compile(library, script, freestanding, stackBudget, memoryReport, strictGrowth,
-                                         inspect, subject, associations, allocatorMode, bootstrapForeign, sourceFiles);
+                                         inspect, subject, associations, allocatorMode, bootstrapForeign, sourceFiles,
+                                         std::move(libraryDirectories));
         std::ofstream output(destination);
         output << ir;
         output.close();

@@ -175,38 +175,9 @@ int interpret(const fs::path& base, const fs::path& work, const fs::path& ir, bo
         }
     }
     source = interpreterSymbols(source, true);
-    const std::regex aggregate(R"((^|\n)([ \t]+)(%[-A-Za-z0-9_.$]+) = insertvalue (%[-A-Za-z0-9_.$]+) \{ ([^{}\r\n]+) \}, ([^\r\n]+))");
-    const std::regex scalar(R"((?:i[0-9]+|float|double|ptr) (?:poison|undef|null|true|false|[0-9.eExXa-fA-F+-]+|@[-A-Za-z0-9_.$]+))");
-    std::string expanded;
-    size_t offset = 0;
-    for (std::sregex_iterator iter(source.begin(), source.end(), aggregate), end; iter != end; ++iter) {
-        const auto& match = *iter;
-        expanded += source.substr(offset, match.position() - offset);
-        offset = match.position() + match.length();
-        const auto indent = match[2].str(), name = match[3].str(), type = match[4].str();
-        std::istringstream fields(match[5].str());
-        std::string field, operand = "poison";
-        size_t index = 0;
-        std::string replacement = match[1].str();
-        bool simple = true;
-        while (std::getline(fields, field, ',')) {
-            field.erase(0, field.find_first_not_of(' '));
-            if (!std::regex_match(field, scalar)) { simple = false; break; }
-            const auto last = field.rfind(' ');
-            if (last != std::string::npos && field.substr(last + 1) != "poison" && field.substr(last + 1) != "undef") {
-                const auto temporary = name + ".$literal." + std::to_string(index);
-                replacement += indent + temporary + " = insertvalue " + type + " " + operand + ", " + field +
-                               ", " + std::to_string(index) + "\n";
-                operand = temporary;
-            }
-            ++index;
-        }
-        expanded += simple ? replacement + indent + name + " = insertvalue " + type + " " + operand + ", " + match[6].str() :
-                             match.str();
-    }
-    source = expanded + source.substr(offset);
     write(textual, source);
-    status = verifyLLVM(textual, terminal, "Robix");
+    const auto executable = work / "InterpreterReady.ll";
+    status = runTool({tool(base, "EmitObject"), "--Interpreter", textual.u8string(), executable.u8string()});
     if (status) return status;
     Arguments run{"lli", "--force-interpreter"};
     if (debug) {
@@ -214,7 +185,7 @@ int interpret(const fs::path& base, const fs::path& work, const fs::path& ir, bo
                              "volatile memory tracing can change timing", "Interpreter tracing"});
         run.push_back("--interpreter-print-volatile");
     }
-    run.push_back(textual.u8string());
+    run.push_back(executable.u8string());
     run.insert(run.end(), programArguments.begin(), programArguments.end());
     const auto start = std::chrono::steady_clock::now();
     const auto elapsed = [&]() {

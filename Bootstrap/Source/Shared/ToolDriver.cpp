@@ -1,4 +1,6 @@
 #include "Diagnostic.h"
+#include "NativeSymbols.h"
+#include "NativeLibraryPaths.h"
 #include "ExitCode.h"
 #include "Terminal.h"
 #include "ToolDriver.h"
@@ -18,6 +20,12 @@ int robix::toolMain(int argc, char** argv, const char* identity, const ToolActio
     Options options;
     options.warnRawExit = actions.warnRawExit;
     try {
+        if (compiler && argc > 1 && std::string_view(argv[1]) == "--Demangle") {
+            if (argc < 3) throw std::runtime_error("--Demangle requires at least one symbol");
+            for (int index = 2; index < argc; ++index)
+                std::cout << nativeSymbol::demangle(argv[index]) << '\n';
+            return 0;
+        }
         for (int index = 1; index < argc; ++index) {
             const std::string argument = argv[index];
             if (!compiler && argument == "--") {
@@ -38,7 +46,7 @@ int robix::toolMain(int argc, char** argv, const char* identity, const ToolActio
                 if (compiler) std::cout << "Native options: --Target name-or-triple --Cpu Generic|Native|name --Features list\n"
                                         << "Profiles: --Profile Development|Debug|Release|MinSize\n"
                                         << "Runtime: --Runtime Hosted|Freestanding --Freestanding --EntryPoint symbol\n"
-                                        << "Diagnostics: --DebugInfo --LinkMap --RawExitWarning On|Off\n";
+                                        << "Diagnostics: --DebugInfo --LinkMap --RawExitWarning On|Off --Demangle symbol\n";
                 else std::cout << "Managed commands: Test, Assembly, Package, New, Task\n";
                 return 0;
             }
@@ -61,6 +69,12 @@ int robix::toolMain(int argc, char** argv, const char* identity, const ToolActio
             else if (argument == "--MemoryReport") options.report = true;
             else if (argument == "--StrictGrowth") options.strict = true;
             else if (argument == "--StackBudget") options.budget = parameter();
+            else if (argument == "--LibraryDirectory") {
+                const auto directory = fs::absolute(fs::u8path(parameter()));
+                if (!fs::is_directory(directory))
+                    throw std::runtime_error("missing LibraryDirectory " + directory.u8string());
+                options.libraryDirectories.push_back(directory);
+            }
             else if (!compiler && argument == "--Debug") options.debug = true;
             else if (!compiler && argument == "--RunIR") options.runIR = true;
             else if (!compiler && argument == "--TrustIR") options.trustIR = true;
@@ -136,7 +150,9 @@ int robix::toolMain(int argc, char** argv, const char* identity, const ToolActio
             const fs::path file(name);
             if (file != file.filename() || (file.extension() != ".a" && file.extension() != ".lib"))
                 throw std::runtime_error("invalid native archive in generated IR");
-            nativeLibraries.push_back(fs::absolute(source.parent_path() / file));
+            const auto found = robix::findNativeArchive(source, file, robix::hostFolder(), options.libraryDirectories);
+            if (found.empty()) throw std::runtime_error("native archive is unavailable: " + name);
+            nativeLibraries.push_back(found);
         }
         if (!compiler) return actions.interpret(base, work.directory, ir, source, options, terminal, nativeLibraries);
 

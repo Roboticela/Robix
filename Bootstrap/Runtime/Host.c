@@ -17,6 +17,36 @@ typedef struct Text {
 } Text;
 static Text *allocated;
 static unsigned long serial;
+
+unsigned ROBIX_NATIVE_CALL ROBIX_NATIVE_RUNTIME_SYMBOL(void) { return ROBIX_NATIVE_RUNTIME_ABI; }
+
+static void *ROBIX_NATIVE_CALL host_allocate(void *context, size_t bytes, size_t alignment) {
+    (void)context;
+    if (alignment < _Alignof(void *)) alignment = _Alignof(void *);
+    const size_t overhead = sizeof(void *) + alignment - 1;
+    if (bytes > SIZE_MAX - overhead) return NULL;
+    unsigned char *base = malloc(bytes + overhead);
+    if (!base) return NULL;
+    unsigned char *candidate = base + sizeof(void *);
+    const size_t padding = (alignment - ((uintptr_t)candidate & (alignment - 1))) & (alignment - 1);
+    unsigned char *data = candidate + padding;
+    ((void **)data)[-1] = base;
+    return data;
+}
+
+static void ROBIX_NATIVE_CALL host_release(void *context, void *address, size_t bytes, size_t alignment) {
+    (void)context;
+    (void)bytes;
+    (void)alignment;
+    free(((void **)address)[-1]);
+}
+
+const RobixAllocator *ROBIX_NATIVE_CALL rx_host_allocator(void) {
+    static const RobixAllocator allocator = {ROBIX_ALLOCATOR_ABI_VERSION, sizeof(RobixAllocator), NULL,
+                                             host_allocate, host_release, NULL, NULL};
+    return &allocator;
+}
+
 static void release_text(void) {
     while (allocated) {
         Text *next = allocated->next;

@@ -184,7 +184,7 @@ Function Main(): Int32 {
     run(native, status=42)
     run(compiler, source, ir, "--Emit", "IR")
     task_ir = ir.read_text(encoding="ascii")
-    assert "switch i8" in task_ir and ".$resume(ptr" in task_ir
+    assert "switch i8" in task_ir and re.search(r'\.\$resume"?\(ptr\b', task_ir)
 
     source.write_text('''LanguageProfile Kernel;
 Import Syntax Robix.Language.Async.{Async, Await, Channel, ChannelSend, ChannelReceive};

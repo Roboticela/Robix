@@ -14,6 +14,13 @@ namespace robix {
 struct PackageVersion {
     std::array<unsigned, 3> parts{};
 
+    std::string abiFamily() const {
+        auto family = std::to_string(parts[0]);
+        if (!parts[0]) family += "." + std::to_string(parts[1]);
+        if (!parts[0] && !parts[1]) family += "." + std::to_string(parts[2]);
+        return family;
+    }
+
     static bool parse(std::string_view text, PackageVersion& version) {
         for (size_t index = 0; index < version.parts.size(); ++index) {
             const auto dot = text.find('.');

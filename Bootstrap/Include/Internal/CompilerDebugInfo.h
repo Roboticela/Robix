@@ -2,6 +2,7 @@
 #define ROBIX_COMPILER_DEBUG_INFO_H
 
 #include "Diagnostic.h"
+#include "RobixInternalAbi.h"
 #include <map>
 #include <sstream>
 #include <utility>
@@ -9,7 +10,7 @@
 namespace robix {
 class CompilerDebugInfo {
     std::map<std::string, unsigned> files;
-    unsigned next = 5;
+    unsigned next = 7;
     std::string nodes;
 
     static std::string quote(const std::string& text) {
@@ -59,15 +60,19 @@ public:
         return " !dbg " + reference;
     }
 
-    std::string metadata(const std::string& source) const {
-        if (nodes.empty()) return {};
-        return "\n!llvm.dbg.cu = !{!0}\n!llvm.module.flags = !{!3, !4}\n"
+    std::string metadata(const std::string& source, bool freestanding) const {
+        const auto abi = "!5 = !{i32 1, !\"" ROBIX_INTERNAL_ABI_FLAG "\", i32 " +
+                         std::to_string(ROBIX_INTERNAL_ABI_VERSION) + "}\n";
+        const std::string flags = freestanding ? "!5, !6" : "!5";
+        const std::string runtime = freestanding ? "!6 = !{i32 1, !\"" ROBIX_FREESTANDING_FLAG "\", i32 1}\n" : "";
+        if (nodes.empty()) return "\n!llvm.module.flags = !{" + flags + "}\n" + abi + runtime;
+        return "\n!llvm.dbg.cu = !{!0}\n!llvm.module.flags = !{!3, !4, " + flags + "}\n"
                "!0 = distinct !DICompileUnit(language: DW_LANG_C, file: !1, producer: \"Robix\", "
                "isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug)\n"
                "!1 = !DIFile(filename: " + quote(source) + ", directory: \"\")\n"
                "!2 = !DISubroutineType(types: !{})\n"
                "!3 = !{i32 2, !\"Debug Info Version\", i32 3}\n"
-               "!4 = !{i32 2, !\"Dwarf Version\", i32 4}\n" + nodes;
+               "!4 = !{i32 2, !\"Dwarf Version\", i32 4}\n" + abi + runtime + nodes;
     }
 };
 }

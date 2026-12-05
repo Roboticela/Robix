@@ -232,7 +232,7 @@ Function Main(): Int32 { Return Measure(); }
 
     catalog = json.loads(command(*build, "packages").stdout)
     available = {entry["Name"] for entry in catalog if entry["Status"] == "Available"}
-    assert available == {"Robix.Core", "Robix.Language", "Robix.Memory"}
+    assert available == {"Robix.Core", "Robix.Interop", "Robix.Language", "Robix.Memory"}
     for package in sorted(available):
         checked = command(*build, "package-check", ROOT / f"Packages/Builtin/{package}/{package}.rxp", "--Rounds", "1")
         assert "Memory growth" in checked.stderr and "median" in checked.stdout

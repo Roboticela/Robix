@@ -25,6 +25,7 @@ private:
         size_t heapSites = 0;
         size_t loopSites = 0;
         size_t boundedUpdates = 0;
+        size_t atomicSites = 0;
         std::vector<uint64_t> capacityBounds;
         bool indirect = false;
         bool unsynchronizedNativeAccess = false;
@@ -58,15 +59,27 @@ private:
             return count * item;
         }
         const auto found = layouts.find(type);
-        if (found == layouts.end()) throw Failure("Growth007", "cannot estimate stack layout " + type);
+        const auto brace = type.find('{');
+        const auto end = type.rfind('}');
+        std::string fields;
+        if (found != layouts.end()) fields = found->second;
+        else if (brace != std::string::npos && end != std::string::npos)
+            fields = type.substr(brace + 1, end - brace - 1);
+        else throw Failure("Growth007", "cannot estimate stack layout " + type);
         uint64_t bytes = 0;
-        std::istringstream fields(found->second);
-        std::string field;
-        while (std::getline(fields, field, ',')) {
+        size_t start = 0;
+        unsigned depth = 0;
+        for (size_t index = 0; index <= fields.size(); ++index) {
+            const auto ch = index == fields.size() ? ',' : fields[index];
+            if (ch == '[' || ch == '{' || ch == '<' || ch == '(') ++depth;
+            if (ch == ']' || ch == '}' || ch == '>' || ch == ')') --depth;
+            if (ch != ',' || depth) continue;
+            const auto field = fields.substr(start, index - start);
+            start = index + 1;
             const auto first = field.find_first_not_of(' ');
             if (first == std::string::npos) continue;
-            field = field.substr(first, field.find_last_not_of(' ') - first + 1);
-            bytes = add(bytes, add(sizeOf(field), 15));
+            const auto storage = field.substr(first, field.find_last_not_of(' ') - first + 1);
+            bytes = add(bytes, add(sizeOf(storage), 15));
         }
         return bytes;
     }
@@ -75,6 +88,18 @@ private:
         const auto start = line.find('@');
         const auto end = line.find('(', start);
         return line.substr(start + 1, end - start - 1);
+    }
+
+    static std::string callOperand(const std::string& line, size_t signature) {
+        if (line.find(" asm ", signature) != std::string::npos) return {};
+        for (auto opening = line.find('(', signature); opening != std::string::npos;
+             opening = line.find('(', opening + 1)) {
+            const auto space = line.rfind(' ', opening);
+            if (space == std::string::npos || space + 1 >= opening) continue;
+            if (line[space + 1] == '@' || line[space + 1] == '%')
+                return line.substr(space + 1, opening - space - 1);
+        }
+        return {};
     }
 
     static bool analyzed(const std::string& name) {
@@ -87,18 +112,21 @@ public:
     MemoryGrowth(const std::string& ir, std::map<std::string, uint64_t> objectBytes) : ownedObjectBytes(std::move(objectBytes)) {
         std::istringstream input(ir);
         std::string line;
+        while (std::getline(input, line)) {
+            const auto structure = line.find(" = type ");
+            if (line.empty() || line.front() != '%' || structure == std::string::npos) continue;
+            const auto brace = line.find('{', structure);
+            if (brace == std::string::npos) continue;
+            layouts.emplace(line.substr(0, structure), line.substr(brace + 1, line.rfind('}') - brace - 1));
+        }
+        input.clear();
+        input.seekg(0);
         std::string current;
         Function* function = nullptr;
         unsigned loopDepth = 0, lockDepth = 0;
         std::vector<std::pair<uint64_t, uint64_t>> scopeBudgets;
         while (std::getline(input, line)) {
-            const auto structure = line.find(" = type ");
-            const auto brace = line.find('{', structure);
-            if (!line.empty() && line.front() == '%' && structure != std::string::npos && brace != std::string::npos) {
-                auto members = line.substr(brace + 1);
-                members.erase(members.find_last_of('}'));
-                layouts.emplace(line.substr(0, structure), members);
-            } else if (line.rfind("define ", 0) == 0) {
+            if (line.rfind("define ", 0) == 0) {
                 loopDepth = 0;
                 lockDepth = 0;
                 current = functionName(line);
@@ -117,6 +145,7 @@ public:
                 if (line == "  ; robix.loop.begin") ++loopDepth;
                 if (line == "  ; robix.loop.end" && loopDepth) --loopDepth;
                 if (line == "  ; robix.native.unsynchronized") function->unsynchronizedNativeAccess = true;
+                if (line == "  ; robix.native.atomic") ++function->atomicSites;
                 if (line == "  ; robix.await") function->suspends = true;
                 if (line == "  ; robix.lock.begin") ++lockDepth;
                 if (line == "  ; robix.lock.end" && lockDepth) --lockDepth;
@@ -147,16 +176,14 @@ public:
                     function->frame = add(function->frame, charge);
                     for (auto& scope : scopeBudgets) scope.second = add(scope.second, charge);
                 } else if (call != std::string::npos) {
-                    const auto opening = line.find('(', call);
-                    const auto operand = line.find_last_of(' ', opening);
-                    const auto target = line.substr(operand + 1, opening - operand - 1);
+                    const auto target = callOperand(line, call + 5);
                     if (loopDepth && target == "@rx_mem_group_add") ++function->boundedUpdates;
-                    if (target.front() == '@' && target != "@rx_RobixFatal" && target != "@rx_RobixExitStart" &&
+                    if (!target.empty() && target.front() == '@' && target != "@rx_RobixFatal" && target != "@rx_RobixExitStart" &&
                         target != "@rx_RobixExit" && target != "@robix.terminate") {
                         function->calls.insert(target.substr(1));
                         if (loopDepth) function->loopCalls.insert(target.substr(1));
                         if (lockDepth) function->callsUnderLock.insert(target.substr(1));
-                    } else if (target.front() != '@') {
+                    } else if (target.empty() || target.front() != '@') {
                         function->indirect = true;
                         if (lockDepth) function->indirectUnderLock = true;
                     }
@@ -339,6 +366,8 @@ public:
                    << ", unresolved call effects=" << (unresolved ? "yes" : "no") << '\n';
             for (const auto capacity : function.capacityBounds)
                 output << "    collection capacity <= " << capacity << " elements\n";
+            if (function.atomicSites)
+                output << "    native atomic operations=" << function.atomicSites << '\n';
         }
         output << "  Frame estimates describe explicit storage and a call allowance. "
                   "Heap site counts are potential allocation churn, not leaked bytes. "

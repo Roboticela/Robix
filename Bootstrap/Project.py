@@ -118,30 +118,49 @@ def stage_packages(selected, work, build_dir):
 
 
 def native_inputs(manifest, config, selected, target):
-    sources = [(config, lambda name: bounded_file(manifest.parent / name, ASSET_LIMIT))]
+    def local_asset(name):
+        candidate = manifest.parent / name
+        resolved = within(manifest.parent, name, "NativeArtifact")
+        if candidate.is_symlink() or not resolved.is_file():
+            raise FormatError(f"Native006: {manifest.name} does not own native artifact {name}")
+        return bounded_file(resolved, ASSET_LIMIT)
+
+    sources = [(config.get("Name", manifest.stem), config, local_asset)]
     for candidate, _ in selected.values():
-        sources.append((candidate.config, dict(candidate.assets).__getitem__))
-    return [(artifact, read(artifact["File"])) for package, read in sources
+        sources.append((f"{candidate.name} {candidate.version}", candidate.config, dict(candidate.assets).__getitem__))
+    return [({**artifact, "Owner": owner}, read(artifact["File"])) for owner, package, read in sources
             for artifact in native_artifacts(package) if artifact["TargetName"] == target.name]
 
 
-def stage_native_inputs(work, output, inputs, windows):
+def stage_native_inputs(work, output, inputs, windows, verify_role):
     links = []
     runtime = []
     names = {}
+    owned_loaders = {}
+    if windows:
+        for artifact, _ in inputs:
+            if artifact["Role"] == "Shared":
+                owned_loaders.setdefault(artifact["Owner"], set()).add(
+                    artifact.get("LoaderName", artifact["File"]).casefold())
     for artifact, data in inputs:
         role = artifact["Role"]
         name = artifact.get("LoaderName", artifact["File"])
         key = name.casefold() if windows else name
         if key in names:
-            if names[key] != (role, data):
-                raise FormatError(f"conflicting package native dependency {name}")
+            prior_role, prior_data, prior_owner = names[key]
+            if (prior_role, prior_data) != (role, data):
+                raise FormatError(f"Native006: {name} is provided by both {prior_owner} and {artifact['Owner']}")
             continue
-        names[key] = role, data
+        names[key] = role, data, artifact["Owner"]
         directory = work / "PackageNative"
         directory.mkdir(exist_ok=True)
         staged = directory / name
         staged.write_bytes(data)
+        verify_role(staged, artifact)
+        if windows and role == "Import" and artifact["Owner"] in owned_loaders:
+            required = Targets.windows_import_loaders(staged)
+            if not required or not required <= owned_loaders[artifact["Owner"]]:
+                raise FormatError(f"Native006: {name} imports a DLL outside the declared payloads of {artifact['Owner']}")
         if role == "Shared":
             destination = output.with_name(name)
             if (destination == output or destination.is_symlink() or
@@ -452,6 +471,11 @@ class Project:
             inputs.extend(self.root / artifact["File"] for artifact in native_artifacts(self.config))
         settings = {**self.settings, **job.config}
         inputs.extend(extension_inputs(self.root, settings))
+        if job.config["Emit"] in {"Executable", "Shared", "Raw", "Image"}:
+            directories = Targets.library_search_paths(
+                (source.parent, *(self.root / name for name in settings.get("LibraryDirectory", ()))), self.native_target)
+            inputs.extend(path for directory in directories for path in sorted(directory.iterdir())
+                          if path.suffix.lower() in {".lib", ".a"} and path.is_file() and not path.is_symlink())
         if settings.get("LinkerScript"):
             inputs.append((self.root / settings["LinkerScript"]).resolve())
         if settings.get("Linker"):

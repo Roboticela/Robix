@@ -2456,3 +2456,304 @@
 07.22 Expose appropriate layout information through Robix.Memory.
 07.23 Require layout calculations to use target information rather than host sizeof results.
 07.24 Verify Robix layout calculations against LLVM target data.
+08.01 Define Int8 as a signed 8-bit integer.
+08.02 Define UInt8 as an unsigned 8-bit integer.
+08.03 Define Int16 and UInt16 representations.
+08.04 Define Int32 and UInt32 representations.
+08.05 Define Int64 and UInt64 representations.
+08.06 Define Int128 and UInt128 support requirements.
+08.07 Finalize Int and UInt as fixed-width language aliases.
+08.08 Define ISize and USize using target pointer width.
+08.09 Define Float16 support and target-dependent lowering.
+08.10 Define Float32 representation.
+08.11 Define Float64 representation.
+08.12 Define supported extended floating-point representations.
+08.13 Define Bool's semantic value representation.
+08.14 Define Bool's memory representation.
+08.15 Define Bool's foreign ABI conversion requirements.
+08.16 Define Char's Unicode representation.
+08.17 Define Byte representation or aliasing.
+08.18 Define Void return representation.
+08.19 Define Never as a non-returning semantic type.
+08.20 Define native pointer representation.
+08.21 Define borrowed reference representation.
+08.22 Define nullable value representation requirements.
+08.23 Define which primitive types are compiler intrinsics.
+08.24 Expose primitive public APIs through Robix.Core without unnecessary runtime objects.
+09.01 Define the Windows LLP64 C data model.
+09.02 Define the Linux LP64 C data model for initial 64-bit targets.
+09.03 Define the size differences between native C int and long.
+09.04 Define target-dependent native C pointer sizes.
+09.05 Define native C char signedness handling.
+09.06 Define native C Boolean representation.
+09.07 Define native C size_t and ptrdiff_t mappings.
+09.08 Define native C wchar_t mappings.
+09.09 Define target-specific long double interoperability.
+09.10 Define native C enum representation rules.
+09.11 Define C-compatible integer type aliases in Robix.Interop.
+09.12 Prevent Robix Int from being incorrectly treated as every native C integer type.
+09.13 Define explicit conversions between Robix and foreign ABI types.
+09.14 Define portable representation checks.
+09.15 Define compile-time foreign layout assertions.
+09.16 Require exact target ABI representation for foreign declarations.
+09.17 Test native type representations against equivalent C declarations.
+10.01 Define a versioned Robix internal ABI.
+10.02 Define function parameter representation.
+10.03 Define function return-value representation.
+10.04 Define primitive value passing.
+10.05 Define struct value passing.
+10.06 Define class reference passing.
+10.07 Define ownership-transfer parameter representation.
+10.08 Define borrowed-reference parameter representation.
+10.09 Define mutable-reference parameter representation.
+10.10 Define hidden parameters where required.
+10.11 Define indirect aggregate returns.
+10.12 Define function-pointer representation.
+10.13 Define closure representation requirements.
+10.14 Define virtual method dispatch representation.
+10.15 Define interface dispatch representation.
+10.16 Define generic specialization identity.
+10.17 Define type metadata representation where required.
+10.18 Define exception propagation ABI requirements.
+10.19 Define destructor invocation ABI requirements.
+10.20 Define runtime initialization ABI requirements.
+10.21 Define package-to-package binary interoperability.
+10.22 Define incompatible ABI detection.
+10.23 Distinguish the Robix internal ABI from the external C ABI.
+10.24 Allow future ABI evolution through explicit versioning.
+11.01 Adopt the official Windows x64 ABI for external native calls.
+11.02 Define integer and pointer argument passing.
+11.03 Define floating-point argument passing.
+11.04 Define stack-passed arguments.
+11.05 Define register argument positions.
+11.06 Define caller-saved registers.
+11.07 Define callee-saved registers.
+11.08 Define return registers.
+11.09 Define required shadow-space allocation.
+11.10 Define stack alignment at function boundaries.
+11.11 Define aggregate parameter passing.
+11.12 Define aggregate return-value handling.
+11.13 Define variadic call requirements.
+11.14 Define function-pointer compatibility.
+11.15 Define function prologue and epilogue requirements.
+11.16 Define native unwind-information requirements.
+11.17 Define stack probing where required.
+11.18 Define native callback requirements.
+11.19 Verify interoperability with C functions compiled for Windows X64.
+12.01 Adopt the System V AMD64 ABI for external Linux X64 calls.
+12.02 Define integer and pointer argument registers.
+12.03 Define floating-point and vector argument registers.
+12.04 Define stack-passed argument rules.
+12.05 Define caller-saved registers.
+12.06 Define callee-saved registers.
+12.07 Define return-value registers.
+12.08 Define stack alignment.
+12.09 Define aggregate argument classification.
+12.10 Define aggregate return classification.
+12.11 Define indirect aggregate returns.
+12.12 Define variadic argument requirements.
+12.13 Define red-zone usage in hosted programs.
+12.14 Disable or appropriately restrict red-zone usage for kernel and interrupt-sensitive code.
+12.15 Define function prologue and epilogue requirements.
+12.16 Define unwind-information requirements.
+12.17 Define native callback requirements.
+12.18 Verify interoperability with C functions compiled for Linux X64.
+13.01 Adopt the official Windows ARM64 ABI.
+13.02 Define integer and pointer argument registers.
+13.03 Define floating-point and SIMD argument registers.
+13.04 Define stack-passed arguments.
+13.05 Define return-value registers.
+13.06 Define caller-saved and callee-saved registers.
+13.07 Define platform-reserved register restrictions.
+13.08 Define required stack alignment.
+13.09 Define aggregate passing rules.
+13.10 Define homogeneous floating-point aggregate behaviour.
+13.11 Define variadic calling-convention differences.
+13.12 Define indirect result locations.
+13.13 Define stack probing requirements.
+13.14 Define function unwind metadata.
+13.15 Define native callback requirements.
+13.16 Define optional instruction-extension compatibility.
+13.17 Verify interoperability with C functions compiled for Windows ARM64.
+14.01 Adopt AAPCS64 and the applicable Linux platform ABI.
+14.02 Define integer and pointer argument registers.
+14.03 Define floating-point and SIMD argument registers.
+14.04 Define stack-passed argument rules.
+14.05 Define return-value representation.
+14.06 Define caller-saved and callee-saved registers.
+14.07 Define platform-specific register restrictions.
+14.08 Define stack alignment.
+14.09 Define aggregate argument passing.
+14.10 Define homogeneous aggregate classification.
+14.11 Define indirect result passing.
+14.12 Define variadic function requirements.
+14.13 Define function prologue and epilogue behaviour.
+14.14 Define unwind metadata requirements.
+14.15 Define native callback requirements.
+14.16 Verify interoperability with C functions compiled for Linux ARM64.
+15.01 Define default struct field ordering.
+15.02 Define sequential native-compatible struct layout.
+15.03 Define packed struct layout.
+15.04 Define explicit field-offset layout.
+15.05 Define alignment attributes.
+15.06 Define nested struct representation.
+15.07 Define fixed-size array representation within structs.
+15.08 Define union-compatible native layouts.
+15.09 Define bit-field interoperability requirements.
+15.10 Define default class object layout.
+15.11 Define object identity representation.
+15.12 Define base-class field placement.
+15.13 Define derived-class field placement.
+15.14 Define virtual method table requirements.
+15.15 Define interface dispatch representation.
+15.16 Define object-header requirements only where necessary.
+15.17 Prevent unnecessary headers for value types.
+15.18 Define layout requirements for move-only types.
+15.19 Define layout requirements for manually managed objects.
+15.20 Define optional runtime type metadata.
+15.21 Define layout stability across compatible package releases.
+15.22 Define compile-time SizeOf, AlignOf and OffsetOf contracts.
+15.23 Verify native-compatible layouts against C reference structures.
+16.01 Define native pointer-width requirements.
+16.02 Define target address spaces.
+16.03 Define pointer address representation.
+16.04 Define null pointer representation.
+16.05 Define pointer alignment requirements.
+16.06 Define pointer arithmetic lowering.
+16.07 Define pointer-to-integer conversion rules.
+16.08 Define integer-to-pointer conversion rules.
+16.09 Define pointer provenance requirements.
+16.10 Define typed and untyped memory addressing.
+16.11 Define one-past-end pointer restrictions.
+16.12 Define pointer comparison restrictions.
+16.13 Define address-space conversion restrictions.
+16.14 Define memory-mapped hardware addressing.
+16.15 Distinguish physical addresses from virtual addresses.
+16.16 Define pinned memory representation.
+16.17 Define direct memory access compatibility contracts.
+16.18 Define aligned and explicitly unaligned memory operations.
+16.19 Keep arbitrary raw pointer operations inside explicit unsafe boundaries.
+16.20 Preserve pointer-related ownership and lifetime information before LLVM lowering.
+17.01 Define function stack-frame requirements.
+17.02 Define stack allocation representation.
+17.03 Define local variable alignment.
+17.04 Define stack growth direction for supported targets.
+17.05 Define function-call frame layout requirements.
+17.06 Define stack pointer restoration requirements.
+17.07 Define frame-pointer usage policies.
+17.08 Define stack overflow handling requirements.
+17.09 Define stack probing requirements.
+17.10 Define dynamic stack allocation constraints.
+17.11 Define maximum stack-allocation contracts.
+17.12 Define stack lifetime boundaries.
+17.13 Define temporary object placement.
+17.14 Define stack cleanup during supported exception unwinding.
+17.15 Define tail-call eligibility requirements.
+17.16 Define stack usage information for memory-growth verification.
+17.17 Support freestanding custom stack initialization.
+17.18 Support interrupt-safe stack policies.
+17.19 Prevent returning references to expired stack storage.
+18.01 Define the minimal native allocator interface.
+18.02 Define allocation size and alignment arguments.
+18.03 Define explicit allocation-failure behaviour.
+18.04 Define reallocation contracts.
+18.05 Define explicit release contracts.
+18.06 Define allocation provenance metadata requirements.
+18.07 Define ownership-aware native allocation wrappers.
+18.08 Define hosted platform allocator integration.
+18.09 Define freestanding allocator replacement.
+18.10 Define allocation-free runtime capabilities.
+18.11 Define deterministic destructor invocation.
+18.12 Define automatic and manual allocation coexistence.
+18.13 Define optional reference-counted ownership infrastructure.
+18.14 Prohibit mandatory tracing garbage collection.
+18.15 Define lightweight allocation-budget enforcement.
+18.16 Define optional detailed allocation tracking.
+18.17 Define runtime memory-safety failure handling.
+18.18 Define zero-size allocation semantics.
+18.19 Define allocator overflow checks.
+18.20 Define native allocator ABI compatibility.
+18.21 Prevent allocation by one incompatible runtime and release by another.
+19.01 Define the Robix language memory-model requirements.
+19.02 Define atomic load operations.
+19.03 Define atomic store operations.
+19.04 Define atomic exchange operations.
+19.05 Define atomic compare-and-exchange operations.
+19.06 Define atomic arithmetic operations.
+19.07 Define relaxed memory ordering.
+19.08 Define acquire memory ordering.
+19.09 Define release memory ordering.
+19.10 Define acquire-release memory ordering.
+19.11 Define sequentially consistent memory ordering.
+19.12 Define valid compare-and-exchange ordering combinations.
+19.13 Define memory fences.
+19.14 Define target-supported atomic widths.
+19.15 Define atomic alignment requirements.
+19.16 Define lock-free atomic capability queries.
+19.17 Define fallback behaviour where native atomics are unavailable.
+19.18 Distinguish volatile memory access from atomic synchronization.
+19.19 Define memory-ordering mappings to LLVM operations.
+19.20 Define restrictions on concurrent access to non-atomic memory.
+19.21 Ensure the eventual ownership verifier can consume synchronization contracts.
+20.01 Establish COFF object generation for Windows targets.
+20.02 Establish PE executable generation for hosted Windows targets.
+20.03 Establish PE dynamic-library generation.
+20.04 Establish ELF object generation for Linux targets.
+20.05 Establish ELF executable generation.
+20.06 Establish ELF shared-library generation.
+20.07 Establish native static archive generation.
+20.08 Define .obj artifact naming for Windows.
+20.09 Define .o artifact naming for Linux and applicable freestanding targets.
+20.10 Define .exe executable naming for Windows.
+20.11 Define extensionless Linux executable naming.
+20.12 Define .dll and .so shared-library naming.
+20.13 Define .lib and .a archive naming.
+20.14 Define raw .bin output for applicable Bedrock projects.
+20.15 Define .elf output for applicable freestanding images.
+20.16 Define object architecture validation.
+20.17 Define executable architecture validation.
+20.18 Define binary format compatibility verification.
+20.19 Define diagnostics for invalid or incompatible native artifacts.
+21.01 Define external function symbol names.
+21.02 Define internal function symbol names.
+21.03 Define package-qualified native symbol identities.
+21.04 Define class method mangling.
+21.05 Define overloaded function mangling.
+21.06 Define generic specialization mangling.
+21.07 Define constructor symbol identities.
+21.08 Define destructor symbol identities.
+21.09 Define static-member symbol identities.
+21.10 Define stable external C symbol names.
+21.11 Support explicit native symbol names.
+21.12 Define internal linkage.
+21.13 Define external linkage.
+21.14 Define weak linkage where supported.
+21.15 Define native symbol visibility.
+21.16 Define export and import contracts.
+21.17 Prevent symbol collisions between independent packages.
+21.18 Prevent symbol collisions between incompatible package versions.
+21.19 Define native symbol demangling.
+21.20 Define human-readable names in runtime call stacks.
+21.21 Define ABI compatibility requirements for mangled symbols.
+21.22 Define diagnostics for duplicate and unresolved native symbols.
+22.01 Define static library generation requirements.
+22.02 Define dynamic library generation requirements.
+22.03 Define Windows import-library generation.
+22.04 Distinguish Windows static and import libraries.
+22.05 Define Linux shared-library loader identities.
+22.06 Define exported Robix library APIs.
+22.07 Define exported C-compatible APIs.
+22.08 Define package-native artifact ownership.
+22.09 Define target-specific native library discovery.
+22.10 Define native library search paths.
+22.11 Define runtime shared-library search requirements.
+22.12 Define position-independent code requirements.
+22.13 Define native library initialization behaviour.
+22.14 Define native library shutdown behaviour.
+22.15 Define cross-module ownership-transfer rules.
+22.16 Define exception propagation restrictions across foreign libraries.
+22.17 Define native runtime compatibility requirements.
+22.18 Define static versus dynamic runtime linking policies.
+22.19 Define native library version compatibility.
+22.20 Prevent incompatible libraries from being silently loaded.
+22.21 Define unused-function and section elimination requirements.

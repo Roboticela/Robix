@@ -352,27 +352,188 @@ def llvm_triple(value):
     return target.triple
 
 
-def storage_layout(emitter, target):
+def c_abi_types(target):
+    """Map the selected target's default C scalar ABI to LLVM storage types."""
+    windows = target.abi == "MSVC"
+    arm = target.architecture == "ARM64"
+    types = {
+        "Int": ("i32", "Int32"),
+        "UInt": ("i32", "UInt32"),
+        "Long": ("i32", "Int32") if windows else ("i64", "Int64"),
+        "ULong": ("i32", "UInt32") if windows else ("i64", "UInt64"),
+        "Pointer": ("ptr", "Ptr"),
+        "Char": ("i8", "UInt8" if arm and not windows else "Int8"),
+        "SignedChar": ("i8", "Int8"),
+        "UnsignedChar": ("i8", "UInt8"),
+        "Bool": ("i1", "Bool"),
+        "Size": (f"i{target.pointer_width}", "USize"),
+        "PtrDiff": (f"i{target.pointer_width}", "ISize"),
+        "WChar": ("i16", "UInt16") if windows else ("i32", "UInt32" if arm else "Int32"),
+        "LongDouble": ("double", "Float64") if windows else ("fp128" if arm else "x86_fp80", None),
+        "Short": ("i16", "Int16"),
+        "UShort": ("i16", "UInt16"),
+        "LongLong": ("i64", "Int64"),
+        "ULongLong": ("i64", "UInt64"),
+    }
+    return types
+
+
+def windows_x64_call(arguments):
+    """Describe fixed scalar calls in the Microsoft x64 ABI."""
+    integer_registers = ("RCX", "RDX", "R8", "R9")
+    float_registers = ("XMM0", "XMM1", "XMM2", "XMM3")
+    locations = []
+    home_bytes, slot_bytes, return_address_bytes = 32, 8, 8
+    for index, kind in enumerate(arguments):
+        if kind not in {"Integer", "Pointer", "Float32", "Float64"}:
+            from Formats import FormatError
+            raise FormatError("Native003: Windows x64 scalar arguments use Integer, Pointer, Float32 or Float64")
+        location = {"Position": index + 1, "Kind": kind}
+        if index < len(integer_registers):
+            registers = float_registers if kind.startswith("Float") else integer_registers
+            location["Register"] = registers[index]
+            location["HomeOffset"] = return_address_bytes + index * slot_bytes
+        else:
+            location["EntryOffset"] = return_address_bytes + home_bytes + (index - len(integer_registers)) * slot_bytes
+        locations.append(location)
+    return {
+        "Name": "Win64", "Arguments": locations, "StackAlignment": 16, "HomeBytes": home_bytes,
+        "ReturnRegisters": {"Integer": "RAX", "Pointer": "RAX", "Float32": "XMM0", "Float64": "XMM0"},
+        "CallerSaved": ["RAX", "RCX", "RDX", "R8", "R9", "R10", "R11", *(f"XMM{i}" for i in range(6))],
+        "CalleeSaved": ["RBX", "RBP", "RDI", "RSI", "RSP", "R12", "R13", "R14", "R15",
+                        *(f"XMM{i}" for i in range(6, 16))],
+    }
+
+
+def linux_x64_call(arguments):
+    """Describe fixed scalar and vector argument locations in System V AMD64."""
+    integer_registers = iter(("RDI", "RSI", "RDX", "RCX", "R8", "R9"))
+    vector_registers = iter(range(8))
+    widths = {"Float32": 4, "Float64": 8, "Vector128": 16, "Vector256": 32, "Vector512": 64}
+    locations = []
+    stack = 0
+    alignment = 16
+    for index, kind in enumerate(arguments):
+        location = {"Position": index + 1, "Kind": kind}
+        if kind in {"Integer", "Pointer"}:
+            register = next(integer_registers, None)
+            size = 8
+        elif kind in widths:
+            slot = next(vector_registers, None)
+            size = max(8, widths[kind])
+            prefix = {32: "YMM", 64: "ZMM"}.get(size, "XMM")
+            register = f"{prefix}{slot}" if slot is not None else None
+        else:
+            from Formats import FormatError
+            raise FormatError(f"Native003: unsupported System V AMD64 argument kind {kind}")
+        if register is None:
+            stack = (stack + size - 1) & -size
+            location["EntryOffset"] = 8 + stack
+            stack += size
+            alignment = max(alignment, size)
+        else:
+            location["Register"] = register
+        locations.append(location)
+    return {
+        "Name": "SysV64", "Arguments": locations, "StackAlignment": alignment, "HomeBytes": 0,
+        "HostedRedZoneBytes": 128,
+        "ReturnRegisters": {"Integer": "RAX", "Pointer": "RAX", "Float32": "XMM0", "Float64": "XMM0",
+                            "Vector128": "XMM0", "Vector256": "YMM0", "Vector512": "ZMM0"},
+        "CallerSaved": ["RAX", "RCX", "RDX", "RSI", "RDI", "R8", "R9", "R10", "R11",
+                        *(f"XMM{i}" for i in range(16))],
+        "CalleeSaved": ["RBX", "RBP", "RSP", "R12", "R13", "R14", "R15"],
+    }
+
+
+def aarch64_call(target, arguments):
+    """Describe fixed scalar and short-vector arguments in the selected AArch64 ABI."""
+    windows = target.system == "Windows"
+    banks = {"Integer": 0, "Simd": 0}
+    widths = {"Float32": ("S", 4), "Float64": ("D", 8), "Vector64": ("D", 8), "Vector128": ("Q", 16)}
+    locations = []
+    stack = 0
+    for index, kind in enumerate(arguments):
+        if kind in {"Integer", "Pointer"}:
+            bank, prefix, size = "Integer", "X", 8
+        elif kind in widths:
+            bank = "Simd"
+            prefix, size = widths[kind]
+        else:
+            from Formats import FormatError
+            raise FormatError(f"Native003: unsupported {target.name} argument kind {kind}")
+        slot = banks[bank]
+        location = {"Position": index + 1, "Kind": kind}
+        if slot < 8:
+            location["Register"] = f"{prefix}{slot}"
+            banks[bank] += 1
+        else:
+            alignment = max(8, size)
+            stack = (stack + alignment - 1) & -alignment
+            location["EntryOffset"] = stack
+            stack += alignment
+        locations.append(location)
+    return {
+        "Name": "WindowsARM64" if windows else "AAPCS64", "Arguments": locations, "StackAlignment": 16, "HomeBytes": 0,
+        "ReturnRegisters": {"Integer": "X0", "Pointer": "X0", "Float32": "S0", "Float64": "D0",
+                            "Vector64": "D0", "Vector128": "Q0"},
+        "CallerSaved": [*(f"X{i}" for i in range(18 if windows else 19)),
+                        *(f"V{i}" for i in (*range(8), *range(16, 32)))],
+        "CalleeSaved": [*(f"X{i}" for i in range(19, 30)), "SP", *(f"D{i}" for i in range(8, 16))],
+        "Reserved": {"X18": "Platform", "X30": "LinkRegister"} if windows else {"X30": "LinkRegister"},
+        "RequiredFeatures": ["FP", "AdvSIMD"],
+        "OptionalFeatures": list(target.processor_extensions),
+    }
+
+
+def storage_layout(emitter, target, arguments=()):
     """Read target ABI sizes and alignments from LLVM, including pointer address spaces."""
     types = {"Ptr": "ptr", "PtrSpace1": "ptr addrspace(1)", "Bool": "i1", "Char": "i32",
              **{f"Int{bits}": f"i{bits}" for bits in (8, 16, 32, 64, 128)},
              "Float16": "half", "Float32": "float", "Float64": "double",
              "ISize": f"i{target.pointer_width}", "USize": f"i{target.pointer_width}"}
+    c_types = c_abi_types(target)
+    types.update({f"C{name}": storage for name, (storage, _) in c_types.items()})
     with tempfile.TemporaryDirectory(prefix="RobixLayout-") as directory:
         source = Path(directory) / "Types.ll"
         source.write_text("".join(f"@{name} = external global {llvm}\n" for name, llvm in types.items()), encoding="ascii")
         output = subprocess.check_output([emitter, "--Layout", source, "--Target", target.name], text=True)
     report = json.loads(output)
     rows = dict(zip(types, report["Types"], strict=True))
-    if (rows["Ptr"]["Size"] * 8 != target.pointer_width or report["Endianness"] != target.endianness):
+    pointer_types = {"0": "Ptr", "1": "PtrSpace1"}
+    if (any(rows[name]["Size"] * 8 != target.pointer_width for name in pointer_types.values()) or
+            report["Endianness"] != target.endianness):
         from Formats import FormatError
         raise FormatError(f"Layout001: LLVM layout conflicts with target descriptor {target.name}")
     for bits in (8, 16, 32, 64, 128):
         rows[f"UInt{bits}"] = rows[f"Int{bits}"]
     for alias, name in (("Int", "Int32"), ("UInt", "UInt32"), ("Byte", "UInt8")):
         rows[alias] = rows[name]
-    return {"Target": target.name, "Endianness": report["Endianness"], "MaximumExplicitAlignment": 4096,
-            "Types": rows, "ReservedPrimitives": ["Int128", "UInt128", "Float16"]}
+    c_layout = {name: {**rows.pop(f"C{name}"), "LLVMType": storage, "RobixType": robix}
+                for name, (storage, robix) in c_types.items()}
+    stack = {"Growth": "Down", "CallAlignment": 16, "HomeBytes": 32 if target.name == "WindowsX64" else 0,
+             "HostedRedZoneBytes": 128 if target.name == "LinuxX64" else 0,
+             "DebugFramePointer": "RBP" if target.architecture == "X64" else "X29",
+             "HostedStackProbe": "Chkstk" if target.system == "Windows" else "None",
+             "RuntimeStackLimit": "Platform" if target.environment == "Hosted" else "Startup"}
+    layout = {"Target": target.name, "Endianness": report["Endianness"], "MaximumExplicitAlignment": 4096,
+            "Stack": stack,
+            "Atomics": {"LockFreeWidths": [8, 16, 32, 64], "AddressSpace": 0, "NaturalAlignment": True},
+            "AddressSpaces": {space: {**rows[name], "Width": target.pointer_width, "NullBits": 0,
+                                      "RequiresHardware": space != "0"} for space, name in pointer_types.items()},
+            "Types": rows, "ReservedPrimitives": ["Int128", "UInt128", "Float16"],
+            "CAbi": {"DataModel": "LLP64" if target.abi == "MSVC" else "LP64",
+                     "BoolExtension": "Zero" if target.architecture == "X64" else "None",
+                     "Enum": "ExplicitUnderlyingType", "Types": c_layout}}
+    if target.name == "WindowsX64":
+        layout["CallingConvention"] = windows_x64_call(arguments)
+    elif target.name == "LinuxX64":
+        layout["CallingConvention"] = linux_x64_call(arguments)
+    elif target.name in {"WindowsARM64", "LinuxARM64"}:
+        layout["CallingConvention"] = aarch64_call(target, arguments)
+    elif arguments:
+        from Formats import FormatError
+        raise FormatError(f"Native003: argument classification is unavailable for {target.name}")
+    return layout
 
 
 def describe(target, host):
@@ -426,6 +587,45 @@ def artifact_suffix(kind, target, *, freestanding=False):
     }[kind]
 
 
+def managed_library_exports(symbol_table):
+    for line in symbol_table.splitlines():
+        columns = line.split()
+        if len(columns) < 2 or columns[1] != "T":
+            continue
+        symbol = columns[0]
+        if re.fullmatch(r"(?:Robix\.[A-Za-z0-9_.$]+|[A-Za-z][A-Za-z0-9_.]*\.\$pkg\$[A-Za-z0-9_.$]+)", symbol):
+            yield symbol
+
+
+def check_library_soname(path, expected):
+    from Formats import FormatError
+
+    report = subprocess.check_output(["llvm-readobj", "--dynamic-table", path], text=True)
+    names = re.findall(r"(?m)^\s*0x[0-9a-fA-F]+\s+SONAME\s+Library soname: \[([^\]\r\n]+)\]\s*$", report)
+    if names != [expected]:
+        found = ", ".join(names) or "no SONAME"
+        raise FormatError(f"Native006: {path.name} declares {found}, expected ELF SONAME {expected}")
+
+
+def elf_shared_filename(name):
+    return re.search(r"\.so(?:\.(?:0|[1-9][0-9]*))*$", name) is not None
+
+
+def windows_import_loaders(path):
+    report = subprocess.check_output(["llvm-readobj", "--coff-imports", path], text=True)
+    return {name.casefold() for name in re.findall(
+        r"(?mi)^File: ([A-Za-z0-9_.-]+\.dll)\r?\nFormat: COFF-import-file", report)}
+
+
+def shared_runtime_abis(path, windows):
+    command = (["llvm-readobj", "--coff-exports"] if windows else
+               ["llvm-nm", "--dynamic", "--defined-only", "--format=posix"])
+    report = subprocess.check_output([*command, path], text=True)
+    marker = (r"(?m)^\s*Name: rx_RobixRuntimeAbiV([0-9]{1,9})$" if windows else
+              r"(?m)^rx_RobixRuntimeAbiV([0-9]{1,9})\s+[A-Za-z]\s+")
+    return {int(version) for version in re.findall(marker, report)}
+
+
 def package_artifact_name(package, target, role, module=None):
     from Formats import FormatError
 
@@ -441,6 +641,29 @@ def package_artifact_name(package, target, role, module=None):
     suffix = (f".{role}.lib" if target.object_format == "COFF" and role in {"Static", "Import"}
               else artifact_suffix(role.lower(), target))
     return ".".join([package, *([module] if module else []), target.name]) + suffix
+
+
+def library_search_paths(roots, target):
+    from Formats import FormatError
+
+    searched = []
+    for root in roots:
+        root = Path(root).resolve()
+        if not root.is_dir():
+            raise FormatError(f"missing LibraryDirectory {root}")
+        specific = root / target.name
+        searched.extend(path for path in (specific, root) if path.is_dir())
+    return list(dict.fromkeys(searched))
+
+
+def find_native_archive(source, filename, target, directories):
+    from Formats import FormatError
+
+    for directory in library_search_paths((Path(source).absolute().parent, *directories), target):
+        candidate = directory / filename
+        if candidate.is_file() and not candidate.is_symlink():
+            return candidate
+    raise FormatError(f"Native006: native archive is unavailable: {filename}")
 
 
 def hosted_target(host, requested=None):
@@ -511,11 +734,8 @@ def linker_options(target, root, settings):
         if not libraries:
             raise FormatError(f"Sdk {path} lacks {target.name} import libraries")
         flags += ["-L" + str(libraries[-1] / part / arch) for part in ("um", "ucrt")]
-    for folder in settings.get("LibraryDirectory", []):
-        path = (root / folder).resolve()
-        if not path.is_dir():
-            raise FormatError(f"missing LibraryDirectory {path}")
-        flags.append("-L" + str(path))
+    flags.extend("-L" + str(path) for path in library_search_paths(
+        (root / folder for folder in settings.get("LibraryDirectory", [])), target))
     return flags
 
 

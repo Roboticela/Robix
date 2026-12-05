@@ -130,6 +130,11 @@ Function Main(): Int32 {
     run(interpreter, source, status=42)
     run(compiler, source, output)
     run(output, status=42)
+    owned_source = source.read_text(encoding="ascii")
+    source.write_text(owned_source.replace("Return owner.Read();", "Var duplicate = Copy(owner); Return duplicate.Read();"),
+                      encoding="ascii")
+    for tool in compiler, interpreter:
+        assert "[Ownership003]" in run(tool, source, "--Verify", status=1).stderr
     source.write_text("Function Main(): Int32 { Var bytes = ObjectStorageBytes(Int32); Return 0; }", encoding="ascii")
     for tool in compiler, interpreter:
         assert "[Growth003]" in run(tool, source, "--Verify", status=1).stderr
