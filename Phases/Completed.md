@@ -2866,3 +2866,27 @@
 27.20 Define relocation models.
 27.21 Define code-model compatibility.
 27.22 Prevent hosted loader assumptions from being applied to arbitrary Bedrock images.
+28.01 Determine supported assembler implementations.
+28.02 Define integration with LLVM's assembly facilities.
+28.03 Define external assembler invocation when necessary.
+28.04 Define supported X64 assembly dialects.
+28.05 Define supported ARM64 assembly syntax.
+28.06 Define architecture selection for assembly sources.
+28.07 Define conventional .asm and .s file handling.
+28.08 Define inline Asm operation requirements.
+28.09 Define input operands.
+28.10 Define output operands.
+28.11 Define register constraints.
+28.12 Define register clobber declarations.
+28.13 Define processor-flag clobber declarations.
+28.14 Define memory-effect declarations.
+28.15 Define ownership-effect declarations.
+28.16 Define volatile assembly behaviour.
+28.17 Define assembly control-flow restrictions.
+28.18 Define architecture-specific instruction validation.
+28.19 Define assembler-generated object emission.
+28.20 Define assembly-only native function requirements.
+28.21 Define custom prologue and epilogue restrictions.
+28.22 Define disassembly integration.
+28.23 Define assembly source-location diagnostics.
+28.24 Document the trusted boundary for arbitrary native assembly.

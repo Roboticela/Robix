@@ -40,7 +40,7 @@ jobs:
           - target: WindowsX64
             runner: windows-2022
             python-architecture: x64
-            timeout: 45
+            timeout: 330
           - target: WindowsARM64
             runner: windows-11-arm
             python-architecture: arm64
@@ -63,60 +63,22 @@ jobs:
         with:
           python-version: '3.13'
           architecture: ${{ matrix.python-architecture }}
-      - name: Install LLVM for Windows x64
-        if: matrix.target == 'WindowsX64'
-        shell: pwsh
-        run: |
-          $version = (Get-Content Bootstrap/NativeToolchain.json -Raw | ConvertFrom-Json).LLVMRelease
-          $name = "clang+llvm-$version-x86_64-pc-windows-msvc"
-          $archive = Join-Path $env:RUNNER_TEMP "$name.tar.xz"
-          curl.exe --fail --location --retry 3 --output $archive "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/$name.tar.xz"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          tar.exe -xf $archive -C $env:RUNNER_TEMP
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          (Join-Path $env:RUNNER_TEMP "$name/bin") >> $env:GITHUB_PATH
       - uses: ilammy/msvc-dev-cmd@v1
-        if: matrix.target == 'WindowsARM64'
+        if: runner.os == 'Windows'
         with:
-          arch: arm64
+          arch: ${{ matrix.python-architecture }}
       - uses: actions/cache@v4
-        id: llvm-windows-arm64
-        if: matrix.target == 'WindowsARM64'
+        id: llvm-windows
+        if: runner.os == 'Windows'
         with:
           path: ${{ runner.temp }}/llvm-install
-          key: llvm-windows-arm64-${{ hashFiles('Bootstrap/NativeToolchain.json', '.github/workflows/release.yml') }}
-      - name: Build LLVM with its C API for Windows ARM64
-        if: matrix.target == 'WindowsARM64' && steps.llvm-windows-arm64.outputs.cache-hit != 'true'
+          key: llvm-${{ matrix.target }}-${{ hashFiles('Bootstrap/NativeToolchain.json', '.github/scripts/install-windows-llvm.ps1') }}
+      - name: Build the required LLVM components for Windows
+        if: runner.os == 'Windows' && steps.llvm-windows.outputs.cache-hit != 'true'
         shell: pwsh
-        run: |
-          $version = (Get-Content Bootstrap/NativeToolchain.json -Raw | ConvertFrom-Json).LLVMRelease
-          $name = "llvm-project-$version.src"
-          $archive = Join-Path $env:RUNNER_TEMP "$name.tar.xz"
-          $build = Join-Path $env:RUNNER_TEMP "llvm-build"
-          $prefix = Join-Path $env:RUNNER_TEMP "llvm-install"
-          curl.exe --fail --location --retry 3 --output $archive "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/$name.tar.xz"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          tar.exe -xf $archive -C $env:RUNNER_TEMP
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $components = @(
-            "clang", "clang-resource-headers", "lld",
-            "LLVM-C", "llvm-headers", "llvm-config", "llvm-ar", "llvm-as", "opt",
-            "llvm-link", "lli", "llc", "llvm-objcopy", "llvm-readobj", "llvm-dis",
-            "llvm-nm", "llvm-dwarfdump", "llvm-objdump"
-          ) -join ";"
-          cmake -S (Join-Path $env:RUNNER_TEMP "$name/llvm") -B $build -G Ninja `
-            "-DCMAKE_BUILD_TYPE=Release" "-DCMAKE_INSTALL_PREFIX=$prefix" `
-            "-DCMAKE_C_COMPILER=cl" "-DCMAKE_CXX_COMPILER=cl" `
-            "-DLLVM_HOST_TRIPLE=aarch64-pc-windows-msvc" "-DLLVM_ENABLE_PROJECTS=clang;lld" `
-            "-DLLVM_TARGETS_TO_BUILD=AArch64;X86" "-DLLVM_BUILD_LLVM_C_DYLIB=ON" `
-            "-DLLVM_INCLUDE_TESTS=OFF" "-DLLVM_INCLUDE_BENCHMARKS=OFF" `
-            "-DLLVM_ENABLE_ZLIB=OFF" "-DLLVM_ENABLE_ZSTD=OFF" "-DLLVM_ENABLE_LIBXML2=OFF" `
-            "-DLLVM_DISTRIBUTION_COMPONENTS=$components"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake --build $build --target install-distribution
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Add Windows ARM64 LLVM to PATH
-        if: matrix.target == 'WindowsARM64'
+        run: ./.github/scripts/install-windows-llvm.ps1 -Architecture ${{ matrix.python-architecture }}
+      - name: Add Windows LLVM to PATH
+        if: runner.os == 'Windows'
         shell: pwsh
         run: (Join-Path $env:RUNNER_TEMP "llvm-install/bin") >> $env:GITHUB_PATH
       - name: Install LLVM for Linux
@@ -129,7 +91,7 @@ jobs:
           echo "deb [signed-by=/usr/share/keyrings/robix-llvm.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-$major main" |
             sudo tee /etc/apt/sources.list.d/robix-llvm.list
           sudo apt-get update
-          sudo apt-get install -y "clang-$major" "llvm-$major-dev" "lld-$major"
+          sudo apt-get install -y --no-install-recommends "clang-$major" "llvm-$major-dev"
           echo "/usr/lib/llvm-$major/bin" >> "$GITHUB_PATH"
       - name: Stamp the release version
         run: python -B .github/scripts/release.py stamp --version "${{ needs.plan.outputs.version }}"

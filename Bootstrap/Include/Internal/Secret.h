@@ -8,7 +8,7 @@
 #include <vector>
 
 #ifndef _WIN32
-extern char** environ;
+#include <unistd.h>
 #endif
 
 namespace robix {

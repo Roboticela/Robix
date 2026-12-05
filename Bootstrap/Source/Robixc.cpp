@@ -2739,6 +2739,7 @@ done:
     }
 
     Value inlineAssembly(bool statement) {
+        const auto site = sourceSpan();
         requireLegacySyntax("Asm");
         requireHardware("Asm");
         expect("Asm");
@@ -2768,15 +2769,29 @@ done:
         const auto effects = token;
         advance();
         expect(",");
-        if (token != "NoOwnership")
-            throw std::runtime_error("inline Asm requires NoOwnership; use an assembly allocator contract");
-        advance();
-        try {
-            AssemblyExtension::verifyControlFlow(text);
-        } catch (const std::runtime_error& failure) {
-            throw robix::DiagnosticFailure(error("Assembly002", "Invalid inline assembly control flow", failure.what()));
+        if (token != "NoOwnership") {
+            auto issue = error("Assembly001", "Invalid inline assembly ownership contract",
+                               "inline Asm requires NoOwnership; use an assembly allocator contract");
+            issue.span = site;
+            throw robix::DiagnosticFailure(issue);
         }
-        const AssemblyExtension assembly(constraints, effects, !statement);
+        advance();
+        const auto assembly = [&] {
+            try {
+                AssemblyExtension operation(constraints, effects, !statement);
+                if (text.size() > 4096 || text.find_first_not_of(" \t\r\n;") == std::string::npos)
+                    throw std::runtime_error("provide a nonempty assembly template of at most 4096 bytes");
+                const auto host = robix::hostFolder();
+                const bool x64 = abiTarget.empty() ? host == "WindowsX64" || host == "LinuxX64"
+                                                    : abiTarget == "BareMetalX64";
+                operation.verifyTemplate(text, x64);
+                return operation;
+            } catch (const std::runtime_error& failure) {
+                auto issue = error("Assembly002", "Invalid inline assembly instruction or contract", failure.what());
+                issue.span = site;
+                throw robix::DiagnosticFailure(issue);
+            }
+        }();
         if (assembly.memory) instructions += "  ; robix.native.unsynchronized\n";
         std::string arguments;
         for (const auto& constraint : assembly.inputs) {
@@ -2793,6 +2808,8 @@ done:
             arguments += irType(operand.type) + " " + operand.operand;
         }
         expect(")");
+        std::replace(text.begin(), text.end(), '\r', ' ');
+        std::replace(text.begin(), text.end(), '\n', ';');
         const auto call = std::string("call ") + (statement ? "void" : "i32") +
             " asm sideeffect alignstack \"" + text + "\", \"" + constraints + "\"(" + arguments + ")";
         if (!statement) return {"Int32", emit(call)};

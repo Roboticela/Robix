@@ -4,17 +4,34 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 from Formats import FormatError
 import Targets
 
 SOURCES = {".s", ".asm"}
+DIALECTS = ("Gnu", "Masm")
 NATIVE_SUFFIX = ".exe" if os.name == "nt" else ""
 
 
 def host_target():
     return subprocess.check_output(["clang", "-dumpmachine"], text=True).strip()
+
+
+def assembler_command(source, obj, target, dialect, pe_coff):
+    if dialect == "Gnu":
+        return ["clang", "-target", target, "-x", "assembler", "-c", source.resolve(), "-o", obj]
+    if dialect != "Masm":
+        raise FormatError(f"Assembly005: unknown assembler dialect {dialect}")
+    architecture = target.split("-", 1)[0]
+    if not pe_coff or architecture not in {"x86_64", "i386", "i686"}:
+        raise FormatError("Assembly005: Masm requires an x86 Windows target")
+    tool = shutil.which("llvm-ml")
+    if not tool:
+        raise FormatError("Assembly005: Masm requires llvm-ml on PATH")
+    width = "--m64" if architecture == "x86_64" else "--m32"
+    return [tool, width, "/c", "/Fo", obj, source.resolve()]
 
 
 def assemble(source, output, *, emit="object", target=None, dialect="Gnu",
@@ -64,14 +81,13 @@ def assemble(source, output, *, emit="object", target=None, dialect="Gnu",
         temp = Path(tmp)
         obj = temp / "module.o"
         artifact = obj
-        if dialect == "Masm":
-            if not pe_coff or not selected.startswith(("x86_64", "i386", "i686")):
-                raise FormatError("Masm requires an x86 Windows target")
-            width = "--m64" if selected.startswith("x86_64") else "--m32"
-            subprocess.run(["llvm-ml", width, "/c", "/Fo", obj, source.resolve()], check=True)
-        else:
-            subprocess.run(["clang", "-target", selected, "-x", "assembler",
-                            "-c", source.resolve(), "-o", obj], check=True)
+        result = subprocess.run(assembler_command(source, obj, selected, dialect, pe_coff),
+                                capture_output=True, encoding="utf-8", errors="replace")
+        if result.returncode:
+            details = "\n".join(part.strip() for part in (result.stderr, result.stdout) if part.strip())
+            raise FormatError(f"Assembly006: {source}: assembler failed\n{details}".rstrip())
+        if result.stderr:
+            print(result.stderr, end="", file=sys.stderr)
         if emit == "static":
             artifact = temp / output.name
             subprocess.run(["llvm-ar", "rcsD", artifact, obj], check=True)
@@ -131,8 +147,14 @@ def run_assembly(source, *, trusted, target=None, dialect="Gnu", entry_point=Non
         return subprocess.run(command).returncode
 
 
-def disassemble(path):
-    subprocess.run(["llvm-objdump", "-d", path.resolve()], check=True)
+def disassemble(path, dialect=None):
+    tool = shutil.which("llvm-objdump")
+    if not tool:
+        raise FormatError("Assembly007: disassembly requires llvm-objdump on PATH")
+    if not path.is_file():
+        raise FormatError(f"Assembly007: native artifact does not exist: {path}")
+    flags = [f"--x86-asm-syntax={dialect.lower()}"] if dialect else []
+    subprocess.run([tool, "-d", *flags, path.resolve()], check=True)
 
 
 def debugger_path(debugger=None):

@@ -1710,6 +1710,8 @@ def main():
     interpret_cmd.add_argument("--EmulatorArg", dest="emulator_args", action="append", default=[])
     disassemble_cmd = sub.add_parser("disassemble", help="display native machine instructions")
     disassemble_cmd.add_argument("object", type=Path)
+    disassemble_cmd.add_argument("--Dialect", dest="dialect", choices=("Att", "Intel"),
+                                 help="select the x64 disassembly syntax")
     debug_cmd = sub.add_parser("debug", help="inspect registers, memory and instructions using GDB")
     debug_cmd.add_argument("executable", type=Path)
     debug_cmd.add_argument("--Debugger", dest="debugger")
@@ -1721,7 +1723,7 @@ def main():
         command.add_argument("--TrustedAssembly", dest="trusted_assembly", action="store_true",
                              help="trust native code and its declared memory and ownership effects")
         command.add_argument("--Target", dest="target", help="assembly target triple")
-        command.add_argument("--Dialect", dest="dialect", choices=("Gnu", "Masm"), default="Gnu")
+        command.add_argument("--Dialect", dest="dialect", choices=Assembly.DIALECTS, default="Gnu")
         command.add_argument("--StackBudget", dest="stack_budget", type=int, help="enforce a tracked stack budget in bytes")
         command.add_argument("--StrictGrowth", dest="strict_growth", action="store_true", help="reject unresolved memory effects")
         command.add_argument("--MemoryReport", dest="memory_report", action="store_true", help="show memory estimates")
@@ -2018,7 +2020,7 @@ def main():
     elif args.command == "test":
         raise SystemExit(test_operation(args.sources, args.build_dir.resolve(), args))
     elif args.command == "disassemble":
-        Assembly.disassemble(args.object)
+        Assembly.disassemble(args.object, args.dialect)
     elif args.command == "debug":
         Assembly.debug(args.executable, args.debugger, args.breakpoint)
     elif args.command in {"interpret", "run-assembly"}:
