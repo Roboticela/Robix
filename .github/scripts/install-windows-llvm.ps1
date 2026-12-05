@@ -22,7 +22,9 @@ git clone --quiet --filter=blob:none --no-checkout --single-branch --depth 1 `
     "/*", "!/*/", "/cmake/", "/llvm/", "/clang/", "/lld/", "/third-party/",
     "!/llvm/test/", "!/llvm/unittests/", "!/llvm/benchmarks/",
     "!/clang/test/", "!/clang/unittests/", "!/lld/test/",
-    "!/llvm/lib/Target/*/", "/llvm/lib/Target/AArch64/", "/llvm/lib/Target/X86/"
+    "!/llvm/lib/Target/*/", "/llvm/lib/Target/AArch64/", "/llvm/lib/Target/X86/",
+    # LLVM's shared target parser generates this table even without the RISC-V backend.
+    "/llvm/lib/Target/RISCV/", "!/llvm/lib/Target/RISCV/**/*", "/llvm/lib/Target/RISCV/**/*.td"
 ) | git -C $source sparse-checkout set --no-cone --stdin
 git -C $source checkout --quiet
 

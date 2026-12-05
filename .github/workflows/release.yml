@@ -90,8 +90,13 @@ jobs:
             sudo tee /usr/share/keyrings/robix-llvm.asc >/dev/null
           echo "deb [signed-by=/usr/share/keyrings/robix-llvm.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-$major main" |
             sudo tee /etc/apt/sources.list.d/robix-llvm.list
+          # Keep installed and newly requested LLVM packages on the same repository version.
+          printf 'Package: *\nPin: release n=llvm-toolchain-noble-%s\nPin-Priority: 1001\n' "$major" |
+            sudo tee /etc/apt/preferences.d/robix-llvm
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends "clang-$major" "llvm-$major-dev"
+          package_version=$(apt-cache policy "llvm-$major-dev" | awk '/Candidate:/ {print $2; exit}')
+          sudo apt-get install -y --allow-downgrades --no-install-recommends \
+            "clang-$major=$package_version" "libllvm$major=$package_version" "llvm-$major-dev=$package_version"
           echo "/usr/lib/llvm-$major/bin" >> "$GITHUB_PATH"
       - name: Stamp the release version
         run: python -B .github/scripts/release.py stamp --version "${{ needs.plan.outputs.version }}"
