@@ -82,5 +82,17 @@
   "Robix.Assembly.Tooling": {
     "Source": "Bootstrap/Assembly.py",
     "Anchor": "assemble"
+  },
+  "Robix.Assembly.Execution.Native": {
+    "Source": "Bootstrap/Assembly.py",
+    "Anchor": "execution_target"
+  },
+  "Robix.Assembly.Execution.Emulation": {
+    "Source": "Bootstrap/Assembly.py",
+    "Anchor": "run_assembly"
+  },
+  "Robix.Interop.ForeignFunctions": {
+    "Source": "Bootstrap/Source/Robixc.cpp",
+    "Anchor": "activateScopedCallback"
   }
 }

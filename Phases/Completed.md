@@ -2890,3 +2890,45 @@
 28.22 Define disassembly integration.
 28.23 Define assembly source-location diagnostics.
 28.24 Document the trusted boundary for arbitrary native assembly.
+29.01 Define direct native assembly execution through Robix.
+29.02 Distinguish native execution from architecture emulation.
+29.03 Require matching host CPU architecture for ordinary native instruction execution.
+29.04 Validate executable-memory permissions.
+29.05 Define native code-buffer ownership.
+29.06 Define native code-buffer lifetime.
+29.07 Prevent writable and executable memory from remaining unnecessarily combined.
+29.08 Define instruction-cache synchronization where required.
+29.09 Define assembly invocation calling conventions.
+29.10 Define register input and output inspection contracts.
+29.11 Define stack preparation for standalone assembly execution.
+29.12 Define error handling for invalid assembly instructions.
+29.13 Define hardware fault reporting where supported.
+29.14 Define restrictions on privileged instructions in hosted programs.
+29.15 Define assembly execution isolation requirements.
+29.16 Define supported emulator integration boundaries.
+29.17 Prevent claims of complete safety for arbitrary assembly.
+29.18 Keep execution and emulation facilities outside the fundamental compiler kernel.
+29.19 Assign the public execution infrastructure to Robix.Assembly.
+30.01 Define C-compatible foreign function declarations.
+30.02 Define foreign library selection.
+30.03 Define explicit external symbol selection.
+30.04 Define calling convention selection.
+30.05 Define primitive argument marshalling.
+30.06 Define aggregate argument marshalling.
+30.07 Define native string encoding conversion.
+30.08 Define native array and buffer passing.
+30.09 Define raw pointer passing.
+30.10 Define callback function declarations.
+30.11 Define function-pointer lifetime requirements.
+30.12 Define foreign opaque-handle representation.
+30.13 Define borrowed native-resource contracts.
+30.14 Define ownership-transfer contracts.
+30.15 Define foreign allocator and release contracts.
+30.16 Define native error-code translation.
+30.17 Define foreign exception boundary restrictions.
+30.18 Define callback failure propagation.
+30.19 Define thread requirements for native callbacks.
+30.20 Define native ABI compatibility verification.
+30.21 Use a stable C-compatible bridge for necessary C++ interoperability.
+30.22 Prevent unsupported C++ object layouts from entering the portable Robix ABI.
+30.23 Assign public foreign interoperability infrastructure to Robix.Interop.

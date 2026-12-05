@@ -68,6 +68,7 @@ class Compiler {
     size_t localUseLookahead = 0;
     std::set<std::string> threadSafeExternals;
     std::set<std::string> foreignContracts;
+    std::set<std::string> borrowedExternals, scopedCallbackExternals;
     std::set<std::string> nativeLibraries;
     std::vector<std::string> nativeLibraryOrder;
     std::vector<std::filesystem::path> nativeLibraryDirectories;
@@ -95,6 +96,7 @@ class Compiler {
     std::set<std::string> nativeClaims;
     std::map<std::string, std::string> nativeOwnershipSinks;
     std::set<std::string> nativeCallbackAdapters;
+    std::set<std::string> defaultCallbackAdapters, scopedCallbackAdapters;
     static bool nativeConvention(const std::string& word) {
         return word == "Cdecl" || word == "Win64" || word == "SysV64";
     }
@@ -620,6 +622,36 @@ done:
         const auto name = diagnosticConstant(text);
         literalBytes.emplace(name, text);
         return {type, name};
+    }
+
+    Value foreignString(const std::string& operation) {
+        const auto text = value();
+        expect(")");
+        const auto bytes = literalBytes.find(text.operand);
+        if ((text.type != "String" && text.type != "StringView") || bytes == literalBytes.end() ||
+                bytes->second.find('\0') != std::string::npos)
+            throw robix::DiagnosticFailure(error("Native007", "Invalid foreign string",
+                "use a compile-time String or StringView without embedded NUL characters"));
+        if (operation == "Utf8CString") return {"Ptr", text.operand};
+        std::vector<uint32_t> units;
+        for (size_t offset = 0; offset < bytes->second.size();) {
+            uint32_t scalar = 0;
+            const auto width = rx_scalar(bytes->second.data() + offset, bytes->second.size() - offset, &scalar);
+            if (!width) throw robix::DiagnosticFailure(error("Native007", "Invalid foreign string", "expected valid UTF-8"));
+            offset += width;
+            if (scalar > 0xFFFF) {
+                scalar -= 0x10000;
+                units.push_back(0xD800 + (scalar >> 10));
+                scalar = 0xDC00 + (scalar & 0x3FF);
+            }
+            units.push_back(scalar);
+        }
+        const auto name = "@.foreign.utf16." + std::to_string(nextRegister++);
+        const auto shape = "[" + std::to_string(units.size() + 1) + " x i16]";
+        definitions += name + " = private unnamed_addr constant " + shape + " [";
+        for (const auto unit : units) definitions += "i16 " + std::to_string(unit) + ", ";
+        definitions += "i16 0], align 2\n";
+        return {"Ptr", name};
     }
 
     static bool stringSpelling(const std::string& text) {
@@ -2820,6 +2852,7 @@ done:
     static bool rawExpressionName(const std::string& name) {
         static const std::set<std::string> names = {"Address", "Load", "LoadAligned", "LoadUnaligned", "Offset", "AddressFrom", "AddressOf",
             "FunctionAddress", "BufferAddress", "InterruptAddress", "DmaTransfer", "CallNative", "DeviceLoad",
+            "Utf8CString", "Utf16CString",
             "AtomicLoad", "AtomicExchange", "AtomicCompareExchange",
             "AtomicAdd", "AtomicSubtract", "AtomicAnd", "AtomicOr", "AtomicXor", "PointerTo"};
         return names.count(name) != 0;
@@ -2957,6 +2990,7 @@ done:
     Value rawExpression(std::string operation) {
         expect(operation);
         expect("(");
+        if (operation == "Utf8CString" || operation == "Utf16CString") return foreignString(operation);
         const bool load = operation == "Load" || operation == "LoadAligned" || operation == "LoadUnaligned";
         if (load || operation == "DeviceLoad" || operation == "CallNative")
             instructions += "  ; robix.native.unsynchronized\n";
@@ -3059,6 +3093,7 @@ done:
                 return {"Ptr", "@" + target};
             }
             const auto adapter = "robix.callback." + target + (convention.empty() ? "" : "." + abi);
+            if (convention.empty()) defaultCallbackAdapters.insert("@" + adapter);
             if (nativeCallbackAdapters.insert(adapter).second)
                 definitions += "define internal " + convention + "i32 @" + adapter + "(i32 %argument) nounwind {\n"
                                "  %result = call i32 @" + target + "(i32 %argument)\n"
@@ -3313,6 +3348,28 @@ done:
         if (sysv && (type == "Int8" || type == "Int16")) return "signext";
         if (sysv && (type == "UInt8" || type == "UInt16")) return "zeroext";
         return "";
+    }
+
+    std::pair<std::string, std::string> activateScopedCallback(Value& callback) {
+        if (!defaultCallbackAdapters.count(callback.operand))
+            throw robix::DiagnosticFailure(error("Native008", "Invalid scoped callback",
+                "pass FunctionAddress of a fixed non-throwing Robix function with the default C convention directly"));
+        const auto adapter = "@robix.scoped." + callback.operand.substr(1);
+        const auto active = adapter + ".active";
+        if (scopedCallbackAdapters.insert(adapter).second)
+            definitions += active + " = internal thread_local global i1 false\n"
+                           "define internal i32 " + adapter + "(i32 %argument) nounwind {\n"
+                           "  %available = load i1, ptr " + active + "\n"
+                           "  br i1 %available, label %invoke, label %rejected\n"
+                           "invoke:\n"
+                           "  %result = call i32 " + callback.operand + "(i32 %argument)\n"
+                           "  ret i32 %result\n"
+                           "rejected:\n"
+                           "  ret i32 -1\n}\n";
+        callback.operand = adapter;
+        const auto prior = emit("load i1, ptr " + active);
+        instructions += "  store i1 true, ptr " + active + "\n";
+        return {active, prior};
     }
 
     static bool foreignScalar(const std::string& type) {
@@ -4685,6 +4742,10 @@ done:
             std::string args = constantArgument;
             const auto convention = callingConventions.count(spelling) ? callingConventions.at(spelling) : "";
             const bool foreign = external.count(spelling);
+            const bool borrowed = borrowedExternals.count(spelling);
+            const bool scopedCallback = scopedCallbackExternals.count(spelling);
+            std::pair<std::string, std::string> callbackActivation;
+            if (scopedCallback) callbackActivation = activateScopedCallback(arguments.front());
             const auto sysvResult = foreign ? sysvAggregate(signature.result, convention) : std::nullopt;
             SysVBanks banks;
             if (sysvResult && sysvResult->memory) --banks.integer;
@@ -4714,7 +4775,10 @@ done:
                         args += piece.ir + " " + emit("load " + piece.ir + ", ptr " + address + ", align 8");
                     }
                 } else if (aggregate.empty()) {
-                    args += irType(formal) + (extension.empty() ? " " : " " + extension + " ") + arg.operand;
+                    const bool noEscape = borrowed && rawPointerType(formal);
+                    if (noEscape) checkPointerLifetime(arg);
+                    args += irType(formal) + (noEscape ? " nocapture" : "") +
+                            (extension.empty() ? " " : " " + extension + " ") + arg.operand;
                 } else {
                     const auto slot = reserveEntry(aggregate == "ptr" ? irType(formal) : aggregate, 16);
                     if (aggregate != "ptr")
@@ -4784,6 +4848,8 @@ done:
                 return {signature.result, ""};
             }
             auto result = emit(call);
+            if (scopedCallback)
+                instructions += "  store i1 " + callbackActivation.second + ", ptr " + callbackActivation.first + "\n";
             if (signature.result == "$T" && concrete != "$T")
                 return loadValue(concrete, result);
             return {signature.result, result, {}, signature.result == "$OwnedCell"};
@@ -11336,8 +11402,23 @@ ready:
                     signature.parameters != std::vector<std::string>{"Ptr"})
                     throw robix::DiagnosticFailure(error("Native004", "Invalid ownership sink signature", "use Unsafe Extern Function(Ptr): Void with the default ABI"));
                 nativeOwnershipSinks.emplace(function, allocator);
+            } else if (policy == "Borrows") {
+                const auto& signature = functions.at(function);
+                if (signature.nativeVariadic || !unsafeExternals.count(function) ||
+                    std::none_of(signature.parameters.begin(), signature.parameters.end(), rawPointerType))
+                    throw robix::DiagnosticFailure(error("Native008", "Invalid borrowed foreign contract",
+                        "use a fixed Unsafe Extern function with at least one pointer parameter"));
+                borrowedExternals.insert(function);
+            } else if (policy == "SynchronousCallback") {
+                const auto& signature = functions.at(function);
+                if (freestanding || signature.nativeVariadic || !unsafeExternals.count(function) ||
+                    callingConventions.count(function) || signature.parameters != std::vector<std::string>{"Ptr", "Int32"} ||
+                    signature.result != "Int32")
+                    throw robix::DiagnosticFailure(error("Native008", "Invalid scoped callback contract",
+                        "use a hosted, fixed Unsafe Extern Function(Ptr, Int32): Int32 with the default C convention"));
+                scopedCallbackExternals.insert(function);
             } else if (policy != "CallerSynchronized")
-                throw std::runtime_error("ForeignContract requires ThreadSafe, CallerSynchronized, or TakesOwnership");
+                throw std::runtime_error("ForeignContract requires ThreadSafe, CallerSynchronized, Borrows, TakesOwnership, or SynchronousCallback");
         }
         else if (token == "AssemblyContract") {
             if (package || !packageScope.empty()) throw std::runtime_error("managed packages cannot register native assembly contracts");

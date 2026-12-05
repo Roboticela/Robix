@@ -16,4 +16,10 @@ Namespace CAbi {
     Type CWideChar = NativeCWChar;
     Type CBoolean = Bool;
     Type CPointer = Ptr;
+    Type COpaqueHandle = Ptr?;
+}
+
+Namespace Foreign {
+    Function StatusSucceeded(status: Int32): Bool => status == 0;
+    Function CallbackRejected(): Int32 => -1;
 }

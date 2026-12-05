@@ -80,7 +80,9 @@ jobs:
       - name: Add Windows LLVM to PATH
         if: runner.os == 'Windows'
         shell: pwsh
-        run: (Join-Path $env:RUNNER_TEMP "llvm-install/bin") >> $env:GITHUB_PATH
+        run: |
+          (Join-Path $env:RUNNER_TEMP "llvm-install/bin") >> $env:GITHUB_PATH
+          (Join-Path $env:RUNNER_TEMP "llvm-install/clang/Library/bin") >> $env:GITHUB_PATH
       - name: Install LLVM for Linux
         if: runner.os == 'Linux'
         shell: bash

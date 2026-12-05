@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
+import struct
 import subprocess
 import sys
 import tempfile
@@ -12,7 +14,6 @@ import Targets
 
 SOURCES = {".s", ".asm"}
 DIALECTS = ("Gnu", "Masm")
-NATIVE_SUFFIX = ".exe" if os.name == "nt" else ""
 
 
 def host_target():
@@ -109,7 +110,9 @@ def assemble(source, output, *, emit="object", target=None, dialect="Gnu",
                 os.replace(import_library, destination)
         elif executable:
             artifact = temp / ("program" + (".exe" if pe_coff else ""))
-            flags = ["-fuse-ld=lld"]
+            flags = ["-fuse-ld=lld"] if pe_coff or shutil.which("ld.lld") else []
+            if descriptor and descriptor.environment == "Hosted":
+                flags += Targets.linker_arguments("/nxcompat") if pe_coff else Targets.linker_arguments("-z", "noexecstack")
             if entry_point:
                 flags += Targets.entry_linker_options(pe_coff, entry_point, raw=raw)
             elif not Targets.same(selected, host_target()):
@@ -133,18 +136,127 @@ def assemble(source, output, *, emit="object", target=None, dialect="Gnu",
         os.replace(artifact, output)
 
 
-def run_assembly(source, *, trusted, target=None, dialect="Gnu", entry_point=None, emulator=None, emulator_args=(), linker_script=None):
+def execution_target(target, emulated):
+    selected = Targets.identify(target or host_target())
+    if selected is None:
+        raise FormatError("Assembly008: execution requires a registered assembly target")
+    if not emulated:
+        host = Targets.host_identity()
+        if selected != host.platform or host.architecture != host.process_architecture:
+            raise FormatError(f"Assembly008: {selected.name} requires a matching native host or --Emulator")
+    return selected
+
+
+def verify_execution_image(program, target):
+    """Check the generated image before giving it to the hosted loader."""
+    data = program.read_bytes()
+    try:
+        if target.system == "Windows":
+            valid = pe_execution_permissions(data, target.machine_id)
+        else:
+            valid = elf_execution_permissions(data, target.machine_id)
+    except struct.error:
+        valid = False
+    if not valid:
+        raise FormatError(f"Assembly009: expected a {target.name} executable with initialized executable code, "
+                          "a non-executable stack and no writable executable regions")
+
+
+def pe_execution_permissions(data, machine_id):
+    header, = struct.unpack_from("<I", data, 0x3C)
+    machine, count, _, _, _, optional_size, flags = struct.unpack_from("<HHIIIHH", data, header + 4)
+    optional = header + 24
+    magic, = struct.unpack_from("<H", data, optional)
+    entry, = struct.unpack_from("<I", data, optional + 16)
+    protections, = struct.unpack_from("<H", data, optional + 70)
+    sections = optional + optional_size
+    if (data[:2] != b"MZ" or header < 64 or data[header:header + 4] != b"PE\0\0" or
+            machine != machine_id or magic != 0x20B or optional_size < 72 or not entry or
+            not flags & 2 or flags & 0x2000 or not protections & 0x100 or sections + 40 * count > len(data)):
+        return False
+    executable_entry = False
+    for index in range(count):
+        section = sections + 40 * index
+        size, address, stored, start = struct.unpack_from("<IIII", data, section + 8)
+        mode, = struct.unpack_from("<I", data, section + 36)
+        if start + stored > len(data) or mode & 0xA0000000 == 0xA0000000:
+            return False
+        initialized = min(size or stored, stored)
+        executable_entry |= bool(mode & 0x20000000 and address <= entry < address + initialized)
+    return executable_entry
+
+
+def elf_execution_permissions(data, machine_id):
+    kind, machine = struct.unpack_from("<HH", data, 16)
+    entry, table = struct.unpack_from("<QQ", data, 24)
+    stride, count = struct.unpack_from("<HH", data, 54)
+    if (data[:7] != b"\x7fELF\x02\x01\x01" or kind not in {2, 3} or machine != machine_id or
+            not entry or stride < 56 or table < 64 or table + stride * count > len(data)):
+        return False
+    executable_entry = False
+    stack = False
+    for index in range(count):
+        kind, flags, offset, virtual, _, stored, size, _ = struct.unpack_from("<IIQQQQQQ", data, table + stride * index)
+        if kind == 0x6474E551:  # PT_GNU_STACK
+            if flags & 1:
+                return False
+            stack = True
+        if kind == 1:  # PT_LOAD
+            if flags & 3 == 3 or stored > size or offset + stored > len(data):
+                return False
+            executable_entry |= bool(flags & 1 and virtual <= entry < virtual + stored)
+    return stack and executable_entry
+
+
+def execution_status(code, mode):
+    if os.name == "nt":
+        status = code & 0xFFFFFFFF
+        faults = {0xC0000005: "access violation", 0xC000001D: "illegal instruction",
+                  0xC000008C: "array bounds fault", 0xC000008E: "floating-point divide by zero",
+                  0xC0000094: "integer divide by zero", 0xC0000096: "privileged instruction",
+                  0xC00000FD: "stack overflow"}
+        if status in faults:
+            print(f"Assembly011: {mode} process fault: {faults[status]} (0x{status:08X})", file=sys.stderr)
+            return 1
+    elif code < 0:
+        number = -code
+        try:
+            name = signal.Signals(number).name
+        except ValueError:
+            name = str(number)
+        print(f"Assembly011: {mode} process terminated by {name}", file=sys.stderr)
+        return 128 + number
+    return code
+
+
+def run_assembly(source, *, trusted, target=None, dialect="Gnu", entry_point=None, emulator=None, emulator_args=(),
+                 linker_script=None, timeout=None):
+    if not trusted:
+        raise FormatError("assembly requires --TrustedAssembly")
     if emulator_args and not emulator:
         raise FormatError("EmulatorArg requires --Emulator")
-    if target and not Targets.same(target, host_target()) and not emulator:
-        raise FormatError("foreign assembly execution requires --Emulator")
-    with tempfile.TemporaryDirectory() as tmp:
-        program = Path(tmp) / ("assembly" + NATIVE_SUFFIX)
-        assemble(source, program, emit="executable", trusted=trusted, target=target,
+    if timeout is not None and timeout <= 0:
+        raise FormatError("Assembly010: Timeout must be positive")
+    selected = execution_target(target, bool(emulator))
+    mode = "emulator" if emulator else "native assembly"
+    if emulator:
+        tool = shutil.which(emulator)
+        if not tool or (os.name == "nt" and Path(tool).suffix.lower() in {".bat", ".cmd"}):
+            raise FormatError("Assembly008: Emulator must name an available executable")
+    with tempfile.TemporaryDirectory(prefix="RobixAssembly-") as tmp:
+        program = Path(tmp) / ("Assembly.exe" if selected.system == "Windows" else "Assembly.elf")
+        assemble(source, program, emit="executable", trusted=trusted, target=selected.name,
                  dialect=dialect, entry_point=entry_point, linker_script=linker_script)
-        # The emulator is a separate process. LLVM is used only to build the image.
-        command = [emulator, *emulator_args, program] if emulator else [program]
-        return subprocess.run(command).returncode
+        if selected.environment == "Hosted":
+            verify_execution_image(program, selected)
+        command = [tool, *emulator_args, program] if emulator else [program]
+        try:
+            result = subprocess.run(command, timeout=timeout)
+        except subprocess.TimeoutExpired as error:
+            raise FormatError(f"Assembly010: {mode} process exceeded Timeout ({timeout} seconds)") from error
+        except OSError as error:
+            raise FormatError(f"Assembly010: cannot start {mode} process: {error}") from error
+        return execution_status(result.returncode, mode)
 
 
 def disassemble(path, dialect=None):
@@ -162,7 +274,8 @@ def debugger_path(debugger=None):
         debugger = shutil.which("cdb")
         if not debugger:
             kits = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)"))
-            candidate = kits / "Windows Kits/10/Debuggers/x64/cdb.exe"
+            architecture = Targets.host_identity().architecture.lower()
+            candidate = kits / "Windows Kits/10/Debuggers" / architecture / "cdb.exe"
             if candidate.is_file():
                 debugger = str(candidate)
     path = shutil.which(debugger or "gdb")

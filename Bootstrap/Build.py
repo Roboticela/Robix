@@ -1706,8 +1706,10 @@ def main():
     compile_cmd.add_argument("--AssemblySource", dest="assembly_sources", type=Path, action="append", default=[])
     interpret_cmd.add_argument("--EntryPoint", dest="entry_point", help="assembler startup symbol")
     interpret_cmd.add_argument("--LinkerScript", dest="linker_script", type=Path, help="ELF assembly linker script")
-    interpret_cmd.add_argument("--Emulator", dest="emulator", help="external user-mode emulator executable")
+    interpret_cmd.add_argument("--Emulator", dest="emulator", help="external emulator executable")
     interpret_cmd.add_argument("--EmulatorArg", dest="emulator_args", action="append", default=[])
+    interpret_cmd.add_argument("--Timeout", dest="assembly_timeout", type=int,
+                               help="maximum standalone assembly execution time in seconds")
     disassemble_cmd = sub.add_parser("disassemble", help="display native machine instructions")
     disassemble_cmd.add_argument("object", type=Path)
     disassemble_cmd.add_argument("--Dialect", dest="dialect", choices=("Att", "Intel"),
@@ -2029,7 +2031,7 @@ def main():
         if args.source.suffix.lower() in Assembly.SOURCES:
             raise SystemExit(Assembly.run_assembly(args.source, trusted=args.trusted_assembly,
                 target=args.target, dialect=args.dialect, entry_point=args.entry_point, emulator=args.emulator, emulator_args=args.emulator_args,
-                linker_script=args.linker_script))
+                linker_script=args.linker_script, timeout=args.assembly_timeout))
         if args.target and not Targets.same(args.target, tool_info("--host-target")):
             raise FormatError("Robix interpretation requires the current host target")
         manifest = Project.manifest_for(args.source)
@@ -2039,8 +2041,8 @@ def main():
             if Project.runtime(Project.platform_settings(manifest, config, host, tool_info("--version")))[0]:
                 raise FormatError("Freestanding projects require native execution")
             Targets.hosted_target(host, args.target or config.get("DefaultTarget"))
-        if args.emulator or args.emulator_args or args.entry_point or args.linker_script:
-            raise FormatError("Emulator, EntryPoint and LinkerScript require assembly input")
+        if args.emulator or args.emulator_args or args.entry_point or args.linker_script or args.assembly_timeout is not None:
+            raise FormatError("Emulator, EntryPoint, LinkerScript and Timeout require assembly input")
         raise SystemExit(interpret_program(args.source, args.build_dir.resolve(), args.edition1_seed, args.script,
                                            args.stack_budget, args.memory_report, args.strict_growth,
                                            args.exit_report, args.exit_time, args.trusted_packages, args.package_root,

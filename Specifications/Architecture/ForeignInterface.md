@@ -1,0 +1,15 @@
+# Native foreign function interface
+
+Declare a C entry point using `Extern Function`. Use `@NativeLibrary` to select a target-compatible library and `@ExternalName` to select its C symbol. The target C calling convention is the default. Explicit x64 conventions use `Win64` or `SysV64` where supported. The compiler lowers target-width C scalars, pointers and supported C aggregates. Keep the declaration in agreement with the native header and verify aggregate sizes and alignments on each target.
+
+`Utf8CString` and `Utf16CString` receive a compile-time `String` or `StringView` inside an unsafe boundary. They produce a pointer to read-only, NUL-terminated storage for the life of the loaded image. UTF-16 produces native-endian 16-bit code units, including surrogate pairs. Use a 16-bit C parameter type for UTF-16, since C `wchar_t` is target-dependent. For dynamic strings use a native buffer with a declared encoding, size, and owner. Pass an array through its buffer address and an explicit element count or byte count required by the provider.
+
+`Robix.Interop.CAbi.COpaqueHandle` is a nullable opaque address. Test for absence and keep its resource owner alive through each call. Never infer the layout of a private native object from that address. `ForeignContract Name = Borrows` declares that a fixed unsafe C entry point uses its pointer arguments only during the call. Robix emits non-capture attributes and checks tracked pointer lifetimes. The native provider must honor the declaration. Use `TakesOwnership` with `TransferToNative` for ownership transfer. Declare a matching `Allocator` pair when a provider supplies both allocation and release.
+
+## Scoped callbacks
+
+Use `ForeignContract Name = SynchronousCallback` on a hosted, fixed `Unsafe Extern Function(Ptr, Int32): Int32` that uses the default C ABI. Pass `FunctionAddress` of a fixed non-throwing Robix `Function(Int32): Int32` directly. The adapter accepts calls on the inviting thread while that foreign call is active and returns `Robix.Interop.Foreign.CallbackRejected()` for an invocation on another thread or outside its active scope. This status is `-1`. The bridge must handle or propagate the status, including failures returned by the callback, and obey the declared scope. A callback address from an unloaded image is invalid.
+
+`Robix.Interop.Foreign.StatusSucceeded` recognizes zero as success for C status APIs that use that convention. Other APIs need their own translation. Neither Robix exceptions nor C++ exceptions may unwind through the C boundary. A C++ bridge should expose fixed `extern "C"` functions, keep C++ layout and destruction private, and convert exceptions and failures to status values. Keep library handles and function pointers live for as long as foreign code can use them.
+
+Robix checks supported signatures and target-compatible artifacts. A C symbol alone carries no C parameter types, so build and test the bridge against the same header used to define the Robix declarations. The compiler and interpreter share declaration and contract diagnostics. Native foreign calls execute through the native compiler and linker path.
