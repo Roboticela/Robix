@@ -41,7 +41,7 @@ REPEATED = {"Test", "TestInput", "SyntaxExtension", "CompilerExtension", "Member
             "LinkObject", "StartupObject", "StartupAssembly", "WholeArchive", "LinkArgument", "LinkArtifact", "LibraryDirectory", "Input", "Argument", "DependsOn", "ForTarget",
             "License", "Attribution", "SourceDirectory", "TestDirectory", "RequireFeature", "ForProcessorFeature"}
 BUILD = {"NativeProfile", "Cpu", "StackBudget", "GrowthPolicy", "Lto", "LinkObject", "StartupObject", "StartupAssembly", "ImageFormat", "WholeArchive", "LinkArgument", "ToolchainFile",
-         "Runtime", "Allocator", "Linker", "Sdk", "Sysroot", "LibraryDirectory", "EntryPoint", "LinkerScript",
+         "Runtime", "Allocator", "Linker", "Sdk", "Sysroot", "LibraryDirectory", "EntryPoint", "LinkerScript", "Relocation", "PIE", "CodeModel",
          "DebugInfo", "LinkMap", "ProcessorFeatures"}
 ARTIFACT = (BUILD - {"ToolchainFile"}) | {"Entry", "Emit", "Output", "DependsOn", "LinkArtifact", "ForTarget",
                                          "Freestanding", "EntryPoint", "ForProcessorFeature"}
@@ -405,6 +405,10 @@ def load(path, ancestors=(), validate_tests=True):
         if "SigningKey" in repository and not Trust.public_key(repository["SigningKey"]):
             raise FormatError(f"{path}: SigningKey requires an OpenSSH Ed25519 public key without a comment")
     def validate(settings):
+        for field, choices in (("Relocation", {"Auto", "Static", "PIC"}), ("PIE", {"Auto", "On", "Off"}),
+                               ("CodeModel", {"Default", "Small", "Large"})):
+            if field in settings and settings[field] not in choices:
+                raise FormatError(f"{path}: invalid {field} selection")
         if "ImageFormat" in settings and settings["ImageFormat"] not in {"Raw", "IntelHex"}:
             raise FormatError(f"{path}: ImageFormat must be Raw or IntelHex")
         if "Runtime" in settings and settings["Runtime"] not in {"Hosted", "Freestanding"}:

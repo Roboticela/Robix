@@ -1,4 +1,4 @@
-"""Select the next published Robix version and publish a verified artifact."""
+"""Select the next Robix version and publish verified native distributions."""
 import argparse
 import hashlib
 import json
@@ -12,6 +12,12 @@ from release_notes import render
 
 
 VERSION = re.compile(r"v?((?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){3})\Z")
+ARCHIVE_FORMATS = {
+    "WindowsX64": ("zip", ".zip"),
+    "WindowsARM64": ("zip", ".zip"),
+    "LinuxX64": ("gztar", ".tar.gz"),
+    "LinuxARM64": ("gztar", ".tar.gz"),
+}
 
 
 def latest_release(releases):
@@ -43,6 +49,36 @@ def published_by_run(history, marker):
     return any(not row["draft"] and marker in (row.get("body") or "").splitlines() for row in history)
 
 
+def checksum_line(archive):
+    with archive.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    return f"{digest}  {archive.name}\n"
+
+
+def archive_distribution(version, target, assets_dir, distribution):
+    manifest = json.loads((distribution / "Shared/Distribution.json").read_text(encoding="utf-8"))
+    if (manifest["Target"], manifest["ToolchainRelease"]) != (target, version):
+        raise RuntimeError(f"The staged distribution must match {target} and Robix {version}.")
+    assets_dir.mkdir(parents=True, exist_ok=True)
+    archive = Path(shutil.make_archive(str(assets_dir / f"Robix-{version}-{target}"),
+                                      ARCHIVE_FORMATS[target][0],
+                                      root_dir=distribution.parent, base_dir=distribution.name))
+    archive.with_suffix(archive.suffix + ".sha256").write_text(checksum_line(archive), encoding="ascii")
+
+
+def verified_assets(version, assets_dir):
+    assets = []
+    for target, (_, suffix) in ARCHIVE_FORMATS.items():
+        archive = assets_dir / f"Robix-{version}-{target}{suffix}"
+        checksum = assets_dir / f"{archive.name}.sha256"
+        if not archive.is_file() or not checksum.is_file() or not archive.stat().st_size:
+            raise RuntimeError(f"The verified release archive and checksum for {target} are required.")
+        if checksum.read_text(encoding="ascii").splitlines() != checksum_line(archive).splitlines():
+            raise RuntimeError(f"Release archive checksum does not match for {target}.")
+        assets.extend((str(archive), str(checksum)))
+    return assets
+
+
 def publish(repository, version, assets_dir, marker):
     history = releases(repository)
     if published_by_run(history, marker):
@@ -51,14 +87,7 @@ def publish(repository, version, assets_dir, marker):
     if next_version(history) != version:
         raise RuntimeError("The planned version has changed. Re-run all workflow jobs to rebuild it.")
 
-    archive = assets_dir / f"Robix-{version}-WindowsX64.zip"
-    checksum = archive.with_suffix(".zip.sha256")
-    if not archive.is_file() or not checksum.is_file() or not archive.stat().st_size:
-        raise RuntimeError("The verified release archive and checksum are required.")
-    with archive.open("rb") as stream:
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    if checksum.read_text(encoding="ascii").strip() != f"{digest}  {archive.name}":
-        raise RuntimeError("Release archive checksum does not match.")
+    assets = verified_assets(version, assets_dir)
 
     endpoint = f"repos/{repository}/releases"
     stamp = f"robix-draft-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
@@ -70,9 +99,9 @@ def publish(repository, version, assets_dir, marker):
     draft = gh_json("api", "--method", "POST", endpoint, "--input", "-", data={
         "tag_name": stamp, "target_commitish": target, "name": title, "body": body, "draft": True,
     })
-    subprocess.run(["gh", "release", "upload", stamp, str(archive), str(checksum), "--repo", repository], check=True)
+    subprocess.run(["gh", "release", "upload", stamp, *assets, "--repo", repository], check=True)
 
-    # The versioned tag is assigned only after both assets have been uploaded.
+    # The versioned tag is assigned only after every target's assets have been uploaded.
     refs = gh_json("api", f"repos/{repository}/git/matching-refs/tags/{tag}")
     if any(ref["ref"] == f"refs/tags/{tag}" for ref in refs) or next_version(releases(repository)) != version:
         raise RuntimeError(f"Release tag {tag} was claimed while uploading. The draft remains unpublished.")
@@ -86,6 +115,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("operation", choices=("plan", "stamp", "archive", "publish"))
     parser.add_argument("--version")
+    parser.add_argument("--target", choices=ARCHIVE_FORMATS)
     parser.add_argument("--assets", type=Path, default=Path("Build/CI/Assets"))
     args = parser.parse_args()
     if args.operation != "plan" and (not args.version or
@@ -109,12 +139,9 @@ def main():
         Release.DESCRIPTOR.write_text(Release.descriptor({**Release.METADATA,
             "ToolchainRelease": args.version, "ReleaseChannel": "Production"}), encoding="utf-8")
     else:
-        args.assets.mkdir(parents=True, exist_ok=True)
-        archive = Path(shutil.make_archive(str(args.assets / f"Robix-{args.version}-WindowsX64"), "zip",
-                                          root_dir="Build/CI/Package", base_dir="Robix"))
-        with archive.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        archive.with_suffix(".zip.sha256").write_text(f"{digest}  {archive.name}\n", encoding="ascii")
+        if not args.target:
+            parser.error("--target is required when archiving a distribution")
+        archive_distribution(args.version, args.target, args.assets, Path("Build/CI/Package/Robix"))
 
 
 if __name__ == "__main__":

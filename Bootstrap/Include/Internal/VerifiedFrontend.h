@@ -28,9 +28,16 @@ struct Options {
     Arguments positional;
     Arguments programArguments;
     std::string features;
+    std::string relocation = "Auto", pie = "Auto", codeModel = "Default";
     bool bareMetal() const { return target == "BareMetalX64" || target == "BareMetalARM64"; }
     bool flatImage() const { return emit == "Raw" || emit == "Image"; }
     bool executableOutput() const { return emit == "Executable" || flatImage(); }
+    std::string effectiveRelocation() const {
+        return relocation == "Auto" ? (freestanding ? "Static" : "PIC") : relocation;
+    }
+    std::string effectivePIE() const {
+        return pie == "Auto" && !freestanding && effectiveRelocation() == "Static" ? "Off" : pie;
+    }
 };
 
 int generate(const fs::path& base, const fs::path& source, const fs::path& ir,

@@ -99,7 +99,8 @@ int robix::toolMain(int argc, char** argv, const char* identity, const ToolActio
         const auto base = toolDirectory(argv[0]);
         const auto processPlatform = robix::hostFolder();
         if (!options.version && (std::string_view(hostArchitecture()) != ROBIX_HOST_ARCHITECTURE ||
-            (processPlatform != "WindowsX64" && processPlatform != "LinuxX64")))
+            (processPlatform != "WindowsX64" && processPlatform != "WindowsARM64" &&
+             processPlatform != "LinuxX64" && processPlatform != "LinuxARM64")))
             throw PlatformError("Host001", std::string("unsupported host ") + ROBIX_HOST_SYSTEM + "/" +
                                 hostArchitecture() + " with " + ROBIX_HOST_ARCHITECTURE + " process architecture");
         validateInstallation(base);

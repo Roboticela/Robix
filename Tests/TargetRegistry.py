@@ -45,8 +45,8 @@ def verify(build, work):
             ("X86_64", ["SSE2"]) if row["architecture"] == "X64" else ("AArch64", ["A64"]))
         assert row["processor_extensions"] and row["debug_information"] == ["DWARF"]
         assert all(row[key] for key in ("runtime_requirements", "linker_requirements", "installation_support"))
-        assert row["availability"] == ("Planned" if row["status"] == "Planned" else
-                                       "Operational" if name == host else "HostOnly")
+        assert row["availability"] == ("Operational" if name == host else
+                                       "Planned" if row["status"] == "Planned" else "HostOnly")
         roles = {library["role"] for library in row["library_formats"]}
         assert roles == ({"Static", "Import", "Shared"} if row["system"] == "Windows" else
                          {"Static", "Shared"} if row["system"] == "Linux" else {"Static"})
@@ -57,6 +57,20 @@ def verify(build, work):
         assert Targets.identify(alias) == Targets.TARGETS[name]
     for name in ("windowsx64", "x86_64-unknown-linux-musl", "x86_64-w64-windows-gnu"):
         assert Targets.identify(name) is None
+    for name in ("WindowsARM64", "LinuxARM64"):
+        target = Targets.TARGETS[name]
+        native = Targets.Host(target.system, "ARM64", "ARM64")
+        with patch.object(Targets, "host_identity", return_value=native), patch.object(
+                Targets.subprocess, "check_output", return_value=target.triple):
+            assert Targets.hosted_target(target.triple) == target
+            assert Targets.describe(target, target)["availability"] == "Operational"
+        with patch.object(Targets, "host_identity", return_value=replace(native, process_architecture="X64")):
+            try:
+                Targets.hosted_target(target.triple)
+            except FormatError as error:
+                assert "Host001" in str(error)
+            else:
+                raise AssertionError("an emulated x64 process was accepted as a native ARM64 host")
 
     extra = replace(Targets.TARGETS["BareMetalX64"], name="ExampleRISCV64",
                     triple="riscv64-unknown-example-elf", system="Example", architecture="RISCV64", machine_id=243)

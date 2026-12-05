@@ -38,7 +38,7 @@ def check(*, bootstrap=False, probe=False):
     triple = command("llvm-config", "--host-target")
     target = Targets.hosted_target(triple)
     host = POLICY["Hosts"][target.system]
-    if host["Target"] != Layout.host_folder() or target.name != host["Target"]:
+    if target.name != Layout.host_folder() or target.name not in host["Targets"]:
         raise FormatError(f"native toolchain target {target.name} does not match this host")
     llvm = POLICY["LLVMRelease"]
     require_version("llvm-config", command("llvm-config", "--version"), llvm)

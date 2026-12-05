@@ -9,7 +9,7 @@ extern "C" {
 
 enum { RobixLLVMUnoptimized, RobixLLVMDefault, RobixLLVMAggressive };
 enum { RobixLLVMPIC, RobixLLVMStatic };
-enum { RobixLLVMDefaultCode, RobixLLVMSmallCode };
+enum { RobixLLVMDefaultCode, RobixLLVMSmallCode, RobixLLVMLargeCode };
 enum { RobixLLVMVerify, RobixLLVMPrepare, RobixLLVMEmit, RobixLLVMAssembly, RobixLLVMLayout,
        RobixLLVMInterpreter, RobixLLVMAbiInfo };
 

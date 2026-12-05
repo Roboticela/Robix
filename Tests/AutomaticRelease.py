@@ -1,11 +1,11 @@
 """Verify version allocation and publishing without writing to GitHub."""
-import hashlib
 import json
 import os
 from pathlib import Path
 import runpy
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -22,6 +22,26 @@ class AutomaticRelease(unittest.TestCase):
         self.release = runpy.run_path(str(RELEASE))
         self.next_version = self.release["next_version"]
         self.publish = self.release["publish"]
+
+    def archive_matrix(self, root, version):
+        distribution = root / "Robix"
+        manifest = distribution / "Shared/Distribution.json"
+        manifest.parent.mkdir(parents=True)
+        binary = distribution / "Bin/Robix"
+        binary.parent.mkdir()
+        binary.write_bytes(b"verified package")
+        binary.chmod(0o755)
+        assets = root / "Assets"
+        targets = {"WindowsX64": ".zip", "WindowsARM64": ".zip", "LinuxX64": ".tar.gz", "LinuxARM64": ".tar.gz"}
+        for target, suffix in targets.items():
+            manifest.write_text(json.dumps({"Target": target, "ToolchainRelease": version}), encoding="utf-8")
+            self.release["archive_distribution"](version, target, assets, distribution)
+            archive = assets / f"Robix-{version}-{target}{suffix}"
+            self.assertTrue(archive.is_file())
+            if suffix == ".tar.gz" and os.name != "nt":
+                with tarfile.open(archive) as package:
+                    self.assertTrue(package.getmember("Robix/Bin/Robix").mode & 0o111)
+        return assets
 
     def test_next_published_version(self):
         self.assertEqual(self.next_version([]), "0.0.0.0")
@@ -53,13 +73,20 @@ class AutomaticRelease(unittest.TestCase):
             return []
 
         with tempfile.TemporaryDirectory() as folder, patch.dict("os.environ", environment):
-            assets = Path(folder)
-            archive = assets / "Robix-0.0.0.1-WindowsX64.zip"
-            archive.write_bytes(b"verified package")
-            digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-            archive.with_suffix(".zip.sha256").write_text(f"{digest}  {archive.name}\n", encoding="ascii")
+            assets = self.archive_matrix(Path(folder), "0.0.0.1")
             with patch.dict(self.publish.__globals__, {"releases": lambda _: history, "gh_json": api,
                                                        "render": lambda *args: "### Added\n\n- New API"}):
+                arm64 = assets / "Robix-0.0.0.1-LinuxARM64.tar.gz"
+                contents = arm64.read_bytes()
+                arm64.unlink()
+                with self.assertRaisesRegex(RuntimeError, "LinuxARM64"):
+                    self.publish("example/Robix", "0.0.0.1", assets, marker)
+                arm64.write_bytes(b"corrupted")
+                with self.assertRaisesRegex(RuntimeError, "checksum.*LinuxARM64"):
+                    self.publish("example/Robix", "0.0.0.1", assets, marker)
+                self.assertFalse(calls)
+                arm64.write_bytes(contents)
+
                 with patch("subprocess.run", side_effect=subprocess.CalledProcessError(1, "gh release upload")):
                     with self.assertRaises(subprocess.CalledProcessError):
                         self.publish("example/Robix", "0.0.0.1", assets, marker)
@@ -71,6 +98,7 @@ class AutomaticRelease(unittest.TestCase):
                     self.publish("example/Robix", "0.0.0.1", assets, marker)
                     self.publish("example/Robix", "0.0.0.1", assets, marker)
                     upload.assert_called_once()
+                    self.assertEqual(set(upload.call_args.args[0][4:-2]), {str(path) for path in assets.iterdir()})
                 self.assertEqual(self.next_version(history), "0.0.0.2")
                 self.assertEqual(history[0], earlier)
                 self.assertTrue(history[1]["draft"])

@@ -123,12 +123,8 @@ int emitObject(const CompilationContext& context, const fs::path& object, bool a
     if (assembly) command.push_back("--Assembly");
     command.insert(command.end(), {context.ir.u8string(), object.u8string(), level, "Generic",
                                    "--Cpu", context.options.cpu, "--Features", context.options.features,
-                                   "--Target", targetTriple(context.options)});
-    if (!context.options.freestanding && (context.options.emit == "Object" ||
-        context.options.emit == "Static" || context.options.emit == "Shared"))
-        command.insert(command.end(), {"--Relocation", "PIC"});
-    if (context.options.freestanding)
-        command.insert(command.end(), {"--Relocation", "Static"});
+                                   "--Target", targetTriple(context.options),
+                                   "--Relocation", context.options.effectiveRelocation(), "--CodeModel", context.options.codeModel});
     if (eliminateUnused(context))
         command.insert(command.end(), {"--FunctionSections", "On"});
     return execute(command);
@@ -198,6 +194,14 @@ int linkExecutable(const CompilationContext& context, const fs::path& object, co
             link.insert(link.end(), {"-Xlinker", "-T", "-Xlinker", context.options.linkerScript.u8string()});
 #endif
     }
+    if (!options.freestanding && options.effectivePIE() != "Auto") {
+        const bool pie = options.effectivePIE() == "On";
+#ifdef _WIN32
+        link.push_back(pie ? "-Wl,/dynamicbase" : "-Wl,/dynamicbase:no");
+#else
+        link.push_back(pie ? "-pie" : "-no-pie");
+#endif
+    }
     linkMapOptions(context, link);
     eliminationOptions(context, link);
     link.insert(link.end(), {"-o", executable.u8string()});
@@ -209,7 +213,9 @@ int emitExecutable(const CompilationContext& context, const fs::path& object) {
         (context.options.flatImage() ? fs::path("Startup.elf") : context.output.filename());
     fs::create_directory(artifact.parent_path());
     auto status = linkExecutable(context, object, artifact);
-    if (!status) status = checkNativeArtifact(context, artifact, context.options.freestanding ? "Freestanding" : "Executable");
+    const auto pie = context.options.effectivePIE();
+    if (!status) status = checkNativeArtifact(context, artifact, context.options.freestanding ? "Freestanding" :
+                                             pie == "On" ? "ExecutablePIE" : pie == "Off" ? "ExecutableFixed" : "Executable");
     auto result = artifact;
     if (!status && context.options.flatImage()) {
         result = artifact.parent_path() / context.output.filename();

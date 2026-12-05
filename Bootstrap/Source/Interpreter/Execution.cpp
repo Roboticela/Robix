@@ -204,6 +204,9 @@ int interpret(const fs::path& base, const fs::path& work, const fs::path& ir, bo
     for (const auto* name : {"@robix.cleanup.head", "@robix.cleanup.unwinding", "@robix.growth.used", "@robix.trace.head"})
         replace(source, std::string(name) + " = internal thread_local global",
                         std::string(name) + " = internal global");
+    // The LLVM interpreter executes one thread, including application TLS.
+    source = std::regex_replace(source,
+        std::regex(R"((^|\n)(@robix\.data\.[A-Za-z0-9_]+ = (?:(?:internal|dso_local|dllexport) )*)thread_local )"), "$1$2");
     write(textual, interpreterSymbols(source));
     status = runTool({"llvm-link", "--only-needed", textual.u8string(), memory.u8string(), "-o", linked});
     if (status) return status;

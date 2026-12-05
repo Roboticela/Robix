@@ -11,8 +11,8 @@ static int usage(void) {
     fprintf(stderr, "Usage: EmitObject input.ll output.o [None|Default|Aggressive Generic|Native]\n"
                     "       EmitObject --Prepare input.ll output.ll | --Interpreter input.ll output.ll\n"
                     "       EmitObject --Verify input.ll | --Layout input.ll | --AbiInfo module | --TargetInfo\n"
-                    "       EmitObject --CheckArtifact input --Kind Object|Executable|Freestanding|Shared|Static|Import|Link --Target name\n"
-                    "Options: --Target name-or-triple --Cpu name --Features list --Relocation PIC|Static --CodeModel Default|Small\n");
+                    "       EmitObject --CheckArtifact input --Kind Object|Executable|ExecutablePIE|ExecutableFixed|Freestanding|Shared|Static|Import|Link --Target name\n"
+                    "Options: --Target name-or-triple --Cpu name --Features list --Relocation PIC|Static --CodeModel Default|Small|Large\n");
     return 1;
 }
 
@@ -83,6 +83,7 @@ static int run(int argc, char **argv) {
             else return usage();
         } else if (!strcmp(flag, "--CodeModel")) {
             if (!strcmp(value, "Small")) options.code_model = RobixLLVMSmallCode;
+            else if (!strcmp(value, "Large")) options.code_model = RobixLLVMLargeCode;
             else if (!strcmp(value, "Default")) options.code_model = RobixLLVMDefaultCode;
             else return usage();
         } else return usage();

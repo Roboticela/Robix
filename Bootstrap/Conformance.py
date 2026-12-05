@@ -37,7 +37,7 @@ GROUPS = {
                       "TargetDataLayout", "CDataModel", "InternalAbi",
                       "VirtualDispatch", "BinaryPackages", "WindowsCallingConvention", "SystemVCallingConvention",
                       "WindowsARM64CallingConvention", "LinuxARM64CallingConvention"),
-    "Assembly": ("PlatformWorkflow", "FreestandingStartup"),
+    "Assembly": ("PlatformWorkflow", "FreestandingStartup", "ExecutableSections"),
     "Targets": ("TargetRegistry", "LLVMTargets", "ProcessorArchitecture", "ProcessorFeatures", "PlatformWorkflow",
                 "ArtifactFormats", "PortablePaths"),
     "MalformedInput": ("TrustWorkflow", "NegativeFixtures"),

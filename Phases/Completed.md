@@ -2844,3 +2844,25 @@
 26.23 Prevent accidental linkage to unavailable operating-system services.
 26.24 Define foundational dependencies for Kernel, OS, BIOS, Driver, Bootloader and Firmware projects.
 26.25 Keep target-specific boot protocols separate from the general Robix language.
+27.01 Define native code section requirements.
+27.02 Define read-only data section requirements.
+27.03 Define initialized writable data sections.
+27.04 Define zero-initialized data sections.
+27.05 Define thread-local storage sections.
+27.06 Define debug-information sections.
+27.07 Define custom named sections.
+27.08 Define section alignment.
+27.09 Define section visibility and linkage.
+27.10 Define section permission expectations.
+27.11 Define executable versus writable memory restrictions.
+27.12 Define custom address placement for freestanding sections.
+27.13 Define ROM and RAM placement requirements.
+27.14 Define virtual and load address distinctions.
+27.15 Define section-retention attributes.
+27.16 Define section removal during optimization.
+27.17 Define linker-generated boundary symbols.
+27.18 Define position-independent code.
+27.19 Define position-independent executable requirements.
+27.20 Define relocation models.
+27.21 Define code-model compatibility.
+27.22 Prevent hosted loader assumptions from being applied to arbitrary Bedrock images.

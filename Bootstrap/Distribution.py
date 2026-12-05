@@ -133,7 +133,7 @@ def verify(root, *, compatible_release=False):
         raise FormatError("distribution contains development-only sources")
     manifest = json.loads((root / Layout.MANIFEST).read_text(encoding="utf-8"))
     target = Targets.TARGETS.get(manifest.get("Target")) if isinstance(manifest, dict) else None
-    if not target or target.status != "Initial" or not isinstance(manifest.get("LLVMVersion"), str):
+    if not target or target.environment != "Hosted" or not isinstance(manifest.get("LLVMVersion"), str):
         raise FormatError("invalid distribution target or version metadata")
     registry_version = manifest.get("TargetRegistryVersion", 1)
     if type(registry_version) is not int or registry_version not in {1, Targets.REGISTRY_VERSION}:

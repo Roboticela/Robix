@@ -289,7 +289,13 @@ class Compiler {
     bool nativeHardwareUsed = false;
     std::string inspectSession;
     std::map<std::string, std::string> callingConventions;
-    std::map<std::string, std::string> executableSections;
+    enum class SectionKind { Code, ReadOnly, Writable, Zero, ThreadLocal, ThreadZero, Debug };
+    struct SectionPlacement { std::string name; uint64_t alignment; };
+    struct NativeData { std::string type, initializer; SectionKind kind; bool exported; };
+    std::map<std::string, SectionPlacement> sectionPlacements;
+    std::map<std::string, NativeData> nativeData;
+    std::map<std::string, std::string> linkerBoundaries;
+    std::set<std::string> retainedSymbols;
     std::set<std::string> interruptHandlers;
     std::map<std::string, std::string> assemblyOwnership;
     std::set<std::string> directForeignCalls;
@@ -4553,6 +4559,17 @@ done:
         }
         auto constant = constants.find(spelling);
         if (constant != constants.end()) return constant->second;
+        if (const auto boundary = linkerBoundaries.find(spelling); boundary != linkerBoundaries.end()) {
+            if (constantContext || constantBody)
+                throw robix::DiagnosticFailure(error("Layout001", "Linker address in a constant expression", spelling));
+            return {"Ptr", "@" + boundary->second};
+        }
+        if (const auto data = nativeData.find(spelling); data != nativeData.end()) {
+            if (constantContext || constantBody)
+                throw robix::DiagnosticFailure(error("Layout001", "Native storage in a constant expression", spelling));
+            markNativeDataAccess(data->second.kind);
+            return loadValue(data->second.type, "@robix.data." + spelling);
+        }
         if (const auto global = hostedGlobals.find(spelling); global != hostedGlobals.end()) {
             if (constantContext || constantBody)
                 throw robix::DiagnosticFailure(error("Startup002", "Runtime global in constant expression", spelling));
@@ -7153,7 +7170,8 @@ ready:
                patternSyntax.count(name) || operatorSyntax.count(name) || literalSyntax.count(name) ||
                grammarPatterns.count(name) || grammarExpansions.count(name) ||
                exitCodeType(name) || exitCatalogs.count(name) || rx_kernel_primitive(name.c_str()) || rx_reserved_word(name.c_str()) || typeTemplates.count(name) || enums.count(name) || interfaces.count(name) || classes.count(name) || functions.count(name) ||
-               constants.count(name) || hostedGlobals.count(name) || typeAliases.count(name) || unionVariants.count(name) || nativeUnions.count(name) || generators.count(name) ||
+               constants.count(name) || hostedGlobals.count(name) || nativeData.count(name) || linkerBoundaries.count(name) ||
+               typeAliases.count(name) || unionVariants.count(name) || nativeUnions.count(name) || generators.count(name) ||
                packagePrefixes.count(name) || packageAttributes.count(name) || attributeClasses.count(name);
     }
 
@@ -7771,11 +7789,12 @@ ready:
     }
 
     bool immutableAssignment() {
-        if (token.empty() || !rx_ident_start(token.front()) || mutableSlots.count(token)) return false;
+        if (token.empty() || !rx_ident_start(token.front()) || mutableSlots.count(token) || nativeDataAssignment()) return false;
         const auto next = nextLexeme();
         if (next.kind != robix::TokenKind::Operator || !assignmentOperator(source.substr(next.start, next.end - next.start)))
             return false;
-        if (locals.count(token) || constants.count(token) || hostedGlobals.count(token)) return true;
+        if (locals.count(token) || constants.count(token) || hostedGlobals.count(token) ||
+            nativeData.count(token) || linkerBoundaries.count(token)) return true;
         if (activePackage.empty() && importScope().selected.empty() && importScope().wildcards.empty()) return false;
         const auto spelling = token;
         const auto first = tokenStart, last = position;
@@ -7833,7 +7852,7 @@ ready:
                token == "WriteRef" || token == "EndBorrow" || token == "BufferWrite" || token == "IteratorWrite" ||
                token == "EndIteration" || token == "ScopeBudget" ||
                token == "PropagateFailure" || token == "TransferToNative" ||
-               mutableSlots.count(token) || allocation(token) || token == "Unsafe" || token == "If" ||
+               mutableSlots.count(token) || nativeDataAssignment() || allocation(token) || token == "Unsafe" || token == "If" ||
                (!functions.count(token) && !locals.count(token) && rawStatementName(token) &&
                 nextLexeme().kind == robix::TokenKind::OpenParenthesis) ||
                (token == "Using" && !functions.count(token) && !locals.count(token)) ||
@@ -9097,6 +9116,20 @@ ready:
             assignLet(locals.at(name), replacement, false);
             return false;
         }
+        if (nativeDataAssignment()) {
+            const auto name = identifier();
+            const auto& data = nativeData.at(name);
+            const auto slot = "@robix.data." + name;
+            const auto op = token;
+            advance();
+            markNativeDataAccess(data.kind);
+            const auto prior = op == "=" ? Value{} : loadValue(data.type, slot);
+            auto assigned = typedValue(data.type);
+            expect(";");
+            if (op != "=") assigned = applyCompound(op, prior, assigned);
+            storeValue(assigned, slot);
+            return false;
+        }
         if (mutableSlots.count(token)) {
             const auto name = identifier();
             checkBorrow(name, true);
@@ -9158,7 +9191,8 @@ ready:
         if (immutableAssignment()) {
             const bool local = locals.count(token);
             auto issue = error(local ? "Binding002" : "Binding003", "Cannot assign to an immutable binding",
-                               local || hostedGlobals.count(token) ? "the binding '" + token + "' is immutable" :
+                               local || hostedGlobals.count(token) || nativeData.count(token) || linkerBoundaries.count(token) ?
+                               "the binding '" + token + "' is immutable" :
                                "'" + token + "' is a compile-time constant");
             if (local) issue.suggestion = "Use Mut Var for a binding that needs reassignment.";
             throw robix::DiagnosticFailure(std::move(issue));
@@ -9608,6 +9642,159 @@ ready:
     }
 
     const std::string& hostedOwner() const { return activePackage.empty() ? legacyPackage : activePackage; }
+
+    void markNativeDataAccess(SectionKind kind) {
+        if (kind == SectionKind::Writable || kind == SectionKind::Zero)
+            instructions += "  ; robix.native.unsynchronized\n";
+    }
+
+    bool nativeDataAssignment() {
+        const auto data = nativeData.find(token);
+        if (data == nativeData.end() || data->second.kind == SectionKind::ReadOnly || locals.count(token)) return false;
+        const auto next = nextLexeme();
+        return next.kind == robix::TokenKind::Operator &&
+            assignmentOperator(source.substr(next.start, next.end - next.start));
+    }
+
+    void nativeDataDeclaration(bool package) {
+        expect("NativeData");
+        const bool exported = token == "Export";
+        if (exported) advance();
+        const auto mode = identifier();
+        const auto name = identifier();
+        if (package || readingTestSubject || unavailable(name) ||
+            (mode != "ReadOnly" && mode != "Writable" && mode != "ThreadLocal"))
+            throw robix::DiagnosticFailure(error("Layout001", "Invalid native data declaration", name));
+        if (freestanding && mode == "ThreadLocal")
+            throw robix::DiagnosticFailure(error("Layout001", "Thread-local data requires a hosted loader", name));
+        expect(":");
+        const auto layout = type();
+        if (!constantScalar(layout))
+            throw robix::DiagnosticFailure(error("Layout001", "Native data requires a scalar type", layout));
+        expect("=");
+        constantContext = true;
+        const auto value = typedValue(layout);
+        constantContext = false;
+        expect(";");
+        if (!instructions.empty() || !literalOperand(value))
+            throw robix::DiagnosticFailure(error("Layout001", "Native data requires a constant initializer", name));
+        const bool floating = layout == "Float32" || layout == "Float64";
+        const bool zero = floating ? constantFloat(value) == 0 && !std::signbit(constantFloat(value)) : value.operand == "0";
+        const auto kind = mode == "ReadOnly" ? SectionKind::ReadOnly : mode == "ThreadLocal" ?
+            (zero ? SectionKind::ThreadZero : SectionKind::ThreadLocal) : (zero ? SectionKind::Zero : SectionKind::Writable);
+        claimNativeSymbol("robix.data." + name);
+        nativeData.emplace(name, NativeData{layout, zero ? "zeroinitializer" : value.operand, kind, exported});
+    }
+
+    std::string placementSymbol(const std::string& name) const {
+        if (nativeData.count(name)) return "robix.data." + name;
+        if ((functions.count(name) || interruptHandlers.count(name)) && !external.count(name) &&
+            !forwardFunctions.count(name) && !genericFunctions.count(name) && !constantGenerics.count(name) &&
+            !compileTimeOnlyFunctions.count(name) && !overloads.count(name)) return symbol(name);
+        throw robix::DiagnosticFailure(error("Layout001", "Expected a defined function or native data binding", name));
+    }
+
+    static std::optional<SectionKind> conventionalSection(const std::string& name) {
+        const auto matches = [&](const std::string& base) {
+            return name == base || name.rfind(base + ".", 0) == 0 || name.rfind(base + "$", 0) == 0;
+        };
+        if (matches(".text")) return SectionKind::Code;
+        if (matches(".rodata") || matches(".rdata")) return SectionKind::ReadOnly;
+        if (matches(".data")) return SectionKind::Writable;
+        if (matches(".bss")) return SectionKind::Zero;
+        if (matches(".tdata") || matches(".tls")) return SectionKind::ThreadLocal;
+        if (matches(".tbss")) return SectionKind::ThreadZero;
+        if (name.rfind(".debug", 0) == 0 || matches(".pdata") || matches(".xdata") ||
+            matches(".eh_frame") || matches(".reloc") || matches(".dynamic") || matches(".interp") ||
+            matches(".idata") || matches(".edata") || matches(".CRT") ||
+            matches(".init_array") || matches(".preinit_array") || matches(".fini_array"))
+            return SectionKind::Debug;
+        return {};
+    }
+
+    void sectionDeclaration(bool package) {
+        advance();
+        const auto name = identifier();
+        if (package) throw std::runtime_error("section placement belongs to the application");
+        const auto target = placementSymbol(name);
+        expect("=");
+        const auto section = token.size() >= 3 && token.front() == '"' ? token.substr(1, token.size() - 2) : "";
+        if (section.empty() || section.size() > 255 || section.find_first_not_of(
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.$") != std::string::npos)
+            throw robix::DiagnosticFailure(error("Layout001", "Invalid native section name", section));
+        advance();
+        uint64_t align = 0;
+        if (token == "Align") { advance(); align = storageAlignment(); }
+        expect(";");
+        const auto kindOf = [&](const std::string& sym) {
+            return sym.rfind("robix.data.", 0) == 0 ? nativeData.at(sym.substr(11)).kind : SectionKind::Code;
+        };
+        const auto kind = kindOf(target);
+        if (windowsAbiTarget() && (kind == SectionKind::ThreadLocal || kind == SectionKind::ThreadZero) &&
+            section != ".tls" && section.rfind(".tls$", 0) != 0)
+            throw robix::DiagnosticFailure(error("Layout001", "PE thread-local data requires a .tls section", section));
+        const auto expected = conventionalSection(section);
+        if (expected && *expected != kind &&
+            !(*expected == SectionKind::Writable && kind == SectionKind::Zero) &&
+            !(*expected == SectionKind::ThreadLocal && kind == SectionKind::ThreadZero))
+            throw robix::DiagnosticFailure(error("Layout001", "Incompatible native section kind", section));
+        for (const auto& [other, placement] : sectionPlacements) {
+            if (placement.name != section) continue;
+            const auto prior = kindOf(other);
+            if (prior != kind && !((kind == SectionKind::Zero || kind == SectionKind::Writable) &&
+                                   (prior == SectionKind::Zero || prior == SectionKind::Writable)) &&
+                                  !((kind == SectionKind::ThreadZero || kind == SectionKind::ThreadLocal) &&
+                                   (prior == SectionKind::ThreadZero || prior == SectionKind::ThreadLocal)))
+                throw robix::DiagnosticFailure(error("Layout001", "Incompatible section occupants", section));
+        }
+        if (!sectionPlacements.emplace(target, SectionPlacement{section, align}).second)
+            throw robix::DiagnosticFailure(error("Layout001", "Duplicate section placement", name));
+    }
+
+    void linkerBoundary(bool package) {
+        expect("LinkerBoundary");
+        const auto name = identifier();
+        expect("=");
+        const auto symbolName = token.size() >= 3 && token.front() == '"' ? token.substr(1, token.size() - 2) : "";
+        if (package || !freestanding || unavailable(name) || symbolName.empty() ||
+            !rx_ident_start(symbolName.front()) || symbolName.find_first_not_of(
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.$") != std::string::npos)
+            throw robix::DiagnosticFailure(error("Layout001", "Invalid freestanding linker boundary", name));
+        advance();
+        expect(";");
+        claimNativeSymbol(symbolName);
+        linkerBoundaries.emplace(name, symbolName);
+        definitions += "@" + symbolName + " = external global i8\n";
+    }
+
+    void emitNativeData() {
+        for (const auto& [name, data] : nativeData) {
+            const auto sym = "robix.data." + name;
+            const auto placement = sectionPlacements.find(sym);
+            definitions += "@" + sym + " = ";
+            if (!data.exported) definitions += "internal ";
+            else if (windowsAbiTarget()) definitions += "dllexport ";
+            if (data.kind == SectionKind::ThreadLocal || data.kind == SectionKind::ThreadZero)
+                definitions += "thread_local ";
+            definitions += std::string(data.kind == SectionKind::ReadOnly ? "constant " : "global ") +
+                           irType(data.type) + " " + data.initializer;
+            if (placement != sectionPlacements.end()) {
+                definitions += ", section \"" + placement->second.name + "\"";
+                if (placement->second.alignment) definitions += ", align " + std::to_string(placement->second.alignment);
+            }
+            definitions += "\n";
+        }
+        if (!retainedSymbols.empty()) {
+            const auto layout = "[" + std::to_string(retainedSymbols.size()) + " x ptr]";
+            definitions += "@llvm.used = appending global " + layout + " [";
+            bool first = true;
+            for (const auto& name : retainedSymbols) {
+                if (!std::exchange(first, false)) definitions += ", ";
+                definitions += "ptr @" + name;
+            }
+            definitions += "], section \"llvm.metadata\"\n";
+        }
+    }
 
     void initializePackage() {
         contextualKeyword("Initialize");
@@ -11077,21 +11264,15 @@ ready:
             expect(";");
         }
         else if (token == "Interface") interfaceDeclaration();
-        else if (token == "Section") {
-            if (package) throw std::runtime_error("executable section placement belongs to the application");
+        else if (token == "Section") sectionDeclaration(package);
+        else if (token == "NativeData" && nextLexeme().kind == robix::TokenKind::Identifier) nativeDataDeclaration(package);
+        else if (token == "LinkerBoundary" && nextLexeme().kind == robix::TokenKind::Identifier) linkerBoundary(package);
+        else if (token == "Retain" && nextLexeme().kind == robix::TokenKind::Identifier) {
             advance();
-            const auto function = identifier();
-            if ((!functions.count(function) && !interruptHandlers.count(function)) || external.count(function))
-                throw std::runtime_error("Section requires a defined function");
-            expect("=");
-            const auto section = token;
-            if (section.size() < 3 || section.front() != '"' ||
-                section.substr(1, section.size()-2).find_first_not_of(
-                    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.$") != std::string::npos)
-                throw std::runtime_error("invalid executable section name");
-            advance(); expect(";");
-            if (!executableSections.emplace(symbol(function), section).second)
-                throw std::runtime_error("function already has an executable section");
+            const auto name = identifier();
+            expect(";");
+            if (package || !retainedSymbols.insert(placementSymbol(name)).second)
+                throw robix::DiagnosticFailure(error("Layout001", "Invalid or duplicate retained symbol", name));
         }
         else if (token == "Permit") {
             if (package) throw std::runtime_error("hardware permission must be granted by the application");
@@ -11511,6 +11692,7 @@ public:
         if (!library && !functions.count("Main") && classEntry.empty() && testFunctions.empty())
             throw robix::DiagnosticFailure(error("Unit002", "Missing entry point", "missing Main function"));
         emitVirtualDispatch();
+        emitNativeData();
         emitHostedEntry();
         if (!library) emitTestEntry();
         emitTerminationHandler();
@@ -11527,15 +11709,21 @@ public:
                 definitions += "; robix.interactive.expression " + spelling + "\n";
         }
         if (namespacedImports) definitions += "; robix.packages\n";
-        if (!executableSections.empty()) {
+        if (!sectionPlacements.empty()) {
             std::istringstream input(definitions);
             std::string changed, line;
             while (std::getline(input, line)) {
                 if (line.rfind("define ", 0) == 0) {
                     const auto begin = line.find('@') + 1;
                     const auto end = line.find('(', begin);
-                    const auto match = executableSections.find(line.substr(begin, end-begin));
-                    if (match != executableSections.end()) line.insert(line.rfind('{'), "section " + match->second + " ");
+                    const auto match = sectionPlacements.find(line.substr(begin, end - begin));
+                    if (match != sectionPlacements.end()) {
+                        const auto& placement = match->second;
+                        auto attributes = "section \"" + placement.name + "\" ";
+                        if (placement.alignment) attributes += "align " + std::to_string(placement.alignment) + " ";
+                        const auto metadata = line.find(" !", end);
+                        line.insert(metadata == std::string::npos ? line.rfind('{') : metadata + 1, attributes);
+                    }
                 }
                 changed += line + "\n";
             }

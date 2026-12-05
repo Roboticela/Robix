@@ -116,7 +116,7 @@ def render(repository, target, previous=None):
         compare = f"https://github.com/{repository}/compare/{previous}...{target}"
         footer = f"[Full comparison from {previous}]({compare})"
     else:
-        added.insert(0, "Initial Windows x64 distribution with the Robix compiler, interpreter, and bundled packages.")
+        added.insert(0, "Initial Windows and Linux distributions for x64 and ARM64, with the Robix compiler, interpreter, and bundled packages.")
         footer = f"[Release source](https://github.com/{repository}/tree/{target})"
     sections = ["## What's changed"]
     for title, entries in (("Added", added), ("Changed", changed), ("Removed", removed)):

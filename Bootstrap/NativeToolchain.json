@@ -6,7 +6,7 @@
   "LLVMRelease": "18.1.8",
   "Hosts": {
     "Windows": {
-      "Target": "WindowsX64",
+      "Targets": ["WindowsX64", "WindowsARM64"],
       "SeedCompilers": {"Clang": "18.1.8", "MSVC": "19.36"},
       "NativeEnvironment": "MSVC standard library, Windows SDK and Universal CRT",
       "Linker": "lld-link",
@@ -15,7 +15,7 @@
       "OptionalTools": ["llvm-ml"]
     },
     "Linux": {
-      "Target": "LinuxX64",
+      "Targets": ["LinuxX64", "LinuxARM64"],
       "SeedCompilers": {"Clang": "18.1.8", "GNU": "11"},
       "NativeEnvironment": "GNU userspace with glibc and a C++17 standard library",
       "Linker": "ld",

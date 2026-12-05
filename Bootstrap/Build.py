@@ -515,10 +515,11 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
         native_target = Targets.compilation_target(tool_info("--host-target"), target, freestanding=freestanding)
     bare_metal = native_target.environment == "Freestanding"
     target_flags = ["--Target", native_target.name] if bare_metal else []
-    relocation_flags = ["--Relocation", "Static"] if freestanding else []
     if bare_metal and (not freestanding or options.clang_backend or options.cpu == "Native"):
         raise FormatError("Target002: bare-metal code generation requires Freestanding, a target CPU, and the LLVM object backend")
     windows = native_target.system == "Windows"
+    if windows and options.code_model == "Large":
+        raise FormatError("Large code model requires an ELF target")
     library_directories = Targets.library_search_paths(
         (*library_directories, *(Path(flag[2:]) for flag in platform_flags if flag.startswith("-L"))), native_target)
     processor = Targets.processor_selection(native_target, options.cpu, options.features)
@@ -722,8 +723,8 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
         runtime_link = ["-Wl,--disable-new-dtags,-rpath,$ORIGIN"] if runtime_files and not windows else []
         if linked_image:
             obj = work / "module.o"
-            run([*options.object_command(exe(build_dir, "EmitObject"), ir, obj), *target_flags,
-                 *([] if options.clang_backend else relocation_flags)])
+            run([*options.object_command(exe(build_dir, "EmitObject"), ir, obj, freestanding=freestanding, windows=windows),
+                 *target_flags])
             check_native_artifact(emitter, obj, native_target, "Link" if options.lto else "Object")
             link_flags = options.linker_flags(base_link_flags)
             runtime_objects = [] if freestanding else [Layout.support(build_dir, "Host.o")]
@@ -731,6 +732,12 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
                                                   startup_objects, whole)
             if freestanding:
                 link_flags += Targets.entry_linker_options(windows, entry_point, raw=raw)
+            pie = options.effective_pie(freestanding)
+            if not freestanding and pie != "Auto":
+                if windows:
+                    link_flags += Targets.linker_arguments("/dynamicbase" if pie == "On" else "/dynamicbase:no")
+                else:
+                    link_flags += ["-pie" if pie == "On" else "-no-pie"]
             if linker_script:
                 link_flags += Targets.linker_arguments("-T", linker_script.resolve())
             image = work / ("image.exe" if windows else "image.elf") if raw else result
@@ -743,22 +750,23 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
             else:
                 run_native_link(["clang", *objects, *link_flags, *elimination, *platform_flags, *link_arguments,
                                  *staged_map, *debug_link, *runtime_link, *Targets.link_output_options(image)])
-            check_native_artifact(emitter, image, native_target, "Executable")
+            role = "Executable" if freestanding or pie == "Auto" else "ExecutablePIE" if pie == "On" else "ExecutableFixed"
+            check_native_artifact(emitter, image, native_target, role)
             if freestanding:
                 Targets.check_freestanding(image, windows)
             if raw:
                 Targets.raw_image(image, result, windows, image_format)
         elif emit == "assembly":
             run([exe(build_dir, "EmitObject"), "--Assembly", ir, result, PRESETS[options.profile][2],
-                 "Generic", *options.processor_flags(), *target_flags, *relocation_flags])
+                 "Generic", *options.processor_flags(), *target_flags, *options.native_placement(freestanding)])
         elif emit == "ir":
             shutil.copyfile(ir, result)
         elif emit == "bitcode":
             run(["llvm-as", ir, "-o", result])
         else:
             obj = work / "module.o"
-            run([*options.object_command(exe(build_dir, "EmitObject"), ir, obj, pic=not freestanding), *target_flags,
-                 *([] if options.clang_backend else relocation_flags)])
+            run([*options.object_command(exe(build_dir, "EmitObject"), ir, obj, freestanding=freestanding, windows=windows),
+                 *target_flags])
             check_native_artifact(emitter, obj, native_target, "Object")
             if emit == "object":
                 shutil.copyfile(obj, result)
@@ -1408,7 +1416,9 @@ def compile_artifact(project, job, source, links, package_root, trusted, *, veri
     options = NativeOptions(project.profile or config.get("NativeProfile", "Development"),
                             config.get("Cpu", "Generic"),
                             setting_flag(config if emit == "executable" else job.config, "Lto"),
-                            features=config.get("ProcessorFeatures", ""))
+                            features=config.get("ProcessorFeatures", ""), relocation=config.get("Relocation", "Auto"),
+                            pie=config.get("PIE", "Auto") if emit in {"executable", "raw", "image"} else "Auto",
+                            code_model=config.get("CodeModel", "Default"))
     linked = emit in {"executable", "shared", "raw", "image"}
     linked_shared = dict(project.linked_shared_inputs(links)) if linked else {}
     objects = (*project.sources(job)[1:], *(path for path in links if path not in linked_shared))
@@ -1649,6 +1659,9 @@ def main():
     compile_cmd.add_argument("--StartupObject", type=Path, action="append", default=[], help="link a freestanding startup object first")
     compile_cmd.add_argument("--StartupAssembly", type=Path, action="append", default=[], help="assemble and link a freestanding startup source")
     compile_cmd.add_argument("--ImageFormat", choices=("Raw", "IntelHex"), help="file format for Emit Image")
+    compile_cmd.add_argument("--Relocation", choices=("Auto", "Static", "PIC"))
+    compile_cmd.add_argument("--PIE", choices=("Auto", "On", "Off"))
+    compile_cmd.add_argument("--CodeModel", choices=("Default", "Small", "Large"))
     compile_cmd.add_argument("--WholeArchive", type=Path, action="append", default=[], help="include every member of a static archive")
     compile_cmd.add_argument("--LibraryDirectory", type=Path, action="append", default=[], help="search a native library directory")
     compile_cmd.add_argument("--LinkRobix", dest="robix_modules", type=Path, action="append", default=[],
@@ -2057,7 +2070,10 @@ def main():
         output = args.output
         options = NativeOptions(args.profile or settings.get("NativeProfile", "Development"),
                                 args.cpu or settings.get("Cpu", "Generic"), args.lto or setting_flag(settings, "Lto"),
-                                args.profile_generate, args.profile_use, args.features or settings.get("ProcessorFeatures", ""))
+                                args.profile_generate, args.profile_use, args.features or settings.get("ProcessorFeatures", ""),
+                                args.Relocation or settings.get("Relocation", "Auto"),
+                                args.PIE or (settings.get("PIE", "Auto") if args.emit in {"executable", "raw", "image"} else "Auto"),
+                                args.CodeModel or settings.get("CodeModel", "Default"))
         if args.ProcessorReport and assembly:
             raise FormatError("ProcessorReport requires a Robix input")
         area = None

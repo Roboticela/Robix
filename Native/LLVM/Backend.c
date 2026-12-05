@@ -28,7 +28,7 @@ static const struct { const char *arch, *name, *llvm; unsigned bit, dependencies
 };
 static const char *const optimizations[] = {"None", "Default", "Aggressive"};
 static const char *const relocations[] = {"PIC", "Static"};
-static const char *const code_models[] = {"Default", "Small"};
+static const char *const code_models[] = {"Default", "Small", "Large"};
 
 typedef struct {
     LLVMTargetMachineRef machine;
@@ -63,7 +63,7 @@ static uint64_t artifact_u64(const unsigned char *bytes) {
     return artifact_u32(bytes) | (uint64_t)artifact_u32(bytes + 4) << 32;
 }
 
-static int freestanding_elf_readonly(const unsigned char *bytes, size_t size,
+static int freestanding_elf_sections(const unsigned char *bytes, size_t size,
                                     uint64_t program, unsigned program_stride, unsigned programs) {
     const uint64_t table = artifact_u64(bytes + 40);
     const unsigned stride = artifact_u16(bytes + 58), count = artifact_u16(bytes + 60), names = artifact_u16(bytes + 62);
@@ -74,25 +74,82 @@ static int freestanding_elf_readonly(const unsigned char *bytes, size_t size,
     if (start > size || extent > size - start) return 0;
     for (unsigned index = 0; index < count; ++index) {
         const unsigned char *section = bytes + table + (size_t)index * stride;
-        const uint32_t name = artifact_u32(section);
-        if (name > extent || extent - name < sizeof(".vectors")) continue;
-        const unsigned char *spelling = bytes + start + name;
-        const int vectors = !memcmp(spelling, ".vectors", sizeof(".vectors"));
-        const int readonly = !memcmp(spelling, ".rodata", 7) && (spelling[7] == 0 || spelling[7] == '.');
-        if (!vectors && !readonly) continue;
         const uint64_t flags = artifact_u64(section + 8), length = artifact_u64(section + 32);
         if (!(flags & 2) || !length) continue;
+        if ((flags & 5) == 5) return 0;
+        const uint32_t kind = artifact_u32(section + 4);
+        if (flags & 0x400 || (kind >= 14 && kind <= 16)) return 0;
+        const uint32_t name = artifact_u32(section);
+        if (name >= extent) return 0;
+        const unsigned char *spelling = bytes + start + name;
+        const uint64_t remaining = extent - name;
+        const int vectors = remaining >= sizeof(".vectors") && !memcmp(spelling, ".vectors", sizeof(".vectors"));
+        const int readonly = remaining >= sizeof(".rodata") &&
+            !memcmp(spelling, ".rodata", 7) && (spelling[7] == 0 || spelling[7] == '.');
+        if (remaining >= 6 && !memcmp(spelling, ".debug", 6)) return 0;
+        if (remaining >= 6 && !memcmp(spelling, ".text", 5) &&
+            (spelling[5] == 0 || spelling[5] == '.') && !(flags & 4)) return 0;
         const uint64_t address = artifact_u64(section + 16), alignment = artifact_u64(section + 48);
-        if ((flags & 1) || (vectors && ((alignment && address % alignment) ||
+        if (((vectors || readonly) && (flags & 1)) || (vectors && ((alignment && address % alignment) ||
             (artifact_u16(bytes + 18) == 183 && (address % 2048 || alignment < 2048))))) return 0;
+        int mapped = 0;
         for (unsigned region = 0; region < programs; ++region) {
             const unsigned char *segment = bytes + program + (size_t)region * program_stride;
-            if (artifact_u32(segment) != 1 || !(artifact_u32(segment + 4) & 2)) continue;
+            if (artifact_u32(segment) != 1) continue;
+            const uint32_t mode = artifact_u32(segment + 4);
             const uint64_t base = artifact_u64(segment + 16), extent = artifact_u64(segment + 40);
-            if (address >= base && address - base < extent) return 0;
+            if (address < base || address - base > extent || length > extent - (address - base)) continue;
+            if ((vectors || readonly) && (mode & 2)) return 0;
+            if (((flags & 1) && !(mode & 2)) || ((flags & 4) && !(mode & 1))) continue;
+            if (kind != 8) {
+                const uint64_t offset = artifact_u64(section + 24), file = artifact_u64(segment + 8);
+                const uint64_t stored = artifact_u64(segment + 32);
+                if (offset < file || offset - file != address - base ||
+                    offset - file > stored || length > stored - (offset - file)) continue;
+            }
+            mapped = 1;
         }
+        if (!mapped) return 0;
     }
     return 1;
+}
+
+static int image_permissions(const unsigned char *bytes, size_t size, int windows) {
+    if (windows) {
+        const size_t pe = artifact_u32(bytes + 60);
+        const unsigned optional_size = artifact_u16(bytes + pe + 20);
+        const size_t table = pe + 24 + optional_size;
+        const unsigned sections = artifact_u16(bytes + pe + 6);
+        if (optional_size < 112 || table > size || sections > (size - table) / 40) return 0;
+        for (unsigned index = 0; index < sections; ++index) {
+            const unsigned char *section = bytes + table + index * 40;
+            const uint32_t flags = artifact_u32(section + 36);
+            if ((flags & 0xa0000000) == 0xa0000000) return 0;
+        }
+        return 1;
+    }
+    const uint64_t table = artifact_u64(bytes + 32);
+    const unsigned stride = artifact_u16(bytes + 54), count = artifact_u16(bytes + 56);
+    if (table > size || stride < 56 || count > (size - table) / stride) return 0;
+    for (unsigned index = 0; index < count; ++index) {
+        const unsigned char *segment = bytes + table + (size_t)index * stride;
+        if (artifact_u32(segment) == 1 && (artifact_u32(segment + 4) & 3) == 3) return 0;
+    }
+    return 1;
+}
+
+static int executable_position(const unsigned char *data, int windows, int pie) {
+    if (windows) {
+        const size_t optional = artifact_u32(data + 60) + 24;
+        return !!(artifact_u16(data + optional + 70) & 0x40) == pie;
+    }
+    if (!pie) return artifact_u16(data + 16) == 2;
+    if (artifact_u16(data + 16) != 3) return 0;
+    const uint64_t table = artifact_u64(data + 32);
+    const unsigned stride = artifact_u16(data + 54), count = artifact_u16(data + 56);
+    for (unsigned index = 0; index < count; ++index)
+        if (artifact_u32(data + table + (size_t)index * stride) == 3) return 1;
+    return 0;
 }
 
 static int freestanding_artifact(const unsigned char *bytes, size_t size, int windows) {
@@ -102,16 +159,11 @@ static int freestanding_artifact(const unsigned char *bytes, size_t size, int wi
         const unsigned extent = artifact_u16(bytes + pe + 20);
         if (extent < 112 || extent > size - optional) return 0;
         const unsigned directories = artifact_u32(bytes + optional + 108);
-        for (unsigned index = 1; index <= 13; index += 12)
+        const unsigned loader_directories[] = {1, 9, 13};
+        for (unsigned i = 0; i < sizeof(loader_directories) / sizeof(loader_directories[0]); ++i) {
+            const unsigned index = loader_directories[i];
             if (index < directories && (extent < 120 + 8 * index ||
                 artifact_u32(bytes + optional + 112 + 8 * index))) return 0;
-        const size_t table = optional + extent;
-        const unsigned sections = artifact_u16(bytes + pe + 6);
-        if (sections > (size - table) / 40) return 0;
-        for (unsigned index = 0; index < sections; ++index) {
-            const unsigned char *section = bytes + table + index * 40;
-            const uint32_t flags = artifact_u32(section + 36);
-            if ((flags & 0xa0000000) == 0xa0000000) return 0;
         }
         return 1;
     }
@@ -123,14 +175,14 @@ static int freestanding_artifact(const unsigned char *bytes, size_t size, int wi
     for (unsigned index = 0; index < count; ++index) {
         const unsigned char *segment = bytes + table + (size_t)index * stride;
         const uint32_t kind = artifact_u32(segment), flags = artifact_u32(segment + 4);
-        if (kind == 2 || kind == 3) return 0;
+        if (kind == 2 || kind == 3 || kind == 7) return 0;
         if (kind != 1) continue;
         const uint64_t offset = artifact_u64(segment + 8), address = artifact_u64(segment + 16);
         const uint64_t stored = artifact_u64(segment + 32), loaded = artifact_u64(segment + 40);
         if ((flags & 3) == 3 || offset > size || stored > size - offset || stored > loaded) return 0;
         if ((flags & 1) && entry >= address && entry - address < stored) executable_entry = 1;
     }
-    return executable_entry && freestanding_elf_readonly(bytes, size, table, stride, count);
+    return executable_entry && freestanding_elf_sections(bytes, size, table, stride, count);
 }
 
 static ArtifactType artifact_kind(const unsigned char *bytes, size_t size, const char *target, int windows,
@@ -250,11 +302,14 @@ int ROBIX_NATIVE_CALL rx_llvm_artifact(const char *path, const char *target, con
             valid = artifact_archive(data, size, triple, windows, machine, role);
     } else {
         const ArtifactType kind = artifact_kind(data, size, triple, windows, machine, link);
-        valid = (kind == ArtifactObject && (link || !strcmp(role, "Object"))) ||
+        const int permissions = (kind != ArtifactExecutable && kind != ArtifactShared) || image_permissions(data, size, windows);
+        valid = permissions && ((kind == ArtifactObject && (link || !strcmp(role, "Object"))) ||
                 (kind == ArtifactExecutable && !strcmp(role, "Executable")) ||
+                (kind == ArtifactExecutable && !strcmp(role, "ExecutablePIE") && executable_position(data, windows, 1)) ||
+                (kind == ArtifactExecutable && !strcmp(role, "ExecutableFixed") && executable_position(data, windows, 0)) ||
                 (kind == ArtifactExecutable && !strcmp(role, "Freestanding") && freestanding_artifact(data, size, windows)) ||
                 (kind == ArtifactShared && (link || !strcmp(role, "Shared"))) ||
-                (link && (kind == ArtifactBitcode || kind == ArtifactImport));
+                (link && (kind == ArtifactBitcode || kind == ArtifactImport)));
     }
     LLVMDisposeMemoryBuffer(buffer);
     if (!valid) fprintf(stderr, "Artifact001: '%s' is not a compatible %s artifact for %s\n", path, role, target);
@@ -317,10 +372,10 @@ static int configure_target(ConfiguredTarget *configured, const RobixLLVMOptions
         LLVMCodeGenLevelNone, LLVMCodeGenLevelDefault, LLVMCodeGenLevelAggressive
     };
     const LLVMRelocMode relocation[] = {LLVMRelocPIC, LLVMRelocStatic};
-    const LLVMCodeModel code_model[] = {LLVMCodeModelDefault, LLVMCodeModelSmall};
+    const LLVMCodeModel code_model[] = {LLVMCodeModelDefault, LLVMCodeModelSmall, LLVMCodeModelLarge};
     if (!options || options->optimization < RobixLLVMUnoptimized || options->optimization > RobixLLVMAggressive ||
         options->relocation < RobixLLVMPIC || options->relocation > RobixLLVMStatic ||
-        options->code_model < RobixLLVMDefaultCode || options->code_model > RobixLLVMSmallCode) return 1;
+        options->code_model < RobixLLVMDefaultCode || options->code_model > RobixLLVMLargeCode) return 1;
     char *host = LLVMGetDefaultTargetTriple();
     const char *requested = options->triple ? options->triple : host;
     configured->triple = registered_triple(requested);
@@ -336,6 +391,11 @@ static int configure_target(ConfiguredTarget *configured, const RobixLLVMOptions
         return 1;
     }
     LLVMDisposeMessage(host);
+    if (options->code_model == RobixLLVMLargeCode &&
+        (options->relocation != RobixLLVMStatic || strstr(configured->triple, "-windows-"))) {
+        fprintf(stderr, "Target004: Large code model requires static relocation on an ELF target\n");
+        return 1;
+    }
     if (select_processor(configured, options)) return 1;
 
     LLVMInitializeAllTargetInfos();

@@ -537,7 +537,7 @@ def storage_layout(emitter, target, arguments=()):
 
 
 def describe(target, host):
-    availability = "Planned" if target.status == "Planned" else "Operational" if target == host else "HostOnly"
+    availability = "Operational" if target == host else "Planned" if target.status == "Planned" else "HostOnly"
     record = {key: list(value) if isinstance(value, tuple) else value for key, value in asdict(target).items()}
     return {**record, "availability": availability}
 
@@ -670,7 +670,7 @@ def hosted_target(host, requested=None):
     from Formats import FormatError
 
     actual = host_identity()
-    if (not actual.platform or actual.platform.status != "Initial" or actual.platform.environment != "Hosted" or
+    if (not actual.platform or actual.platform.environment != "Hosted" or
             actual.architecture != actual.process_architecture):
         raise FormatError(f"Host001: unsupported host {actual.system}/{actual.architecture} "
                           f"with {actual.process_architecture} process architecture")
@@ -859,6 +859,8 @@ def freestanding_elf(data):
         kind, flags, offset, virtual, physical, stored, size, _ = read("<IIQQQQQQ", table + stride * index)
         if kind in {2, 3}:
             raise FormatError("Runtime001: freestanding image cannot require a dynamic loader")
+        if kind == 7:
+            raise FormatError("Runtime001: freestanding image cannot require loader-managed TLS")
         if kind == 1:
             if flags & 3 == 3 or stored > size or offset + stored > len(data):
                 raise FormatError("Runtime001: invalid or writable executable load segment")
@@ -879,6 +881,14 @@ def freestanding_elf(data):
         if not size or not flags & 2:
             continue
         spelling = names[name:].split(b"\0", 1)[0]
+        if flags & 5 == 5:
+            raise FormatError("Runtime001: an allocated section cannot be writable and executable")
+        if flags & 0x400 or kind in {14, 15, 16}:
+            raise FormatError("Runtime001: freestanding image cannot require hosted TLS or initialization arrays")
+        if spelling.startswith(b".debug"):
+            raise FormatError("Runtime001: debug information cannot occupy a freestanding load region")
+        if (spelling == b".text" or spelling.startswith(b".text.")) and not flags & 4:
+            raise FormatError("Runtime001: native code requires an executable section")
         if spelling == b".vectors" and (flags & 1 or (alignment and virtual % alignment) or
                                          (arm64 and (virtual % 2048 or alignment < 2048))):
             raise FormatError("Runtime001: .vectors must be aligned and read-only")
@@ -886,12 +896,18 @@ def freestanding_elf(data):
         if readonly and (flags & 1 or any(mode & 2 and address <= virtual < address + loaded
                                          for mode, _, address, _, _, loaded in loads)):
             raise FormatError(f"Runtime001: {spelling.decode('ascii', errors='replace')} requires a read-only load region")
-        if kind == 8:
-            continue
-        for _, start, address, physical, stored, _ in loads:
+        for mode, start, address, physical, stored, loaded in loads:
+            if not (address <= virtual and virtual + size <= address + loaded):
+                continue
+            if (flags & 1 and not mode & 2) or (flags & 4 and not mode & 1):
+                continue
+            if kind == 8:
+                break
             if start <= offset and offset + size <= start + stored and virtual - address == offset - start:
                 initialized.append((physical + offset - start, data[offset:offset + size]))
                 break
+        else:
+            raise FormatError(f"Runtime001: {spelling.decode('ascii', errors='replace')} has no compatible load region")
     return entry, initialized
 
 
@@ -907,10 +923,11 @@ def check_freestanding(image, windows):
     optional = pe + 24
     size, = struct.unpack_from("<H", data, pe + 20)
     directories, = struct.unpack_from("<I", data, optional + 108)
-    for index in (1, 13):
+    for index in (1, 9, 13):
         if index < directories and (size < 120 + 8 * index or
                                     struct.unpack_from("<I", data, optional + 112 + 8 * index)[0]):
-            raise FormatError("Runtime001: freestanding image cannot require Windows DLL imports")
+            service = "loader-managed TLS" if index == 9 else "Windows DLL imports"
+            raise FormatError(f"Runtime001: freestanding image cannot require {service}")
     return None
 
 

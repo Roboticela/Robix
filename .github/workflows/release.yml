@@ -32,18 +32,39 @@ jobs:
   build:
     needs: plan
     if: needs.plan.outputs.skip == 'false'
-    runs-on: windows-2022
-    timeout-minutes: 45
-    env:
-      ROBIX_RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+    name: Build ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: WindowsX64
+            runner: windows-2022
+            python-architecture: x64
+            timeout: 45
+          - target: WindowsARM64
+            runner: windows-11-arm
+            python-architecture: arm64
+            timeout: 330
+          - target: LinuxX64
+            runner: ubuntu-24.04
+            python-architecture: x64
+            timeout: 45
+          - target: LinuxARM64
+            runner: ubuntu-24.04-arm
+            python-architecture: arm64
+            timeout: 45
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - name: Install the required LLVM toolchain
+          architecture: ${{ matrix.python-architecture }}
+      - name: Install LLVM for Windows x64
+        if: matrix.target == 'WindowsX64'
         shell: pwsh
         run: |
           $version = (Get-Content Bootstrap/NativeToolchain.json -Raw | ConvertFrom-Json).LLVMRelease
@@ -54,23 +75,84 @@ jobs:
           tar.exe -xf $archive -C $env:RUNNER_TEMP
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           (Join-Path $env:RUNNER_TEMP "$name/bin") >> $env:GITHUB_PATH
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: matrix.target == 'WindowsARM64'
+        with:
+          arch: arm64
+      - uses: actions/cache@v4
+        id: llvm-windows-arm64
+        if: matrix.target == 'WindowsARM64'
+        with:
+          path: ${{ runner.temp }}/llvm-install
+          key: llvm-windows-arm64-${{ hashFiles('Bootstrap/NativeToolchain.json', '.github/workflows/release.yml') }}
+      - name: Build LLVM with its C API for Windows ARM64
+        if: matrix.target == 'WindowsARM64' && steps.llvm-windows-arm64.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $version = (Get-Content Bootstrap/NativeToolchain.json -Raw | ConvertFrom-Json).LLVMRelease
+          $name = "llvm-project-$version.src"
+          $archive = Join-Path $env:RUNNER_TEMP "$name.tar.xz"
+          $build = Join-Path $env:RUNNER_TEMP "llvm-build"
+          $prefix = Join-Path $env:RUNNER_TEMP "llvm-install"
+          curl.exe --fail --location --retry 3 --output $archive "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/$name.tar.xz"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          tar.exe -xf $archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $components = @(
+            "clang", "clang-resource-headers", "lld",
+            "LLVM-C", "llvm-headers", "llvm-config", "llvm-ar", "llvm-as", "opt",
+            "llvm-link", "lli", "llc", "llvm-objcopy", "llvm-readobj", "llvm-dis",
+            "llvm-nm", "llvm-dwarfdump", "llvm-objdump"
+          ) -join ";"
+          cmake -S (Join-Path $env:RUNNER_TEMP "$name/llvm") -B $build -G Ninja `
+            "-DCMAKE_BUILD_TYPE=Release" "-DCMAKE_INSTALL_PREFIX=$prefix" `
+            "-DCMAKE_C_COMPILER=cl" "-DCMAKE_CXX_COMPILER=cl" `
+            "-DLLVM_HOST_TRIPLE=aarch64-pc-windows-msvc" "-DLLVM_ENABLE_PROJECTS=clang;lld" `
+            "-DLLVM_TARGETS_TO_BUILD=AArch64;X86" "-DLLVM_BUILD_LLVM_C_DYLIB=ON" `
+            "-DLLVM_INCLUDE_TESTS=OFF" "-DLLVM_INCLUDE_BENCHMARKS=OFF" `
+            "-DLLVM_ENABLE_ZLIB=OFF" "-DLLVM_ENABLE_ZSTD=OFF" "-DLLVM_ENABLE_LIBXML2=OFF" `
+            "-DLLVM_DISTRIBUTION_COMPONENTS=$components"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build $build --target install-distribution
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Add Windows ARM64 LLVM to PATH
+        if: matrix.target == 'WindowsARM64'
+        shell: pwsh
+        run: (Join-Path $env:RUNNER_TEMP "llvm-install/bin") >> $env:GITHUB_PATH
+      - name: Install LLVM for Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          major=$(python -c 'import json; print(json.load(open("Bootstrap/NativeToolchain.json"))["LLVMRelease"].split(".")[0])')
+          curl --fail --silent --show-error --location --retry 3 https://apt.llvm.org/llvm-snapshot.gpg.key |
+            sudo tee /usr/share/keyrings/robix-llvm.asc >/dev/null
+          echo "deb [signed-by=/usr/share/keyrings/robix-llvm.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-$major main" |
+            sudo tee /etc/apt/sources.list.d/robix-llvm.list
+          sudo apt-get update
+          sudo apt-get install -y "clang-$major" "llvm-$major-dev" "lld-$major"
+          echo "/usr/lib/llvm-$major/bin" >> "$GITHUB_PATH"
       - name: Stamp the release version
-        run: python -B .github/scripts/release.py stamp --version $env:ROBIX_RELEASE_VERSION
+        run: python -B .github/scripts/release.py stamp --version "${{ needs.plan.outputs.version }}"
       - name: Build and verify the bootstrap
         run: python -B Bootstrap/Build.py --BuildDir Build/CI/Bootstrap build --Channel Production
-      - name: Run release conformance checks
+      - name: Run interpreter conformance checks
+        if: matrix.target != 'WindowsX64'
+        run: python -B Bootstrap/Build.py --BuildDir Build/CI/Bootstrap conformance --Suite Interpreter
+      - name: Run Windows x64 release conformance checks
+        if: matrix.target == 'WindowsX64'
         run: python -B Bootstrap/Build.py --BuildDir Build/CI/Bootstrap conformance --Suite NativeCompiler --Suite Interpreter --Suite Assembly
       - name: Stage the distribution
         run: python -B Bootstrap/Build.py --BuildDir Build/CI/Bootstrap distribute Build/CI/Package/Robix
       - name: Check the distribution
         run: python -B Bootstrap/Build.py check-distribution Build/CI/Package/Robix
       - name: Archive the distribution
-        run: python -B .github/scripts/release.py archive --version $env:ROBIX_RELEASE_VERSION
+        run: python -B .github/scripts/release.py archive --version "${{ needs.plan.outputs.version }}" --target "${{ matrix.target }}"
       - uses: actions/upload-artifact@v4
         with:
-          name: robix-release-windows-x64
+          name: robix-release-${{ matrix.target }}
           path: Build/CI/Assets/
           if-no-files-found: error
+          overwrite: true
 
   publish:
     needs: [plan, build]
@@ -86,7 +168,8 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@v5
         with:
-          name: robix-release-windows-x64
+          pattern: robix-release-*
+          merge-multiple: true
           path: Build/CI/Assets
       - name: Publish the verified release
         run: python3 -B .github/scripts/release.py publish --version "$ROBIX_RELEASE_VERSION"
