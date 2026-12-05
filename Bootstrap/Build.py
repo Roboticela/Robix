@@ -146,7 +146,9 @@ def run_native_link(command):
             raise FormatError("Native002: duplicate native symbol")
         if any(word in report for word in ("undefined symbol", "undefined reference", "unresolved external")):
             raise FormatError("Native005: unresolved native symbol")
-        result.check_returncode()
+        if "relocation" in report:
+            raise FormatError("Link003: native linker rejected a relocation")
+        raise FormatError(f"Link002: native linker failed with exit status {result.returncode}")
 
 
 def lower(source, directory, includes=()):
@@ -336,7 +338,7 @@ def assemble_bootstrap(directory, revision, version, native_profile):
 def program_ir(source, build_dir, work, seed, library=False, script=False, freestanding=False,
                stack_budget=None, memory_report=False, strict_growth=False, warn_raw_exit=False,
                exit_settings=0, trusted_packages=(), package_root=None, installed=INSTALLED, respect_project=True,
-               allocator=None, source_files=(), debug_info=False, library_directories=()):
+               allocator=None, source_files=(), debug_info=False, library_directories=(), abi_target=None):
     manifest = Project.manifest_for(source) if respect_project else None
     if manifest:
         config = load(manifest)
@@ -344,11 +346,12 @@ def program_ir(source, build_dir, work, seed, library=False, script=False, frees
             selected_entry = manifest.parent / config["Entry"] if source.suffix == ".rxp" and config.get("Entry") else source
             source_files = project_sources(manifest.parent, config, selected_entry.resolve())
         host = tool_info("--host-target")
-        settings = Project.platform_settings(manifest, config, host, tool_info("--version"))
+        selected_target = Targets.identify(abi_target).triple if abi_target else host
+        settings = Project.platform_settings(manifest, config, selected_target, tool_info("--version"), host=host)
         if not library_directories:
             library_directories = tuple(manifest.parent / name for name in settings.get("LibraryDirectory", ()))
         allocator = allocator or settings.get("Allocator")
-        locked = Project.required_packages(manifest, config, host, installed, BUILTIN)
+        locked = Project.required_packages(manifest, config, selected_target, installed, BUILTIN)
         if locked:
             if package_root is not None:
                 raise FormatError("PackageRoot cannot override a manifest dependency resolution")
@@ -363,6 +366,7 @@ def program_ir(source, build_dir, work, seed, library=False, script=False, frees
     ir = work / "module.ll"
     run([exe(build_dir, "Seed"), *(["--Library"] if library else []), *(["--Script"] if script else []),
          *(["--Freestanding"] if freestanding else []),
+         *(["--AbiTarget", abi_target] if abi_target else []),
          *(["--AllocatorMode", allocator] if allocator else []),
          *(["--MemoryReport"] if memory_report else []),
          *(["--StrictGrowth"] if strict_growth else []),
@@ -374,7 +378,7 @@ def program_ir(source, build_dir, work, seed, library=False, script=False, frees
          *(arg for name in trusted_packages for arg in ("--TrustPackage", name)),
          *(arg for path in library_directories for arg in ("--LibraryDirectory", Path(path).resolve())),
          *(arg for file in source_files for arg in ("--SourceFile", file.resolve())), source, raw])
-    run([exe(build_dir, "EmitObject"), "--Prepare", raw, ir])
+    run([exe(build_dir, "EmitObject"), "--Prepare", raw, ir, *(["--Target", abi_target] if abi_target else [])])
     return ir
 
 def interpret_ir(ir, work, runtime, host=None, *, build_dir):
@@ -393,7 +397,7 @@ def interpret_ir(ir, work, runtime, host=None, *, build_dir):
     run(["llvm-dis", linked, "-o", textual])
     data = textual.read_bytes()
     # The LLVM interpreter executes one thread and has no TLS support.
-    for name in [b"robix.cleanup.head", b"robix.growth.used"]:
+    for name in [b"robix.cleanup.head", b"robix.cleanup.unwinding", b"robix.growth.used"]:
         data = data.replace(b"@" + name + b" = internal thread_local global",
                             b"@" + name + b" = internal global")
     replacements = {b"llvm.trap": b"rx_interpreter_trap"}
@@ -477,7 +481,8 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
                     exit_report="Auto", exit_time=False, trusted_packages=(), package_root=None,
                     installed=INSTALLED, respect_project=True, link_arguments=(), allocator=None, native_target=None,
                     platform_flags=(), source_files=(), debug_info=False, link_map=False, package_native=(),
-                    generated_area=None, verification_only=False, robix_modules=(), library_directories=()):
+                    generated_area=None, verification_only=False, robix_modules=(), library_directories=(),
+                    startup_objects=(), whole_archives=(), startup_assembly=(), image_format="Raw"):
     Layout.allow_output(build_dir, output)
     if options is None:
         manifest_profile = load(source).get("NativeProfile") if source.suffix == ".rxp" else None
@@ -487,7 +492,8 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
     if source.suffix.lower() in Assembly.SOURCES:
         if options != NativeOptions():
             raise FormatError("Robix optimization options require Robix source")
-        if emit not in {"object", "executable", "static", "shared", "raw", "image"} or link_objects or assembly_sources:
+        if (emit not in {"object", "executable", "static", "shared", "raw", "image"} or link_objects or assembly_sources
+                or startup_objects or startup_assembly or whole_archives):
             raise FormatError("standalone assembly requires a native output without supplemental objects")
         def verify_assembly(path, descriptor, kind):
             check_native_artifact(emitter, path, descriptor, kind)
@@ -497,16 +503,21 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
             with tempfile.TemporaryDirectory() as temp:
                 Assembly.assemble(source, Path(temp) / output.name, emit=emit, target=target, dialect=dialect,
                                   trusted=trusted_assembly, entry_point=entry_point, linker_script=linker_script,
-                                  freestanding=freestanding, verify_artifact=verifier)
+                                  freestanding=freestanding, verify_artifact=verifier, link=run_native_link, image_format=image_format)
             return
         if generated_area is not None:
             Layout.prepare_area(generated_area)
         Assembly.assemble(source, output, emit=emit, target=target, dialect=dialect,
                           trusted=trusted_assembly, entry_point=entry_point, linker_script=linker_script,
-                          freestanding=freestanding, verify_artifact=verifier)
+                          freestanding=freestanding, verify_artifact=verifier, link=run_native_link, image_format=image_format)
         return
     if native_target is None:
-        native_target = Targets.hosted_target(tool_info("--host-target"), target)
+        native_target = Targets.compilation_target(tool_info("--host-target"), target, freestanding=freestanding)
+    bare_metal = native_target.environment == "Freestanding"
+    target_flags = ["--Target", native_target.name] if bare_metal else []
+    relocation_flags = ["--Relocation", "Static"] if freestanding else []
+    if bare_metal and (not freestanding or options.clang_backend or options.cpu == "Native"):
+        raise FormatError("Target002: bare-metal code generation requires Freestanding, a target CPU, and the LLVM object backend")
     windows = native_target.system == "Windows"
     library_directories = Targets.library_search_paths(
         (*library_directories, *(Path(flag[2:]) for flag in platform_flags if flag.startswith("-L"))), native_target)
@@ -517,6 +528,8 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
     linked_image = emit == "executable" or raw
     if raw and not freestanding:
         raise FormatError("raw and image outputs require a Freestanding Runtime")
+    if image_format != "Raw" and (emit != "image" or windows):
+        raise FormatError("ImageFormat IntelHex requires a freestanding ELF image output")
     if link_map and not (linked_image or emit == "shared"):
         raise FormatError("LinkMap requires a linked output")
     if assembly_sources and (emit != "executable" or not trusted_assembly):
@@ -534,6 +547,18 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
         raise FormatError("EntryPoint requires a valid symbol and freestanding executable output")
     if freestanding and linked_image and not entry_point:
         raise FormatError("freestanding executable output requires --EntryPoint")
+    if (startup_objects or startup_assembly) and (not linked_image or not freestanding):
+        raise FormatError("Link001: startup inputs require freestanding executable output")
+    if startup_assembly and not trusted_assembly:
+        raise FormatError("StartupAssembly requires --TrustedAssembly")
+    if whole_archives and not (linked_image or emit == "shared"):
+        raise FormatError("Link001: WholeArchive requires a linked output")
+    startup_objects = [path.resolve() for path in startup_objects]
+    whole_archives = [path.resolve() for path in whole_archives]
+    for path in startup_objects:
+        check_native_artifact(emitter, path, native_target, "Object")
+    for path in whole_archives:
+        check_native_artifact(emitter, path, native_target, "Static")
     if freestanding and emit == "shared":
         raise FormatError("freestanding shared libraries are unsupported")
     if linker_script and (not linked_image or windows):
@@ -571,7 +596,7 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
                         exit_settings={"Auto": 0, "Always": 1, "Never": 2}[exit_report] | (4 if exit_time else 0),
                         trusted_packages=trusted_packages, package_root=package_root, installed=installed,
                         respect_project=respect_project, allocator=allocator, source_files=source_files, debug_info=debug_info,
-                        library_directories=library_directories)
+                        library_directories=library_directories, abi_target=native_target.name if bare_metal else None)
         run(["opt", "-passes=verify", "-disable-output", ir])
         directives = re.findall(rb"(?m)^; robix\.[^\r\n]+", ir.read_bytes())
         binary_imports = dict(re.findall(rb"(?m)^; robix\.binary\.import ([A-Za-z0-9_.$]+) ([^\r\n]+)", ir.read_bytes()))
@@ -611,7 +636,7 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
             ir = linked
         if options.processor_flags():
             configured = work / "Processor.ll"
-            run([exe(build_dir, "EmitObject"), "--Prepare", ir, configured, *options.processor_flags()])
+            run([exe(build_dir, "EmitObject"), "--Prepare", ir, configured, *options.processor_flags(), *target_flags])
             ir = configured
         declared_libraries = re.findall(rb"(?m)^; robix\.native\.library ([A-Za-z0-9][A-Za-z0-9._-]*\.(?:a|lib))\r?$",
                                         ir.read_bytes())
@@ -658,8 +683,17 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
         if runtime_files and freestanding:
             raise FormatError("freestanding outputs cannot require shared package libraries")
         additional = [*link_objects, *native_libraries, *dependency_links]
+        if (set(whole_archives) | set(startup_objects)).intersection(path.resolve() for path in additional):
+            raise FormatError("Link001: a startup object or whole archive cannot also be a regular link input")
+        if len(set(whole_archives)) != len(whole_archives) or len(set(startup_objects)) != len(startup_objects):
+            raise FormatError("Link001: duplicate startup object or whole archive")
         for artifact in additional:
             check_native_artifact(emitter, artifact, native_target, "Link")
+        for index, assembly_file in enumerate(startup_assembly):
+            startup = work / f"Startup{index}.o"
+            Assembly.assemble(assembly_file, startup, trusted=True, target=native_target.triple, dialect=dialect)
+            check_native_artifact(emitter, startup, native_target, "Object")
+            startup_objects.append(startup)
         if assembly_sources:
             contracts = set(re.findall(rb"(?m)^; robix\.assembly\.contract ([^\r\n]+)\r?$", ir.read_bytes()))
             if not contracts:
@@ -677,48 +711,54 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
         result = work / "Final" / output.name
         result.parent.mkdir()
         custom_linker = any(flag.startswith(("-fuse-ld=", "--ld-path=")) for flag in platform_flags)
-        base_link_flags = [] if custom_linker else LINK
+        base_link_flags = [] if custom_linker or not (linked_image or emit == "shared") else Targets.linker_driver(
+            native_target, source.parent)
         elimination = ["-Wl,/opt:ref" if windows else "-Wl,--gc-sections"] if options.eliminate_unused else []
         map_file = work / "Link.map"
-        staged_map = [f"-Wl,/map:{map_file}" if windows else f"-Wl,-Map,{map_file}"] if link_map else []
+        import_copy = None
+        staged_map = Targets.map_linker_options(windows, map_file) if link_map else []
+        whole = Targets.whole_archive_options(windows, whole_archives)
         debug_link = ["-Wl,/debug:dwarf"] if windows and debug_info else []
         runtime_link = ["-Wl,--disable-new-dtags,-rpath,$ORIGIN"] if runtime_files and not windows else []
         if linked_image:
             obj = work / "module.o"
-            run(options.object_command(exe(build_dir, "EmitObject"), ir, obj))
+            run([*options.object_command(exe(build_dir, "EmitObject"), ir, obj), *target_flags,
+                 *([] if options.clang_backend else relocation_flags)])
             check_native_artifact(emitter, obj, native_target, "Link" if options.lto else "Object")
             link_flags = options.linker_flags(base_link_flags)
-            objects = [obj, *(path.resolve() for path in additional)]
+            runtime_objects = [] if freestanding else [Layout.support(build_dir, "Host.o")]
+            objects = Targets.ordered_link_inputs(obj, [path.resolve() for path in additional], runtime_objects,
+                                                  startup_objects, whole)
             if freestanding:
-                link_flags += ["-nostdlib"]
-                if windows:
-                    link_flags += [f"-Wl,/entry:{entry_point}", "-Wl,/subsystem:console", "-Wl,/nodefaultlib"]
-                    if raw:
-                        link_flags += ["-Wl,/fixed"]
-                else:
-                    link_flags += ["-static", "-Xlinker", "-e", "-Xlinker", entry_point]
-                    if raw:
-                        link_flags += ["-no-pie", "-Wl,--build-id=none"]
-            else:
-                objects.append(Layout.support(build_dir, "Host.o"))
+                link_flags += Targets.entry_linker_options(windows, entry_point, raw=raw)
             if linker_script:
-                link_flags += ["-Xlinker", "-T", "-Xlinker", linker_script.resolve()]
+                link_flags += Targets.linker_arguments("-T", linker_script.resolve())
             image = work / ("image.exe" if windows else "image.elf") if raw else result
-            run_native_link(["clang", *objects, *link_flags, *elimination, *platform_flags, *link_arguments,
-                             *staged_map, *debug_link, *runtime_link, "-o", image])
+            if bare_metal:
+                arguments = Targets.bare_metal_arguments([*platform_flags, *link_arguments])
+                linker = next((flag[10:] for flag in platform_flags if flag.startswith("--ld-path=")), None)
+                run_native_link(Targets.bare_metal_link(native_target, objects, image, entry_point, linker_script,
+                    linker=linker, options=[*arguments, *(["--gc-sections"] if options.eliminate_unused else []),
+                                            *(["-Map", map_file] if link_map else [])]))
+            else:
+                run_native_link(["clang", *objects, *link_flags, *elimination, *platform_flags, *link_arguments,
+                                 *staged_map, *debug_link, *runtime_link, *Targets.link_output_options(image)])
             check_native_artifact(emitter, image, native_target, "Executable")
+            if freestanding:
+                Targets.check_freestanding(image, windows)
             if raw:
-                Targets.raw_image(image, result, windows)
+                Targets.raw_image(image, result, windows, image_format)
         elif emit == "assembly":
             run([exe(build_dir, "EmitObject"), "--Assembly", ir, result, PRESETS[options.profile][2],
-                 "Generic", *options.processor_flags()])
+                 "Generic", *options.processor_flags(), *target_flags, *relocation_flags])
         elif emit == "ir":
             shutil.copyfile(ir, result)
         elif emit == "bitcode":
             run(["llvm-as", ir, "-o", result])
         else:
             obj = work / "module.o"
-            run(options.object_command(exe(build_dir, "EmitObject"), ir, obj, pic=True))
+            run([*options.object_command(exe(build_dir, "EmitObject"), ir, obj, pic=not freestanding), *target_flags,
+                 *([] if options.clang_backend else relocation_flags)])
             check_native_artifact(emitter, obj, native_target, "Object")
             if emit == "object":
                 shutil.copyfile(obj, result)
@@ -736,21 +776,28 @@ def compile_program(source, output, build_dir, seed=False, emit="executable", sc
                     import_library = work / (output.stem + ".Import.lib")
                     exports.append(f"-Wl,/implib:{import_library}")
                 else:
-                    exports = ["-Xlinker", "-soname", "-Xlinker", output.name]
-                run_native_link(["clang", "-shared", obj, *additional, Layout.support(build_dir, "Host.o"), *base_link_flags, *elimination,
-                                 *platform_flags, *exports, *link_arguments, *staged_map, *debug_link, *runtime_link, "-o", result])
+                    exports = ["-Wl,-z,defs", "-Xlinker", "-soname", "-Xlinker", output.name]
+                objects = Targets.ordered_link_inputs(obj, additional, [Layout.support(build_dir, "Host.o")], whole=whole)
+                run_native_link(["clang", "-shared", *objects, *base_link_flags, *elimination,
+                                 *platform_flags, *exports, *link_arguments, *staged_map, *debug_link, *runtime_link,
+                                 *Targets.link_output_options(result)])
                 check_native_artifact(emitter, result, native_target, "Shared")
                 if not windows:
                     Targets.check_library_soname(result, output.name)
                 if windows and import_library.is_file():
                     check_native_artifact(emitter, import_library, native_target, "Import")
-                    Layout.allow_output(build_dir, output.with_name(import_library.name))
-                    Project.atomic_copy(import_library, output.with_name(import_library.name))
+                    destination = output.with_name(import_library.name)
+                    Layout.allow_output(build_dir, destination)
+                    import_copy = (import_library, destination)
                 elif windows and exports[:-1]:
                     raise FormatError("Native006: Windows linker did not generate the requested import library")
         if link_map:
+            if not map_file.is_file() or not map_file.stat().st_size:
+                raise FormatError("Link004: linker did not produce the requested map")
             symbols = Project.inside(generated_area, "Symbols", "native debugging output") if generated_area else output.parent
             Project.atomic_copy(map_file, symbols / (output.name + ".map"))
+        if import_copy:
+            Project.atomic_copy(*import_copy)
         for library, path in runtime_files:
             if not path.exists():
                 Project.atomic_copy(library, path)
@@ -1362,8 +1409,9 @@ def compile_artifact(project, job, source, links, package_root, trusted, *, veri
                             config.get("Cpu", "Generic"),
                             setting_flag(config if emit == "executable" else job.config, "Lto"),
                             features=config.get("ProcessorFeatures", ""))
-    objects = (*project.sources(job)[1:], *links)
     linked = emit in {"executable", "shared", "raw", "image"}
+    linked_shared = dict(project.linked_shared_inputs(links)) if linked else {}
+    objects = (*project.sources(job)[1:], *(path for path in links if path not in linked_shared))
     arguments = (project.settings.get("LinkArgument", []) if linked else []) + job.config.get("LinkArgument", [])
     budget = stack_budget_value(config["StackBudget"]) if "StackBudget" in config else None
     freestanding, allocator = Project.runtime(config)
@@ -1379,8 +1427,17 @@ def compile_artifact(project, job, source, links, package_root, trusted, *, veri
                     source_files=project_sources(project.root, config, source.resolve())
                     if config["Kind"] == "Project" else (),
                     platform_flags=Targets.linker_options(project.native_target, project.root, config),
-                    package_native=Project.native_inputs(project.manifest, project.config, project.selected, project.native_target)
+                    package_native=[*Project.native_inputs(project.manifest, project.config, project.selected, project.native_target),
+                                    *((record, Project.bounded_file(path, Project.ASSET_LIMIT)) for path, record in linked_shared.items())]
                     if linked else (), generated_area=project.output_area(config),
+                    startup_objects=[Project.inside(project.root, name, "StartupObject")
+                                     for name in (job.config if not linked else config).get("StartupObject", ())],
+                    startup_assembly=[Project.inside(project.root, name, "StartupAssembly")
+                                      for name in config.get("StartupAssembly", ())] if linked else (),
+                    trusted_assembly=bool(config.get("StartupAssembly")),
+                    image_format=config.get("ImageFormat", "Raw") if emit == "image" else "Raw",
+                    whole_archives=[Project.inside(project.root, name, "WholeArchive")
+                                    for name in (job.config if not linked else config).get("WholeArchive", ())],
                     debug_info=setting_flag(config, "DebugInfo"), link_map=setting_flag(config, "LinkMap"),
                     verification_only=verification_only)
 
@@ -1589,6 +1646,10 @@ def main():
     compile_cmd.add_argument("--Edition1Seed", dest="edition1_seed", action="store_true")
     compile_cmd.add_argument("--EntryPoint", dest="entry_point", help="native symbol for freestanding startup")
     compile_cmd.add_argument("--LinkObject", dest="link_objects", type=Path, action="append", default=[], help="link an additional native object")
+    compile_cmd.add_argument("--StartupObject", type=Path, action="append", default=[], help="link a freestanding startup object first")
+    compile_cmd.add_argument("--StartupAssembly", type=Path, action="append", default=[], help="assemble and link a freestanding startup source")
+    compile_cmd.add_argument("--ImageFormat", choices=("Raw", "IntelHex"), help="file format for Emit Image")
+    compile_cmd.add_argument("--WholeArchive", type=Path, action="append", default=[], help="include every member of a static archive")
     compile_cmd.add_argument("--LibraryDirectory", type=Path, action="append", default=[], help="search a native library directory")
     compile_cmd.add_argument("--LinkRobix", dest="robix_modules", type=Path, action="append", default=[],
                              help="link a precompiled Robix bitcode module")
@@ -1889,6 +1950,9 @@ def main():
                        "Runtime": runtime, "Profile": args.Profile, "Profiles": list(PRESETS),
                        "Processor": Targets.processor_model(target)}
         environment["ProcessorSelection"] = Targets.processor_selection(target, args.Cpu, args.Features)
+        if target.environment == "Freestanding":
+            environment["CodeGeneration"] = "Available"
+            environment["BootProtocol"] = "ProjectDefined"
         if args.DetectHardware:
             environment["Hardware"] = Targets.detect_hardware(root)
         print(json.dumps(environment, indent=2))
@@ -1957,9 +2021,9 @@ def main():
         if manifest:
             host = tool_info("--host-target")
             config = load(manifest)
-            Targets.hosted_target(host, args.target or config.get("DefaultTarget"))
             if Project.runtime(Project.platform_settings(manifest, config, host, tool_info("--version")))[0]:
                 raise FormatError("Freestanding projects require native execution")
+            Targets.hosted_target(host, args.target or config.get("DefaultTarget"))
         if args.emulator or args.emulator_args or args.entry_point or args.linker_script:
             raise FormatError("Emulator, EntryPoint and LinkerScript require assembly input")
         raise SystemExit(interpret_program(args.source, args.build_dir.resolve(), args.edition1_seed, args.script,
@@ -1974,18 +2038,22 @@ def main():
         if manifest:
             host = tool_info("--host-target")
             config = load(manifest)
-            native_target = Targets.hosted_target(host, args.target or config.get("DefaultTarget"))
             if config.get("TemplateStatus") == "Reserved":
                 raise FormatError(f"{manifest}: reserved Bedrock scaffold requires platform configuration before building")
             if args.source.suffix == ".rxp" and not config.get("Entry") and config.get("Artifact"):
                 raise FormatError("use build with this manifest to compile its artifact graph")
-            settings = Project.platform_settings(manifest, config, host, tool_info("--version"))
-            if (settings.get("Linker") or settings.get("LinkArgument")) and manifest not in {
+            selected = Targets.identify(args.target or config.get("DefaultTarget", host))
+            settings = Project.platform_settings(manifest, config, selected.triple if selected else host,
+                                                 tool_info("--version"), host=host)
+            if (settings.get("Linker") or settings.get("LinkArgument") or settings.get("StartupAssembly")) and manifest not in {
                     path.resolve() for path in args.trusted_builds}:
                 raise FormatError(f"{manifest}: --TrustBuild is required for custom linker settings")
         if args.runtime:
             settings["Runtime"] = args.runtime
         freestanding, allocator = Project.runtime(settings, args.freestanding, args.allocator)
+        if not assembly:
+            selected = args.target or (config.get("DefaultTarget") if manifest else None)
+            native_target = Targets.compilation_target(tool_info("--host-target"), selected, freestanding=freestanding)
         output = args.output
         options = NativeOptions(args.profile or settings.get("NativeProfile", "Development"),
                                 args.cpu or settings.get("Cpu", "Generic"), args.lto or setting_flag(settings, "Lto"),
@@ -2024,13 +2092,22 @@ def main():
         compile_program(args.source, output.absolute(), args.build_dir.resolve(), args.edition1_seed, args.emit, args.script, freestanding,
                         args.stack_budget, args.memory_report, args.strict_growth,
                         args.entry_point or (settings.get("EntryPoint") if executable_image else None), linker_script, link_objects,
-                        args.assembly_sources, args.trusted_assembly, args.target, args.dialect, options,
+                        args.assembly_sources, args.trusted_assembly or bool(settings.get("StartupAssembly")),
+                        args.target, args.dialect, options,
                         args.exit_report, args.exit_time, args.trusted_packages, args.package_root, args.installed_root,
                         link_arguments=settings.get("LinkArgument", []) if linked else (), allocator=allocator, native_target=native_target,
                         platform_flags=Targets.linker_options(native_target, root, settings) if native_target else (),
                         debug_info=args.debug_info or setting_flag(settings, "DebugInfo"),
                         link_map=args.link_map or setting_flag(settings, "LinkMap"), generated_area=area,
-                        robix_modules=args.robix_modules, library_directories=args.LibraryDirectory)
+                        robix_modules=args.robix_modules, library_directories=args.LibraryDirectory,
+                        startup_objects=[*args.StartupObject, *(Project.inside(root, name, "StartupObject")
+                                                               for name in settings.get("StartupObject", ()))],
+                        startup_assembly=[*args.StartupAssembly, *(Project.inside(root, name, "StartupAssembly")
+                                                                   for name in settings.get("StartupAssembly", ())
+                                                                   if executable_image)],
+                        image_format=args.ImageFormat or (settings.get("ImageFormat", "Raw") if args.emit == "image" else "Raw"),
+                        whole_archives=[*args.WholeArchive, *(Project.inside(root, name, "WholeArchive")
+                                                             for name in settings.get("WholeArchive", ()))])
         if args.ProcessorReport:
             Project.atomic_json(report, {"Target": native_target.name, "Artifact": output.name, "Kind": args.emit,
                                         "Sha256": digest(output), **processor})

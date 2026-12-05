@@ -1,0 +1,94 @@
+name: Release Robix
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: robix-releases-${{ github.ref }}
+  queue: max
+
+jobs:
+  plan:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event.deleted != true
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      skip: ${{ steps.release.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -B Tests/AutomaticRelease.py
+      - id: release
+        run: python3 -B .github/scripts/release.py plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.skip == 'false'
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      ROBIX_RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install the required LLVM toolchain
+        shell: pwsh
+        run: |
+          $version = (Get-Content Bootstrap/NativeToolchain.json -Raw | ConvertFrom-Json).LLVMRelease
+          $name = "clang+llvm-$version-x86_64-pc-windows-msvc"
+          $archive = Join-Path $env:RUNNER_TEMP "$name.tar.xz"
+          curl.exe --fail --location --retry 3 --output $archive "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/$name.tar.xz"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          tar.exe -xf $archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          (Join-Path $env:RUNNER_TEMP "$name/bin") >> $env:GITHUB_PATH
+      - name: Stamp the release version
+        run: python -B .github/scripts/release.py stamp --version $env:ROBIX_RELEASE_VERSION
+      - name: Build and verify the bootstrap
+        run: python -B Bootstrap/Build.py --BuildDir Build/CI/Bootstrap build --Channel Production
+      - name: Run release conformance checks
+        run: python -B Bootstrap/Build.py --BuildDir Build/CI/Bootstrap conformance --Suite NativeCompiler --Suite Interpreter --Suite Assembly
+      - name: Stage the distribution
+        run: python -B Bootstrap/Build.py --BuildDir Build/CI/Bootstrap distribute Build/CI/Package/Robix
+      - name: Check the distribution
+        run: python -B Bootstrap/Build.py check-distribution Build/CI/Package/Robix
+      - name: Archive the distribution
+        run: python -B .github/scripts/release.py archive --version $env:ROBIX_RELEASE_VERSION
+      - uses: actions/upload-artifact@v4
+        with:
+          name: robix-release-windows-x64
+          path: Build/CI/Assets/
+          if-no-files-found: error
+
+  publish:
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      ROBIX_RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@v5
+        with:
+          name: robix-release-windows-x64
+          path: Build/CI/Assets
+      - name: Publish the verified release
+        run: python3 -B .github/scripts/release.py publish --version "$ROBIX_RELEASE_VERSION"
+        env:
+          GH_TOKEN: ${{ github.token }}

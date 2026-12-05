@@ -680,7 +680,7 @@ def hosted_target(host, requested=None):
     if not target:
         raise FormatError(f"Target001: unknown native target {requested}")
     if target.environment == "Freestanding":
-        raise FormatError(f"Target002: {target.name} is a freestanding target; Robix code generation is planned")
+        raise FormatError(f"Target002: {target.name} requires a Freestanding Runtime")
     if target != actual.platform:
         reason = "hosted cross-compilation is planned" if target.status == "Planned" else "hosted cross-compilation is unsupported"
         raise FormatError(f"Target002: {target.name} requires a matching host; {reason} from {actual.platform.name}")
@@ -690,24 +690,50 @@ def hosted_target(host, requested=None):
     return target
 
 
+def compilation_target(host, requested=None, *, freestanding=False):
+    selected = identify(requested) if requested else None
+    if selected and selected.environment == "Freestanding" and freestanding:
+        return selected
+    return hosted_target(host, requested)
+
+
+def linker_driver(target, root, requested=None):
+    from Formats import FormatError
+
+    windows = target.object_format == "COFF"
+    if requested:
+        local = root / requested
+        available = local.resolve() if local.is_file() else shutil.which(requested)
+        if not available:
+            raise FormatError(f"Link001: linker does not exist: {requested}")
+        path = Path(available)
+    else:
+        names = ("lld-link", "link") if windows else ("ld.lld", "ld", "ld.bfd", "ld.gold")
+        if target.environment == "Freestanding":
+            names = names[:1]
+        available = next((found for name in names if (found := shutil.which(name))), None)
+        if not available:
+            raise FormatError(f"Link001: no supported linker for {target.name} (searched {', '.join(names)})")
+        path = Path(available)
+    name = path.name.lower().removesuffix(".exe")
+    if windows:
+        driver = {"lld-link": "lld", "link": "link"}.get(name)
+        if not driver:
+            raise FormatError(f"Link001: {target.name} requires lld-link or the MSVC linker")
+        return ["-fuse-ld=" + driver, "-B" + str(path.resolve().parent), "-Wl,/Brepro"]
+    if not re.fullmatch(r"(?:[a-z0-9_]+(?:-[a-z0-9_]+)*-)?ld(?:\.(?:lld|bfd|gold))?(?:-\d+)?", name):
+        raise FormatError(f"Link001: {target.name} requires an ELF linker")
+    if target.environment == "Freestanding" and not name.startswith("ld.lld"):
+        raise FormatError(f"Link001: {target.name} requires ld.lld")
+    return ["--ld-path=" + str(path.resolve())]
+
+
 def linker_options(target, root, settings):
     from Formats import FormatError
 
     flags = ["--target=" + target.triple]
-    linker = settings.get("Linker")
-    if linker:
-        path = root / linker
-        resolved = path.resolve() if path.is_file() else shutil.which(linker)
-        if not resolved:
-            raise FormatError(f"linker does not exist: {linker}")
-        if target.system == "Windows":
-            resolved = Path(resolved)
-            driver = {"lld-link": "lld", "link": "link"}.get(resolved.stem.casefold())
-            if driver is None:
-                raise FormatError(f"{target.name} requires lld-link or the MSVC linker")
-            flags += ["-fuse-ld=" + driver, "-B" + str(resolved.parent), "-Wl,/Brepro"]
-        else:
-            flags += ["--ld-path=" + str(resolved)]
+    if settings.get("Linker"):
+        flags.extend(linker_driver(target, root, settings["Linker"]))
     sysroot = settings.get("Sysroot")
     if sysroot:
         path = (root / sysroot).resolve()
@@ -739,7 +765,189 @@ def linker_options(target, root, settings):
     return flags
 
 
-def raw_image(image, output, windows):
+def linker_arguments(*arguments):
+    return [piece for argument in arguments for piece in ("-Xlinker", str(argument))]
+
+
+def entry_linker_options(windows, entry, *, raw=False):
+    if windows:
+        arguments = ["/entry:" + entry, "/subsystem:console", "/nodefaultlib"]
+        return ["-nostdlib", *linker_arguments(*arguments, *(("/fixed",) if raw else ()))]
+    return ["-nostdlib", "-static", *linker_arguments("-e", entry),
+            *(["-no-pie", *linker_arguments("--build-id=none")] if raw else [])]
+
+
+def bare_metal_link(target, objects, output, entry, script=None, *, options=(), linker=None):
+    from Formats import FormatError
+
+    linker = linker or shutil.which("ld.lld")
+    if not linker:
+        raise FormatError(f"Link001: no ld.lld for {target.name}")
+    emulation = {"X64": "elf_x86_64", "ARM64": "aarch64elf"}[target.architecture]
+    return [linker, "-m", emulation, "--build-id=none", "-e", entry,
+            *(("-T", script.resolve()) if script else ()), *options,
+            *bare_metal_arguments(objects), "-o", output]
+
+
+def bare_metal_arguments(arguments):
+    """Translate the driver-form linker arguments when invoking LLD directly."""
+    remaining = iter(arguments)
+    result = []
+    for argument in remaining:
+        if argument == "-Xlinker":
+            from Formats import FormatError
+            value = next(remaining, None)
+            if value is None:
+                raise FormatError("Link001: -Xlinker requires an argument")
+            result.append(value)
+        elif isinstance(argument, str) and argument.startswith(("--target=", "--ld-path=")):
+            continue
+        elif isinstance(argument, str) and argument.startswith("-Wl,"):
+            result.extend(argument[4:].split(","))
+        else:
+            result.append(argument)
+    return result
+
+
+def ordered_link_inputs(module, inputs, runtime, startup=(), whole=()):
+    """Place objects before archives and put shared providers after archive references."""
+    objects, archives, shared = [], [], []
+    for path in inputs:
+        suffix = path.suffix.lower()
+        if suffix in {".o", ".obj", ".bc"}:
+            objects.append(path)
+        elif suffix in {".a", ".lib"}:
+            archives.append(path)
+        else:
+            shared.append(path)
+    # ELF's one-pass archive search must also see references introduced by the runtime.
+    return [*startup, module, *objects, *runtime, *whole, *archives, *shared]
+
+
+def link_output_options(path):
+    return ["-o", str(path)]
+
+
+def map_linker_options(windows, path):
+    return linker_arguments("/map:" + str(path)) if windows else linker_arguments("-Map", path)
+
+
+def whole_archive_options(windows, archives):
+    if not archives:
+        return []
+    if windows:
+        return linker_arguments(*(f"/wholearchive:{path}" for path in archives))
+    return [*linker_arguments("--whole-archive"), *archives, *linker_arguments("--no-whole-archive")]
+
+
+def freestanding_elf(data):
+    from Formats import FormatError
+
+    def read(layout, offset):
+        if offset < 0 or offset + struct.calcsize(layout) > len(data):
+            raise FormatError("Runtime001: truncated freestanding ELF image")
+        return struct.unpack_from(layout, data, offset)
+
+    if data[:6] != b"\x7fELF\x02\x01" or read("<H", 16)[0] != 2:
+        raise FormatError("Runtime001: freestanding ELF output must be a static ELF64 executable")
+    entry, table, section_table = read("<QQQ", 24)
+    stride, count, section_stride, section_count, names_index = read("<HHHHH", 54)
+    if stride < 56 or (section_count and (section_stride < 64 or names_index >= section_count)):
+        raise FormatError("Runtime001: malformed freestanding ELF tables")
+    loads = []
+    for index in range(count):
+        kind, flags, offset, virtual, physical, stored, size, _ = read("<IIQQQQQQ", table + stride * index)
+        if kind in {2, 3}:
+            raise FormatError("Runtime001: freestanding image cannot require a dynamic loader")
+        if kind == 1:
+            if flags & 3 == 3 or stored > size or offset + stored > len(data):
+                raise FormatError("Runtime001: invalid or writable executable load segment")
+            loads.append((flags, offset, virtual, physical, stored, size))
+    if not any(flags & 1 and virtual <= entry < virtual + stored
+               for flags, _, virtual, _, stored, _ in loads):
+        raise FormatError("Runtime001: entry is outside initialized executable memory")
+    sections = [read("<IIQQQQIIQQ", section_table + section_stride * index) for index in range(section_count)]
+    if not sections:
+        return entry, [(physical, data[offset:offset + stored]) for _, offset, _, physical, stored, _ in loads if stored]
+    names_offset, names_size = sections[names_index][4:6]
+    if names_offset + names_size > len(data):
+        raise FormatError("Runtime001: truncated freestanding ELF section names")
+    names = data[names_offset:names_offset + names_size]
+    initialized = []
+    arm64 = read("<H", 18)[0] == 183
+    for name, kind, flags, virtual, offset, size, _, _, alignment, _ in sections:
+        if not size or not flags & 2:
+            continue
+        spelling = names[name:].split(b"\0", 1)[0]
+        if spelling == b".vectors" and (flags & 1 or (alignment and virtual % alignment) or
+                                         (arm64 and (virtual % 2048 or alignment < 2048))):
+            raise FormatError("Runtime001: .vectors must be aligned and read-only")
+        readonly = spelling == b".vectors" or spelling == b".rodata" or spelling.startswith(b".rodata.")
+        if readonly and (flags & 1 or any(mode & 2 and address <= virtual < address + loaded
+                                         for mode, _, address, _, _, loaded in loads)):
+            raise FormatError(f"Runtime001: {spelling.decode('ascii', errors='replace')} requires a read-only load region")
+        if kind == 8:
+            continue
+        for _, start, address, physical, stored, _ in loads:
+            if start <= offset and offset + size <= start + stored and virtual - address == offset - start:
+                initialized.append((physical + offset - start, data[offset:offset + size]))
+                break
+    return entry, initialized
+
+
+def check_freestanding(image, windows):
+    from Formats import FormatError
+
+    data = image.read_bytes()
+    if not windows:
+        return freestanding_elf(data)
+    pe, = struct.unpack_from("<I", data, 0x3c)
+    if data[:2] != b"MZ" or data[pe:pe + 4] != b"PE\0\0":
+        raise FormatError("Runtime001: freestanding PE output must be a linked executable")
+    optional = pe + 24
+    size, = struct.unpack_from("<H", data, pe + 20)
+    directories, = struct.unpack_from("<I", data, optional + 108)
+    for index in (1, 13):
+        if index < directories and (size < 120 + 8 * index or
+                                    struct.unpack_from("<I", data, optional + 112 + 8 * index)[0]):
+            raise FormatError("Runtime001: freestanding image cannot require Windows DLL imports")
+    return None
+
+
+def intel_hex(entry, sections, output):
+    from Formats import FormatError
+
+    def record(address, kind, payload):
+        body = bytes((len(payload), address >> 8, address & 255, kind)) + payload
+        return ":" + (body + bytes((-sum(body) & 255,))).hex().upper() + "\n"
+
+    if not sections or entry > 0xffffffff:
+        raise FormatError("Image001: IntelHex requires initialized sections and a 32-bit entry address")
+    with output.open("w", encoding="ascii", newline="\n") as stream:
+        base = -1
+        end = 0
+        for start, payload in sorted(sections):
+            if start < end or start + len(payload) > 0x100000000:
+                raise FormatError("Image001: IntelHex requires nonoverlapping 32-bit load addresses")
+            end = start + len(payload)
+            offset = 0
+            while offset < len(payload):
+                address = start + offset
+                upper, low = address >> 16, address & 0xffff
+                if upper != base:
+                    stream.write(record(0, 4, upper.to_bytes(2, "big")))
+                    base = upper
+                count = min(16, 0x10000 - low, len(payload) - offset)
+                stream.write(record(low, 0, payload[offset:offset + count]))
+                offset += count
+        stream.write(record(0, 5, entry.to_bytes(4, "big")))
+        stream.write(record(0, 1, b""))
+
+
+def raw_image(image, output, windows, image_format="Raw"):
+    if image_format == "IntelHex" and not windows:
+        intel_hex(*check_freestanding(image, windows), output)
+        return
     data = image.read_bytes()
     if not windows:
         if data[:6] != b"\x7fELF\x02\x01" or struct.unpack_from("<H", data, 16)[0] != 2:

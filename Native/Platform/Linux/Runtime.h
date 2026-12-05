@@ -5,11 +5,14 @@
 #define _DEFAULT_SOURCE
 #endif
 #include <stdint.h>
+#include <fcntl.h>
+#include <stdio.h>
 #include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
 
 static int rx_platform_binary_input(void) { return 1; }
+static int rx_platform_stream_available(FILE *stream) { return fcntl(fileno(stream), F_GETFD) != -1; }
 
 static void *rx_platform_pin(size_t bytes) {
     void *address = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);

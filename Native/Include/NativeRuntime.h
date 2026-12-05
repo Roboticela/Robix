@@ -10,6 +10,11 @@ extern "C" {
 #endif
 
 unsigned ROBIX_NATIVE_CALL ROBIX_NATIVE_RUNTIME_SYMBOL(void);
+enum RobixHostedStreams { RobixHostedInput = 1, RobixHostedOutput = 2 };
+int ROBIX_NATIVE_CALL rx_RobixHostedStart(unsigned streams);
+const char *ROBIX_NATIVE_CALL rx_RobixEnvironmentValue(const char *name);
+int ROBIX_NATIVE_CALL rx_RobixReadStandardCharacter(void);
+int ROBIX_NATIVE_CALL rx_RobixWriteStandardText(const char *text);
 
 /* Allocations belong to the interpreter and must be freed by its allocator. */
 void *ROBIX_NATIVE_CALL rx_interpreter_malloc(size_t bytes);

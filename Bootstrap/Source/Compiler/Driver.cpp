@@ -6,7 +6,11 @@
 
 namespace robix::driver {
 static fs::path outputPath(const fs::path& base, const fs::path& source, const Options& options) {
-    const auto suffix = options.emit == "IR" ? ".ll" : options.emit == "Bitcode" ? ".bc" :
+    const auto suffix = options.emit == "Raw" ? ".bin" : options.emit == "Image" ? ".img" :
+                        options.bareMetal() && options.emit == "Executable" ? ".elf" :
+                        options.bareMetal() && options.emit == "Object" ? ".o" :
+                        options.bareMetal() && options.emit == "Static" ? ".a" :
+                        options.emit == "IR" ? ".ll" : options.emit == "Bitcode" ? ".bc" :
                         options.emit == "Assembly" ? ".s" :
 #ifdef _WIN32
                         options.emit == "Object" ? ".obj" : options.emit == "Static" ? ".lib" :
@@ -17,12 +21,13 @@ static fs::path outputPath(const fs::path& base, const fs::path& source, const O
 #endif
     const auto root = fs::canonical(fs::absolute(source).parent_path());
     const auto stem = source.stem().u8string();
-    auto area = root / "Build" / fs::u8path(stem) / robix::hostFolder();
+    auto area = root / "Build" / fs::u8path(stem) / (options.bareMetal() ? options.target : robix::hostFolder());
     if (options.profile != "Development") area /= fs::path("Profiles") / options.profile;
     auto bucket = area;
     if (options.emit == "Object") bucket /= "Objects";
     if (options.emit == "IR" || options.emit == "Bitcode") bucket /= "LLVM";
     if (options.emit == "Assembly") bucket /= "Assembly";
+    if (options.flatImage()) bucket /= "Images";
     if (options.emit == "Static") bucket /= fs::path("Libraries") / "Static";
     if (options.emit == "Shared") bucket /= fs::path("Libraries") / "Shared";
     fs::path output = options.positional.size() == 2 ? fs::u8path(options.positional[1]) : bucket / fs::u8path(stem + suffix);
@@ -47,7 +52,8 @@ static fs::path outputPath(const fs::path& base, const fs::path& source, const O
         if (!fs::exists(marker)) write(marker, "Robix generated output 1\n");
     }
     const auto extension = output.extension().u8string();
-    if ((options.emit == "IR" && extension != ".ll") ||
+    if ((options.emit == "Raw" && extension != ".bin") || (options.emit == "Image" && extension != ".img") ||
+        (options.emit == "IR" && extension != ".ll") ||
         (options.emit == "Bitcode" && extension != ".bc") ||
         (options.emit == "Assembly" && extension != ".s" && extension != ".asm") ||
         (options.emit == "Object" && extension != ".o" && extension != ".obj") ||
@@ -89,6 +95,14 @@ int compileNative(const fs::path& base, const fs::path& work, const fs::path& so
     if (status) return status;
     for (const auto& library : nativeLibraries) {
         status = checkNativeArtifact(context, library, "Link");
+        if (status) return status;
+    }
+    for (const auto& startup : options.startupObjects) {
+        status = checkNativeArtifact(context, startup, "Object");
+        if (status) return status;
+    }
+    for (const auto& archive : options.wholeArchives) {
+        status = checkNativeArtifact(context, archive, "Static");
         if (status) return status;
     }
     const auto obj = work / "Module.o";

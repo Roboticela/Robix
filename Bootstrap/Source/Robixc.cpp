@@ -8,6 +8,7 @@
 #include "Seed.h"
 #include "CompilerDebugInfo.h"
 #include "NativeSymbols.h"
+#include "NativeRuntime.h"
 #include "NativeLibraryPaths.h"
 #include "RawExitWarning.h"
 #include "Kernel.h"
@@ -72,6 +73,23 @@ class Compiler {
     std::vector<std::filesystem::path> nativeLibraryDirectories;
     bool compilingLibrary = false;
     std::string libraryInit, libraryShutdown;
+    enum HostedService : unsigned { StandardInput = RobixHostedInput, StandardOutput = RobixHostedOutput, Environment = 4 };
+    unsigned hostedServices = 0;
+    struct HostedInitializer {
+        std::string function;
+        std::string layout;
+        std::string destructor;
+    };
+    struct HostedUnit {
+        std::vector<std::string> dependencies;
+        std::vector<HostedInitializer> globals;
+        std::vector<std::string> constructors;
+        std::vector<std::string> shutdown;
+    };
+    std::map<std::string, HostedUnit> hostedUnits;
+    std::map<std::string, std::string> hostedGlobals;
+    uint64_t startupBytes = 0;
+    size_t startupCalls = 0;
     std::map<std::string, std::string> externalSymbols;
     std::map<std::string, std::string> managedSymbols;
     std::set<std::string> nativeClaims;
@@ -101,6 +119,7 @@ class Compiler {
     std::map<std::string, std::string> extensionOwners;
     std::string packageScope, activePackage, standalonePackage, legacyPackage;
     std::string abiTarget;
+    bool arm64AbiTarget() const { return !abiTarget.empty() && abiTarget != "BareMetalX64"; }
     bool namespacedImports = false;
     bool inPackageModule = false;
     struct ExtensionPolicy {
@@ -206,7 +225,7 @@ class Compiler {
     std::map<std::string, ExitEntry> exitEntries;
     std::set<std::string> exitCatalogs;
     std::map<std::pair<std::string, uint32_t>, robix::SourceSpan> exitNumbers;
-    std::string terminationHandler;
+    std::string terminationHandler, panicHandler, memoryFailureHandler;
     bool terminationUsed = false, exitLayoutDeclared = false;
     std::string traceFrame;
     std::string functionThrows;
@@ -406,7 +425,9 @@ class Compiler {
         cleanupRuntimeDeclared = true;
         definitions += "%robix.cleanup = type { ptr, ptr, ptr }\n@robix.cleanup.head = internal ";
         if (!freestanding) definitions += "thread_local ";
-        definitions += R"(global ptr null
+        definitions += "global ptr null\n@robix.cleanup.unwinding = internal ";
+        if (!freestanding) definitions += "thread_local ";
+        definitions += R"(global i1 false
 
 define internal void @robix.cleanup.push(ptr %node, ptr %context, ptr %action) {
   %head = load ptr, ptr @robix.cleanup.head
@@ -440,6 +461,12 @@ done:
 
 define internal void @robix.cleanup.unwind() {
 entry:
+  %unwinding = load i1, ptr @robix.cleanup.unwinding
+  br i1 %unwinding, label %nested, label %start
+nested:
+  ret void
+start:
+  store i1 true, ptr @robix.cleanup.unwinding
   br label %next
 next:
   %node = load ptr, ptr @robix.cleanup.head
@@ -455,6 +482,7 @@ release:
   call void %action(ptr %context)
   br label %next
 done:
+  store i1 false, ptr @robix.cleanup.unwinding
   ret void
 }
 )";
@@ -549,7 +577,8 @@ done:
     void abortExecution(int status) {
         if (freestanding) {
             terminationUsed = true;
-            instructions += "  call void @robix.terminate(i32 " + std::to_string(status) + ")\n";
+            const auto kind = status == 5 ? "memory" : "panic";
+            instructions += std::string("  call void @robix.abort.") + kind + "()\n";
         } else {
             if (llvmIntrinsics.insert("@llvm.trap").second) definitions += "declare void @llvm.trap()\n";
             instructions += "  call void @llvm.trap()\n";
@@ -1780,7 +1809,7 @@ done:
         if (name == "UInt") return "UInt32";
         if (name == "Byte") return "UInt8";
         if (activePackage == "Robix.Interop") {
-            if (abiTarget == "LinuxARM64") {
+            if (abiTarget == "LinuxARM64" || abiTarget == "BareMetalARM64") {
                 if (name == "NativeCLong") return "Int64";
                 if (name == "NativeCULong") return "UInt64";
                 if (name == "NativeCWChar") return "UInt32";
@@ -3251,7 +3280,7 @@ done:
     }
 
     const char* foreignExtension(const std::string& type, const std::string& convention) const {
-        if (!abiTarget.empty()) return "";
+        if (arm64AbiTarget()) return "";
         if (type == "Bool" && ROBIX_C_BOOL_ZERO_EXTEND) return "zeroext";
 #if !defined(_WIN32)
         const bool sysv = ROBIX_C_BOOL_ZERO_EXTEND && convention != "win64cc ";
@@ -3375,6 +3404,7 @@ done:
     }
 
     bool usesSysVConvention(const std::string& convention) const {
+        if (abiTarget == "BareMetalX64") return convention.empty() || convention == "x86_64_sysvcc ";
         if (!abiTarget.empty()) return false;
 #if !defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
         return convention.empty() || convention == "x86_64_sysvcc ";
@@ -3395,7 +3425,7 @@ done:
 
     bool usesLinuxArm64Convention(const std::string& convention) const {
         if (!convention.empty()) return false;
-        if (!abiTarget.empty()) return abiTarget == "LinuxARM64";
+        if (!abiTarget.empty()) return abiTarget == "LinuxARM64" || abiTarget == "BareMetalARM64";
 #if defined(__linux__) && defined(__aarch64__)
         return true;
 #else
@@ -3805,6 +3835,33 @@ done:
         const auto start = tokenStart, end = position;
         auto spelling = token;
         advance();
+        if ((spelling == "EnvironmentValue" || spelling == "ReadStandardCharacter" || spelling == "WriteStandardText") &&
+            token == "(" && !functions.count(spelling) && !locals.count(spelling)) {
+            if (freestanding || constantContext || constantBody)
+                throw robix::DiagnosticFailure(error("Startup001", "Hosted service is unavailable in this context", spelling));
+            expect("(");
+            if (spelling == "EnvironmentValue") {
+                hostedServices |= Environment;
+                const auto name = typedValue("String");
+                expect(")");
+                if (llvmIntrinsics.insert("@rx_RobixEnvironmentValue").second)
+                    definitions += "declare ptr @rx_RobixEnvironmentValue(ptr)\n";
+                return {"StringView?", emit("call ptr @rx_RobixEnvironmentValue(ptr " + name.operand + ")")};
+            }
+            if (spelling == "ReadStandardCharacter") {
+                hostedServices |= StandardInput;
+                expect(")");
+                if (llvmIntrinsics.insert("@rx_RobixReadStandardCharacter").second)
+                    definitions += "declare i32 @rx_RobixReadStandardCharacter()\n";
+                return {"Int32", emit("call i32 @rx_RobixReadStandardCharacter()")};
+            }
+            hostedServices |= StandardOutput;
+            const auto text = typedValue("String");
+            expect(")");
+            if (llvmIntrinsics.insert("@rx_RobixWriteStandardText").second)
+                definitions += "declare i32 @rx_RobixWriteStandardText(ptr)\n";
+            return {"Int32", emit("call i32 @rx_RobixWriteStandardText(ptr " + text.operand + ")")};
+        }
         if ((spelling == "CommandArgumentCount" || spelling == "CommandArgumentAt") && !functions.count(spelling) && !locals.count(spelling)) {
             const auto site = sourceSpan();
             expect("(");
@@ -4496,6 +4553,15 @@ done:
         }
         auto constant = constants.find(spelling);
         if (constant != constants.end()) return constant->second;
+        if (const auto global = hostedGlobals.find(spelling); global != hostedGlobals.end()) {
+            if (constantContext || constantBody)
+                throw robix::DiagnosticFailure(error("Startup002", "Runtime global in constant expression", spelling));
+            if (ownsStorage(global->second)) {
+                const auto live = emit("load i1, ptr @robix.global.live." + spelling);
+                trapUnless(emit("xor i1 " + live + ", true"), "GlobalLifetime");
+            }
+            return loadValue(global->second, "@robix.global." + spelling);
+        }
         if (buildingClass && !locals.count(spelling)) {
             const auto member = buildingClass->constants.find(spelling);
             if (member != buildingClass->constants.end()) return member->second.value;
@@ -5976,7 +6042,7 @@ done:
     }
 
     enum class NativeLinkage { Default, Internal, Weak, Hidden };
-    enum class LibraryHook { None, Init, Shutdown };
+    enum class LibraryHook { None, Init, Shutdown, Startup, HostedShutdown };
 
     std::string packageLinkage(bool privateDefinition = false) const {
         return privateDefinition || (!packageScope.empty() && owningPackage(packageScope) != standalonePackage)
@@ -7077,8 +7143,7 @@ ready:
         if (const auto bound = externalSymbols.find(name); bound != externalSymbols.end()) return bound->second;
         if (external.count(name)) return robix::nativeSymbol::external(name);
         if (const auto managed = managedSymbols.find(name); managed != managedSymbols.end()) return managed->second;
-        if (name == "Main" && (!functions.count(name) || (!exitCodeType(functions.at(name).result) &&
-            !takesEntryArguments(functions.at(name))))) return "main";
+        if (name == "Main") return freestanding ? "main" : "Robix.Main";
         return robix::nativeSymbol::function(name);
     }
 
@@ -7088,7 +7153,7 @@ ready:
                patternSyntax.count(name) || operatorSyntax.count(name) || literalSyntax.count(name) ||
                grammarPatterns.count(name) || grammarExpansions.count(name) ||
                exitCodeType(name) || exitCatalogs.count(name) || rx_kernel_primitive(name.c_str()) || rx_reserved_word(name.c_str()) || typeTemplates.count(name) || enums.count(name) || interfaces.count(name) || classes.count(name) || functions.count(name) ||
-               constants.count(name) || typeAliases.count(name) || unionVariants.count(name) || nativeUnions.count(name) || generators.count(name) ||
+               constants.count(name) || hostedGlobals.count(name) || typeAliases.count(name) || unionVariants.count(name) || nativeUnions.count(name) || generators.count(name) ||
                packagePrefixes.count(name) || packageAttributes.count(name) || attributeClasses.count(name);
     }
 
@@ -7434,7 +7499,7 @@ ready:
         }
         if (!constantParameter.empty()) args = "i32 %const" + (args.empty() ? "" : ", " + args);
         if (leaf == "Main") {
-            if ((!args.empty() && !takesEntryArguments(sig)) || !parameterType.empty() ||
+            if ((!args.empty() && (freestanding || !takesEntryArguments(sig))) || !parameterType.empty() ||
                 (sig.result != "Int32" && (freestanding || !exitCodeType(sig.result)))) {
                 auto issue = error("Exit005", "Invalid application entry point",
                     freestanding ? "Main must take no arguments and return Int32 in freestanding code" :
@@ -7523,7 +7588,13 @@ ready:
             activeFunction.clear();
             return;
         }
-        if (hook != LibraryHook::None) {
+        if (hook == LibraryHook::Startup || hook == LibraryHook::HostedShutdown) {
+            if (freestanding || readingTestSubject || !sig.parameters.empty() || sig.result != "Void" || !sig.thrown.empty())
+                throw robix::DiagnosticFailure(error(hook == LibraryHook::Startup ? "Startup003" : "Shutdown001", "Invalid hosted lifecycle hook",
+                    "declare a nonthrowing Function(): Void"));
+            auto& unit = hostedUnits[hostedOwner()];
+            (hook == LibraryHook::Startup ? unit.constructors : unit.shutdown).push_back(symbol(name));
+        } else if (hook != LibraryHook::None) {
             if (!compilingLibrary || freestanding || (!activePackage.empty() && activePackage != standalonePackage) ||
                 !sig.parameters.empty() || sig.result != "Void" || !sig.thrown.empty())
                 throw robix::DiagnosticFailure(error("Native006", "Invalid native library hook",
@@ -7686,7 +7757,7 @@ ready:
         allocations.clear();
         auto body = entryStorage + instructions.lower();
         const auto debug = debugInfo.function(robix::nativeSymbol::displayType(declaredName), symbol(name), declarationSite, body);
-        definitions += "define " + functionLinkage(linkage, declaredName) +
+        definitions += "define " + (name == "Main" && !freestanding ? "internal " : functionLinkage(linkage, declaredName)) +
                        (sig.thrown.empty() ? irType(sig.result) : "i1") + " @" + symbol(name) + "(" + args + ")" + transformation +
                        debug + " {\n" + body + "}\n";
         if (cExport) emitCExport(name, *cExport, sig);
@@ -7704,7 +7775,7 @@ ready:
         const auto next = nextLexeme();
         if (next.kind != robix::TokenKind::Operator || !assignmentOperator(source.substr(next.start, next.end - next.start)))
             return false;
-        if (locals.count(token) || constants.count(token)) return true;
+        if (locals.count(token) || constants.count(token) || hostedGlobals.count(token)) return true;
         if (activePackage.empty() && importScope().selected.empty() && importScope().wildcards.empty()) return false;
         const auto spelling = token;
         const auto first = tokenStart, last = position;
@@ -8085,7 +8156,13 @@ ready:
         runtimeFailure(panic ? "Panic" : "UnhandledException", site);
         declareCleanupRuntime();
         instructions.append(robix::ir::Unwind{});
-        abortExecution(6);
+        if (panic) abortExecution(6);
+        else {
+            if (llvmIntrinsics.insert("@rx_RobixUnhandledExit").second)
+                definitions += "declare void @rx_RobixUnhandledExit(i32) noreturn\n";
+            instructions += "  call void @rx_RobixUnhandledExit(i32 " +
+                            std::to_string(RobixUnhandledExceptionStatus) + ")\n  unreachable\n";
+        }
         return true;
     }
 
@@ -9081,7 +9158,8 @@ ready:
         if (immutableAssignment()) {
             const bool local = locals.count(token);
             auto issue = error(local ? "Binding002" : "Binding003", "Cannot assign to an immutable binding",
-                               local ? "the binding '" + token + "' is immutable" : "'" + token + "' is a compile-time constant");
+                               local || hostedGlobals.count(token) ? "the binding '" + token + "' is immutable" :
+                               "'" + token + "' is a compile-time constant");
             if (local) issue.suggestion = "Use Mut Var for a binding that needs reassignment.";
             throw robix::DiagnosticFailure(std::move(issue));
         }
@@ -9360,7 +9438,7 @@ ready:
 #if !defined(_M_X64) && !defined(__x86_64__)
         throw std::runtime_error("Interrupt requires an x86-64 target");
 #endif
-        if (!abiTarget.empty())
+        if (arm64AbiTarget())
             throw std::runtime_error("Interrupt requires an x86-64 target");
         if (package || !freestanding)
             throw std::runtime_error("Interrupt requires a freestanding application");
@@ -9529,10 +9607,82 @@ ready:
         expect(";");
     }
 
-    void emitExitCodes(bool library) {
+    const std::string& hostedOwner() const { return activePackage.empty() ? legacyPackage : activePackage; }
+
+    void initializePackage() {
+        contextualKeyword("Initialize");
+        const auto name = dottedName();
+        expect(";");
+        if (freestanding || readingTestSubject || !importScope().packages.count(name))
+            throw robix::DiagnosticFailure(error("Startup004", "Invalid hosted package activation",
+                "select an ordinary imported package by its full name"));
+        hostedUnits[hostedOwner()].dependencies.push_back(name);
+    }
+
+    void hostedGlobal() {
+        contextualKeyword("Global");
+        expect("Var");
+        const auto name = declarationName(identifier());
+        if (freestanding || readingTestSubject || !hostedOwner().empty() || unavailable(name))
+            throw robix::DiagnosticFailure(error("Startup002", "Invalid hosted global", name));
+        expect(":");
+        const auto valueType = type(false, false, true);
+        const auto object = classes.find(valueType);
+        const bool ownsObject = object != classes.end() && object->second.destructor;
+        if (!ownsObject && !integerWidth(valueType) && valueType != "Bool" && valueType != "Char" &&
+            valueType != "Float32" && valueType != "Float64")
+            throw robix::DiagnosticFailure(error("Startup002", "Invalid hosted global type", valueType));
+        expect("=");
+        const auto initial = ownsObject ? concreteValue(value(valueType), valueType) : typedValue(valueType);
+        if (ownsObject && (initial.type != valueType || !initial.freshOwner))
+            throw robix::DiagnosticFailure(error("Shutdown002", "Global object requires a fresh owner", name));
+        expect(";");
+        const auto storage = "@robix.global." + name;
+        const auto initializer = "robix.global.init." + name;
+        const auto destructor = ownsObject ? "robix.global.drop." + name : "";
+        const auto lifetime = "@robix.global.live." + name;
+        const auto layout = irType(valueType);
+        storeValue(initial, storage);
+        if (ownsObject) instructions += "  store i1 true, ptr " + lifetime + "\n";
+        cleanup();
+        definitions += storage + " = internal global " + layout + " zeroinitializer\n" +
+                       "define internal void @" + initializer + "() {\n" + entryStorage + instructions.lower() +
+                       "  ret void\n}\n";
+        if (ownsObject)
+            definitions += lifetime + " = internal global i1 false\n"
+                           "define internal void @" + destructor + "() {\n"
+                           "  store i1 false, ptr " + lifetime + "\n"
+                           "  call void @" + valueType + ".$unwind(ptr " + storage + ")\n  ret void\n}\n";
+        instructions.clear();
+        entryStorage.clear();
+        allocations.clear();
+        hostedGlobals.emplace(name, valueType);
+        hostedUnits[hostedOwner()].globals.push_back({initializer, layout, destructor});
+    }
+
+    void collectHostedLifecycle(const std::string& owner, std::set<std::string>& visited,
+                                std::vector<std::string>& initializers, std::vector<std::string>& finalizers,
+                                const MemoryGrowth& storage) {
+        const auto unit = hostedUnits.find(owner);
+        if (unit == hostedUnits.end() || !visited.insert(owner).second) return;
+        for (const auto& dependency : unit->second.dependencies)
+            collectHostedLifecycle(dependency, visited, initializers, finalizers, storage);
+        for (const auto& item : unit->second.globals) {
+            startupBytes += storage.storageSize(item.layout);
+            initializers.push_back(item.function);
+            if (!item.destructor.empty()) {
+                finalizers.push_back(item.destructor);
+                ++startupBytes;
+            }
+        }
+        initializers.insert(initializers.end(), unit->second.constructors.begin(), unit->second.constructors.end());
+        finalizers.insert(finalizers.end(), unit->second.shutdown.begin(), unit->second.shutdown.end());
+    }
+
+    void emitHostedEntry() {
         const auto entryResult = !classEntry.empty() ? classEntryResult :
             functions.count("Main") ? functions.at("Main").result : "";
-        const bool typedMain = !library && exitCodeType(entryResult);
+        const bool typedMain = exitCodeType(entryResult);
         if (exitLayoutDeclared || typedMain) {
             declareExitLayout();
             for (const auto& [key, code] : exitEntries) {
@@ -9543,13 +9693,15 @@ ready:
                                std::to_string(code.code) + ", ptr " + name + ", ptr " + message + " }\n";
             }
         }
-        if (library) return;
+        if (freestanding || (classEntry.empty() && !functions.count("Main"))) return;
         const bool hasArguments = !classEntry.empty() ? classEntryTakesArguments :
             functions.count("Main") && takesEntryArguments(functions.at("Main"));
         const auto target = classEntry.empty() ? "Robix.Main" : classEntry;
-        const std::string header = hasArguments ? "define i32 @main(i32 %argc, ptr %argv) {\n" : "define i32 @main() {\n";
+        const std::string header = "define i32 @main(i32 %argc, ptr %argv) {\n";
         const std::string setup = hasArguments ?
-            "  %hasExecutable = icmp sgt i32 %argc, 0\n"
+            "  %hasCount = icmp sgt i32 %argc, 0\n"
+            "  %hasList = icmp ne ptr %argv, null\n"
+            "  %hasExecutable = and i1 %hasCount, %hasList\n"
             "  %remaining = sub i32 %argc, 1\n"
             "  %count = select i1 %hasExecutable, i32 %remaining, i32 0\n"
             "  %skip = zext i1 %hasExecutable to i32\n"
@@ -9557,41 +9709,83 @@ ready:
             "  %counted = insertvalue %robix.arguments poison, i32 %count, 0\n"
             "  %arguments = insertvalue %robix.arguments %counted, ptr %list, 1\n" : "";
         const std::string args = hasArguments ? "%robix.arguments %arguments" : "";
+        std::vector<std::string> initializers, finalizers;
+        unsigned streams = 0;
+        if (hostedServices || !hostedUnits.empty()) {
+            const MemoryGrowth calls(definitions, {});
+            std::set<std::string> initialized;
+            collectHostedLifecycle({}, initialized, initializers, finalizers, calls);
+            auto roots = initializers;
+            roots.insert(roots.end(), finalizers.begin(), finalizers.end());
+            roots.push_back(target);
+            if ((hostedServices & StandardInput) && calls.mayReach(roots, "rx_RobixReadStandardCharacter"))
+                streams |= StandardInput;
+            if ((hostedServices & StandardOutput) && calls.mayReach(roots, "rx_RobixWriteStandardText"))
+                streams |= StandardOutput;
+            if ((hostedServices & Environment) && calls.mayReach(roots, "rx_RobixEnvironmentValue"))
+                definitions += "; robix.hosted.environment\n";
+        }
+        std::string shutdown;
+        for (auto finalizer = finalizers.rbegin(); finalizer != finalizers.rend(); ++finalizer)
+            shutdown += "  call void @" + *finalizer + "()\n";
+        startupCalls = initializers.size();
+        std::string startup;
+        if (streams) {
+            definitions += "declare i32 @rx_RobixHostedStart(i32)\n; robix.hosted.streams " + std::to_string(streams) + "\n";
+            startup = "  %startup = call i32 @rx_RobixHostedStart(i32 " + std::to_string(streams) + ")\n"
+                      "  %ready = icmp eq i32 %startup, 0\n"
+                      "  br i1 %ready, label %readyToRun, label %startupFailed\n"
+                      "startupFailed:\n  ret i32 %startup\nreadyToRun:\n";
+        }
+        for (const auto& initializer : initializers)
+            startup += "  call void @" + initializer + "()\n";
         if (!typedMain) {
-            if (!classEntry.empty() || hasArguments)
-                definitions += header + setup + "  %status = call i32 @" + target + "(" + args + ")\n  ret i32 %status\n}\n";
+            definitions += header + setup + startup + "  %status = call i32 @" + target + "(" + args + ")\n" +
+                           shutdown + "  ret i32 %status\n}\n";
             return;
         }
         const auto settings = "i32 " + std::to_string(exitSettings);
         definitions += "declare void @rx_RobixExitStart(i32)\n"
                        "declare void @rx_RobixExit(i32, ptr, ptr, i32)\n" + header + setup +
                        "  call void @rx_RobixExitStart(" + settings + ")\n"
-                       "  %status = call ptr @" + target + "(" + args + ")\n" +
+                       + startup + "  %status = call ptr @" + target + "(" + args + ")\n" +
                        "  %code = load i32, ptr %status\n"
                        "  %nameSlot = getelementptr %robix.exit, ptr %status, i32 0, i32 1\n"
                        "  %messageSlot = getelementptr %robix.exit, ptr %status, i32 0, i32 2\n"
                        "  %name = load ptr, ptr %nameSlot\n"
                        "  %message = load ptr, ptr %messageSlot\n"
-                       "  call void @rx_RobixExit(i32 %code, ptr %name, ptr %message, " + settings + ")\n"
+                       + shutdown + "  call void @rx_RobixExit(i32 %code, ptr %name, ptr %message, " + settings + ")\n"
                        "  ret i32 %code\n}\n";
         definitions += "; robix.exit.settings " + std::to_string(exitSettings) + "\n";
     }
 
     void emitTerminationHandler() {
-        if (!terminationUsed && terminationHandler.empty()) return;
-        if (!terminationHandler.empty()) {
-            const auto found = functions.find(terminationHandler);
-            if (found == functions.end() || external.count(terminationHandler) ||
+        if (!terminationUsed && terminationHandler.empty() && panicHandler.empty() && memoryFailureHandler.empty()) return;
+        const auto verify = [&](const std::string& name, const char* directive) {
+            if (name.empty()) return;
+            const auto found = functions.find(name);
+            if (found == functions.end() || external.count(name) ||
                 found->second.parameters != std::vector<std::string>{"Int32"} ||
-                found->second.result != "Void" || overloads.count(terminationHandler) ||
-                genericFunctions.count(terminationHandler) || constantGenerics.count(terminationHandler))
-                throw std::runtime_error("TerminationHandler requires a concrete Robix Function(Int32): Void");
-        }
+                found->second.result != "Void" || !found->second.thrown.empty() || overloads.count(name) ||
+                genericFunctions.count(name) || constantGenerics.count(name))
+                throw std::runtime_error(std::string(directive) + " requires a nonthrowing Robix Function(Int32): Void");
+        };
+        verify(terminationHandler, "TerminationHandler");
+        verify(panicHandler, "PanicHandler");
+        verify(memoryFailureHandler, "MemoryFailureHandler");
         if (llvmIntrinsics.insert("@llvm.trap").second) definitions += "declare void @llvm.trap()\n";
         definitions += "define internal void @robix.terminate(i32 %status) noreturn {\n";
         if (!terminationHandler.empty())
             definitions += "  call void @" + symbol(terminationHandler) + "(i32 %status)\n";
         definitions += "  call void @llvm.trap()\n  unreachable\n}\n";
+        const auto emitFailure = [&](const char* kind, const std::string& handler, const std::string& status) {
+            definitions += std::string("define internal void @robix.abort.") + kind + "() noreturn {\n";
+            if (handler.empty()) definitions += "  call void @robix.terminate(i32 " + status + ")\n";
+            else definitions += "  call void @" + symbol(handler) + "(i32 " + status + ")\n  call void @llvm.trap()\n";
+            definitions += "  unreachable\n}\n";
+        };
+        emitFailure("memory", memoryFailureHandler, "5");
+        emitFailure("panic", panicHandler, "6");
     }
 
     std::string packageString(const char* property) {
@@ -10608,6 +10802,9 @@ ready:
     }
 
     void declaration(bool package) {
+        if (contextual("Initialize") && nextLexeme().kind == robix::TokenKind::Identifier) return initializePackage();
+        if (contextual("Global") && nextLexeme().end - nextLexeme().start == 3 &&
+            source.compare(nextLexeme().start, 3, "Var") == 0) return hostedGlobal();
         if (token == "Import" || token == "Source" || contextual("LanguageProfile"))
             throw robix::DiagnosticFailure(error("Package010", "Misplaced package directive",
                                                 "put imports before source directives and declarations at the start of the entry file"));
@@ -10630,13 +10827,15 @@ ready:
                 throw robix::DiagnosticFailure(error("Assembly004", "Custom function frame is unavailable",
                     "use a separately assembled native unit with an explicit assembly contract"));
             if (first == "Export" || first == "Internal" || first == "Weak" || first == "Hidden" ||
-                first == "LibraryInit" || first == "LibraryShutdown") {
+                first == "LibraryInit" || first == "LibraryShutdown" || first == "Startup" || first == "Shutdown") {
                 advance();
                 const auto kind = identifier();
                 if (token != "Function" || (kind == "Export" && package))
                     throw robix::DiagnosticFailure(error("Native004", "Native attribute requires an ordinary function", kind));
                 const auto hook = kind == "LibraryInit" ? LibraryHook::Init :
-                                  kind == "LibraryShutdown" ? LibraryHook::Shutdown : LibraryHook::None;
+                                  kind == "LibraryShutdown" ? LibraryHook::Shutdown :
+                                  kind == "Startup" ? LibraryHook::Startup :
+                                  kind == "Shutdown" ? LibraryHook::HostedShutdown : LibraryHook::None;
                 const auto linkage = kind == "Internal" || hook != LibraryHook::None ? NativeLinkage::Internal : kind == "Weak" ? NativeLinkage::Weak :
                                      kind == "Hidden" ? NativeLinkage::Hidden : NativeLinkage::Default;
                 const auto exported = kind == "Export" ? std::optional<std::string>{std::string{}} : std::nullopt;
@@ -10867,11 +11066,14 @@ ready:
         else if (!activePackage.empty() && token == "Expand") grammarExpansionDeclaration();
         else if (token == "ExitCatalog") exitCatalog();
         else if (token == "ExitMessage") customizeExitMessage(package);
-        else if (token == "TerminationHandler") {
-            if (!freestanding || package || !terminationHandler.empty())
-                throw std::runtime_error("TerminationHandler requires one application-level freestanding handler");
+        else if (token == "TerminationHandler" || token == "PanicHandler" || token == "MemoryFailureHandler") {
+            const auto directive = token;
+            auto& handler = token == "PanicHandler" ? panicHandler :
+                            token == "MemoryFailureHandler" ? memoryFailureHandler : terminationHandler;
+            if (!freestanding || package || !handler.empty())
+                throw std::runtime_error(directive + " requires one application-level freestanding handler");
             advance();
-            terminationHandler = identifier();
+            handler = identifier();
             expect(";");
         }
         else if (token == "Interface") interfaceDeclaration();
@@ -11184,7 +11386,8 @@ ready:
             traceFrame.clear();
             scriptEntry = false;
             allocations.clear();
-            definitions += "define i32 @main() {\n" + entryStorage + instructions.lower() + "}\n";
+            definitions += std::string(freestanding ? "define i32 @main()" : "define internal i32 @Robix.Main()") +
+                           " {\n" + entryStorage + instructions.lower() + "}\n";
         } else {
             diagnoseLanguageSyntax();
             throw std::runtime_error("unknown declaration '" + token + "'");
@@ -11303,9 +11506,12 @@ public:
         }
         if (!forwardFunctions.empty())
             throw robix::DiagnosticFailure(error("Call001", "Missing function definition", *forwardFunctions.begin()));
+        if (hostedUnits.count("") && !functions.count("Main") && classEntry.empty())
+            throw robix::DiagnosticFailure(error("Startup002", "Hosted startup requires an application entry point", "declare Main or use --Script"));
         if (!library && !functions.count("Main") && classEntry.empty() && testFunctions.empty())
             throw robix::DiagnosticFailure(error("Unit002", "Missing entry point", "missing Main function"));
-        emitExitCodes(library);
+        emitVirtualDispatch();
+        emitHostedEntry();
         if (!library) emitTestEntry();
         emitTerminationHandler();
         emitAttributeMetadata();
@@ -11345,7 +11551,6 @@ public:
                     paired = true;
             if (!paired) throw std::runtime_error("assembly ownership effect requires a matching Allocator: " + function);
         }
-        emitVirtualDispatch();
         if (!libraryInit.empty())
             definitions += "@llvm.global_ctors = appending global [1 x { i32, ptr, ptr }] "
                            "[{ i32, ptr, ptr } { i32 65535, ptr @" + libraryInit + ", ptr null }]\n";
@@ -11372,18 +11577,25 @@ public:
         }
         const auto budget = growth.verify(stackBudget, strictGrowth, localMemoryBudgets, noAllocationContracts, growthRisks,
                                           trustedGrowthBounds);
-        if (memoryReport) growth.report(std::cerr, budget, growthRisks, trustedGrowthBounds);
+        if (memoryReport) {
+            growth.report(std::cerr, budget, growthRisks, trustedGrowthBounds);
+            if (!library && !freestanding && (startupCalls || startupBytes))
+                std::cerr << "Hosted startup global bytes=" << startupBytes << ", initializer calls=" << startupCalls << '\n';
+        }
         for (const auto& [function, effect] : assemblyOwnership)
             definitions += "; robix.assembly.contract " + symbol(function) + "\n";
         for (const auto& name : nativeLibraryOrder) definitions += "; robix.native.library " + name + "\n";
         if (nativeHardwareUsed) definitions += "\n; robix.native.hardware\n";
+        if (freestanding) definitions += "\n; robix.freestanding\n";
         if (budget) {
             declareCleanupRuntime();
             if (llvmIntrinsics.insert("@llvm.trap").second)
                 definitions += "declare void @llvm.trap()\n";
         }
         const std::string target = abiTarget == "WindowsARM64" ? "target triple = \"aarch64-pc-windows-msvc\"\n" :
-                                   abiTarget == "LinuxARM64" ? "target triple = \"aarch64-unknown-linux-gnu\"\n" : "";
+                                   abiTarget == "LinuxARM64" ? "target triple = \"aarch64-unknown-linux-gnu\"\n" :
+                                   abiTarget == "BareMetalX64" ? "target triple = \"x86_64-unknown-none-elf\"\n" :
+                                   abiTarget == "BareMetalARM64" ? "target triple = \"aarch64-none-elf\"\n" : "";
         return target + growth.enforce(definitions, budget, freestanding) + debugInfo.metadata(sourcePath, freestanding);
     } catch (const robix::DiagnosticFailure&) {
         for (const auto& issue : recoveredSyntax) report(issue);
@@ -11503,8 +11715,9 @@ int robix::seedMain(int argc, char** argv) {
     std::string abiTarget;
     if (first + 1 < argc && std::string(argv[first]) == "--AbiTarget") {
         abiTarget = argv[first + 1];
-        if (!freestanding || (abiTarget != "WindowsARM64" && abiTarget != "LinuxARM64")) {
-            std::cerr << "AbiTarget requires a supported ARM64 target and Freestanding IR output\n";
+        if (!freestanding || (abiTarget != "WindowsARM64" && abiTarget != "LinuxARM64" &&
+                              abiTarget != "BareMetalX64" && abiTarget != "BareMetalARM64")) {
+            std::cerr << "AbiTarget requires a supported target and Freestanding IR output\n";
             return 1;
         }
         first += 2;

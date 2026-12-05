@@ -1,12 +1,16 @@
 #include "InterpreterDriver.h"
 #include "InterpreterExecutionState.h"
 #include "ExitCode.h"
+#include "ExitReport.h"
+#include "NativeRuntime.h"
+#include "RuntimePlatform.h"
 #include "ToolchainLayout.h"
 #include <cctype>
 #include <charconv>
 #include <chrono>
 #include <iostream>
 #include <map>
+#include <random>
 #include <regex>
 #include <sstream>
 #include <stdexcept>
@@ -24,7 +28,14 @@ static void replace(std::string& text, const std::string& from, const std::strin
 
 // LLVM symbols may also appear as bytes inside string literals. Match the
 // tokens outside quoted text and preserve the original program data.
-static std::string interpreterSymbols(const std::string& code, bool lowerExtrema = false) {
+static std::string interpreterSymbols(const std::string& code, bool lowerExtrema = false, bool hosted = false) {
+    static const std::map<std::string, std::string> hostedSymbols = {
+        {"@rx_RobixHostedStart", "@rx_interpreter_hosted_start"},
+        {"@rx_RobixEnvironmentValue", "@rx_interpreter_environment_value"},
+        {"@rx_RobixReadStandardCharacter", "@rx_interpreter_read_standard_character"},
+        {"@rx_RobixWriteStandardText", "@rx_interpreter_write_standard_text"},
+        {"@rx_RobixUnhandledExit", "@rx_interpreter_unhandled_exit"},
+    };
     std::string result;
     bool quoted = false;
     for (size_t i = 0; i < code.size();) {
@@ -39,7 +50,10 @@ static std::string interpreterSymbols(const std::string& code, bool lowerExtrema
             while (end < code.size() && (std::isalnum(static_cast<unsigned char>(code[end])) ||
                    code[end] == '_' || code[end] == '.' || code[end] == '$' || code[end] == '-')) ++end;
             const auto symbol = code.substr(i, end - i);
-            if (lowerExtrema) {
+            if (hosted) {
+                const auto found = hostedSymbols.find(symbol);
+                result += found == hostedSymbols.end() ? symbol : found->second;
+            } else if (lowerExtrema) {
                 const auto operation = symbol.size() >= 11 ? symbol.substr(6, 5) : "";
                 if (symbol.rfind("@llvm.", 0) == 0 &&
                     (operation == "smin." || operation == "smax." || operation == "umin." || operation == "umax."))
@@ -59,10 +73,14 @@ static std::string interpreterSymbols(const std::string& code, bool lowerExtrema
     return result;
 }
 
-static void reportRuntime(const robix::Terminal& terminal, std::string& output) {
-    const auto start = output.rfind("\nRobixFatal\t");
-    if (start == std::string::npos || output.find("\nRobixTraceEnd\t0", start) == std::string::npos) return;
-    std::istringstream trace(output.substr(start + 1));
+static bool reportRuntime(const robix::Terminal& terminal, std::string& output, const std::string& token) {
+    const auto start = output.find("\nRobixFatal:" + token + "\t");
+    if (start == std::string::npos) return false;
+    const auto trailer = output.find("\nRobixTraceEnd:" + token, start);
+    if (trailer == std::string::npos) return false;
+    const auto end = output.find('\n', trailer + 1);
+    if (end == std::string::npos) return false;
+    std::istringstream trace(output.substr(start + 1, trailer - start));
     auto fields = [](const std::string& record) {
         std::istringstream input(!record.empty() && record.back() == '\r' ? record.substr(0, record.size() - 1) : record);
         std::vector<std::string> parts;
@@ -82,8 +100,9 @@ static void reportRuntime(const robix::Terminal& terminal, std::string& output) 
     std::string line;
     std::getline(trace, line);
     const auto header = fields(line);
-    if (header.size() != 6 || (header[1] != "Runtime001" && header[1] != "Panic001")) return;
-    robix::Diagnostic issue{robix::Severity::Fatal, {}, header[1], header[5], "Runtime safety failure"};
+    if (header.size() != 6 || (header[1] != "Runtime001" && header[1] != "Panic001" && header[1] != "Exception004")) return false;
+    robix::Diagnostic issue{robix::Severity::Fatal, {}, header[1], header[5],
+                            header[1] == "Exception004" ? "Unhandled exception" : "Runtime safety failure"};
     issue.span = location(header, 2);
     while (std::getline(trace, line) && issue.related.size() < 32) {
         const auto frame = fields(line);
@@ -91,27 +110,62 @@ static void reportRuntime(const robix::Terminal& terminal, std::string& output) 
         issue.related.push_back({"In " + frame[4], location(frame, 1)});
     }
     terminal.diagnostic(issue);
-    output.resize(start);
+    const auto boundary = start && output[start - 1] == '\r' && output[end - 1] == '\r' ? start - 1 : start;
+    output.erase(boundary, end + 1 - boundary);
+    return true;
 }
 
 int interpret(const fs::path& base, const fs::path& work, const fs::path& ir, bool debug,
                      const robix::Terminal& terminal, const fs::path& output,
                      int exitReport, bool exitTime, const Arguments& programArguments) {
     auto input = read(ir);
+    if (input.find("\n; robix.freestanding\n") != std::string::npos ||
+        input.find("\n; robix.freestanding\r\n") != std::string::npos)
+        throw std::runtime_error("freestanding modules require native execution");
     if (input.rfind("; robix.native.hardware", 0) == 0 ||
         input.find("\n; robix.native.hardware") != std::string::npos)
         throw std::runtime_error("hardware operations require native execution");
-    const InterpreterExecutionState execution(input, terminal, output, exitReport, exitTime, debug);
+    const InterpreterExecutionState execution(input, terminal, exitReport, exitTime);
+    std::string reportToken;
+    if (execution.capture) {
+        std::random_device random;
+        reportToken = std::to_string(random()) + "-" + std::to_string(random()) + "-" + std::to_string(random());
+    }
+    const std::string streamMarker = "\n; robix.hosted.streams ";
+    if (const auto marker = input.find(streamMarker); marker != std::string::npos) {
+        unsigned streams = 0;
+        std::from_chars(input.data() + marker + streamMarker.size(), input.data() + input.size(), streams);
+        const char* missing = (streams & RobixHostedInput) && !rx_platform_stream_available(stdin) ? "standard input" :
+            (streams & RobixHostedOutput) && output.empty() && !execution.capture &&
+             !rx_platform_stream_available(stdout) ? "standard output" : nullptr;
+        if (missing) {
+            terminal.diagnostic({robix::Severity::Fatal, "Robix", "Startup001",
+                                 std::string("cannot initialize ") + missing, "Hosted startup failure"});
+            return 1;
+        }
+    }
     fs::path inputPath = ir;
-    if (execution.structuredRuntime || execution.typedExit) {
+    auto hosted = interpreterSymbols(input, false, true);
+    const bool hostedServices = hosted != input;
+    if (execution.structuredRuntime || execution.typedExit || hostedServices) {
+        if (hostedServices) input = std::move(hosted);
+        if (input.find("; robix.hosted.environment") != std::string::npos) {
+            replace(input, "\ndefine i32 @main(i32 %argc, ptr %argv) {",
+                "\ndeclare void @rx_interpreter_set_environment(ptr)\n"
+                "define i32 @main(i32 %argc, ptr %argv, ptr %envp) {\n"
+                "  call void @rx_interpreter_set_environment(ptr %envp)");
+        }
         if (execution.structuredRuntime)
-            replace(input, "@rx_RobixFatal", execution.capture ? "@rx_interpreter_record" : "@rx_interpreter_diagnostic");
+            replace(input, "@rx_RobixFatal(", "@rx_interpreter_record(");
         if (execution.typedExit) {
-            replace(input, "@rx_RobixExit(", !execution.reportExit ? "@rx_interpreter_exit_silent(" :
-                    execution.machineExit ? "@rx_interpreter_exit_record(" :
-                    terminal.colored() ? "@rx_interpreter_exit_color(" : "@rx_interpreter_exit_plain(");
+            replace(input, "@rx_RobixExit(", execution.reportExit ? "@rx_interpreter_exit_record(" :
+                                                                "@rx_interpreter_exit_silent(");
             replace(input, "@rx_RobixExitStart(", "@rx_interpreter_exit_start(");
         }
+        if (execution.capture)
+            input += "\n@robix.report.token = private constant [" + std::to_string(reportToken.size() + 1) +
+                     " x i8] c\"" + reportToken + "\\00\"\n"
+                     "@rx_interpreter_report_token = constant ptr @robix.report.token\n";
         inputPath = work / "Instrumented.ll";
         write(inputPath, input);
     }
@@ -147,7 +201,7 @@ int interpret(const fs::path& base, const fs::path& work, const fs::path& ir, bo
     status = runTool({"llvm-dis", linked, "-o", textual.u8string()});
     if (status) return status;
     auto source = read(textual);
-    for (const auto* name : {"@robix.cleanup.head", "@robix.growth.used", "@robix.trace.head"})
+    for (const auto* name : {"@robix.cleanup.head", "@robix.cleanup.unwinding", "@robix.growth.used", "@robix.trace.head"})
         replace(source, std::string(name) + " = internal thread_local global",
                         std::string(name) + " = internal global");
     write(textual, interpreterSymbols(source));
@@ -192,21 +246,22 @@ int interpret(const fs::path& base, const fs::path& work, const fs::path& ir, bo
         return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
     };
     if (!execution.capture) {
-        status = runTool(run, output);
-        if (execution.timeExit) std::cerr << "Elapsed " << elapsed() << " ms\n";
-        return status;
+        return runTool(run, output);
     }
     const auto captured = work / "RuntimeOutput.txt";
     status = runTool(run, captured);
     auto programOutput = read(captured);
-    if (status) reportRuntime(terminal, programOutput);
+    if (status && execution.structuredRuntime)
+        while (reportRuntime(terminal, programOutput, reportToken)) {}
     unsigned code = 0;
     std::string name, message;
-    if (execution.machineExit) {
-        const auto startRecord = programOutput.rfind("\nRobixExit\t");
+    if (execution.reportExit) {
+        const auto prefix = "\nRobixExit:" + reportToken + "\t";
+        const auto startRecord = programOutput.rfind(prefix);
         if (startRecord != std::string::npos) {
-            auto record = programOutput.substr(startRecord + 11);
-            while (!record.empty() && (record.back() == '\r' || record.back() == '\n')) record.pop_back();
+            auto record = programOutput.substr(startRecord + prefix.size());
+            const bool crlf = record.size() >= 2 && record.compare(record.size() - 2, 2, "\r\n") == 0;
+            if (!record.empty() && record.back() == '\n') record.resize(record.size() - (crlf ? 2 : 1));
             const auto first = record.find('\t'), second = record.find('\t', first == std::string::npos ? first : first + 1);
             if (second != std::string::npos) {
                 const auto parsed = std::from_chars(record.data(), record.data() + first, code);
@@ -214,7 +269,7 @@ int interpret(const fs::path& base, const fs::path& work, const fs::path& ir, bo
                     code == static_cast<unsigned>(status)) {
                     name = record.substr(first + 1, second - first - 1);
                     message = record.substr(second + 1);
-                    programOutput.resize(startRecord &&
+                    programOutput.resize(crlf && startRecord &&
                         programOutput[startRecord - 1] == '\r' ? startRecord - 1 : startRecord);
                 }
             }
@@ -225,7 +280,16 @@ int interpret(const fs::path& base, const fs::path& work, const fs::path& ir, bo
         if (terminal.json()) terminal.event("Output", programOutput);
         else std::cout << programOutput;
     }
-    if (!name.empty()) terminal.exitSummary(code, name, message, execution.timeExit ? elapsed() : -1);
+    if (!name.empty()) {
+        if (execution.machineExit) terminal.exitSummary(code, name, message, execution.timeExit ? elapsed() : -1);
+        else {
+            std::cout.flush();
+            if (terminal.colored()) std::fprintf(stderr, ROBIX_EXIT_COLOR, code ? "\x1b[91m" : "\x1b[92m",
+                                                name.c_str(), code, message.c_str());
+            else std::fprintf(stderr, ROBIX_EXIT_PLAIN, name.c_str(), code, message.c_str());
+            if (execution.timeExit) std::cerr << "Elapsed " << elapsed() << " ms\n";
+        }
+    }
     return status;
 }
 

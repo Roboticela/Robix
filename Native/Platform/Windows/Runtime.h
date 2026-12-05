@@ -9,6 +9,10 @@
 #include <stdio.h>
 
 static int rx_platform_binary_input(void) { return _setmode(_fileno(stdin), _O_BINARY) != -1; }
+static int rx_platform_stream_available(FILE *stream) {
+    const int descriptor = _fileno(stream);
+    return descriptor >= 0 && _get_osfhandle(descriptor) != -1;
+}
 
 static void *rx_platform_pin(size_t bytes) {
     void *address = VirtualAlloc(NULL, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);

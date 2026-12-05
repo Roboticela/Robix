@@ -20,6 +20,9 @@ APPLICATION_TEMPLATES = {
 }
 BEDROCK_FOLDERS = ("Source", "Source/Hardware", "Native", "Native/Startup", "Native/Assembly",
                    "Native/Linker", "Native/Runtime")
+BEDROCK_FOUNDATION = {"Runtime": "Freestanding", "Allocator": "None",
+                      "Packages": ["Robix.Core", "Robix.Language", "Robix.Memory", "Robix.Interop"],
+                      "Startup": "ProjectDefined", "PlatformLibraries": []}
 BEDROCK_TEMPLATES = {
     "Kernel": {"Status": "Available", "Folders": ["Source/Kernel"], "Outputs": ["Executable", "Raw"]},
     "OS": {"Status": "Reserved", "Folders": ["Source/Kernel", "Source/Services"]},
@@ -33,7 +36,8 @@ BEDROCK_TEMPLATES = {
 def templates():
     return {"Application": APPLICATION_TEMPLATES,
             "Canvas": {"Status": "Available", "Entry": "Main.rx", "Folders": []},
-            "Bedrock": {kind: {**item, "Entry": "Source/Main.rx", "Folders": [*BEDROCK_FOLDERS, *item["Folders"]]}
+            "Bedrock": {kind: {**item, "Entry": "Source/Main.rx", "Foundation": BEDROCK_FOUNDATION,
+                               "Folders": [*BEDROCK_FOLDERS, *item["Folders"]]}
                         for kind, item in BEDROCK_TEMPLATES.items()}}
 
 
@@ -66,8 +70,8 @@ def application_files(kind, tests, assets, tools):
 
 def bedrock_files(name, kind, assets, tools):
     layout = BEDROCK_TEMPLATES[kind]
-    fields = ['Category = "Bedrock";', f'Kind = "{kind}";', 'Runtime = "Freestanding";',
-              'Allocator = "None";', 'Entry = "Source/Main.rx";', 'SourceDirectory = "Source";',
+    fields = ['Category = "Bedrock";', f'Kind = "{kind}";', f'Runtime = "{BEDROCK_FOUNDATION["Runtime"]}";',
+              f'Allocator = "{BEDROCK_FOUNDATION["Allocator"]}";', 'Entry = "Source/Main.rx";', 'SourceDirectory = "Source";',
               'EntryPoint = "Robix.Start";']
     folders = {*BEDROCK_FOLDERS, *layout["Folders"]}
     optional_folders(fields, folders, assets, tools)

@@ -11,8 +11,8 @@ struct InterpreterExecutionState {
     bool structuredRuntime, typedExit, reportExit, machineExit, timeExit, capture;
 
     InterpreterExecutionState(const std::string& input, const Terminal& terminal,
-                              const fs::path& output, int exitReport, bool requestedTiming, bool debug) {
-        structuredRuntime = input.find("\ndeclare void @rx_RobixFatal(") != std::string::npos;
+                              int exitReport, bool requestedTiming) {
+        structuredRuntime = input.find("call void @rx_RobixFatal(") != std::string::npos;
         const std::string marker = "\n; robix.exit.settings ";
         const auto position = input.find(marker);
         typedExit = position != std::string::npos;
@@ -24,7 +24,7 @@ struct InterpreterExecutionState {
                      (mode == RobixExitAuto && !terminal.json() && terminal.consoleOutput()));
         machineExit = reportExit && terminal.json();
         timeExit = reportExit && (requestedTiming || (settings & RobixExitTime));
-        capture = machineExit || (structuredRuntime && (terminal.json() || !output.empty() || debug));
+        capture = reportExit || structuredRuntime;
     }
 };
 }

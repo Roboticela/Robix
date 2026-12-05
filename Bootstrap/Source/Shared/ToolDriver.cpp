@@ -45,6 +45,7 @@ int robix::toolMain(int argc, char** argv, const char* identity, const ToolActio
                 std::cout << "Allocation options: --Allocator System|None|External\n";
                 if (compiler) std::cout << "Native options: --Target name-or-triple --Cpu Generic|Native|name --Features list\n"
                                         << "Profiles: --Profile Development|Debug|Release|MinSize\n"
+                                        << "Linking: --Linker Default|LLD|System --StartupObject path --WholeArchive path --LinkerScript path\n"
                                         << "Runtime: --Runtime Hosted|Freestanding --Freestanding --EntryPoint symbol\n"
                                         << "Diagnostics: --DebugInfo --LinkMap --RawExitWarning On|Off --Demangle symbol\n";
                 else std::cout << "Managed commands: Test, Assembly, Package, New, Task\n";
@@ -130,7 +131,7 @@ int robix::toolMain(int argc, char** argv, const char* identity, const ToolActio
                                  "Test source cannot be compiled as an artifact"});
             return 1;
         }
-        if (options.freestanding && options.emit == "Executable" && !options.verify && options.entryPoint.empty())
+        if (options.freestanding && options.executableOutput() && !options.verify && options.entryPoint.empty())
             throw std::runtime_error("freestanding executable output requires --EntryPoint");
         auto status = generate(base, source, ir, options,
             options.verify || options.emit == "Object" || options.emit == "Static" || options.emit == "Shared" || options.freestanding, &terminal);
@@ -150,7 +151,8 @@ int robix::toolMain(int argc, char** argv, const char* identity, const ToolActio
             const fs::path file(name);
             if (file != file.filename() || (file.extension() != ".a" && file.extension() != ".lib"))
                 throw std::runtime_error("invalid native archive in generated IR");
-            const auto found = robix::findNativeArchive(source, file, robix::hostFolder(), options.libraryDirectories);
+            const auto found = robix::findNativeArchive(source, file,
+                options.bareMetal() ? options.target : robix::hostFolder(), options.libraryDirectories);
             if (found.empty()) throw std::runtime_error("native archive is unavailable: " + name);
             nativeLibraries.push_back(found);
         }

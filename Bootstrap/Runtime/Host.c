@@ -20,6 +20,18 @@ static unsigned long serial;
 
 unsigned ROBIX_NATIVE_CALL ROBIX_NATIVE_RUNTIME_SYMBOL(void) { return ROBIX_NATIVE_RUNTIME_ABI; }
 
+int ROBIX_NATIVE_CALL rx_RobixHostedStart(unsigned streams) {
+    const char *failed = (streams & RobixHostedInput) && !rx_platform_stream_available(stdin) ? "standard input" :
+                         (streams & RobixHostedOutput) && !rx_platform_stream_available(stdout) ? "standard output" : NULL;
+    if (!failed) return 0;
+    fprintf(stderr, "fatal [Startup001] cannot initialize %s\n", failed);
+    return 1;
+}
+
+const char *ROBIX_NATIVE_CALL rx_RobixEnvironmentValue(const char *name) { return getenv(name); }
+int ROBIX_NATIVE_CALL rx_RobixReadStandardCharacter(void) { return getchar(); }
+int ROBIX_NATIVE_CALL rx_RobixWriteStandardText(const char *text) { return printf("%s", text); }
+
 static void *ROBIX_NATIVE_CALL host_allocate(void *context, size_t bytes, size_t alignment) {
     (void)context;
     if (alignment < _Alignof(void *)) alignment = _Alignof(void *);
@@ -452,6 +464,8 @@ void rx_RobixFatal(const char *check, const char *file, uint32_t line, uint32_t 
     RX_RUNTIME_RENDER(RX_NATIVE_TRACE);
 }
 
+_Noreturn void rx_RobixUnhandledExit(int status) { exit(status); }
+
 static uint64_t exit_started;
 
 static unsigned exit_options(unsigned settings) {
@@ -487,6 +501,7 @@ void rx_RobixExit(unsigned code, const char *name, const char *message, unsigned
     if (mode == RobixExitNever || (mode == RobixExitAuto && !console)) return;
     const int color = (settings & RobixExitColorAlways) ||
         (console && !(settings & RobixExitColorNever) && !getenv("NO_COLOR"));
+    fflush(stdout);
     if (color) rx_platform_enable_error_color();
     if (color) fprintf(stderr, ROBIX_EXIT_COLOR, code ? "\x1b[91m" : "\x1b[92m", name, code, message);
     else fprintf(stderr, ROBIX_EXIT_PLAIN, name, code, message);

@@ -15,6 +15,12 @@ bool parseCompilerOption(Options& options, const std::string& argument, const Pa
     else if (argument == "--Profile") options.profile = parameter();
     else if (argument == "--DebugInfo") options.debugInfo = true;
     else if (argument == "--LinkMap") options.linkMap = true;
+    else if (argument == "--Linker") options.linker = parameter();
+    else if (argument == "--StartupObject") options.startupObjects.push_back(fs::absolute(fs::u8path(parameter())));
+    else if (argument == "--StartupAssembly") options.startupAssembly.push_back(fs::absolute(fs::u8path(parameter())));
+    else if (argument == "--TrustedAssembly") options.trustedAssembly = true;
+    else if (argument == "--WholeArchive") options.wholeArchives.push_back(fs::absolute(fs::u8path(parameter())));
+    else if (argument == "--LinkerScript") options.linkerScript = fs::absolute(fs::u8path(parameter()));
     else if (argument == "--RawExitWarning") {
         const auto value = parameter();
         if (value != "On" && value != "Off") throw std::runtime_error("RawExitWarning must be On or Off");
@@ -26,8 +32,14 @@ bool parseCompilerOption(Options& options, const std::string& argument, const Pa
 }
 
 void validateCompilerOptions(Options& options) {
+    if (options.linker != "Default" && options.linker != "LLD" && options.linker != "System")
+        throw std::runtime_error("Linker must be Default, LLD or System");
     options.warnRawExit = enableRawExitWarning(options.warnRawExit, options.freestanding, options.emit);
-    if (!options.target.empty() && options.target != robix::hostFolder() &&
+    if (options.target == "x86_64-unknown-none-elf") options.target = "BareMetalX64";
+    if (options.target == "aarch64-none-elf") options.target = "BareMetalARM64";
+    if (options.bareMetal() && (!options.freestanding || options.cpu == "Native" || options.linker == "System"))
+        throw PlatformError("Target002", "bare-metal targets require Freestanding, a target CPU and LLD");
+    if (!options.bareMetal() && !options.target.empty() && options.target != robix::hostFolder() &&
         !robix_matches_process_triple(options.target.c_str()))
         throw PlatformError("Target002", "target " + options.target +
                             " is unsupported by the native compiler on " + robix::hostFolder());
@@ -35,14 +47,35 @@ void validateCompilerOptions(Options& options) {
         options.profile != "Release" && options.profile != "MinSize")
         throw std::runtime_error("Profile must be Development, Debug, Release or MinSize");
     if (options.emit != "Executable" && options.emit != "Object" && options.emit != "IR" &&
-        options.emit != "Static" && options.emit != "Shared" && options.emit != "Bitcode" && options.emit != "Assembly")
-        throw std::runtime_error("Emit must be Executable, Object, IR, Bitcode, Assembly, Static or Shared");
-    if (options.linkMap && options.emit != "Executable" && options.emit != "Shared")
+        options.emit != "Static" && options.emit != "Shared" && options.emit != "Bitcode" &&
+        options.emit != "Assembly" && !options.flatImage())
+        throw std::runtime_error("Emit must be Executable, Object, IR, Bitcode, Assembly, Static, Shared, Raw or Image");
+    if (options.flatImage() && !options.freestanding)
+        throw std::runtime_error("Raw and Image require Freestanding");
+#ifdef _WIN32
+    if (options.flatImage() && !options.bareMetal())
+        throw std::runtime_error("native Raw and Image require an ELF target; use the managed build for PE image packaging");
+#endif
+    if (options.linkMap && !options.executableOutput() && options.emit != "Shared")
         throw std::runtime_error("LinkMap requires an executable or shared library");
+    if ((!options.startupObjects.empty() || !options.startupAssembly.empty()) &&
+        (!options.freestanding || !options.executableOutput()))
+        throw std::runtime_error("startup inputs require a freestanding executable");
+    if (!options.startupAssembly.empty() && !options.trustedAssembly)
+        throw std::runtime_error("StartupAssembly requires --TrustedAssembly");
+    if (!options.wholeArchives.empty() && !options.executableOutput() && options.emit != "Shared")
+        throw std::runtime_error("WholeArchive requires a linked output");
+    if (!options.linkerScript.empty()) {
+#ifdef _WIN32
+        if (!options.bareMetal()) throw std::runtime_error("LinkerScript requires an ELF target");
+#endif
+        if (!options.freestanding || !options.executableOutput() || !fs::is_regular_file(options.linkerScript))
+            throw std::runtime_error("LinkerScript requires an existing script and a freestanding executable");
+    }
     if (options.freestanding && options.emit == "Shared")
         throw std::runtime_error("freestanding shared libraries are unsupported");
     if (!options.entryPoint.empty() &&
-        (!options.freestanding || options.emit != "Executable" ||
+        (!options.freestanding || !options.executableOutput() ||
          options.entryPoint.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.$") != std::string::npos ||
          std::isdigit(static_cast<unsigned char>(options.entryPoint.front()))))
         throw std::runtime_error("EntryPoint requires a valid symbol and freestanding executable output");

@@ -10,7 +10,7 @@ from contextlib import contextmanager
 import Distribution
 from Formats import FormatError
 import Layout
-from PackageStore import compatible, version_key
+from PackageStore import compatible
 from Project import file_hash
 import Release
 
@@ -208,7 +208,7 @@ def install(source, root, *, update=False, repair=False):
                         Distribution.verify(root, compatible_release=True)
                     except (OSError, ValueError) as error:
                         raise FormatError(f"incomplete or damaged Robix installation. Use --Repair. {error}") from error
-                    if version_key(manifest["ToolchainRelease"]) < version_key(old["ToolchainRelease"]):
+                    if Release.version_key(manifest["ToolchainRelease"]) < Release.version_key(old["ToolchainRelease"]):
                         raise FormatError("the replacement toolchain release is older than the installed release")
                 if repair and old != manifest:
                     raise FormatError("repair requires the original staged Robix release")

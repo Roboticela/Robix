@@ -18,9 +18,13 @@ def host_target():
 
 
 def assemble(source, output, *, emit="object", target=None, dialect="Gnu",
-             trusted=False, entry_point=None, linker_script=None, freestanding=False, verify_artifact=None):
+             trusted=False, entry_point=None, linker_script=None, freestanding=False, verify_artifact=None,
+             link=None, image_format="Raw"):
     if not trusted:
         raise FormatError("assembly requires --TrustedAssembly")
+    if link is None:
+        def link(command):
+            subprocess.run(command, check=True)
     if source.suffix.lower() not in SOURCES:
         raise FormatError("assembly source requires .s or .asm")
     if not source.is_file():
@@ -37,6 +41,8 @@ def assemble(source, output, *, emit="object", target=None, dialect="Gnu",
     executable = emit == "executable" or raw
     if raw and (not freestanding or not entry_point):
         raise FormatError("assembly raw and image output requires Freestanding and an EntryPoint")
+    if image_format != "Raw" and (emit != "image" or pe_coff):
+        raise FormatError("ImageFormat IntelHex requires a freestanding ELF image output")
     if not executable and entry_point:
         raise FormatError("assembly EntryPoint requires an executable output")
     if executable and not raw:
@@ -74,8 +80,8 @@ def assemble(source, output, *, emit="object", target=None, dialect="Gnu",
             import_library = temp / (output.stem + ".Import.lib")
             flags = (["-Wl,/noentry", "-Xlinker", f"/implib:{import_library}"] if pe_coff else
                      ["-Xlinker", "-soname", "-Xlinker", output.name])
-            subprocess.run(["clang", "-target", selected, obj, "-shared", "-nostdlib", "-fuse-ld=lld",
-                            *flags, "-o", artifact], check=True)
+            link(["clang", "-target", selected, obj, "-shared", "-nostdlib", "-fuse-ld=lld",
+                  *flags, "-o", artifact])
             if verify_artifact and descriptor:
                 verify_artifact(artifact, descriptor, "Shared")
             if pe_coff and import_library.is_file():
@@ -89,25 +95,22 @@ def assemble(source, output, *, emit="object", target=None, dialect="Gnu",
             artifact = temp / ("program" + (".exe" if pe_coff else ""))
             flags = ["-fuse-ld=lld"]
             if entry_point:
-                flags += ["-nostdlib"]
-                if pe_coff:
-                    flags += [f"-Wl,/entry:{entry_point}", "-Wl,/subsystem:console", "-Wl,/nodefaultlib"]
-                    if raw:
-                        flags += ["-Wl,/fixed"]
-                else:
-                    flags += ["-static", "-Xlinker", "-e", "-Xlinker", entry_point]
-                    if raw:
-                        flags += ["-no-pie", "-Wl,--build-id=none"]
+                flags += Targets.entry_linker_options(pe_coff, entry_point, raw=raw)
             elif not Targets.same(selected, host_target()):
                 raise FormatError("foreign assembly executable requires --EntryPoint")
             if linker_script:
-                flags += ["-Xlinker", "-T", "-Xlinker", linker_script.resolve()]
-            subprocess.run(["clang", "-target", selected, obj, *flags, "-o", artifact], check=True)
+                flags += Targets.linker_arguments("-T", linker_script.resolve())
+            command = (Targets.bare_metal_link(descriptor, [obj], artifact, entry_point, linker_script)
+                       if descriptor and descriptor.environment == "Freestanding" and entry_point else
+                       ["clang", "-target", selected, obj, *flags, "-o", artifact])
+            link(command)
+            if freestanding or (descriptor and descriptor.environment == "Freestanding"):
+                Targets.check_freestanding(artifact, pe_coff)
             if raw:
                 if verify_artifact and descriptor:
                     verify_artifact(artifact, descriptor, "Executable")
                 image = temp / output.name
-                Targets.raw_image(artifact, image, pe_coff)
+                Targets.raw_image(artifact, image, pe_coff, image_format)
                 artifact = image
         if verify_artifact and descriptor and not raw and emit != "shared":
             verify_artifact(artifact, descriptor, emit.capitalize())

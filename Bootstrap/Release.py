@@ -2,7 +2,7 @@
 from pathlib import Path
 import re
 
-from Formats import FormatError, Parser
+from Formats import FormatError, Parser, TOOLCHAIN_VERSION
 
 
 DESCRIPTOR = Path(__file__).with_name("Release.rxp")
@@ -14,12 +14,22 @@ FIELDS = {
 }
 
 
+def version_key(version):
+    parts = version.split(".")
+    if len(parts) not in {3, 4} or not TOOLCHAIN_VERSION.fullmatch(version):
+        raise FormatError("Robix toolchain releases require three or four canonical version components")
+    key = tuple(map(int, parts))
+    if any(part > 0xffffffff for part in key):
+        raise FormatError("Robix toolchain version component exceeds UInt32")
+    return key if len(key) == 4 else (*key, 0)
+
+
 def read(path=DESCRIPTOR):
     values = Parser(path).manifest()
     if values.pop("Kind") != "Toolchain" or values.pop("Name") != "Robix" or values.keys() != FIELDS.keys():
         raise FormatError("Release.rxp must declare the Robix toolchain compatibility fields")
-    if (not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", values["Version"]) or
-            values["ReleaseChannel"] not in CHANNELS or values["PackageVersionScheme"] != "SemVerRelease" or
+    version_key(values["Version"])
+    if (values["ReleaseChannel"] not in CHANNELS or values["PackageVersionScheme"] != "SemVerRelease" or
             any(not re.fullmatch(r"[1-9][0-9]*", values[field]) for field in
                 ("LanguageEdition", "ManifestSchema", "RuntimeAbi", "BootstrapAbi", "DistributionLayout"))):
         raise FormatError("invalid Robix release metadata")

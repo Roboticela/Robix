@@ -50,13 +50,14 @@ def manifest_for(source, validate_tests=True):
     return None
 
 
-def platform_settings(manifest, config, target, llvm):
+def platform_settings(manifest, config, target, llvm, *, host=None):
     effective = {**config, **Targets.override(config.get("Target", {}), target)}
     inherited = {}
     if effective.get("ToolchainFile"):
         path = (manifest.parent / effective["ToolchainFile"]).resolve()
         toolchain = load(path)
-        if not Targets.same(toolchain.get("HostTarget", target), target):
+        host = host or target
+        if not Targets.same(toolchain.get("HostTarget", host), host):
             raise FormatError(f"{manifest}: toolchain requires host target {toolchain['HostTarget']}")
         if not Targets.same(toolchain.get("TargetTriple", target), target):
             raise FormatError(f"{manifest}: toolchain targets {toolchain['TargetTriple']}, selected {target}")
@@ -270,15 +271,18 @@ class Project:
             raise FormatError("select a Project or Package manifest to build")
         if self.config.get("TemplateStatus") == "Reserved":
             raise FormatError(f"{self.manifest}: reserved Bedrock scaffold requires platform configuration before building")
-        self.native_target = Targets.hosted_target(target, requested_target or self.config.get("DefaultTarget"))
+        requested = requested_target or self.config.get("DefaultTarget")
+        selected = {**self.config, **Targets.override(self.config.get("Target", {}), requested or target)}
+        self.native_target = Targets.compilation_target(target, requested, freestanding=runtime(selected)[0])
         inherited = {"ToolchainFile": toolchain} if toolchain else {}
-        self.settings = platform_settings(self.manifest, {**inherited, **self.config}, target, llvm)
+        self.settings = platform_settings(self.manifest, {**inherited, **self.config},
+                                          self.native_target.triple, llvm, host=target)
         self.toolchain = (self.root / self.settings["ToolchainFile"]).resolve() if "ToolchainFile" in self.settings else None
-        self.target = target
+        self.target = self.native_target.triple
         self.llvm = llvm
         self.profile = profile
         self.build_dir = build_dir
-        self.selected = required_packages(self.manifest, self.config, target, installed, builtin)
+        self.selected = required_packages(self.manifest, self.config, self.target, installed, builtin)
         self.identity = None
         self.invocation = {}
         self.jobs = self.plan()
@@ -334,10 +338,14 @@ class Project:
                 jobs[name] = Job(name, kind, config, output, set(config.get("DependsOn", [])))
         for job in jobs.values():
             sources = self.sources(job)
+            if job.kind == "Artifact" and job.config["Emit"] in {"Executable", "Shared", "Raw", "Image"}:
+                settings = {**self.settings, **job.config}
+                sources.extend(inside(self.root, name, field) for field in ("StartupObject", "StartupAssembly", "WholeArchive")
+                               for name in settings.get(field, ()))
             job.needs.update(occupied[path] for path in sources if path in occupied)
             for linked in job.config.get("LinkArtifact", []):
-                if linked not in jobs or jobs[linked].kind != "Artifact" or jobs[linked].config["Emit"] not in {"Static", "Object"}:
-                    raise FormatError(f"{job.name}: LinkArtifact requires an active static or object artifact")
+                if linked not in jobs or jobs[linked].kind != "Artifact" or jobs[linked].config["Emit"] not in {"Static", "Object", "Shared"}:
+                    raise FormatError(f"{job.name}: LinkArtifact requires an active native library or object artifact")
                 consumer = {**self.settings, **job.config}
                 provider = {**self.settings, **jobs[linked].config}
                 requested = Targets.processor_selection(self.native_target, consumer.get("Cpu", "Generic"),
@@ -383,6 +391,18 @@ class Project:
             visit(name)
         return [self.jobs[name].output for name in reversed(result)]
 
+    def linked_shared_inputs(self, links):
+        shared = {job.output for job in self.jobs.values() if job.kind == "Artifact" and job.config["Emit"] == "Shared"}
+        for path in links:
+            if path not in shared:
+                continue
+            record = {"File": path.name, "LoaderName": path.name, "Role": "Shared",
+                      "Owner": f"project artifact {path.name}"}
+            yield path, record
+            if self.native_target.system == "Windows":
+                stub = path.with_name(path.stem + ".Import.lib")
+                yield stub, {"File": stub.name, "Role": "Import", "Owner": record["Owner"]}
+
     def cached(self, name, inputs, settings, no_cache, action, output=None, verify=None):
         if self.identity is None:
             raise RuntimeError("prepare the project before scheduling jobs")
@@ -420,7 +440,7 @@ class Project:
         if self.manifest in allowed:
             return
         tasks = sorted(job.name for job in self.jobs.values() if job.kind == "Task")
-        native_tools = any(settings.get("Linker") or settings.get("LinkArgument") for settings in
+        native_tools = any(settings.get("Linker") or settings.get("LinkArgument") or settings.get("StartupAssembly") for settings in
                            [self.settings, *(job.config for job in self.jobs.values() if job.kind == "Artifact")])
         if tasks or native_tools:
             purpose = ", ".join([*tasks, *(["custom linker settings"] if native_tools else [])])
@@ -478,14 +498,23 @@ class Project:
                           if path.suffix.lower() in {".lib", ".a"} and path.is_file() and not path.is_symlink())
         if settings.get("LinkerScript"):
             inputs.append((self.root / settings["LinkerScript"]).resolve())
+        if job.config["Emit"] in {"Executable", "Shared", "Raw", "Image"}:
+            for field in ("StartupObject", "StartupAssembly", "WholeArchive"):
+                inputs.extend(inside(self.root, name, field) for name in settings.get(field, ()))
         if settings.get("Linker"):
             local = self.root / settings["Linker"]
             tool = local if local.is_file() else shutil.which(settings["Linker"])
             if tool:
                 inputs.append(Path(tool).resolve())
         links = self.link_order(job)
+        linked_shared = list(self.linked_shared_inputs(links))
+        inputs.extend(path for path, _ in linked_shared)
+        if job.config["Emit"] == "Shared" and self.native_target.system == "Windows":
+            stub = job.output.with_name(job.output.stem + ".Import.lib")
+            no_cache = no_cache or not stub.is_file() or stub.is_symlink()
         if job.config["Emit"] in {"Executable", "Shared"}:
-            for artifact, data in native_inputs(self.manifest, self.config, self.selected, self.native_target):
+            for artifact, data in [*native_inputs(self.manifest, self.config, self.selected, self.native_target),
+                                   *((record, bounded_file(path, ASSET_LIMIT)) for path, record in linked_shared)]:
                 if artifact["Role"] == "Shared":
                     library = job.output.with_name(artifact.get("LoaderName", artifact["File"]))
                     no_cache = no_cache or not library.is_file() or library.is_symlink() or bounded_file(library, ASSET_LIMIT) != data

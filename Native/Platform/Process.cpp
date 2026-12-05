@@ -1,5 +1,6 @@
 #include "Architecture/HostTarget.h"
 #include "ToolSupport.h"
+#include <cstring>
 #include <iostream>
 #include <stdexcept>
 #include <string_view>
@@ -70,10 +71,17 @@ int robix::driver::execute(const Arguments& args, const fs::path& errors, const 
                                  std::to_string(failure) + ")");
     CloseHandle(process.hThread);
     const auto waited = WaitForSingleObject(process.hProcess, INFINITE);
-    DWORD status = 1;
-    if (waited == WAIT_OBJECT_0) GetExitCodeProcess(process.hProcess, &status);
+    DWORD status = 0;
+    const auto exited = waited == WAIT_OBJECT_0 && GetExitCodeProcess(process.hProcess, &status);
+    const auto statusError = exited ? ERROR_SUCCESS : GetLastError();
     CloseHandle(process.hProcess);
-    return static_cast<int>(status);
+    if (!exited)
+        throw std::runtime_error("cannot read exit status from " + args.front() + " (Windows error " +
+                                 std::to_string(statusError) + ")");
+    static_assert(sizeof(int) == sizeof(DWORD), "Win32 process status requires a 32-bit int");
+    int result;
+    std::memcpy(&result, &status, sizeof(result));
+    return result;
 #else
     std::vector<char*> argv;
     for (const auto& arg : args) argv.push_back(const_cast<char*>(arg.c_str()));

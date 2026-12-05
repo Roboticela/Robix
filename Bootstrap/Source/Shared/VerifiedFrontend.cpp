@@ -5,9 +5,10 @@
 
 namespace robix::driver {
 int prepareLLVM(const fs::path& base, const fs::path& source, const fs::path& destination,
-                const Terminal* terminal, const char* label, const std::string& cpu, const std::string& features) {
+                const Terminal* terminal, const char* label, const std::string& cpu, const std::string& features,
+                const std::string& target) {
     Arguments command{tool(base, "EmitObject"), "--Prepare", source.u8string(), destination.u8string(),
-                      "--Target", robix::nativeTargetTriple()};
+                      "--Target", target.empty() ? robix::nativeTargetTriple() : target};
     if (cpu != "Generic" || !features.empty())
         command.insert(command.end(), {"--Cpu", cpu, "--Features", features});
     if (!terminal) return execute(command);
@@ -49,6 +50,7 @@ int generate(const fs::path& base, const fs::path& source, const fs::path& ir,
     if (library) command.push_back("--Library");
     if (options.script) command.push_back("--Script");
     if (options.freestanding) command.push_back("--Freestanding");
+    if (options.bareMetal()) command.insert(command.end(), {"--AbiTarget", options.target});
     if (!options.allocator.empty()) {
         command.push_back("--AllocatorMode");
         command.push_back(options.allocator);
@@ -91,7 +93,7 @@ int generate(const fs::path& base, const fs::path& source, const fs::path& ir,
     command.push_back(raw.u8string());
     if (!terminal) {
         const auto status = execute(command);
-        return status ? status : prepareLLVM(base, raw, ir, nullptr, "LLVM", options.cpu, options.features);
+        return status ? status : prepareLLVM(base, raw, ir, nullptr, "LLVM", options.cpu, options.features, options.target);
     }
     const auto messages = ir.parent_path() / "Diagnostics.txt";
     const auto status = execute(command, messages);
@@ -102,6 +104,6 @@ int generate(const fs::path& base, const fs::path& source, const fs::path& ir,
         if (inspection && line.rfind("SessionType ", 0) == 0) *inspection = line.substr(12);
         else terminal->diagnostic(line);
     }
-    return status ? status : prepareLLVM(base, raw, ir, terminal, "LLVM", options.cpu, options.features);
+    return status ? status : prepareLLVM(base, raw, ir, terminal, "LLVM", options.cpu, options.features, options.target);
 }
 }

@@ -1,17 +1,22 @@
 #include "NativeLLVM.h"
 #include <stdio.h>
 #include <string.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <stdlib.h>
+#endif
 
 static int usage(void) {
     fprintf(stderr, "Usage: EmitObject input.ll output.o [None|Default|Aggressive Generic|Native]\n"
                     "       EmitObject --Prepare input.ll output.ll | --Interpreter input.ll output.ll\n"
                     "       EmitObject --Verify input.ll | --Layout input.ll | --AbiInfo module | --TargetInfo\n"
-                    "       EmitObject --CheckArtifact input --Kind Object|Executable|Shared|Static|Import|Link --Target name\n"
+                    "       EmitObject --CheckArtifact input --Kind Object|Executable|Freestanding|Shared|Static|Import|Link --Target name\n"
                     "Options: --Target name-or-triple --Cpu name --Features list --Relocation PIC|Static --CodeModel Default|Small\n");
     return 1;
 }
 
-int main(int argc, char **argv) {
+static int run(int argc, char **argv) {
     RobixLLVMOptions options = {NULL, RobixLLVMDefault, 0, RobixLLVMPIC, RobixLLVMDefaultCode, NULL, NULL, 0};
     const char *input = NULL, *output = NULL;
     int operation = RobixLLVMEmit, info = 0, index = 1;
@@ -84,3 +89,27 @@ int main(int argc, char **argv) {
     }
     return info ? rx_llvm_target_info(&options) : rx_llvm_module(input, output, &options, operation);
 }
+
+#ifdef _WIN32
+int wmain(int argc, wchar_t **wide) {
+    char **utf8 = calloc((size_t)argc + 1, sizeof(*utf8));
+    if (!utf8) return 1;
+    int count = 0;
+    for (; count < argc; ++count) {
+        const int bytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide[count], -1,
+                                             NULL, 0, NULL, NULL);
+        if (!bytes) break;
+        utf8[count] = malloc((size_t)bytes);
+        if (!utf8[count]) break;
+        if (!WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide[count], -1,
+                                 utf8[count], bytes, NULL, NULL)) break;
+    }
+    const int status = count == argc ? run(argc, utf8) : 1;
+    if (count != argc) fputs("cannot encode LLVM tool arguments as UTF-8\n", stderr);
+    for (int index = 0; index < argc; ++index) free(utf8[index]);
+    free(utf8);
+    return status;
+}
+#else
+int main(int argc, char **argv) { return run(argc, argv); }
+#endif

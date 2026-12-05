@@ -36,10 +36,11 @@ TOKEN = re.compile(r'[ \t\r\n]+|//[^\n]*|"(?:[^"\\\x00-\x1f]|\\.)*"|[A-Za-z_][A-
 IDENT = re.compile(r"[A-Za-z_][A-Za-z_0-9]*\Z")
 QUALIFIED = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*\Z")
 MANIFEST_VERSION = re.compile(r"(?:0|[1-9][0-9]{0,9})(?:\.(?:0|[1-9][0-9]{0,9})){1,2}\Z")
+TOOLCHAIN_VERSION = re.compile(r"(?:0|[1-9][0-9]{0,9})(?:\.(?:0|[1-9][0-9]{0,9})){1,3}\Z")
 REPEATED = {"Test", "TestInput", "SyntaxExtension", "CompilerExtension", "Member", "MemoryCheck", "Benchmark",
-            "LinkObject", "LinkArgument", "LinkArtifact", "LibraryDirectory", "Input", "Argument", "DependsOn", "ForTarget",
+            "LinkObject", "StartupObject", "StartupAssembly", "WholeArchive", "LinkArgument", "LinkArtifact", "LibraryDirectory", "Input", "Argument", "DependsOn", "ForTarget",
             "License", "Attribution", "SourceDirectory", "TestDirectory", "RequireFeature", "ForProcessorFeature"}
-BUILD = {"NativeProfile", "Cpu", "StackBudget", "GrowthPolicy", "Lto", "LinkObject", "LinkArgument", "ToolchainFile",
+BUILD = {"NativeProfile", "Cpu", "StackBudget", "GrowthPolicy", "Lto", "LinkObject", "StartupObject", "StartupAssembly", "ImageFormat", "WholeArchive", "LinkArgument", "ToolchainFile",
          "Runtime", "Allocator", "Linker", "Sdk", "Sysroot", "LibraryDirectory", "EntryPoint", "LinkerScript",
          "DebugInfo", "LinkMap", "ProcessorFeatures"}
 ARTIFACT = (BUILD - {"ToolchainFile"}) | {"Entry", "Emit", "Output", "DependsOn", "LinkArtifact", "ForTarget",
@@ -72,7 +73,7 @@ BLOCKS = {"Dependency", "Target", "Repository", "Resolution", "Pin", "Artifact",
 PATH_FIELDS = {
     "Entry", "Source", "SourceDirectory", "Test", "TestDirectory", "TestInput", "AssetsDirectory",
     "ToolsDirectory", "SyntaxExtension", "CompilerExtension", "Member", "MemoryCheck", "Benchmark",
-    "LinkObject", "LibraryDirectory", "Output", "Input", "ToolchainFile", "Sdk", "Sysroot", "LinkerScript",
+    "LinkObject", "StartupObject", "StartupAssembly", "WholeArchive", "LibraryDirectory", "Output", "Input", "ToolchainFile", "Sdk", "Sysroot", "LinkerScript",
     "Documentation", "License", "Attribution", "File",
 }
 RESERVED_SECTIONS = {"Compilation", "Diagnostics"}
@@ -175,9 +176,11 @@ class Parser:
                     from Release import METADATA
                     if value != METADATA["ManifestSchema"]:
                         self.fail(f"unsupported FormatVersion {value!r}; expected {METADATA['ManifestSchema']!r}")
-                if key == "Version" and (not MANIFEST_VERSION.fullmatch(value) or
-                                         any(int(part) > 0xffffffff for part in value.split("."))):
-                    self.fail("Version requires two or three canonical unsigned 32-bit components")
+                if key == "Version":
+                    pattern = TOOLCHAIN_VERSION if kind == "Toolchain" else MANIFEST_VERSION
+                    if not pattern.fullmatch(value) or any(int(part) > 0xffffffff for part in value.split(".")):
+                        count = "two to four" if kind == "Toolchain" else "two or three"
+                        self.fail(f"Version requires {count} canonical unsigned 32-bit components")
                 if key in {"Argument", "LinkArgument"} and INLINE_SECRET.search(value):
                     self.fail("pass task and linker credentials through the environment")
                 if key in REPEATED or (key == "Source" and kind in {"Project", "Package"}):
@@ -402,6 +405,8 @@ def load(path, ancestors=(), validate_tests=True):
         if "SigningKey" in repository and not Trust.public_key(repository["SigningKey"]):
             raise FormatError(f"{path}: SigningKey requires an OpenSSH Ed25519 public key without a comment")
     def validate(settings):
+        if "ImageFormat" in settings and settings["ImageFormat"] not in {"Raw", "IntelHex"}:
+            raise FormatError(f"{path}: ImageFormat must be Raw or IntelHex")
         if "Runtime" in settings and settings["Runtime"] not in {"Hosted", "Freestanding"}:
             raise FormatError(f"{path}: Runtime must be Hosted or Freestanding")
         if "Allocator" in settings and settings["Allocator"] not in {"System", "None", "External"}:

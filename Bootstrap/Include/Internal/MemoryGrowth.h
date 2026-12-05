@@ -213,7 +213,10 @@ public:
 
     static bool knownRuntime(const std::string& target) {
         return target.rfind("llvm.", 0) == 0 || target.rfind("robix.cleanup.", 0) == 0 ||
-               target.rfind("rx_mem_", 0) == 0 || target == "malloc" || target == "free";
+               target.rfind("rx_mem_", 0) == 0 || target == "malloc" || target == "free" ||
+               target == "rx_RobixHostedStart" || target == "rx_RobixEnvironmentValue" ||
+               target == "rx_RobixReadStandardCharacter" || target == "rx_RobixWriteStandardText" ||
+               target == "rx_RobixUnhandledExit";
     }
 
     std::string unsynchronizedCallFrom(const std::string& root, const std::set<std::string>& nativeCalls) const {
@@ -230,6 +233,24 @@ public:
             remaining.insert(remaining.end(), found->second.calls.begin(), found->second.calls.end());
         }
         return {};
+    }
+
+    uint64_t storageSize(const std::string& layout) const { return sizeOf(layout); }
+
+    bool mayReach(const std::vector<std::string>& roots, const std::string& target) const {
+        auto pending = roots;
+        std::set<std::string> visited;
+        while (!pending.empty()) {
+            auto name = std::move(pending.back());
+            pending.pop_back();
+            if (name == target) return true;
+            if (!visited.insert(name).second) continue;
+            const auto found = functions.find(name);
+            if (found == functions.end()) continue;
+            if (found->second.indirect) return true;
+            pending.insert(pending.end(), found->second.calls.begin(), found->second.calls.end());
+        }
+        return false;
     }
 
     std::string suspensionInLock() const {
